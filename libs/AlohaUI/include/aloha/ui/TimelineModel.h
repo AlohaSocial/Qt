@@ -102,6 +102,10 @@ public:
         ApplicationUrlRole,
         /// "Links in This Post": every web link in the body, [{url, title}].
         LinksRole,
+        /// The counts as numbers, for "Liked by %n people" under an opened
+        /// post, where the compact text cannot be pluralised.
+        FavouritesNumberRole,
+        ReblogsNumberRole,
     };
 
     explicit TimelineModel(QObject* parent = nullptr);

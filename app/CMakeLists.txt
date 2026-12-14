@@ -49,7 +49,14 @@ set(ALOHA_QML
     PollEditor.qml
     PollView.qml
     SidebarLink.qml
-    BreakReminder.qml)
+    BreakReminder.qml
+    MediaGrid.qml
+    LinkCard.qml
+    QuoteCard.qml
+    PostMenu.qml
+    PostDetail.qml
+    EditHistoryDialog.qml
+    InteractionsDialog.qml)
 
 foreach(f IN LISTS ALOHA_QML)
     set_source_files_properties(qml/${f} PROPERTIES QT_RESOURCE_ALIAS ${f})

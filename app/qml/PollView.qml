@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -9,22 +10,32 @@ import QtQuick.Layouts
 //    that the options are buttons, not bars.
 //  - A share is drawn only where the server sent a count. A poll with hidden
 //    results sends none, and drawing 0% would be a claim nobody made.
+//
+// G36 — an open poll's counts move while the post sits on screen, so it can
+// be read again.
 ColumnLayout {
     id: root
 
     /// The map TimelineModel's PollRole produces.
     required property var poll
+    /// Whether "Refresh results" can reach a server.
+    property bool canRefresh: false
     signal vote(string pollId, var choices)
+    signal refreshRequested(string pollId)
 
     property var pendingChoices: []
+    readonly property bool hasPoll: root.poll !== undefined && root.poll !== null
+    readonly property bool showResults: root.hasPoll && root.poll.showResults
 
     spacing: Theme.s1
 
     Repeater {
-        model: root.poll ? root.poll.options : []
+        model: root.hasPoll ? root.poll.options : []
         delegate: Item {
+            id: option
             required property int index
             required property var modelData
+            readonly property bool picked: root.pendingChoices.indexOf(option.index) >= 0
 
             Layout.fillWidth: true
             implicitHeight: 28
@@ -32,17 +43,17 @@ ColumnLayout {
             // Results view: a bar behind the label.
             Rectangle {
                 anchors.fill: parent
-                visible: root.poll.showResults
+                visible: root.showResults
                 radius: 4
                 color: Theme.surfaceRaised
 
                 Rectangle {
                     anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
-                    width: modelData.hasCounts
-                           ? Math.max(2, parent.width * modelData.share) : 0
+                    width: option.modelData.hasCounts
+                           ? Math.max(2, parent.width * option.modelData.share) : 0
                     radius: 4
-                    color: modelData.chosen ? Theme.accent : Theme.accentMuted
-                    opacity: modelData.chosen ? 0.35 : 1.0
+                    color: option.modelData.chosen ? Theme.accent : Theme.accentMuted
+                    opacity: option.modelData.chosen ? 0.35 : 1.0
                     Behavior on width {
                         enabled: !Theme.reduceMotion
                         NumberAnimation { duration: Theme.med }
@@ -53,7 +64,7 @@ ColumnLayout {
                               rightMargin: Theme.s2 }
                     spacing: Theme.s2
                     Text {
-                        visible: modelData.chosen
+                        visible: option.modelData.chosen
                         text: "✓"
                         color: Theme.accent
                         font.pointSize: Theme.caption
@@ -61,16 +72,16 @@ ColumnLayout {
                     }
                     Text {
                         Layout.fillWidth: true
-                        text: modelData.title
+                        text: option.modelData.title
                         color: Theme.label
                         font.pointSize: Theme.caption
-                        font.bold: modelData.chosen
+                        font.bold: option.modelData.chosen
                         elide: Text.ElideRight
                     }
                     Text {
                         // No count from the server means no percentage here.
-                        visible: modelData.hasCounts
-                        text: Math.round(modelData.share * 100) + "%"
+                        visible: option.modelData.hasCounts
+                        text: Math.round(option.modelData.share * 100) + "%"
                         color: Theme.secondaryLabel
                         font.pointSize: Theme.caption
                     }
@@ -80,32 +91,30 @@ ColumnLayout {
             // Voting view: the options are buttons.
             Rectangle {
                 anchors.fill: parent
-                visible: !root.poll.showResults
+                visible: !root.showResults
                 radius: 4
-                color: root.pendingChoices.indexOf(index) >= 0
-                       ? Theme.accentMuted : "transparent"
+                color: option.picked ? Theme.accentMuted : "transparent"
                 border.width: 1
-                border.color: root.pendingChoices.indexOf(index) >= 0
-                              ? Theme.accent : Theme.separator
+                border.color: option.picked ? Theme.accent : Theme.separator
 
                 Accessible.role: Accessible.CheckBox
-                Accessible.name: modelData.title
-                Accessible.checked: root.pendingChoices.indexOf(index) >= 0
+                Accessible.name: option.modelData.title
+                Accessible.checked: option.picked
 
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                 TapHandler {
                     onTapped: {
                         let next = root.pendingChoices.slice()
-                        const at = next.indexOf(index)
+                        const at = next.indexOf(option.index)
                         if (at >= 0) {
                             next.splice(at, 1)
                         } else if (root.poll.multiple) {
-                            next.push(index)
+                            next.push(option.index)
                         } else {
                             // A single-choice poll replaces rather than adds:
                             // two selections would be silently truncated by
                             // the server.
-                            next = [index]
+                            next = [option.index]
                         }
                         root.pendingChoices = next
                     }
@@ -122,7 +131,7 @@ ColumnLayout {
                     }
                     Text {
                         Layout.fillWidth: true
-                        text: modelData.title
+                        text: option.modelData.title
                         color: Theme.label
                         font.pointSize: Theme.caption
                         elide: Text.ElideRight
@@ -138,10 +147,7 @@ ColumnLayout {
         spacing: Theme.s2
 
         Button {
-            // Coerced: `root.poll && ...` yields undefined rather than false
-            // when there is no poll, and `visible` will not take that.
-            visible: root.poll !== undefined && root.poll !== null
-                     && !root.poll.showResults
+            visible: root.hasPoll && !root.showResults
             enabled: root.pendingChoices.length > 0
             text: qsTr("Vote")
             flat: true
@@ -150,17 +156,30 @@ ColumnLayout {
                 root.pendingChoices = []
             }
         }
+        // The web app's words: "%n votes · Closed" or "· Ends {date}".
         Text {
-            text: root.poll
-                  ? (root.poll.votersCount >= 0
-                     ? qsTr("%n vote(s) · %1", "", root.poll.votersCount)
-                       .arg(root.poll.expired ? qsTr("closed") : qsTr("open"))
-                     : qsTr("%n vote(s) · %1", "", root.poll.votesCount)
-                       .arg(root.poll.expired ? qsTr("closed") : qsTr("open")))
-                  : ""
+            text: !root.hasPoll ? ""
+                  : qsTr("%n vote(s)", "", root.poll.votersCount >= 0 ? root.poll.votersCount
+                                                                      : root.poll.votesCount)
+                    + (root.poll.expired ? " · " + qsTr("Closed")
+                       : root.poll.endsText.length > 0 ? " · " + root.poll.endsText : "")
             color: Theme.tertiaryLabel
             font.pointSize: Theme.caption
         }
         Item { Layout.fillWidth: true }
+        // G36 — an open poll is read again on request.
+        Text {
+            visible: root.hasPoll && !root.poll.expired && root.canRefresh
+            text: "⟳"
+            color: refreshHover.hovered ? Theme.secondaryLabel : Theme.tertiaryLabel
+            font.pointSize: Theme.footnote
+            Accessible.role: Accessible.Button
+            Accessible.name: qsTr("Refresh results")
+            Accessible.onPressAction: root.refreshRequested(root.poll.id)
+            HoverHandler { id: refreshHover; cursorShape: Qt.PointingHandCursor }
+            ToolTip.visible: refreshHover.hovered
+            ToolTip.text: qsTr("Refresh results")
+            TapHandler { onTapped: root.refreshRequested(root.poll.id) }
+        }
     }
 }

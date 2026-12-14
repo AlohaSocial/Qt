@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -6,12 +7,17 @@ import QtQuick.Layouts
 // 05 §4 — the row. Static structure; every conditional part is a Loader with
 // `active` bound, never a Component recreated per change. No JavaScript in a
 // binding path: every formatted value arrives as a model role.
+//
+// The same row draws every list, the thread included (G30): the thread sets
+// the few properties below that only it uses.
 Item {
     id: root
 
     required property int index
     required property string statusId
     required property string authorName
+    required property string authorNameStyled
+    required property bool   authorBot
     required property string handle
     required property string avatarInitials
     required property int    avatarHue
@@ -21,33 +27,53 @@ Item {
     required property string contentPlain
     required property string spoilerText
     required property bool   hasContentWarning
-    required property string boostedBy
+    required property string contextKind
+    required property string contextText
     required property string repliesCount
     required property string reblogsCount
     required property string favouritesCount
+    required property int    favouritesNumber
+    required property int    reblogsNumber
     required property bool   favourited
     required property bool   reblogged
     required property bool   bookmarked
     required property int    attachmentCount
-    required property string attachmentAlt
-    required property string attachmentUrl
-    required property string attachmentBlurHash
-    required property real   attachmentAspect
-    required property bool   attachmentIsVideo
     required property var    attachments
-    required property string contentKind
     required property bool   sensitive
     required property string accountId
     required property string statusUrl
     required property string language
     required property var    poll
     required property string translationAttribution
+    required property bool   edited
+    required property string editedAtText
+    required property string createdAtText
+    required property bool   pinned
+    required property bool   muted
+    required property var    card
+    required property var    quote
+    required property string application
+    required property string applicationUrl
+    required property var    links
+
+    // ---- What only the thread sets. G30. -------------------------------
+    /// Indentation steps, each with a thread line.
+    property int threadIndent: 0
+    /// The post the thread is about: raised, and with its details and the
+    /// reply field under it.
+    property bool focusedPost: false
+    /// The context line ("Replying to …") says nothing a thread does not
+    /// already show.
+    property bool showsContext: true
+    /// "Show N more replies" after this row: [{key, count}].
+    property var threadFolds: []
+    signal foldRequested(string key)
 
     // 05 §4 — the row acts on its post itself, by id, through the session:
-    // like, boost, bookmark, reply, report, translate, vote, links and the
-    // author's profile behave the same in every list that shows a row. Only
-    // the two things that depend on where the row sits go to the pane:
-    // opening the thread and opening the media viewer.
+    // like, boost, bookmark, reply, report, translate, vote, links, the post
+    // menu and the author's profile behave the same in every list that
+    // shows a row. Only the two things that depend on where the row sits go
+    // to the pane: opening the thread and opening the media viewer.
     signal openRequested(string id)
     signal mediaRequested(var attachments, int index, string author)
 
@@ -55,6 +81,11 @@ Item {
     // reaching for the context property each time.
     readonly property var app: session
     readonly property var prefs: settings
+    readonly property var media: mediaActions
+
+    /// The reader's own post: Pin and Delete, not Block and Mute.
+    readonly property bool own: root.app.signedIn && root.accountId.length > 0
+                                && root.accountId === root.app.selfAccountId
 
     // The reader's toggle of this post's content warning and sensitive
     // media. Settings → Reading decides where each starts.
@@ -62,6 +93,7 @@ Item {
     property bool mediaRevealed: false
     readonly property bool cwExpanded:
         root.prefs.alwaysExpandContentWarnings !== root.cwToggled
+    readonly property bool bodyShown: !root.hasContentWarning || root.cwExpanded
     readonly property bool mediaCovered:
         root.sensitive && !root.prefs.alwaysShowSensitiveMedia && !root.mediaRevealed
 
@@ -69,6 +101,7 @@ Item {
     // last one does not carry over.
     ListView.onReused: { root.cwToggled = false; root.mediaRevealed = false }
 
+    readonly property int indentStep: 14
     implicitHeight: layout.implicitHeight + Theme.s4 * 2
     width: ListView.view ? ListView.view.width : 600
 
@@ -79,7 +112,8 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: hover.hovered ? Theme.surface : "transparent"
+        color: root.focusedPost ? Theme.surfaceRaised
+                                : hover.hovered ? Theme.surface : "transparent"
         Behavior on color { enabled: !Theme.reduceMotion
                             ColorAnimation { duration: Theme.fast } }
     }
@@ -98,28 +132,42 @@ Item {
         color: Theme.separator
     }
 
+    // The thread line, one per indentation step.
+    Repeater {
+        model: root.threadIndent
+        delegate: Rectangle {
+            required property int index
+            x: Theme.s4 + index * root.indentStep + 4
+            width: 1
+            height: root.height
+            color: Theme.separator
+        }
+    }
+
     ColumnLayout {
         id: layout
         anchors {
             fill: parent
             margins: Theme.s4
+            leftMargin: Theme.s4 + root.threadIndent * root.indentStep
         }
         spacing: Theme.s2
 
-        // Context line: boost attribution, reply attribution, pin markers.
-        // One line, never two.
+        // Context line: boost attribution, a pinned post, or whom a reply
+        // answers. One line, never two.
         RowLayout {
             Layout.fillWidth: true
-            visible: root.boostedBy.length > 0
+            visible: root.showsContext && root.contextKind.length > 0
             spacing: Theme.s2
             Text {
-                text: "↻"
-                color: Theme.boost
+                text: root.contextKind === "boost" ? "↻"
+                    : root.contextKind === "reply" ? "↩" : "▴"
+                color: root.contextKind === "boost" ? Theme.boost : Theme.tertiaryLabel
                 font.pointSize: Theme.caption
             }
             Text {
                 Layout.fillWidth: true
-                text: qsTr("Boosted by %1").arg(root.boostedBy)
+                text: root.contextText
                 color: Theme.secondaryLabel
                 font.pointSize: Theme.caption
                 elide: Text.ElideRight
@@ -145,12 +193,26 @@ Item {
                     Layout.fillWidth: true
                     spacing: Theme.s2
                     Text {
-                        text: root.authorName
+                        // The display name with its custom emoji.
+                        text: root.authorNameStyled
+                        textFormat: Text.StyledText
                         color: Theme.label
                         font.pointSize: Theme.body
                         font.bold: true
                         elide: Text.ElideRight
                         Layout.maximumWidth: 240
+                        Accessible.name: root.authorName
+                    }
+                    Text {
+                        visible: root.authorBot
+                        text: "⚙"
+                        color: Theme.tertiaryLabel
+                        font.pointSize: Theme.caption
+                        Accessible.role: Accessible.StaticText
+                        Accessible.name: qsTr("Automated account")
+                        HoverHandler { id: botHover }
+                        ToolTip.visible: botHover.hovered
+                        ToolTip.text: qsTr("Automated account")
                     }
                     Text {
                         text: root.handle
@@ -163,6 +225,21 @@ Item {
                         text: root.timeAgo
                         color: Theme.tertiaryLabel
                         font.pointSize: Theme.footnote
+                    }
+                    // G37 — edited since it was posted; a click shows how.
+                    Text {
+                        visible: root.edited
+                        text: "✎"
+                        color: Theme.tertiaryLabel
+                        font.pointSize: Theme.caption
+                        Accessible.role: Accessible.Button
+                        Accessible.name: qsTr("Edited")
+                        Accessible.description: qsTr("Shows the edit history")
+                        Accessible.onPressAction: root.app.openEditHistory(root.statusId)
+                        HoverHandler { id: editedHover; cursorShape: Qt.PointingHandCursor }
+                        ToolTip.visible: editedHover.hovered
+                        ToolTip.text: qsTr("Edited — show the edit history")
+                        TapHandler { onTapped: root.app.openEditHistory(root.statusId) }
                     }
                 }
 
@@ -201,8 +278,9 @@ Item {
                 // 01 §3 — Text.StyledText, never Text.RichText: the latter is
                 // QTextDocument-backed and far too slow for a scrolling list.
                 Text {
+                    id: body
                     Layout.fillWidth: true
-                    visible: !root.hasContentWarning || root.cwExpanded
+                    visible: root.bodyShown
                     text: root.contentStyled
                     textFormat: Text.StyledText
                     wrapMode: Text.Wrap
@@ -216,7 +294,7 @@ Item {
                     onLinkActivated: (href) => root.app.activateStatusLink(root.statusId, href)
                     linkColor: Theme.accent
                     HoverHandler {
-                        cursorShape: parent.hoveredLink.length > 0
+                        cursorShape: body.hoveredLink.length > 0
                                      ? Qt.PointingHandCursor : Qt.ArrowCursor
                     }
                 }
@@ -246,118 +324,74 @@ Item {
                     Item { Layout.fillWidth: true }
                 }
 
-                // 05 §4 — the poll, where there is one.
+                // 05 §4 — the poll, where there is one. G36: an open poll can
+                // be read again.
                 PollView {
                     Layout.fillWidth: true
-                    visible: root.poll !== undefined && root.poll !== null
-                             && (!root.hasContentWarning || root.cwExpanded)
+                    visible: root.poll !== undefined && root.poll !== null && root.bodyShown
                     poll: root.poll
+                    canRefresh: root.app.connected
                     onVote: (pollId, choices) => root.app.voteInPoll(pollId, choices)
+                    onRefreshRequested: (pollId) => root.app.refreshPoll(pollId)
                 }
 
-                // 05 §4 — sensitive media obeys the reading policy: `default`
-                // blurs it with the blurhash and one click reveals. The
-                // placeholder is the same blurhash either way, so revealing
-                // costs no layout.
+                // G33 — every attachment. Sensitive media obeys the reading
+                // policy: covered with its blurhash, one click reveals.
                 Loader {
                     Layout.fillWidth: true
-                    active: root.attachmentCount > 0
-                            && (!root.hasContentWarning || root.cwExpanded)
+                    active: root.attachmentCount > 0 && root.bodyShown
                     visible: active
-                    sourceComponent: Item {
-                        implicitHeight: Math.min(
-                            420, width / Math.max(0.3, root.attachmentAspect))
-
-                        RemoteImage {
-                            id: media
-                            anchors.fill: parent
-                            source: root.mediaCovered ? "" : root.attachmentUrl
-                            blurHash: root.attachmentBlurHash
-                            aspect: root.attachmentAspect
-                        }
-
-                        // A video still carries a play affordance; playback
-                        // itself is Video and Shorts mode's business.
-                        Rectangle {
-                            anchors.centerIn: parent
-                            visible: root.attachmentIsVideo && !root.mediaCovered
-                            width: 54; height: 54; radius: 27
-                            color: Qt.rgba(0, 0, 0, 0.5)
-                            Text {
-                                anchors.centerIn: parent
-                                text: "\u25b6"
-                                color: "white"
-                                font.pointSize: Theme.title3
-                            }
-                        }
-
-                        Rectangle {
-                            anchors.centerIn: parent
-                            visible: root.mediaCovered
-                            width: reveal.implicitWidth + Theme.s4
-                            height: reveal.implicitHeight + Theme.s2
-                            radius: 14
-                            color: Qt.rgba(0, 0, 0, 0.6)
-                            Text {
-                                id: reveal
-                                anchors.centerIn: parent
-                                text: qsTr("Sensitive \u2014 click to show")
-                                color: "white"
-                                font.pointSize: Theme.caption
-                            }
-                        }
-
-                        TapHandler {
-                            onTapped: {
-                                // A sensitive post needs one click to reveal
-                                // and another to open: revealing is consent,
-                                // not a request to see it full screen.
-                                if (root.mediaCovered) {
-                                    root.mediaRevealed = true
-                                } else {
-                                    root.mediaRequested(root.attachments, 0,
-                                                        root.authorName)
-                                }
-                            }
-                        }
-
-                        // 06 §8 — an ALT badge only where a description
-                        // exists. Never a fake one.
-                        Rectangle {
-                            anchors { left: parent.left; bottom: parent.bottom
-                                      margins: Theme.s2 }
-                            visible: root.attachmentAlt.length > 0
-                            width: altText.implicitWidth + Theme.s2
-                            height: altText.implicitHeight + 4
-                            radius: 4
-                            color: Qt.rgba(0, 0, 0, 0.6)
-                            Text {
-                                id: altText
-                                anchors.centerIn: parent
-                                text: qsTr("ALT")
-                                color: "white"
-                                font.pointSize: Theme.caption
-                                font.bold: true
-                            }
-                        }
-
-                        Rectangle {
-                            anchors { right: parent.right; bottom: parent.bottom
-                                      margins: Theme.s2 }
-                            visible: root.attachmentCount > 1
-                            width: moreText.implicitWidth + Theme.s2
-                            height: moreText.implicitHeight + 4
-                            radius: 4
-                            color: Qt.rgba(0, 0, 0, 0.6)
-                            Text {
-                                id: moreText
-                                anchors.centerIn: parent
-                                text: "+" + (root.attachmentCount - 1)
-                                color: "white"
-                                font.pointSize: Theme.caption
-                            }
-                        }
+                    sourceComponent: MediaGrid {
+                        attachments: root.attachments
+                        covered: root.mediaCovered
+                        onRevealRequested: root.mediaRevealed = true
+                        onOpenRequested: (i) => root.mediaRequested(root.attachments, i,
+                                                                    root.authorName)
                     }
+                }
+
+                // G32 — the page the post links to, where it has no media.
+                Loader {
+                    Layout.fillWidth: true
+                    active: root.card !== undefined && root.card !== null && root.bodyShown
+                    visible: active
+                    sourceComponent: LinkCard {
+                        card: root.card
+                        onActivated: (url) => root.app.openUrl(url)
+                    }
+                }
+
+                // G32 — the post it quotes: drawn, fetched, or explained.
+                Loader {
+                    Layout.fillWidth: true
+                    active: root.quote !== undefined && root.quote !== null && root.bodyShown
+                    visible: active && root.quote.state !== "loading"
+                    sourceComponent: !root.quote ? null
+                                   : root.quote.state === "shown" ? quoteCard
+                                   : root.quote.state === "notice" ? quoteNotice
+                                   : quoteFetch
+                }
+                Component {
+                    id: quoteCard
+                    QuoteCard {
+                        quote: root.quote
+                        showSensitive: root.prefs.alwaysShowSensitiveMedia
+                        onOpenRequested: (id) => root.app.openThread(id)
+                    }
+                }
+                Component {
+                    id: quoteNotice
+                    Text {
+                        text: root.quote.notice
+                        color: Theme.tertiaryLabel
+                        font.pointSize: Theme.caption
+                        wrapMode: Text.Wrap
+                    }
+                }
+                Component {
+                    id: quoteFetch
+                    // Only the id came: the session fetches the post once.
+                    Item { Component.onCompleted: root.app.loadQuote(root.statusId) }
                 }
 
                 RowLayout {
@@ -394,52 +428,76 @@ Item {
                     // 05 §4 — everything that is not one of the four primary
                     // actions lives here rather than crowding the row.
                     ActionButton {
+                        id: moreButton
                         glyph: "⋯"
                         description: qsTr("More actions")
-                        onTriggered: overflow.popup()
+                        onTriggered: overflow.open()
                     }
-
-                    Menu {
+                    Loader {
                         id: overflow
-                        MenuItem {
-                            text: qsTr("Open profile")
-                            onTriggered: root.app.openProfile(root.accountId)
+                        // Built when first asked for, not with every row.
+                        active: false
+                        // Made fresh for each opening, so it always
+                        // describes the post this (reused) row shows now.
+                        function open() {
+                            overflow.active = false
+                            overflow.active = true
+                            (overflow.item as PostMenu).popup(moreButton, 0, moreButton.height)
                         }
-                        MenuItem {
-                            text: qsTr("Copy link to post")
-                            // A status with no url is one this server has not
-                            // published a permalink for; there is nothing to
-                            // copy and the item says so by being absent.
-                            visible: root.statusUrl.length > 0
-                            height: visible ? implicitHeight : 0
-                            onTriggered: mediaActions.copyLink(root.statusUrl)
-                        }
-                        MenuSeparator {}
-                        MenuItem {
-                            // 10 §4 — the action exists only where the server
-                            // can actually translate this post's language
-                            // into one the reader reads. Absent, not disabled.
-                            text: qsTr("Translate")
-                            visible: root.app.translationAvailable
-                                     && root.translationAttribution.length === 0
-                                     && root.language.length > 0
-                            height: visible ? implicitHeight : 0
-                            onTriggered: root.app.translateStatus(root.statusId)
-                        }
-                        MenuItem {
-                            text: qsTr("Show original")
-                            visible: root.translationAttribution.length > 0
-                            height: visible ? implicitHeight : 0
-                            onTriggered: root.app.undoTranslation(root.statusId)
-                        }
-                        MenuSeparator {}
-                        MenuItem {
-                            text: qsTr("Report post")
-                            enabled: root.app.signedIn
-                            onTriggered: root.app.report(root.statusId)
+                        sourceComponent: PostMenu {
+                            app: root.app
+                            media: root.media
+                            statusId: root.statusId
+                            accountId: root.accountId
+                            authorName: root.authorName
+                            statusUrl: root.statusUrl
+                            language: root.language
+                            translated: root.translationAttribution.length > 0
+                            edited: root.edited
+                            muted: root.muted
+                            pinned: root.pinned
+                            own: root.own
+                            links: root.links
+                            shareAnchor: moreButton
                         }
                     }
                 }
+
+                // G30 — under the post the thread is about.
+                Loader {
+                    Layout.fillWidth: true
+                    active: root.focusedPost
+                    visible: active
+                    sourceComponent: PostDetail {
+                        app: root.app
+                        statusId: root.statusId
+                        authorName: root.authorName
+                        createdAtText: root.createdAtText
+                        application: root.application
+                        applicationUrl: root.applicationUrl
+                        editedAtText: root.editedAtText
+                        favouritesNumber: root.favouritesNumber
+                        reblogsNumber: root.reblogsNumber
+                    }
+                }
+            }
+        }
+
+        // 05 §5 — the replies folded after this one.
+        Repeater {
+            model: root.threadFolds
+            delegate: Text {
+                id: fold
+                required property var modelData
+                Layout.topMargin: Theme.s1
+                text: qsTr("Show %n more reply(s)", "", fold.modelData.count)
+                color: Theme.accent
+                font.pointSize: Theme.footnote
+                Accessible.role: Accessible.Button
+                Accessible.name: fold.text
+                Accessible.onPressAction: root.foldRequested(fold.modelData.key)
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
+                TapHandler { onTapped: root.foldRequested(fold.modelData.key) }
             }
         }
     }

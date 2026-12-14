@@ -127,6 +127,8 @@ QHash<int, QByteArray> TimelineModel::roleNames() const
         {ApplicationRole,       "application"},
         {ApplicationUrlRole,    "applicationUrl"},
         {LinksRole,             "links"},
+        {FavouritesNumberRole,  "favouritesNumber"},
+        {ReblogsNumberRole,     "reblogsNumber"},
     };
 }
 
@@ -252,6 +254,11 @@ QVariant TimelineModel::data(const QModelIndex& index, int role) const
             // Results are shown once the person has voted or the poll has
             // closed, which is Mastodon's own rule and the one readers expect.
             {QStringLiteral("showResults"), poll.voted || poll.expired},
+            // The web app's "· Ends {date}"; empty once closed or undated.
+            {QStringLiteral("endsText"),
+             !poll.expired && poll.expiresAt
+                 ? tr("Ends %1").arg(absoluteTime(*poll.expiresAt))
+                 : QString()},
         };
     }
     case SpoilerTextRole:    return s.spoilerText;
@@ -438,6 +445,8 @@ QVariant TimelineModel::data(const QModelIndex& index, int role) const
                            {QStringLiteral("statusId"), s.quoteOfId.value_or(QString())},
                            {QStringLiteral("notice"), quoteNotice(s.quoteState)}};
     }
+    case FavouritesNumberRole: return s.favouritesCount;
+    case ReblogsNumberRole:  return s.reblogsCount;
     case ApplicationRole:
         return s.application ? tr("via %1").arg(s.application->name) : QString();
     case ApplicationUrlRole:
@@ -717,9 +726,11 @@ QList<int> rolesOf(TimelineModel::Interaction which)
 {
     switch (which) {
     case TimelineModel::Interaction::Favourite:
-        return {TimelineModel::FavouritedRole, TimelineModel::FavouritesCountRole};
+        return {TimelineModel::FavouritedRole, TimelineModel::FavouritesCountRole,
+                TimelineModel::FavouritesNumberRole};
     case TimelineModel::Interaction::Boost:
-        return {TimelineModel::RebloggedRole, TimelineModel::ReblogsCountRole};
+        return {TimelineModel::RebloggedRole, TimelineModel::ReblogsCountRole,
+                TimelineModel::ReblogsNumberRole};
     case TimelineModel::Interaction::Bookmark:
         return {TimelineModel::BookmarkedRole};
     }

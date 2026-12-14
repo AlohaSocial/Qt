@@ -224,6 +224,88 @@ ApplicationWindow {
             boostConfirm.authorName = authorName
             boostConfirm.open()
         }
+        // G31 — deleting, blocking and muting federate and cannot be taken
+        // back, so the session asks the shell to ask the person first.
+        function onDeleteConfirmationRequested(statusId) {
+            deleteConfirm.statusId = statusId
+            deleteConfirm.open()
+        }
+        function onModerationConfirmationRequested(kind, accountId, name) {
+            moderationConfirm.kind = kind
+            moderationConfirm.accountId = accountId
+            moderationConfirm.name = name
+            moderationConfirm.open()
+        }
+        function onEditHistoryRequested() { editHistoryDialog.open() }
+        function onInteractionsRequested() {
+            if (!interactionsDialog.opened) interactionsDialog.open()
+        }
+    }
+
+    // G31 — the web app's words.
+    Dialog {
+        id: deleteConfirm
+        property string statusId: ""
+        anchors.centerIn: parent
+        width: 420
+        modal: true
+        title: qsTr("Delete this post?")
+        standardButtons: Dialog.Cancel | Dialog.Ok
+        Component.onCompleted: standardButton(Dialog.Ok).text = qsTr("Delete")
+        onAccepted: window.app.deleteStatus(deleteConfirm.statusId)
+        Text {
+            width: deleteConfirm.availableWidth
+            text: qsTr("The post is removed from this server and a deletion is sent to "
+                       + "every server that received it. This cannot be undone.")
+            color: Theme.secondaryLabel
+            font.pointSize: Theme.footnote
+            wrapMode: Text.Wrap
+        }
+    }
+
+    Dialog {
+        id: moderationConfirm
+        property string kind: "block"
+        property string accountId: ""
+        property string name: ""
+        readonly property bool blocking: moderationConfirm.kind === "block"
+        anchors.centerIn: parent
+        width: 420
+        modal: true
+        title: moderationConfirm.blocking ? qsTr("Block %1?").arg(moderationConfirm.name)
+                                          : qsTr("Mute %1?").arg(moderationConfirm.name)
+        standardButtons: Dialog.Cancel | Dialog.Ok
+        onAboutToShow: standardButton(Dialog.Ok).text =
+            moderationConfirm.blocking ? qsTr("Block") : qsTr("Mute")
+        onAccepted: moderationConfirm.blocking
+                    ? window.app.blockAccount(moderationConfirm.accountId)
+                    : window.app.muteAccount(moderationConfirm.accountId)
+        Text {
+            width: moderationConfirm.availableWidth
+            text: moderationConfirm.blocking
+                  ? qsTr("They won't be able to follow you or see your posts, and you "
+                         + "won't see theirs.")
+                  : qsTr("You won't see their posts. They won't be told.")
+            color: Theme.secondaryLabel
+            font.pointSize: Theme.footnote
+            wrapMode: Text.Wrap
+        }
+    }
+
+    // G37, G38 — over the window, closed with Escape or Close.
+    EditHistoryDialog {
+        id: editHistoryDialog
+        app: window.app
+        anchors.centerIn: parent
+        width: Math.min(560, window.width - Theme.s6)
+        height: Math.min(620, window.height - Theme.s6)
+    }
+    InteractionsDialog {
+        id: interactionsDialog
+        app: window.app
+        anchors.centerIn: parent
+        width: Math.min(440, window.width - Theme.s6)
+        height: Math.min(560, window.height - Theme.s6)
     }
 
     // 09 §6 — File → Open Link…: a post or a profile on any server, opened
@@ -708,8 +790,9 @@ ApplicationWindow {
         // The detail column: the selected status's thread, a profile, or the
         // media viewer.
         Rectangle {
-            Layout.preferredWidth: window.detailTop === "profile"
-                                   || window.detailTop === "saved" ? 380 : 320
+            // A thread draws the same rows as a list now (G30), with a reply
+            // field; it needs the room a profile has.
+            Layout.preferredWidth: 380
             Layout.fillHeight: true
             visible: window.wide || window.detailTop === "profile"
                      || window.detailTop === "saved"
@@ -725,6 +808,7 @@ ApplicationWindow {
             ThreadPane {
                 anchors.fill: parent
                 visible: window.detailTop === "thread" || window.detailTop === ""
+                onMediaRequested: (a, i, who) => mediaViewer.show(a, i, who)
             }
             ProfilePane {
                 anchors.fill: parent

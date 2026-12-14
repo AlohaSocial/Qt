@@ -1,0 +1,175 @@
+// SPDX-License-Identifier: MIT
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls
+
+// G31 — the post menu, grouped as the web app and Apple group it: the post's
+// address and words; what to do with the conversation; what only the author
+// can do; and, last, what to do about the author. Every item acts by status
+// id through the session. An item that cannot apply here is absent, not
+// disabled. Delete, Block and Mute ask first: each federates and none can
+// be taken back.
+Menu {
+    id: root
+
+    required property var app
+    required property var media
+    required property string statusId
+    required property string accountId
+    required property string authorName
+    required property string statusUrl
+    required property string language
+    required property bool translated
+    required property bool edited
+    required property bool muted
+    required property bool pinned
+    required property bool own
+    required property var links
+    /// Where the share sheet points from.
+    required property Item shareAnchor
+
+    readonly property bool hasUrl: root.statusUrl.length > 0
+    readonly property bool hasLinks: root.links !== undefined && root.links !== null
+                                     && root.links.length > 0
+
+    // The menu is made for one opening (StatusRow builds it fresh each
+    // time), so what does not apply to this post is taken out once, here: a
+    // hidden MenuItem still leaves its padding behind.
+    Component.onCompleted: {
+        const drop = []
+        if (!(root.media.canShare && root.hasUrl)) drop.push(shareItem)
+        if (!root.hasUrl) drop.push(copyLinkItem, browserItem)
+        if (!(root.app.translationAvailable && !root.translated && root.language.length > 0)) {
+            drop.push(translateItem)
+        }
+        if (!root.translated) drop.push(originalItem)
+        if (!root.edited) drop.push(historyItem)
+        if (!root.app.signedIn) drop.push(muteConversationItem)
+        if (!root.own) drop.push(ownSeparator, pinItem, deleteItem)
+        if (!root.app.signedIn || root.own) drop.push(muteAuthorItem, blockAuthorItem)
+        // A separator with nothing under it before the next one goes too.
+        const conversation = [translateItem, originalItem, historyItem, muteConversationItem]
+        if (conversation.every((item) => drop.indexOf(item) >= 0)) {
+            drop.push(conversationSeparator)
+        }
+        for (const item of drop) {
+            root.removeItem(item)
+        }
+        if (!root.hasLinks) {
+            root.removeMenu(linksMenu)
+        }
+    }
+
+    MenuItem {
+        text: qsTr("Open profile")
+        onTriggered: root.app.openProfile(root.accountId)
+    }
+
+    MenuSeparator {}
+
+    MenuItem {
+        id: shareItem
+        // The operating system's share sheet, where there is one (macOS).
+        text: qsTr("Share…")
+        onTriggered: root.media.share(root.statusUrl, root.shareAnchor)
+    }
+    MenuItem {
+        id: copyLinkItem
+        text: qsTr("Copy link to post")
+        // A status with no url is one this server has not published a
+        // permalink for; there is nothing to copy and the item says so by
+        // being absent.
+        onTriggered: root.media.copyLink(root.statusUrl)
+    }
+    MenuItem {
+        text: qsTr("Copy text")
+        onTriggered: root.app.copyText(root.statusId)
+    }
+    MenuItem {
+        id: browserItem
+        text: qsTr("Open in browser")
+        onTriggered: root.app.openInBrowser(root.statusId)
+    }
+    Menu {
+        id: linksMenu
+        // Every web link the post holds, each to open or to copy: a click
+        // on a link in the text routes it, and this is how to do the other
+        // thing with it.
+        title: qsTr("Links in this post")
+        Instantiator {
+            model: root.links
+            delegate: Menu {
+                id: linkMenu
+                required property var modelData
+                title: linkMenu.modelData.title
+                MenuItem {
+                    text: qsTr("Open link in browser")
+                    onTriggered: root.app.openLinkInBrowser(linkMenu.modelData.url)
+                }
+                MenuItem {
+                    text: qsTr("Copy link address")
+                    onTriggered: root.media.copyLink(linkMenu.modelData.url)
+                }
+            }
+            onObjectAdded: (index, object) => linksMenu.insertMenu(index, object as Menu)
+            onObjectRemoved: (index, object) => linksMenu.removeMenu(object as Menu)
+        }
+    }
+
+    MenuSeparator { id: conversationSeparator }
+
+    MenuItem {
+        id: translateItem
+        // 10 §4 — the action exists only where the server can actually
+        // translate this post's language into one the reader reads.
+        text: qsTr("Translate")
+        onTriggered: root.app.translateStatus(root.statusId)
+    }
+    MenuItem {
+        id: originalItem
+        text: qsTr("Show original")
+        onTriggered: root.app.undoTranslation(root.statusId)
+    }
+    MenuItem {
+        id: historyItem
+        text: qsTr("Edit history")
+        onTriggered: root.app.openEditHistory(root.statusId)
+    }
+    MenuItem {
+        id: muteConversationItem
+        // No more notifications from this conversation.
+        text: root.muted ? qsTr("Unmute conversation") : qsTr("Mute conversation")
+        onTriggered: root.app.toggleMuteConversation(root.statusId)
+    }
+
+    // ---- Your post ------------------------------------------------------
+    MenuSeparator { id: ownSeparator }
+    MenuItem {
+        id: pinItem
+        text: root.pinned ? qsTr("Unpin from profile") : qsTr("Pin to profile")
+        onTriggered: root.app.togglePin(root.statusId)
+    }
+    MenuItem {
+        id: deleteItem
+        text: qsTr("Delete…")
+        onTriggered: root.app.requestDelete(root.statusId)
+    }
+
+    // ---- About the author -----------------------------------------------
+    MenuSeparator {}
+    MenuItem {
+        text: qsTr("Report post")
+        enabled: root.app.signedIn
+        onTriggered: root.app.report(root.statusId)
+    }
+    MenuItem {
+        id: muteAuthorItem
+        text: qsTr("Mute %1…").arg(root.authorName)
+        onTriggered: root.app.requestMuteAuthor(root.statusId)
+    }
+    MenuItem {
+        id: blockAuthorItem
+        text: qsTr("Block %1…").arg(root.authorName)
+        onTriggered: root.app.requestBlockAuthor(root.statusId)
+    }
+}

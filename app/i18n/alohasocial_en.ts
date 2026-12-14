@@ -20,4 +20,45 @@
         </translation>
     </message>
 </context>
+<context>
+    <name>PollView</name>
+    <message numerus="yes">
+        <source>%n vote(s)</source>
+        <extracomment>How many voted in a poll.</extracomment>
+        <translation>
+            <numerusform>%n vote</numerusform>
+            <numerusform>%n votes</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>PostDetail</name>
+    <message numerus="yes">
+        <source>Liked by %n person(s)</source>
+        <extracomment>Under an opened post; opens the list of who liked it.</extracomment>
+        <translation>
+            <numerusform>Liked by %n person</numerusform>
+            <numerusform>Liked by %n people</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Boosted by %n person(s)</source>
+        <extracomment>Under an opened post; opens the list of who boosted it.</extracomment>
+        <translation>
+            <numerusform>Boosted by %n person</numerusform>
+            <numerusform>Boosted by %n people</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>StatusRow</name>
+    <message numerus="yes">
+        <source>Show %n more reply(s)</source>
+        <extracomment>A folded part of a thread; opens it.</extracomment>
+        <translation>
+            <numerusform>Show %n more reply</numerusform>
+            <numerusform>Show %n more replies</numerusform>
+        </translation>
+    </message>
+</context>
 </TS>
