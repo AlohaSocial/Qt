@@ -368,55 +368,6 @@ private slots:
         QVERIFY(!discovered->instance.vapidKey.has_value());
     }
 
-    // ---- Break reminder: the wellbeing contract ---------------------------
-
-    void theBreakReminderTravelsFromTheInstanceIntoTheCapabilities()
-    {
-        MockServer server(MockServer::Flavour::NextcloudNoRewrite);
-        server.setBreakReminderMinutes(45);
-        ServerProbe probe(&server);
-        const auto discovered = await(probe.discover(QStringLiteral("cloud.example")));
-        QVERIFY(discovered.has_value());
-        QCOMPARE(discovered->instance.breakReminderMinutes, 45);
-        const auto caps = await(
-            probe.detectCapabilities(discovered->apiBase, discovered->instance));
-        QVERIFY(caps.has_value());
-        QCOMPARE(caps->breakReminderMinutes, 45);
-    }
-
-    void anAdministratorCanTurnTheBreakReminderOff()
-    {
-        MockServer server(MockServer::Flavour::NextcloudRewritten);
-        server.setBreakReminderMinutes(0);
-        ServerProbe probe(&server);
-        const auto discovered = await(probe.discover(QStringLiteral("cloud.example")));
-        QVERIFY(discovered.has_value());
-        QCOMPARE(discovered->capabilities.breakReminderMinutes, 0);
-    }
-
-    void aServerWithoutTheKeyGetsTheDefaultBreakReminder()
-    {
-        MockServer server(MockServer::Flavour::Mastodon43);
-        ServerProbe probe(&server);
-        const auto discovered = await(probe.discover(QStringLiteral("cloud.example")));
-        QVERIFY(discovered.has_value());
-        QCOMPARE(discovered->instance.breakReminderMinutes, 30);
-    }
-
-    void theV1InstanceCarriesTheBreakReminderToo()
-    {
-        MockServer server(MockServer::Flavour::NextcloudRewritten);
-        server.setBreakReminderMinutes(20);
-        ApiClient client;
-        client.setNetworkAccessManager(&server);
-        client.setApiBase(server.expectedApiBase());
-        const auto r = await(client.send(Endpoint::instance::v1()));
-        QVERIFY(r.has_value());
-        const auto instance = aloha::models::Instance::fromJsonV1(r->object());
-        QVERIFY(instance.has_value());
-        QCOMPARE(instance->breakReminderMinutes, 20);
-    }
-
     // ---- Client behaviour -------------------------------------------------
 
     void timelinePagesDecodeAndCarryTheirCursor()

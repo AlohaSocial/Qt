@@ -220,9 +220,7 @@ void SessionController::rewireForAccount()
     }
     uploader_->setLimits(capabilities_.limits);
     translation_->setCapabilities(capabilities_);
-    // The limit is the server's; switching account switches it. Reading
-    // anonymously never counts, because nobody is signed in.
-    breakReminder_->setLimitMinutes(capabilities_.breakReminderMinutes);
+    // Reading anonymously never counts, because nobody is signed in.
     breakReminder_->setSignedIn(signedIn());
 
     // 08 §2 — the socket is only opened where a URL was advertised. Against
@@ -359,29 +357,6 @@ void SessionController::restoreLastAccount()
     fetch(true);
     refreshNotifications();
     conversations_.refresh();
-    refreshInstance();
-}
-
-void SessionController::refreshInstance()
-{
-    const QString accountId = account_.id;
-    client_->instance().then(this, [this, accountId](
-                                       const network::Result<models::Instance>& r) {
-        // A failed refresh keeps the stored value; an answer for an account
-        // that has since been switched away from is not this account's.
-        if (!r || accountId.isEmpty() || account_.id != accountId) {
-            return;
-        }
-        if (capabilities_.breakReminderMinutes == r->breakReminderMinutes) {
-            return;
-        }
-        capabilities_.breakReminderMinutes = r->breakReminderMinutes;
-        account_.capabilities.breakReminderMinutes = r->breakReminderMinutes;
-        if (accounts_) {
-            accounts_->upsert(account_);
-        }
-        breakReminder_->setLimitMinutes(capabilities_.breakReminderMinutes);
-    });
 }
 
 void SessionController::signIn()

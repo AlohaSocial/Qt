@@ -13,7 +13,7 @@
     <name>BreakReminder</name>
     <message numerus="yes">
         <source>You have been scrolling for %n minutes. Maybe stretch, look away from the screen for a moment, or come back later.</source>
-        <extracomment>The break reminder&apos;s body. %n is the server&apos;s limit in minutes.</extracomment>
+        <extracomment>The break reminder&apos;s body. %n is the person&apos;s chosen limit in minutes.</extracomment>
         <translation>
             <numerusform>You have been scrolling for %n minute. Maybe stretch, look away from the screen for a moment, or come back later.</numerusform>
             <numerusform>You have been scrolling for %n minutes. Maybe stretch, look away from the screen for a moment, or come back later.</numerusform>

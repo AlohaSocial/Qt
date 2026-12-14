@@ -177,18 +177,6 @@ QByteArray MockServer::timelinePage(const QUrlQuery& query) const
     return QJsonDocument(page).toJson(QJsonDocument::Compact);
 }
 
-std::optional<int> MockServer::breakReminderMinutes() const
-{
-    if (breakReminderSet_) {
-        return breakReminderMinutes_;
-    }
-    // Aloha Social always publishes the key; nothing else knows about it.
-    const bool aloha = flavour_ == Flavour::NextcloudRewritten
-                    || flavour_ == Flavour::NextcloudNoRewrite
-                    || flavour_ == Flavour::MalformedEntities;
-    return aloha ? std::optional<int>{30} : std::nullopt;
-}
-
 MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& query,
                                       Operation op) const
 {
@@ -250,10 +238,6 @@ MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& q
             urls[u"streaming"] = QStringLiteral("wss://%1").arg(host_);
         }
         config[u"urls"] = urls;
-        if (const auto minutes = breakReminderMinutes()) {
-            config[u"wellbeing"] = QJsonObject{
-                {QStringLiteral("break_reminder_minutes"), *minutes}};
-        }
 
         QJsonObject root;
         root[u"domain"] = host_;
@@ -273,11 +257,6 @@ MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& q
         root[u"stats"] = QJsonArray{};   // a fork that sends [] where {} belongs
         root[u"urls"] = QJsonObject{};
         root[u"vapid_key"] = QStringLiteral("");
-        if (const auto minutes = breakReminderMinutes()) {
-            root[u"configuration"] = QJsonObject{
-                {QStringLiteral("wellbeing"),
-                 QJsonObject{{QStringLiteral("break_reminder_minutes"), *minutes}}}};
-        }
         return {200, toJson(root)};
     }
     if (path == QLatin1String("/api/v1/instance/rules")) {

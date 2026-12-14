@@ -71,9 +71,6 @@ struct ServerCapabilities {
 
     ServerLimits limits;
 
-    // Aloha Social wellbeing — §8
-    int breakReminderMinutes = 30;           // configuration.wellbeing.break_reminder_minutes; 0 = off
-
     // Desktop-only, not from the Mastodon surface
     bool nextcloudConnected = false;         // Login Flow v2 app password held; 03 §8
 };
@@ -202,42 +199,3 @@ GET {streamingUrl}/api/v1/streaming?stream=user
 
 Reconnection, the polling safety net underneath, and what happens when the
 socket goes silent are specified in [08 §4](08-notifications-sync.md).
-
-## 8. Wellbeing: the break reminder
-
-An Aloha Social server publishes how long a person may use the app before it
-suggests a break. The key is part of a contract shared by every Aloha client
-(server web client, Apple, Android, this app), and the server sends it in
-**both** `/api/v1/instance` and `/api/v2/instance`:
-
-```json
-"configuration": {
-  "wellbeing": {
-    "break_reminder_minutes": 30
-  }
-}
-```
-
-- Set by the administrator (app config `break_reminder_minutes`, `0…1440`,
-  default 30). Always present and always an integer on an Aloha Social
-  server.
-- **Absent means 30**, never "off" — a plain Mastodon, or an Aloha Social from
-  before the key, gets the default. So do an empty `wellbeing` object, a
-  `null`, and a `configuration` sent as `[]`.
-- **`0` or negative means off**, and is normalised to `0`.
-
-Decoded once, by `models::readBreakReminderMinutes`, from either instance
-document; carried on `Instance::breakReminderMinutes` and copied into
-`ServerCapabilities::breakReminderMinutes`. It is per account, because it is
-the account's server that decides, and it is persisted with the rest of the
-capabilities in `account.capabilities_json` — capabilities stored before the
-key existed read back as 30.
-
-It is re-read whenever the instance is: at discovery and sign-in, and on
-launch for the restored account (`SessionController::refreshInstance`, the
-first part of the launch refresh §3 asks for). Switching account hands the new
-account's value to the clock. The screen and the timing rules are
-[05 §12](05-core-ui.md).
-
-`MockServer` publishes 30 for the Nextcloud flavours and nothing for the
-others; `setBreakReminderMinutes()` overrides it, including removing it.

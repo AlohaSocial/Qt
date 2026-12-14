@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "aloha/ui/BreakReminderClock.h"
 
-#include "aloha/models/Instance.h"
-
 #include <QDateTime>
 #include <QGuiApplication>
 #include <QSettings>
@@ -19,7 +17,7 @@ BreakReminderClock::BreakReminderClock(QObject* parent)
 BreakReminderClock::BreakReminderClock(QSettings* store, TimeSource now,
                                        QObject* parent)
     : QObject(parent), store_(store), now_(std::move(now)),
-      limitMinutes_(models::kDefaultBreakReminderMinutes)
+      limitMinutes_(kDefaultLimitMinutes)
 {
     if (store_ == nullptr) {
         ownedStore_ = std::make_unique<QSettings>();

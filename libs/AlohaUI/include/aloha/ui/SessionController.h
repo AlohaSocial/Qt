@@ -70,7 +70,7 @@ class SessionController : public QObject {
     Q_PROPERTY(ConversationsModel* conversations READ conversations CONSTANT)
     Q_PROPERTY(ListsModel* lists READ lists CONSTANT)
     /// 05 §12 — the break reminder. One clock for the app; its limit is the
-    /// active account's server value, handed over on every account change.
+    /// active account's own choice, handed over on every account change.
     Q_PROPERTY(BreakReminderClock* breakReminder READ breakReminder CONSTANT)
 
     /// 08 §2 — what the sync indicator reads. Against Nextcloud Social this
@@ -198,10 +198,6 @@ private:
     void rewireForAccount();
     void startSync();
     void stopSync();
-    /// 02 §3 — capabilities are refreshed on launch, not only at sign-in.
-    /// Today that covers the one value an administrator is expected to
-    /// change under a signed-in account: the break reminder's limit.
-    void refreshInstance();
 
     TimelineModel* model_ = nullptr;
     ThreadModel* thread_ = nullptr;
