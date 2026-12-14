@@ -1382,6 +1382,46 @@ private slots:
         session_->openQuotes(id);
         QTRY_VERIFY(session_->saved()->model()->rowCount() > 0);
     }
+
+    // ---- Batch 10: stories --------------------------------------------------
+
+    void storiesAreGroupedByPersonOwnFirst()
+    {
+        const QDateTime now = QDateTime::currentDateTimeUtc();
+        const auto story = [&now](const QString& id, const QString& account, int ageHours, bool seen) {
+            return QJsonObject{
+                {QStringLiteral("id"), id},
+                {QStringLiteral("account"), QJsonObject{{QStringLiteral("id"), account},
+                                                        {QStringLiteral("username"), account},
+                                                        {QStringLiteral("acct"), account}}},
+                {QStringLiteral("url"), QStringLiteral("https://x/%1.jpg").arg(id)},
+                {QStringLiteral("type"), QStringLiteral("photo")},
+                {QStringLiteral("duration"), 50},
+                {QStringLiteral("published_at"), now.addSecs(-3600 * ageHours).toString(Qt::ISODate)},
+                {QStringLiteral("expires_at"), now.addSecs(3600 * 30).toString(Qt::ISODate)},
+                {QStringLiteral("seen"), seen}};
+        };
+        const QJsonArray flat{story(QStringLiteral("1"), QStringLiteral("bob"), 1, true),
+                              story(QStringLiteral("2"), QStringLiteral("me"), 2, true),
+                              story(QStringLiteral("3"), QStringLiteral("bob"), 3, false),
+                              story(QStringLiteral("4"), QStringLiteral("old"), 30, false)};
+        const QVariantList rail = StoriesController::group(flat, QStringLiteral("me"), now);
+        QCOMPARE(rail.size(), 2);   // "old" posted 30 hours ago is gone, whatever it claims
+        QCOMPARE(rail.at(0).toMap().value(QStringLiteral("accountId")).toString(), QStringLiteral("me"));
+        const QVariantMap bob = rail.at(1).toMap();
+        QCOMPARE(bob.value(QStringLiteral("stories")).toList().size(), 2);
+        QVERIFY(bob.value(QStringLiteral("unseen")).toBool());
+        // Durations are clamped to 3–30 s.
+        QCOMPARE(bob.value(QStringLiteral("stories")).toList().at(0).toMap()
+                     .value(QStringLiteral("duration")).toDouble(), 30.0);
+        // Pixelfed's nodes.
+        const QJsonObject nodes{{QStringLiteral("nodes"), QJsonArray{QJsonObject{
+            {QStringLiteral("account"), QJsonObject{{QStringLiteral("id"), QStringLiteral("px")}}},
+            {QStringLiteral("nodes"), QJsonArray{story(QStringLiteral("9"), QStringLiteral("ignored"), 1, false)}}}}}};
+        const QVariantList pixelfed = StoriesController::group(nodes, QStringLiteral("me"), now);
+        QCOMPARE(pixelfed.size(), 1);
+        QCOMPARE(pixelfed.at(0).toMap().value(QStringLiteral("accountId")).toString(), QStringLiteral("px"));
+    }
 };
 
 QTEST_MAIN(TestSession)

@@ -80,7 +80,9 @@ set(ALOHA_QML
     MiniPlayer.qml
     VideoControls.qml
     PopOutPlayer.qml
-    WatchPane.qml)
+    WatchPane.qml
+    StoriesRail.qml
+    StoryPlayer.qml)
 
 foreach(f IN LISTS ALOHA_QML)
     set_source_files_properties(qml/${f} PROPERTIES QT_RESOURCE_ALIAS ${f})

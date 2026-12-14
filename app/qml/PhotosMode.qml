@@ -50,6 +50,13 @@ ColumnLayout {
         }
     }
 
+    // G19 — who has a story right now.
+    StoriesRail {
+        Layout.fillWidth: true
+        onPlayRequested: (index) => storyPlayer.play(session.stories.rail, index)
+    }
+    StoryPlayer { id: storyPlayer }
+
     GridView {
         id: grid
         Layout.fillWidth: true

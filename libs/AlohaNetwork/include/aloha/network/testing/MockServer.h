@@ -106,6 +106,8 @@ public:
     void setFilteredRequests(int count);
     /// G70 — single posts and their threads come back as direct messages.
     void setDirectMessages(bool on) { directMessages_ = on; }
+    /// G19 — the carousel holds stories from this many people.
+    void setStoryPeople(int count) { storyPeople_ = count; }
     /// Mastodon 4.4's configuration.timelines_access.live_feeds.
     void setLiveFeedsAccess(const QString& local, const QString& remote)
     {
@@ -260,6 +262,7 @@ private:
     mutable QJsonObject policy_;
     mutable QJsonArray filteredRequests_;
     bool directMessages_ = false;
+    int storyPeople_ = 0;
     mutable QJsonArray lists_;
     mutable QMap<QString, QStringList> listMembers_;
     [[nodiscard]] QByteArray worldPage(const QUrlQuery&) const;

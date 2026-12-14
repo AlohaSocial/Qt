@@ -1,0 +1,213 @@
+// SPDX-License-Identifier: MIT
+#include "aloha/ui/StoriesController.h"
+
+#include "aloha/models/Account.h"
+#include "aloha/network/Endpoint.h"
+#include "aloha/ui/AvatarIdentity.h"
+
+#include <QJsonArray>
+#include <QJsonObject>
+
+#include <algorithm>
+
+namespace aloha::ui {
+
+StoriesController::StoriesController(QObject* parent) : QObject(parent) {}
+
+void StoriesController::configure(network::ApiClient* client, network::MediaUploader* uploader,
+                                  bool available, const QString& selfAccountId)
+{
+    ++generation_;
+    if (uploader_ != nullptr) {
+        disconnect(uploader_, nullptr, this, nullptr);
+    }
+    client_ = client;
+    uploader_ = uploader;
+    available_ = available && client != nullptr;
+    self_ = selfAccountId;
+    rail_.clear();
+    if (uploader_ != nullptr) {
+        connect(uploader_, &network::MediaUploader::finished, this,
+                [this](int handle, const network::UploadResult& result) {
+                    if (handle != pendingHandle_ || client_ == nullptr) {
+                        return;
+                    }
+                    pendingHandle_ = 0;
+                    client_->send(network::Endpoint::stories::create(result.mediaId, pendingCaption_,
+                                                                     pendingDuration_))
+                        .then(this, [this](const network::Result<network::Response>& r) {
+                            posting_ = false;
+                            Q_EMIT message(r ? tr("Your story is up for a day")
+                                             : tr("Couldn't post the story"));
+                            refresh();
+                        });
+                });
+        connect(uploader_, &network::MediaUploader::failed, this, [this](int handle, const QString& why) {
+            if (handle == pendingHandle_) {
+                pendingHandle_ = 0;
+                posting_ = false;
+                Q_EMIT message(tr("Couldn't upload the story: %1").arg(why));
+                Q_EMIT changed();
+            }
+        });
+    }
+    Q_EMIT changed();
+    if (available_) {
+        refresh();
+    }
+}
+
+QVariantList StoriesController::group(const QJsonValue& carousel, const QString& self,
+                                      const QDateTime& now)
+{
+    struct Person {
+        QVariantMap info;
+        QVariantList stories;
+        bool unseen = false;
+    };
+    QList<Person> people;
+    const auto person = [&people](const QJsonObject& account) -> Person& {
+        const QString id = account.value(u"id").toString();
+        for (Person& p : people) {
+            if (p.info.value(QStringLiteral("accountId")).toString() == id) {
+                return p;
+            }
+        }
+        Person p;
+        models::Account a;
+        if (auto decoded = models::Account::fromJson(account)) {
+            a = *decoded;
+        }
+        p.info = QVariantMap{
+            {QStringLiteral("accountId"), id},
+            {QStringLiteral("name"), a.bestName()},
+            {QStringLiteral("avatar"), account.value(u"avatar_static").toString(account.value(u"avatar").toString())},
+            {QStringLiteral("initials"), avatarInitials(a)},
+            {QStringLiteral("hue"), avatarHue(a)}};
+        people.append(p);
+        return people.last();
+    };
+    const auto add = [&](const QJsonObject& account, const QJsonObject& s, const QJsonValue& seenOverride) {
+        const QDateTime published = QDateTime::fromString(
+            s.value(u"published_at").toString(s.value(u"created_at").toString()), Qt::ISODate);
+        QDateTime expires = QDateTime::fromString(s.value(u"expires_at").toString(), Qt::ISODate);
+        // Never longer than a day from posting, whatever the sender claims.
+        if (published.isValid()) {
+            const QDateTime ceiling = published.addSecs(86400);
+            expires = expires.isValid() ? std::min(expires, ceiling) : ceiling;
+        }
+        if (expires.isValid() && expires <= now) {
+            return;
+        }
+        const QJsonObject media = s.value(u"media").toObject();
+        const QString type = s.value(u"type").toString(media.value(u"type").toString());
+        const bool seen = seenOverride.isBool() ? seenOverride.toBool() : s.value(u"seen").toBool();
+        Person& p = person(account);
+        p.unseen = p.unseen || !seen;
+        p.stories.append(QVariantMap{
+            {QStringLiteral("id"), s.value(u"id").toVariant().toString()},
+            {QStringLiteral("url"), s.value(u"url").toString(media.value(u"url").toString())},
+            {QStringLiteral("preview"), s.value(u"preview_url").toString(media.value(u"preview_url").toString())},
+            {QStringLiteral("video"), type == QLatin1String("video") || type == QLatin1String("gifv")},
+            {QStringLiteral("caption"), s.value(u"caption").toString()},
+            {QStringLiteral("duration"), std::clamp(s.value(u"duration").toDouble(5), 3.0, 30.0)},
+            {QStringLiteral("seen"), seen},
+            {QStringLiteral("views"), s.value(u"view_count").toInt(-1)},
+            {QStringLiteral("expires"), expires.toLocalTime()}});
+    };
+    if (carousel.isArray()) {
+        for (const QJsonValue& v : carousel.toArray()) {
+            const QJsonObject s = v.toObject();
+            add(s.value(u"account").toObject(), s, QJsonValue());
+        }
+    } else {
+        for (const QJsonValue& v : carousel.toObject().value(u"nodes").toArray()) {
+            const QJsonObject node = v.toObject();
+            for (const QJsonValue& s : node.value(u"nodes").toArray()) {
+                add(node.value(u"account").toObject(), s.toObject(), node.value(u"seen"));
+            }
+        }
+    }
+    QVariantList out;
+    QVariantList own;
+    for (Person& p : people) {
+        if (p.stories.isEmpty()) {
+            continue;
+        }
+        const bool mine = p.info.value(QStringLiteral("accountId")).toString() == self;
+        p.info.insert(QStringLiteral("own"), mine);
+        p.info.insert(QStringLiteral("unseen"), p.unseen);
+        p.info.insert(QStringLiteral("stories"), p.stories);
+        (mine ? own : out).append(p.info);
+    }
+    return own + out;
+}
+
+void StoriesController::refresh()
+{
+    if (!available_ || client_ == nullptr) {
+        return;
+    }
+    loading_ = true;
+    Q_EMIT changed();
+    const int generation = generation_;
+    client_->send(network::Endpoint::stories::carousel())
+        .then(this, [this, generation](const network::Result<network::Response>& r) {
+            if (generation != generation_) {
+                return;
+            }
+            loading_ = false;
+            if (r) {
+                const QJsonDocument doc = QJsonDocument::fromJson(r->body);
+                rail_ = group(doc.isArray() ? QJsonValue(doc.array()) : QJsonValue(doc.object()), self_,
+                              QDateTime::currentDateTimeUtc());
+            }
+            Q_EMIT changed();
+        });
+}
+
+void StoriesController::markSeen(const QString& storyId)
+{
+    if (client_ == nullptr || storyId.isEmpty()) {
+        return;
+    }
+    client_->send(network::Endpoint::stories::markSeen(storyId))
+        .then(this, [](const network::Result<network::Response>&) {});
+}
+
+void StoriesController::remove(const QString& storyId)
+{
+    if (client_ == nullptr) {
+        return;
+    }
+    client_->send(network::Endpoint::stories::remove(storyId))
+        .then(this, [this, storyId](const network::Result<network::Response>& r) {
+            if (!r && r.error().httpStatus == 404) {
+                // Pixelfed ends a story early on its own route.
+                network::Endpoint e;
+                e.method = network::Endpoint::Method::Post;
+                e.path = QStringLiteral("api/v1.1/stories/self-expire/%1").arg(storyId);
+                client_->send(e).then(this, [this](const network::Result<network::Response>&) { refresh(); });
+                return;
+            }
+            refresh();
+        });
+}
+
+void StoriesController::post(const QUrl& localFile, const QString& caption, int durationSeconds)
+{
+    if (!available_ || uploader_ == nullptr || posting_) {
+        return;
+    }
+    pendingCaption_ = caption.left(500);
+    pendingDuration_ = std::clamp(durationSeconds, 3, 30);
+    posting_ = true;
+    Q_EMIT changed();
+    pendingHandle_ = uploader_->upload(localFile, caption.left(500));
+    if (pendingHandle_ == 0) {
+        posting_ = false;
+        Q_EMIT changed();
+    }
+}
+
+}  // namespace aloha::ui

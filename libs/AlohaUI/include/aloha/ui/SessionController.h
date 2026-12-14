@@ -27,6 +27,7 @@
 #include "aloha/ui/ListsModel.h"
 #include "aloha/ui/ChatController.h"
 #include "aloha/ui/MediaSession.h"
+#include "aloha/ui/StoriesController.h"
 #include "aloha/ui/FiltersController.h"
 #include "aloha/ui/NotificationPolicyController.h"
 #include "aloha/ui/ModerationController.h"
@@ -96,6 +97,8 @@ class SessionController : public QObject {
     Q_PROPERTY(ChatController* chat READ chat CONSTANT)
     /// G22, G112 — what is playing, for the system's media controls.
     Q_PROPERTY(MediaSession* media READ media CONSTANT)
+    /// G19, G55 — 24-hour stories, where the server has them.
+    Q_PROPERTY(StoriesController* stories READ stories CONSTANT)
     /// G20 — videos started and not finished, newest first:
     /// [{statusId, url, title, author, preview, position, duration}]
     Q_PROPERTY(QVariantList continueWatching READ continueWatching NOTIFY watchingChanged)
@@ -236,6 +239,7 @@ public:
     [[nodiscard]] ConversationsModel* conversations() { return &conversations_; }
     [[nodiscard]] ChatController* chat() { return &chat_; }
     [[nodiscard]] MediaSession* media() { return &media_; }
+    [[nodiscard]] StoriesController* stories() { return &stories_; }
     [[nodiscard]] ListsModel* lists() { return &lists_; }
     [[nodiscard]] BreakReminderClock* breakReminder() { return breakReminder_; }
     [[nodiscard]] BreakReminderPreference* breakReminderPreference()
@@ -681,6 +685,7 @@ private:
     ConversationsModel conversations_;
     ChatController chat_;
     MediaSession media_;
+    StoriesController stories_;
     ListsModel lists_;
     EditHistoryModel editHistory_;
     AccountListModel interactions_;

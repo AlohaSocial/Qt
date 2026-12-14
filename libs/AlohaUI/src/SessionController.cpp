@@ -190,6 +190,7 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
         }
     });
     connect(&filters_, &FiltersController::message, this, &SessionController::toast);
+    connect(&stories_, &StoriesController::message, this, &SessionController::toast);
     editHistory_.setClient(client_);
     interactions_.setClient(client_);
     followRequests_.setClient(client_);
@@ -439,6 +440,8 @@ void SessionController::rewireForAccount()
         composer_->setSignedIn(signedIn());
         composer_->setDrafts(drafts_.get(), signedIn() ? accountId_ : QString());
         chat_.setClient(client_, signedIn() ? account_.serverAccountId : QString());
+        stories_.configure(client_, uploader_, signedIn() && capabilities_.stories,
+                           account_.serverAccountId);
         if (signedIn()) {
             filters_.refresh();
             notificationPolicy_.refresh();

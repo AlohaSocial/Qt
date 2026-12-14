@@ -10,6 +10,7 @@ aloha_library(AlohaUI
         src/NotificationPolicyController.cpp
         src/ChatController.cpp
         src/MediaSession.cpp
+        src/StoriesController.cpp
         src/StylePalette.cpp
         src/ChromeBridge.cpp
         src/ThreadModel.cpp
@@ -47,6 +48,7 @@ aloha_library(AlohaUI
         include/aloha/ui/NotificationPolicyController.h
         include/aloha/ui/ChatController.h
         include/aloha/ui/MediaSession.h
+        include/aloha/ui/StoriesController.h
         include/aloha/ui/StylePalette.h
         include/aloha/ui/ChromeBridge.h
         include/aloha/ui/ThreadModel.h

@@ -705,6 +705,28 @@ MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& q
     const bool hasExtensions = flavour_ == Flavour::NextcloudRewritten
                             || flavour_ == Flavour::NextcloudNoRewrite
                             || flavour_ == Flavour::MalformedEntities;
+    if (path == QLatin1String("/api/v1/stories/carousel") && hasExtensions && storyPeople_ > 0) {
+        QJsonArray stories;
+        const QDateTime now = QDateTime::currentDateTimeUtc();
+        for (int p = 1; p <= storyPeople_; ++p) {
+            for (int s = 1; s <= 2; ++s) {
+                QJsonObject a = account(QString::number(p), QStringLiteral("friend%1").arg(p),
+                                        QStringLiteral("friend%1@cloud.example").arg(p));
+                stories.append(QJsonObject{
+                    {QStringLiteral("id"), QStringLiteral("st%1-%2").arg(p).arg(s)},
+                    {QStringLiteral("account"), a},
+                    {QStringLiteral("url"), QStringLiteral("https://cloud.example/stories/%1-%2.jpg").arg(p).arg(s)},
+                    {QStringLiteral("type"), QStringLiteral("photo")},
+                    {QStringLiteral("caption"), QStringLiteral("Morning at the beach")},
+                    {QStringLiteral("duration"), 6},
+                    {QStringLiteral("published_at"), now.addSecs(-3600).toString(Qt::ISODate)},
+                    {QStringLiteral("expires_at"), now.addSecs(3600 * 20).toString(Qt::ISODate)},
+                    {QStringLiteral("seen"), p > 2},
+                    {QStringLiteral("view_count"), p == 1 ? 12 : -1}});
+            }
+        }
+        return Route{200, toJson(stories)};
+    }
     if (path == QLatin1String("/api/v1/videos/continue")
         || path == QLatin1String("/api/v1/stories/carousel")
         || path == QLatin1String("/api/v1/collections")) {
