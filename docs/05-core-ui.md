@@ -109,8 +109,52 @@ never asks which OS it is on.
 > `ChromeMetrics::titleBarInset` keeps the sidebar's contents clear of the
 > traffic lights.
 >
-> Everything above is macOS-only and lives in `AlohaPlatform`. Windows and
-> Linux get the null chrome until their own is written.
+> Everything above is macOS-only and lives in `AlohaPlatform`.
+
+*As built* (done early, ahead of Batch 12 / G81 — commits 026ec0e, 343a959,
+4dbbcde): **the look is chosen once at startup and the chrome follows it.**
+
+- `platform::SystemLook` decides, purely from the OS, `XDG_CURRENT_DESKTOP`
+  and the installed styles: `mac`, `fluent` (Windows), `breeze` (Plasma,
+  LXQt) or `adwaita` (GNOME and the other GTK desktops), and the Qt Quick
+  Controls style that draws it — `FluentWinUI3`, KDE's `org.kde.desktop`
+  where installed, else the app's own `AlohaStyle`; `Basic` on macOS.
+  `ALOHA_LOOK` / `--look` and `ALOHA_STYLE` override.
+  `SystemAppearance` reads the person's accent (QPalette on Windows, macOS
+  and Plasma; the XDG Settings portal on GNOME, live), GNOME's interface font
+  and its window-button layout.
+- `Palette::forLook` gives each look its own neutrals (WinUI 3 over Mica,
+  libadwaita 1.6, the Plasma colour scheme) with the person's accent, every
+  text role brought to AA against both grounds whatever the accent (a yellow
+  accent is darkened, keeping its hue). Boost, favourite and bookmark stay
+  Aloha's. `appearance/systemColours` (on by default) switches back to
+  Aloha's own palette — kept in `SettingsController`, **not yet offered in
+  Settings**. A scheme chosen in the app is pushed to the style hints, so
+  Fluent and KDE's style draw dark controls in a dark app.
+- `lookMetrics()` is the one table of per-look sizes: Fluent's 48 px bars and
+  4 px corners, Adwaita's 47 px header bars, Breeze's 42 px toolbars. Every
+  column's header shares that height.
+- Windows (`WindowChrome_win`): the title bar follows the app's scheme
+  (`DWMWA_USE_IMMERSIVE_DARK_MODE`, live) and wears Mica on Windows 11 22H2+;
+  Segoe UI Variable Text at 10.5 pt where installed.
+- GNOME (`WindowChrome_linux`): the window is frameless and its header bars
+  are the title bar — `HeaderBarArea` moves and maximises, `WindowFrame`
+  gives resize edges and the outline, `WindowControls` draws the buttons on
+  the side the button layout says, `PrimaryMenuButton` carries the menu bar's
+  table as a main menu; a shader rounds the corners (off under the software
+  renderer). Plasma keeps the system frame and the menu bar.
+- The sidebar selection is drawn per look (WinUI's fill with an accent pill,
+  GTK's tint, Breeze's frame, AppKit's as before); the source switcher is
+  WinUI's SelectorBar, libadwaita's toggle group or Breeze's linked buttons;
+  "New post" is the platform's primary button outside macOS.
+
+Tested: `tst_AlohaSystemLook` (every desktop's look and style, fallbacks,
+button layouts, GNOME fonts, the metrics table) and `tst_AlohaDesign` (the
+per-look palettes and contrast). **Unverified:** none of it has run on a real
+Windows, Plasma or GNOME session; Mica, the frameless GNOME window, the
+rounded-corner shader and the portal reads are compiled and reasoned, not
+seen. Not done of G81: themes and density, the accent picker, serif body,
+avatar shape, show/hide counts (05 §10 Appearance).
 
 Three chromes is a real cost — three sets of metrics to design, three to keep
 from drifting. It is paid because an app that looks like a Mac app on Windows
