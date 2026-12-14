@@ -106,7 +106,29 @@ public:
         /// post, where the compact text cannot be pluralised.
         FavouritesNumberRole,
         ReblogsNumberRole,
+        /// G15 — "You're caught up" is drawn above this row: it shows the
+        /// post the read marker stood on when the visit began, and a newer
+        /// post sits above it.
+        CaughtUpAboveRole,
     };
+
+    /// G14 — one row as a list with gaps draws it: a post, or (gapId set)
+    /// a "Load the posts in between" row.
+    struct Entry {
+        QString gapId;
+        models::Status status;
+    };
+
+    /// G16 — what My Feed leaves out. Boosts go when showBoosts is off.
+    /// Replies go when showReplies is off, except a reply to the author's
+    /// own post (a thread) and a reply to the reader, as Mastodon's own
+    /// column setting does.
+    struct FeedFilter {
+        bool showBoosts  = true;
+        bool showReplies = true;
+        QString readerAccountId;
+    };
+    [[nodiscard]] static bool passes(const FeedFilter&, const models::Status&);
 
     explicit TimelineModel(QObject* parent = nullptr);
 
@@ -115,6 +137,27 @@ public:
     [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
 
     void setStatuses(QList<models::Status>);
+    /// G14 — replaces the contents by telling the view what moved: rows
+    /// that stay are updated in place, new ones inserted, gone ones
+    /// removed. A reset would throw away the reader's scroll position on
+    /// every refresh. Falls back to a reset only if the order of rows that
+    /// stay has changed. The feed filter applies.
+    void setEntries(const QList<Entry>&);
+    /// Applies to the next setEntries; the caller sets the entries again.
+    void setFeedFilter(const FeedFilter& filter) { filter_ = filter; }
+    [[nodiscard]] const FeedFilter& feedFilter() const { return filter_; }
+    /// G15 — the post the home read marker stood on at the start of the
+    /// visit (its timeline id: a boost's own id). Empty for none.
+    void setCaughtUpId(const QString&);
+    [[nodiscard]] QString caughtUpId() const { return caughtUpId_; }
+    /// The gap marker a row stands for, or empty for a post.
+    Q_INVOKABLE [[nodiscard]] QString gapIdAt(int row) const;
+    /// The timeline id (a boost's own id) of the first post at or below
+    /// `row`, skipping gap rows: what the read marker is set to.
+    Q_INVOKABLE [[nodiscard]] QString entryIdFrom(int row) const;
+    /// The timeline ids of the rows, in order (gaps included as their
+    /// marker ids). For tests and for counting.
+    [[nodiscard]] QStringList entryIds() const;
     /// Appends without resetting, for a list that pages downwards rather than
     /// merging through the store — a profile, a search result, a list of
     /// favourites. A reset here would scroll the view back to the top on
@@ -214,6 +257,8 @@ protected:
         std::shared_ptr<const models::Status> fetchedQuote;
         html::RichText quoteRich;
         bool quoteFailed = false;
+        /// G14 — set for a gap row, which has no status.
+        QString gapId;
     };
 
     [[nodiscard]] const models::Status& displayed(const Row&) const;
@@ -227,6 +272,12 @@ protected:
     void removeRowAt(int row);
 
     QList<Row> rows_;
+
+private:
+    [[nodiscard]] static QString keyOf(const Row&);
+    [[nodiscard]] int caughtUpRow() const;
+    FeedFilter filter_;
+    QString caughtUpId_;
 };
 
 /// Relative time, the one place it is formatted. Exposed for tests.

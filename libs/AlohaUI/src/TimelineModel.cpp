@@ -129,6 +129,7 @@ QHash<int, QByteArray> TimelineModel::roleNames() const
         {LinksRole,             "links"},
         {FavouritesNumberRole,  "favouritesNumber"},
         {ReblogsNumberRole,     "reblogsNumber"},
+        {CaughtUpAboveRole,     "caughtUpAbove"},
     };
 }
 
@@ -198,6 +199,17 @@ QVariant TimelineModel::data(const QModelIndex& index, int role) const
     }
     const Row& row = rows_.at(index.row());
     const models::Status& s = displayed(row);
+
+    if (!row.gapId.isEmpty()) {
+        // A gap row has no post: its id is the marker's, and every other
+        // role reads as empty.
+        if (role == IsGapMarkerRole) {
+            return true;
+        }
+        if (role == IdRole) {
+            return row.gapId;
+        }
+    }
 
     switch (role) {
     case IdRole:             return s.id;
@@ -331,6 +343,8 @@ QVariant TimelineModel::data(const QModelIndex& index, int role) const
             models::ContentClassifier::classify(row.status).kind);
     case SensitiveRole:      return s.sensitive;
     case IsGapMarkerRole:    return false;
+    case CaughtUpAboveRole:
+        return index.row() > 0 && !caughtUpId_.isEmpty() && row.status.id == caughtUpId_;
     case AuthorNameStyledRole: return row.authorStyled;
     case AuthorBotRole:      return s.account.bot;
     case VisibilityRole:     return s.visibilityRaw;
@@ -541,6 +555,265 @@ void TimelineModel::setStatuses(QList<models::Status> statuses)
     }
     endResetModel();
     Q_EMIT countChanged();
+}
+
+namespace {
+
+bool samePoll(const std::optional<models::Poll>& a, const std::optional<models::Poll>& b)
+{
+    if (a.has_value() != b.has_value()) {
+        return false;
+    }
+    if (!a) {
+        return true;
+    }
+    if (a->votesCount != b->votesCount || a->expired != b->expired || a->voted != b->voted
+        || a->options.size() != b->options.size()) {
+        return false;
+    }
+    for (qsizetype i = 0; i < a->options.size(); ++i) {
+        if (a->options.at(i).votesCount != b->options.at(i).votesCount) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/// Whether a refreshed copy of a post would draw any differently. A row
+/// that would not is left alone rather than redrawn on every refresh.
+bool sameForDisplay(const models::Status& a, const models::Status& b)
+{
+    if (static_cast<bool>(a.reblog) != static_cast<bool>(b.reblog)) {
+        return false;
+    }
+    if (a.reblog && !sameForDisplay(*a.reblog, *b.reblog)) {
+        return false;
+    }
+    return a.content == b.content && a.spoilerText == b.spoilerText
+        && a.sensitive == b.sensitive && a.editedAt == b.editedAt
+        && a.repliesCount == b.repliesCount && a.reblogsCount == b.reblogsCount
+        && a.favouritesCount == b.favouritesCount && a.favourited == b.favourited
+        && a.reblogged == b.reblogged && a.bookmarked == b.bookmarked
+        && a.pinned == b.pinned && a.muted == b.muted
+        && a.account.displayName == b.account.displayName
+        && a.account.avatar == b.account.avatar
+        && a.attachments.size() == b.attachments.size()
+        && a.card.has_value() == b.card.has_value()
+        && (!a.card || a.card->url == b.card->url)
+        && a.quoteOfId == b.quoteOfId && a.quoteState == b.quoteState
+        && samePoll(a.poll, b.poll);
+}
+
+}  // namespace
+
+bool TimelineModel::passes(const FeedFilter& filter, const models::Status& s)
+{
+    if (!filter.showBoosts && s.reblog) {
+        return false;
+    }
+    // A boosted reply was chosen by the person boosting it; only the
+    // timeline's own replies are left out.
+    if (!filter.showReplies && !s.reblog && s.inReplyToId && !s.inReplyToId->isEmpty()) {
+        const QString to = s.inReplyToAccountId.value_or(QString());
+        const bool thread = !to.isEmpty() && to == s.account.id;
+        const bool toReader = !to.isEmpty() && !filter.readerAccountId.isEmpty()
+                           && to == filter.readerAccountId;
+        if (!thread && !toReader) {
+            return false;
+        }
+    }
+    return true;
+}
+
+QString TimelineModel::keyOf(const Row& row)
+{
+    return row.gapId.isEmpty() ? row.status.id : row.gapId;
+}
+
+void TimelineModel::setEntries(const QList<Entry>& incoming)
+{
+    // The filter first, and a gap that would now sit first or next to
+    // another gap is dropped with what it stood between.
+    QList<const Entry*> wanted;
+    wanted.reserve(incoming.size());
+    for (const Entry& e : incoming) {
+        if (e.gapId.isEmpty() && !passes(filter_, e.status)) {
+            continue;
+        }
+        if (!e.gapId.isEmpty()
+            && (wanted.isEmpty() || !wanted.back()->gapId.isEmpty())) {
+            continue;
+        }
+        wanted.append(&e);
+    }
+    while (!wanted.isEmpty() && !wanted.back()->gapId.isEmpty()) {
+        wanted.removeLast();
+    }
+
+    const auto keyOfEntry = [](const Entry* e) {
+        return e->gapId.isEmpty() ? e->status.id : e->gapId;
+    };
+    QSet<QString> newKeys;
+    for (const Entry* e : std::as_const(wanted)) {
+        newKeys.insert(keyOfEntry(e));
+    }
+    QSet<QString> oldKeys;
+    for (const Row& r : std::as_const(rows_)) {
+        oldKeys.insert(keyOf(r));
+    }
+
+    // Rows that stay must keep their order; if they do not (a reorder is
+    // not something a timeline does), start over.
+    {
+        QStringList keptOld;
+        for (const Row& r : std::as_const(rows_)) {
+            if (newKeys.contains(keyOf(r))) {
+                keptOld.append(keyOf(r));
+            }
+        }
+        QStringList keptNew;
+        for (const Entry* e : std::as_const(wanted)) {
+            if (oldKeys.contains(keyOfEntry(e))) {
+                keptNew.append(keyOfEntry(e));
+            }
+        }
+        if (keptOld != keptNew || newKeys.size() != wanted.size()) {
+            beginResetModel();
+            rows_.clear();
+            for (const Entry* e : std::as_const(wanted)) {
+                Row row;
+                row.gapId = e->gapId;
+                row.status = e->status;
+                if (row.gapId.isEmpty()) {
+                    rebuild(row);
+                }
+                rows_.append(std::move(row));
+            }
+            endResetModel();
+            Q_EMIT countChanged();
+            return;
+        }
+    }
+
+    const int countBefore = static_cast<int>(rows_.size());
+    qsizetype i = 0;
+    qsizetype j = 0;
+    while (j < wanted.size()) {
+        const Entry* e = wanted.at(j);
+        const QString key = keyOfEntry(e);
+        if (i < rows_.size() && keyOf(rows_.at(i)) == key) {
+            Row& row = rows_[i];
+            if (row.gapId.isEmpty() && !sameForDisplay(row.status, e->status)) {
+                const bool sameBody = row.status.displayed().content
+                                   == e->status.displayed().content;
+                const bool sameQuote = row.status.displayed().quoteOfId
+                                    == e->status.displayed().quoteOfId;
+                row.status = e->status;
+                if (!sameBody) {
+                    row.translatedStyled.clear();
+                    row.translationAttribution.clear();
+                }
+                if (!sameQuote) {
+                    row.fetchedQuote.reset();
+                    row.quoteFailed = false;
+                }
+                rebuild(row);
+                const QModelIndex at = index(static_cast<int>(i));
+                Q_EMIT dataChanged(at, at);
+            }
+            ++i;
+            ++j;
+            continue;
+        }
+        if (i < rows_.size() && !newKeys.contains(keyOf(rows_.at(i)))) {
+            removeRowAt(static_cast<int>(i));
+            continue;
+        }
+        // A run of new rows goes in at once.
+        qsizetype run = j;
+        while (run < wanted.size() && !oldKeys.contains(keyOfEntry(wanted.at(run)))) {
+            ++run;
+        }
+        beginInsertRows({}, static_cast<int>(i), static_cast<int>(i + (run - j)) - 1);
+        for (qsizetype k = j; k < run; ++k) {
+            Row row;
+            row.gapId = wanted.at(k)->gapId;
+            row.status = wanted.at(k)->status;
+            if (row.gapId.isEmpty()) {
+                rebuild(row);
+            }
+            rows_.insert(i + (k - j), std::move(row));
+        }
+        endInsertRows();
+        i += run - j;
+        j = run;
+    }
+    while (i < rows_.size()) {
+        removeRowAt(static_cast<int>(rows_.size()) - 1);
+    }
+    // The caught-up line belongs above its row only while something is
+    // above it, which an insertion at the top changes.
+    if (const int row = caughtUpRow(); row >= 0) {
+        const QModelIndex at = index(row);
+        Q_EMIT dataChanged(at, at, {CaughtUpAboveRole});
+    }
+    if (rows_.size() != countBefore) {
+        Q_EMIT countChanged();
+    }
+}
+
+int TimelineModel::caughtUpRow() const
+{
+    if (caughtUpId_.isEmpty()) {
+        return -1;
+    }
+    for (qsizetype i = 0; i < rows_.size(); ++i) {
+        if (rows_.at(i).gapId.isEmpty() && rows_.at(i).status.id == caughtUpId_) {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
+}
+
+void TimelineModel::setCaughtUpId(const QString& id)
+{
+    if (caughtUpId_ == id) {
+        return;
+    }
+    const int before = caughtUpRow();
+    caughtUpId_ = id;
+    const int after = caughtUpRow();
+    for (const int row : {before, after}) {
+        if (row >= 0) {
+            const QModelIndex at = index(row);
+            Q_EMIT dataChanged(at, at, {CaughtUpAboveRole});
+        }
+    }
+}
+
+QString TimelineModel::gapIdAt(int row) const
+{
+    return row >= 0 && row < rows_.size() ? rows_.at(row).gapId : QString();
+}
+
+QString TimelineModel::entryIdFrom(int row) const
+{
+    for (qsizetype i = std::max(0, row); i < rows_.size(); ++i) {
+        if (rows_.at(i).gapId.isEmpty()) {
+            return rows_.at(i).status.id;
+        }
+    }
+    return {};
+}
+
+QStringList TimelineModel::entryIds() const
+{
+    QStringList out;
+    out.reserve(rows_.size());
+    for (const Row& r : rows_) {
+        out.append(keyOf(r));
+    }
+    return out;
 }
 
 int TimelineModel::indexOfStatus(const QString& statusId) const

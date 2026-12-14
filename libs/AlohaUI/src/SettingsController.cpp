@@ -103,6 +103,19 @@ void SettingsController::load()
     translationEnabled_ =
         settings.value(scopedKey(QStringLiteral("account/translation")), false).toBool();
 
+    showBoosts_ = settings.value(scopedKey(QStringLiteral("account/showBoosts")), true).toBool();
+    showReplies_ =
+        settings.value(scopedKey(QStringLiteral("account/showReplies")), true).toBool();
+    holdNewPosts_ =
+        settings.value(scopedKey(QStringLiteral("account/holdNewPosts")), true).toBool();
+    // G83 — My Feed, Photos, Videos and Shorts to begin with, as Apple
+    // offers them; News joins when switched on, as on Android.
+    chosenFeeds_ = settings
+                       .value(scopedKey(QStringLiteral("account/feeds")),
+                              QStringList{QStringLiteral("home"), QStringLiteral("photos"),
+                                          QStringLiteral("video"), QStringLiteral("shorts")})
+                       .toStringList();
+
     if (translation_ != nullptr) {
         translation_->setEnabled(translationEnabled_ && translationAvailable());
     }
@@ -118,6 +131,7 @@ void SettingsController::setAccountId(const QString& id)
     Q_EMIT readingChanged();
     Q_EMIT syncChanged();
     Q_EMIT translationChanged();
+    Q_EMIT feedsChanged();
 }
 
 void SettingsController::setCapabilities(const models::ServerCapabilities& caps)
@@ -132,6 +146,7 @@ void SettingsController::setCapabilities(const models::ServerCapabilities& caps)
     Q_EMIT serverChanged();
     Q_EMIT syncChanged();
     Q_EMIT translationChanged();
+    Q_EMIT feedsChanged();
 }
 
 void SettingsController::setStreamingClient(network::StreamingClient* client)
@@ -236,6 +251,132 @@ void SettingsController::setConfirmBeforeBoosting(bool value)
     confirmBoost_ = value;
     store(QStringLiteral("account/confirmBoost"), value);
     Q_EMIT readingChanged();
+}
+
+// ---- Feeds. G16, G14, G83. ------------------------------------------------
+
+void SettingsController::setShowBoosts(bool value)
+{
+    if (showBoosts_ == value) {
+        return;
+    }
+    showBoosts_ = value;
+    store(QStringLiteral("account/showBoosts"), value);
+    Q_EMIT feedsChanged();
+}
+
+void SettingsController::setShowReplies(bool value)
+{
+    if (showReplies_ == value) {
+        return;
+    }
+    showReplies_ = value;
+    store(QStringLiteral("account/showReplies"), value);
+    Q_EMIT feedsChanged();
+}
+
+void SettingsController::setHoldNewPosts(bool value)
+{
+    if (holdNewPosts_ == value) {
+        return;
+    }
+    holdNewPosts_ = value;
+    store(QStringLiteral("account/holdNewPosts"), value);
+    Q_EMIT feedsChanged();
+}
+
+namespace {
+
+struct FeedInfo {
+    const char* key;
+    const char* name;
+    const char* description;
+};
+
+// In sidebar order. Audio waits for playback (G22).
+constexpr FeedInfo kFeeds[] = {
+    {"home",   QT_TRANSLATE_NOOP("aloha::ui::SettingsController", "My Feed"),
+     QT_TRANSLATE_NOOP("aloha::ui::SettingsController", "Everything, in order")},
+    {"photos", QT_TRANSLATE_NOOP("aloha::ui::SettingsController", "Photos"),
+     QT_TRANSLATE_NOOP("aloha::ui::SettingsController", "A grid of photos")},
+    {"video",  QT_TRANSLATE_NOOP("aloha::ui::SettingsController", "Videos"),
+     QT_TRANSLATE_NOOP("aloha::ui::SettingsController", "Posts with video")},
+    {"shorts", QT_TRANSLATE_NOOP("aloha::ui::SettingsController", "Shorts"),
+     QT_TRANSLATE_NOOP("aloha::ui::SettingsController", "Short vertical clips, full screen")},
+    {"news",   QT_TRANSLATE_NOOP("aloha::ui::SettingsController", "News"),
+     QT_TRANSLATE_NOOP("aloha::ui::SettingsController", "Posts that share an article")},
+};
+
+}  // namespace
+
+QVariantList SettingsController::feedChoices() const
+{
+    QVariantList out;
+    for (const FeedInfo& f : kFeeds) {
+        const QString key = QString::fromLatin1(f.key);
+        // 06 §9 rule 3 — what the server cannot source is not offered.
+        if (key == QLatin1String("news") && !capabilities_.onlyNewsFilter) {
+            continue;
+        }
+        out.append(QVariantMap{{QStringLiteral("key"), key},
+                               {QStringLiteral("name"), tr(f.name)},
+                               {QStringLiteral("description"), tr(f.description)},
+                               {QStringLiteral("enabled"), feedEnabled(key)}});
+    }
+    return out;
+}
+
+bool SettingsController::feedEnabled(const QString& key) const
+{
+    return enabledFeeds().contains(key);
+}
+
+QStringList SettingsController::enabledFeeds() const
+{
+    QStringList out;
+    for (const FeedInfo& f : kFeeds) {
+        const QString key = QString::fromLatin1(f.key);
+        if (key == QLatin1String("news") && !capabilities_.onlyNewsFilter) {
+            continue;
+        }
+        if (chosenFeeds_.contains(key)) {
+            out.append(key);
+        }
+    }
+    // Only News was left on, and this server cannot source it: My Feed
+    // stands in rather than an empty sidebar.
+    if (out.isEmpty()) {
+        out.append(QStringLiteral("home"));
+    }
+    return out;
+}
+
+bool SettingsController::setFeedEnabled(const QString& key, bool enabled)
+{
+    if (feedEnabled(key) == enabled) {
+        return true;
+    }
+    if (!enabled && enabledFeeds().size() <= 1) {
+        return false;   // the last one stays: there would be nothing to read
+    }
+    if (enabled) {
+        chosenFeeds_.append(key);
+    } else {
+        chosenFeeds_.removeAll(key);
+    }
+    store(QStringLiteral("account/feeds"), chosenFeeds_);
+    Q_EMIT feedsChanged();
+    return true;
+}
+
+QString SettingsController::feedSource(const QString& feed) const
+{
+    return QSettings().value(scopedKey(QStringLiteral("account/source/") + feed)).toString();
+}
+
+void SettingsController::setFeedSource(const QString& feed, const QString& source)
+{
+    store(QStringLiteral("account/source/") + feed, source);
 }
 
 // ---- Sync. 08 §2. ---------------------------------------------------------

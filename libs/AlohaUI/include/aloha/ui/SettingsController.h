@@ -49,6 +49,20 @@ class SettingsController : public QObject {
     Q_PROPERTY(bool confirmBeforeBoosting READ confirmBeforeBoosting
                    WRITE setConfirmBeforeBoosting NOTIFY readingChanged)
 
+    // Feeds. G16, G14, G83 — per account.
+    Q_PROPERTY(bool showBoosts READ showBoosts WRITE setShowBoosts NOTIFY feedsChanged)
+    Q_PROPERTY(bool showReplies READ showReplies WRITE setShowReplies NOTIFY feedsChanged)
+    /// G14 — new posts wait behind "N new posts" while the reader is not at
+    /// the top. Off, they join the timeline as they arrive, above what is
+    /// being read, which stays where it is.
+    Q_PROPERTY(bool holdNewPosts READ holdNewPosts WRITE setHoldNewPosts NOTIFY feedsChanged)
+    /// G83 — the feeds offered here, [{key, name, description, enabled}],
+    /// in sidebar order. News only where the server can narrow to it.
+    Q_PROPERTY(QVariantList feedChoices READ feedChoices NOTIFY feedsChanged)
+    /// The keys of the feeds the sidebar shows: home, photos, video,
+    /// shorts, news.
+    Q_PROPERTY(QStringList enabledFeeds READ enabledFeeds NOTIFY feedsChanged)
+
     // Sync. 08 §2 — the honest one.
     Q_PROPERTY(bool streamingAvailable READ streamingAvailable NOTIFY syncChanged)
     Q_PROPERTY(QString syncSummary READ syncSummary NOTIFY syncChanged)
@@ -102,6 +116,23 @@ public:
     [[nodiscard]] bool confirmBeforeBoosting() const { return confirmBoost_; }
     void setConfirmBeforeBoosting(bool);
 
+    [[nodiscard]] bool showBoosts() const { return showBoosts_; }
+    void setShowBoosts(bool);
+    [[nodiscard]] bool showReplies() const { return showReplies_; }
+    void setShowReplies(bool);
+    [[nodiscard]] bool holdNewPosts() const { return holdNewPosts_; }
+    void setHoldNewPosts(bool);
+    [[nodiscard]] QVariantList feedChoices() const;
+    [[nodiscard]] QStringList enabledFeeds() const;
+    /// Turning off the last feed left is refused: there would be nothing
+    /// to show. Returns whether the change was made.
+    Q_INVOKABLE bool setFeedEnabled(const QString& key, bool enabled);
+    Q_INVOKABLE [[nodiscard]] bool feedEnabled(const QString& key) const;
+    /// G12 — the timeline source last chosen for a feed ("home" for My
+    /// Feed, or a mode's key): "home", "local" or "federated", or empty.
+    [[nodiscard]] QString feedSource(const QString& feed) const;
+    void setFeedSource(const QString& feed, const QString& source);
+
     [[nodiscard]] bool streamingAvailable() const;
     /// The one sentence that tells the truth about how this account updates.
     [[nodiscard]] QString syncSummary() const;
@@ -132,6 +163,7 @@ Q_SIGNALS:
     void syncChanged();
     void translationChanged();
     void serverChanged();
+    void feedsChanged();
 
 private:
     void load();
@@ -155,6 +187,11 @@ private:
     bool confirmBoost_ = false;
     bool desktopNotifications_ = true;
     bool translationEnabled_ = false;
+    bool showBoosts_ = true;
+    bool showReplies_ = true;
+    bool holdNewPosts_ = true;
+    /// Stored as chosen; a feed the server cannot source reads as off.
+    QStringList chosenFeeds_;
 };
 
 }  // namespace aloha::ui

@@ -14,6 +14,7 @@
 #include "aloha/store/Database.h"
 #include "aloha/store/TimelineRepository.h"
 #include "aloha/ui/AccountListModel.h"
+#include "aloha/ui/AnnouncementsModel.h"
 #include "aloha/ui/BreakReminderClock.h"
 #include "aloha/ui/ComposerController.h"
 #include "aloha/ui/ConversationsModel.h"
@@ -103,6 +104,40 @@ class SessionController : public QObject {
     /// G30 — the thread's reply field is sending.
     Q_PROPERTY(bool quickReplySending READ quickReplySending NOTIFY quickReplyChanged)
 
+    // ---- Batch 3: a feed that behaves like a timeline. -------------------
+    /// G12 — whose posts My Feed shows: "home", "local" or "federated".
+    Q_PROPERTY(QString source READ source NOTIFY sourceChanged)
+    /// [{key, name, description}], as FeedController::sourceChoicesFor.
+    Q_PROPERTY(QVariantList sourceChoices READ sourceChoices NOTIFY stateChanged)
+    /// G14 — posts that arrived while the reader was not at the top, held
+    /// behind "N new posts".
+    Q_PROPERTY(int newPostsCount READ newPostsCount NOTIFY newPostsChanged)
+    /// Written by the list: whether its top row is in view. New posts that
+    /// arrive then join at once rather than waiting behind the pill.
+    Q_PROPERTY(bool readingAtTop READ readingAtTop WRITE setReadingAtTop
+                   NOTIFY newPostsChanged)
+    /// The gap being loaded, or empty.
+    Q_PROPERTY(QString fillingGap READ fillingGap NOTIFY timelineStateChanged)
+    /// The last refresh failed without reaching the server: what shows is
+    /// the cache.
+    Q_PROPERTY(bool offline READ offline NOTIFY timelineStateChanged)
+    /// A My Feed page is on its way.
+    Q_PROPERTY(bool timelineLoading READ timelineLoading NOTIFY timelineStateChanged)
+    /// G68 — an older page of notifications is on its way; and whether
+    /// there is any more to ask for.
+    Q_PROPERTY(bool notificationsLoading READ notificationsLoading
+                   NOTIFY notificationsStateChanged)
+    Q_PROPERTY(bool notificationsExhausted READ notificationsExhausted
+                   NOTIFY notificationsStateChanged)
+    /// G17 — the server's announcements.
+    Q_PROPERTY(AnnouncementsModel* announcements READ announcements CONSTANT)
+    /// G15 — written by the shell while the Activities list is on screen.
+    /// Opening it moves the server's notifications marker to the newest
+    /// one (the badge clears), while the rows that were new stay drawn as
+    /// new until "Mark all as read" or the next visit.
+    Q_PROPERTY(bool notificationsVisible READ notificationsVisible
+                   WRITE setNotificationsVisible NOTIFY notificationsStateChanged)
+
 public:
     enum class State { Idle, Probing, Connected, Failed, SigningIn };
     Q_ENUM(State)
@@ -158,6 +193,39 @@ public:
     [[nodiscard]] QString interactionsKind() const { return interactionsKind_; }
     [[nodiscard]] QString interactionsStatusId() const { return interactionsStatusId_; }
     [[nodiscard]] network::MediaUploader* uploader() { return uploader_; }
+    [[nodiscard]] QString source() const { return source_; }
+    [[nodiscard]] QVariantList sourceChoices() const;
+    [[nodiscard]] int newPostsCount() const { return static_cast<int>(held_.size()); }
+    [[nodiscard]] bool readingAtTop() const { return readingAtTop_; }
+    void setReadingAtTop(bool);
+    [[nodiscard]] QString fillingGap() const { return fillingGap_; }
+    [[nodiscard]] bool offline() const { return offline_; }
+    [[nodiscard]] bool timelineLoading() const { return fetching_; }
+    [[nodiscard]] bool notificationsLoading() const { return notificationsLoading_; }
+    [[nodiscard]] bool notificationsExhausted() const { return notificationsExhausted_; }
+    [[nodiscard]] AnnouncementsModel* announcements() { return &announcements_; }
+    [[nodiscard]] bool notificationsVisible() const { return notificationsVisible_; }
+    void setNotificationsVisible(bool);
+
+    /// G12 — switches My Feed's source: its cache shows at once, then a
+    /// refresh. Remembered per account.
+    Q_INVOKABLE void setSource(const QString& source);
+    /// G14 — lets the held posts in; the list then scrolls to the top.
+    Q_INVOKABLE void showNewPosts();
+    /// G14 — loads the posts in a gap: the page below the post above it.
+    Q_INVOKABLE void loadGap(const QString& gapId);
+    /// G15 — the post at the top of the reader's view (its timeline id). The
+    /// home read marker follows it forward, never back, a few seconds after
+    /// scrolling settles.
+    Q_INVOKABLE void markReadUpTo(const QString& entryId);
+    /// Sends a pending marker now rather than when its timer fires — when
+    /// the window goes to the background.
+    Q_INVOKABLE void flushMarkers();
+    /// G68 — the next page of notifications, below the oldest shown.
+    Q_INVOKABLE void loadOlderNotifications();
+    /// G68 — "Mark all as read": the notifications marker moves to the
+    /// newest one, the badge clears and the rows stop showing as new.
+    Q_INVOKABLE void markNotificationsRead();
 
     /// Runs 03 §2's discovery and then loads a timeline. Unauthenticated, so
     /// it reads the public timeline: enough to prove discovery, the client,
@@ -321,6 +389,12 @@ Q_SIGNALS:
     void quickReplyChanged();
     void quickReplySent(const QString& statusId);
     void quickReplyFailed(const QString& message);
+    void sourceChanged();
+    void newPostsChanged();
+    /// The held posts were let in: the list scrolls to its top.
+    void newPostsShown();
+    void timelineStateChanged();
+    void notificationsStateChanged();
 
 private:
     void setState(State, const QString& text);
@@ -369,6 +443,22 @@ private:
     void handleAuthenticationFailure();
     void expireSession();
     void revokeToken(const QString& instanceHost, const QString& token);
+    /// The source's cache key, and the state that goes with the source.
+    void applySource(const QString& source);
+    /// Head posts just merged: held behind the pill when the reader is not
+    /// at the top, shown at once otherwise.
+    void adoptNewPosts(const QStringList& insertedIds, bool wasEmpty);
+    void setOffline(bool);
+    /// G15 — reads the markers, the cache's first, then the server's.
+    void loadMarkers();
+    void adoptHomeMarker(const QString& id);
+    void sendHomeMarker();
+    /// G68 — decodes a v1 array or a v2 grouped page.
+    [[nodiscard]] static QList<models::Notification> decodeNotifications(
+        const network::Response&);
+    void refreshUnreadCount();
+    /// Starts a visit's per-account timeline state from nothing.
+    void resetTimelineState();
 
     TimelineModel* model_ = nullptr;
     ThreadModel* thread_ = nullptr;
@@ -429,6 +519,49 @@ private:
     /// thread was closed — is dropped rather than reopening it.
     QString openThreadId_;
     std::function<void(const QUrl&)> openExternal_;
+
+    // ---- Batch 3. ---------------------------------------------------------
+    AnnouncementsModel announcements_;
+    QString source_ = QStringLiteral("federated");
+    /// How many cached rows My Feed shows; grows as older pages and new
+    /// posts arrive, so neither pushes the other out of the list.
+    int shownLimit_ = 200;
+    /// Bumped when the source or account changes, so a page for the
+    /// previous one is dropped.
+    int fetchGeneration_ = 0;
+    QStringList held_;
+    bool readingAtTop_ = true;
+    QString fillingGap_;
+    bool offline_ = false;
+    /// G15 — the home marker as last known (sent or read), one waiting to
+    /// be sent, and whether the server has markers at all (a 404 says not).
+    QString homeMarker_;
+    QString pendingHomeMarker_;
+    bool markersAvailable_ = true;
+    /// The server's markers have been read (or found missing): until then
+    /// nothing moves the notifications marker, which would overwrite one
+    /// set on another device before it was seen.
+    bool markersLoaded_ = false;
+    /// The caught-up line is placed once per visit, before the reader
+    /// moves the marker.
+    bool caughtUpSettled_ = false;
+    QString caughtUpId_;
+    bool notificationsVisible_ = false;
+    /// Moves the server's notifications marker to the newest row held,
+    /// leaving the rows' "new" marks alone.
+    /// `asked`: the reader pressed "Mark all as read", which goes ahead
+    /// even before the server's markers are in.
+    void advanceNotificationsMarker(bool asked = false);
+    QTimer markerTimer_;
+    QDateTime lastMarkerSent_;
+    QString notificationsMarker_;
+    bool unreadCountAvailable_ = true;
+    bool notificationsLoading_ = false;
+    bool notificationsExhausted_ = false;
+    /// The filter the notification list was last loaded with; a page for
+    /// another one replaces the list rather than merging into it.
+    QString notificationsFilterLoaded_;
+    int notificationsGeneration_ = 0;
     bool storeAvailable_ = false;
     QString storeError_;
 };

@@ -2,6 +2,8 @@
 #include "aloha/ui/AvatarIdentity.h"
 #include "aloha/ui/NotificationModel.h"
 
+#include <QSet>
+
 namespace aloha::ui {
 
 QString relativeTime(const QDateTime&, const QDateTime&);   // TimelineModel.cpp
@@ -108,6 +110,8 @@ QHash<int, QByteArray> NotificationModel::roleNames() const
         {StatusIdRole, "statusId"},
         {GlyphRole, "glyph"},
         {TintRole, "tint"},
+        {UnreadRole, "unread"},
+        {CaughtUpAboveRole, "caughtUpAbove"},
     };
 }
 
@@ -139,6 +143,16 @@ QVariant NotificationModel::data(const QModelIndex& index, int role) const
     case StatusIdRole:       return n.status ? n.status->id : QString{};
     case GlyphRole:          return glyphFor(n.kind);
     case TintRole:           return tintFor(n.kind);
+    case UnreadRole:
+        return !readMarker_.isEmpty() && models::isNewerId(n.newestId, readMarker_);
+    case CaughtUpAboveRole: {
+        if (readMarker_.isEmpty() || index.row() == 0
+            || models::isNewerId(n.newestId, readMarker_)) {
+            return false;
+        }
+        const models::Notification& above = rows_.at(index.row() - 1).notification;
+        return models::isNewerId(above.newestId, readMarker_);
+    }
     default:                 return {};
     }
 }
@@ -180,6 +194,106 @@ void NotificationModel::setNotifications(QList<models::Notification> notificatio
 {
     source_ = std::move(notifications);
     rebuild();
+}
+
+void NotificationModel::appendNotifications(const QList<models::Notification>& page)
+{
+    QSet<QString> held;
+    for (const models::Notification& n : std::as_const(source_)) {
+        held.insert(n.id);
+    }
+    const QStringList wanted = typesFor(filter_);
+    QList<Row> added;
+    for (const models::Notification& n : page) {
+        if (held.contains(n.id)) {
+            continue;
+        }
+        held.insert(n.id);
+        source_.append(n);
+        if (!wanted.isEmpty()
+            && !wanted.contains(models::notificationKindToString(n.kind))) {
+            continue;
+        }
+        Row row;
+        row.notification = n;
+        row.summary = summarise(n);
+        if (n.status) {
+            row.excerpt = html::Parser::parseStatus(*n.status).plain.left(160);
+        }
+        if (const models::Account* a = n.primaryAccount(); a != nullptr) {
+            row.initials = avatarInitials(*a);
+            row.hue = static_cast<int>(qHash(a->acct) % 360u);
+        }
+        added.append(std::move(row));
+    }
+    if (added.isEmpty()) {
+        return;
+    }
+    const int first = static_cast<int>(rows_.size());
+    beginInsertRows({}, first, first + static_cast<int>(added.size()) - 1);
+    rows_.append(std::move(added));
+    endInsertRows();
+    Q_EMIT countChanged();
+}
+
+void NotificationModel::mergeNewest(const QList<models::Notification>& page)
+{
+    // Unchanged when the page is exactly the head already shown.
+    bool same = page.size() <= source_.size();
+    for (qsizetype i = 0; same && i < page.size(); ++i) {
+        same = source_.at(i).id == page.at(i).id
+            && source_.at(i).newestId == page.at(i).newestId
+            && source_.at(i).groupCount == page.at(i).groupCount;
+    }
+    if (same) {
+        return;
+    }
+    QSet<QString> fresh;
+    for (const models::Notification& n : page) {
+        fresh.insert(n.id);
+    }
+    QList<models::Notification> merged = page;
+    for (const models::Notification& n : std::as_const(source_)) {
+        if (!fresh.contains(n.id)) {
+            merged.append(n);
+        }
+    }
+    setNotifications(std::move(merged));
+}
+
+QString NotificationModel::newestId() const
+{
+    QString newest;
+    for (const models::Notification& n : source_) {
+        if (models::isNewerId(n.newestId, newest)) {
+            newest = n.newestId;
+        }
+    }
+    return newest;
+}
+
+QString NotificationModel::oldestId() const
+{
+    return source_.isEmpty() ? QString() : source_.back().oldestId;
+}
+
+void NotificationModel::setReadMarker(const QString& marker)
+{
+    if (readMarker_ == marker) {
+        return;
+    }
+    readMarker_ = marker;
+    if (!rows_.isEmpty()) {
+        Q_EMIT dataChanged(index(0), index(static_cast<int>(rows_.size()) - 1),
+                           {UnreadRole, CaughtUpAboveRole});
+    }
+}
+
+int NotificationModel::countNewerThan(const QString& marker) const
+{
+    return static_cast<int>(std::count_if(
+        source_.cbegin(), source_.cend(),
+        [&marker](const auto& n) { return models::isNewerId(n.newestId, marker); }));
 }
 
 void NotificationModel::rebuild()

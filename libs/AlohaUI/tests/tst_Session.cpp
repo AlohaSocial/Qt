@@ -507,7 +507,7 @@ private slots:
             QStringLiteral("edit.find"), QStringLiteral("app.settings"),
             QStringLiteral("view.home"), QStringLiteral("view.notifications"),
             QStringLiteral("view.photos"), QStringLiteral("view.video"),
-            QStringLiteral("view.shorts"), QStringLiteral("view.audio"),
+            QStringLiteral("view.shorts"), QStringLiteral("view.news"),
             QStringLiteral("view.refresh"), QStringLiteral("view.sidebar"),
             QStringLiteral("view.back"),
             QStringLiteral("account.signOut")};
@@ -531,10 +531,10 @@ private slots:
 
     void menuItemsWithoutAFeatureAreHidden()
     {
-        // Each comes back with its gap: G09, G47, G23, G02, G64, G04, G85.
+        // Each comes back with its gap: G09, G47, G22, G02, G64, G04, G85.
         const QStringList later{
             QStringLiteral("file.newWindow"), QStringLiteral("file.drafts"),
-            QStringLiteral("view.news"), QStringLiteral("post.open"),
+            QStringLiteral("view.audio"), QStringLiteral("post.open"),
             QStringLiteral("account.requests"), QStringLiteral("account.add"),
             QStringLiteral("help.shortcuts"), QStringLiteral("help.aboutServer"),
             QStringLiteral("help.issue")};

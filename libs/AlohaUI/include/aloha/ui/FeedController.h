@@ -22,6 +22,12 @@ class FeedController : public QObject {
     Q_PROPERTY(bool sparse READ sparse NOTIFY stateChanged)
     Q_PROPERTY(QString statusText READ statusText NOTIFY stateChanged)
     Q_PROPERTY(QString modeName READ modeName CONSTANT)
+    /// G12 — whose posts the mode is drawn from: "home" (My Feed), "local"
+    /// or "federated" (Global).
+    Q_PROPERTY(QString source READ source NOTIFY sourceChanged)
+    /// [{key, name, description}] — what this reader on this server can
+    /// choose from. One entry means there is nothing to choose.
+    Q_PROPERTY(QVariantList sourceChoices READ sourceChoices NOTIFY stateChanged)
 
 public:
     FeedController(models::FeedMode, network::ApiClient*, QObject* parent = nullptr);
@@ -36,15 +42,42 @@ public:
     [[nodiscard]] QString modeName() const;
     [[nodiscard]] models::FeedMode mode() const { return mode_; }
 
+    /// `preferredSource` is the reader's last choice for this mode; one
+    /// that is not available (My Feed signed out, a feed the server
+    /// switched off) falls back to the first that is.
     void configure(const models::ServerCapabilities&, store::TimelineRepository*,
-                   const QString& accountId, bool signedIn);
+                   const QString& accountId, bool signedIn,
+                   const QString& preferredSource = {});
     void clear();
+
+    [[nodiscard]] QString source() const { return source_; }
+    [[nodiscard]] QVariantList sourceChoices() const;
+    /// Switches source: the mode shows that source's cache at once and
+    /// refreshes it. Emits sourceChanged, which the session stores.
+    Q_INVOKABLE void setSource(const QString& source);
+
+    /// G12 — the sources a reader can pick from, in the web app's order,
+    /// with its names and its "About this feed" sentences.
+    [[nodiscard]] static QVariantList sourceChoicesFor(const models::ServerCapabilities&,
+                                                       bool signedIn);
+    /// The first available of `preferred`, then My Feed, Local, Global.
+    [[nodiscard]] static QString resolveSource(const models::ServerCapabilities&,
+                                               bool signedIn, const QString& preferred);
+    /// The cache key part for a source: "home", "public:local",
+    /// "public:federated".
+    [[nodiscard]] static QString sourceKey(const QString& source);
+    /// The route for a source, narrowed.
+    [[nodiscard]] static network::Endpoint sourceEndpoint(const QString& source,
+                                                          network::TimelineNarrowing = {});
 
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void loadOlder();
 
 Q_SIGNALS:
     void stateChanged();
+    void sourceChanged();
+    /// The reader picked a source (not a fallback): worth remembering.
+    void sourceChosen(const QString& source);
 
 private:
     void fetchPage(bool atHead);
@@ -61,6 +94,7 @@ private:
     models::ServerCapabilities capabilities_;
     QString accountId_;
     QString timelineKey_;
+    QString source_ = QStringLiteral("federated");
     QString statusText_;
     bool available_ = true;
     bool loading_ = false;
