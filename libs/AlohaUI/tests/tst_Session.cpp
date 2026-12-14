@@ -181,6 +181,77 @@ private slots:
         QTRY_COMPARE(posts(QStringLiteral("/statuses/%1/unbookmark").arg(id)), 1);
     }
 
+    // ---- G27: Catch up ---------------------------------------------------
+
+    void catchUpGathersMyFeedByPersonAndKind()
+    {
+        startSignedIn();
+        const QVariantMap all = session_->catchUp(QStringLiteral("newest"), {}, {});
+        const int total = all.value(QStringLiteral("total")).toInt();
+        QVERIFY(total > 0);
+        QCOMPARE(all.value(QStringLiteral("shown")).toInt(), total);
+        QCOMPARE(session_->catchUpModel()->rowCount(), total);
+        int counted = 0;
+        const QVariantList people = all.value(QStringLiteral("people")).toList();
+        for (const QVariant& p : people) {
+            counted += p.toMap().value(QStringLiteral("count")).toInt();
+        }
+        QCOMPARE(counted, total);
+
+        // One person: only theirs.
+        const QString someone = people.front().toMap().value(QStringLiteral("id")).toString();
+        const QVariantMap theirs = session_->catchUp(QStringLiteral("newest"), someone, {});
+        QCOMPARE(theirs.value(QStringLiteral("shown")).toInt(),
+                 people.front().toMap().value(QStringLiteral("count")).toInt());
+
+        // Most replies first.
+        session_->catchUp(QStringLiteral("replies"), {}, {});
+        TimelineModel* model = session_->catchUpModel();
+        for (int row = 1; row < model->rowCount(); ++row) {
+            QVERIFY(model->data(model->index(row - 1), TimelineModel::RepliesCountRole).toInt()
+                    >= model->data(model->index(row), TimelineModel::RepliesCountRole).toInt());
+        }
+
+        // A kind that is not there: nothing, and the total still says how many came.
+        const QVariantMap videos = session_->catchUp(QStringLiteral("newest"), {}, QStringLiteral("video"));
+        QCOMPARE(videos.value(QStringLiteral("total")).toInt(), total);
+        QCOMPARE(videos.value(QStringLiteral("shown")).toInt(), session_->catchUpModel()->rowCount());
+    }
+
+    // ---- G26: pinned hashtag groups ---------------------------------------
+
+    void aPinnedHashtagGroupAsksForAnyAllNoneAndLocal()
+    {
+        startSignedIn();
+        session_->showPinned(QVariantMap{{QStringLiteral("kind"), QStringLiteral("tag")},
+                                         {QStringLiteral("id"), QStringLiteral("#photography")},
+                                         {QStringLiteral("title"), QStringLiteral("Photos")},
+                                         {QStringLiteral("any"), QStringList{QStringLiteral("film"), QStringLiteral("#analog")}},
+                                         {QStringLiteral("all"), QStringList{QStringLiteral("bw")}},
+                                         {QStringLiteral("none"), QStringList{QStringLiteral("ai")}},
+                                         {QStringLiteral("local"), true}});
+        QTRY_COMPARE(server_->requestsTo("GET", QStringLiteral("/api/v1/timelines/tag/photography")).size(), 1);
+        const QUrlQuery query(server_->requestsTo("GET", QStringLiteral("/api/v1/timelines/tag/photography")).front().url);
+        QCOMPARE(query.allQueryItemValues(QStringLiteral("any[]")),
+                 (QStringList{QStringLiteral("film"), QStringLiteral("analog")}));
+        QCOMPARE(query.allQueryItemValues(QStringLiteral("all[]")), QStringList{QStringLiteral("bw")});
+        QCOMPARE(query.allQueryItemValues(QStringLiteral("none[]")), QStringList{QStringLiteral("ai")});
+        QCOMPARE(query.queryItemValue(QStringLiteral("local")), QStringLiteral("true"));
+        QCOMPARE(session_->pinnedFeed()->title(), QStringLiteral("Photos"));
+    }
+
+    // ---- G39: a post as a card ---------------------------------------------
+
+    void aPostBecomesACard()
+    {
+        startSignedIn();
+        const QVariantMap card = session_->statusCard(timeline_->statusIdAt(0));
+        QVERIFY(!card.value(QStringLiteral("author")).toString().isEmpty());
+        QVERIFY(card.value(QStringLiteral("handle")).toString().startsWith(u'@'));
+        QVERIFY(!card.value(QStringLiteral("date")).toString().isEmpty());
+        QVERIFY(session_->statusCard(QStringLiteral("no-such-post")).isEmpty());
+    }
+
     // ---- G29: every list acts on its own post ---------------------------
 
     void aSavedFeedLikesItsOwnPost()

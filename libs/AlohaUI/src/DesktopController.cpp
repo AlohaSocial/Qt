@@ -239,6 +239,11 @@ void DesktopController::setFocusMode(bool on)
     }
     rebuildMenus();
     Q_EMIT changed();
+    // Focus is over: what waited and is still unread is raised now, as when
+    // a pause ends.
+    if (!on && !paused()) {
+        evaluate(lastPage_);
+    }
 }
 
 QString DesktopController::pausedText() const
@@ -276,7 +281,8 @@ void DesktopController::resumeNotifications()
 void DesktopController::schedulePauseEnd()
 {
     pauseTimer_.stop();
-    if (paused()) {
+    // The timed pause only: Focus has no end of its own to wait for.
+    if (pausedUntil_.isValid() && pausedUntil_ > clock_()) {
         pauseTimer_.start(static_cast<int>(
             std::clamp<qint64>(clock_().msecsTo(pausedUntil_) + 500, 0, 3600 * 1000 + 1000)));
     }

@@ -887,6 +887,28 @@ MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& q
                                         {QStringLiteral("appPassword"), QStringLiteral("app-password")}})};
     }
 
+    // G97–G99 — the Nextcloud Assistant (TaskProcessing): two task types,
+    // a task scheduled as 42 that is done when asked.
+    if (path == QLatin1String("/ocs/v2.php/taskprocessing/tasktypes") && op == GetOperation) {
+        const QJsonObject types{
+            {QStringLiteral("core:text2text:summary"), QJsonObject{{QStringLiteral("name"), QStringLiteral("Summarize")}}},
+            {QStringLiteral("core:text2text:changetone"),
+             QJsonObject{{QStringLiteral("name"), QStringLiteral("Change tone")},
+                         {QStringLiteral("inputShapeEnumValues"),
+                          QJsonObject{{QStringLiteral("tone"), QJsonArray{QJsonObject{{QStringLiteral("name"), QStringLiteral("Friendlier")},
+                                                                                     {QStringLiteral("value"), QStringLiteral("friendly")}}}}}}}}};
+        return {200, toJson(QJsonObject{{QStringLiteral("ocs"), QJsonObject{{QStringLiteral("data"), QJsonObject{{QStringLiteral("types"), types}}}}}})};
+    }
+    if (path == QLatin1String("/ocs/v2.php/taskprocessing/schedule") && op == PostOperation) {
+        return {200, toJson(QJsonObject{{QStringLiteral("ocs"), QJsonObject{{QStringLiteral("data"), QJsonObject{
+            {QStringLiteral("task"), QJsonObject{{QStringLiteral("id"), 42}, {QStringLiteral("status"), QStringLiteral("STATUS_SCHEDULED")}}}}}}}})};
+    }
+    if (path == QLatin1String("/ocs/v2.php/taskprocessing/task/42") && op == GetOperation) {
+        return {200, toJson(QJsonObject{{QStringLiteral("ocs"), QJsonObject{{QStringLiteral("data"), QJsonObject{
+            {QStringLiteral("task"), QJsonObject{{QStringLiteral("id"), 42}, {QStringLiteral("status"), QStringLiteral("STATUS_SUCCESSFUL")},
+                                                 {QStringLiteral("output"), QJsonObject{{QStringLiteral("output"), QStringLiteral(" A short summary. ")}}}}}}}}}})};
+    }
+
     if (auto safety = safetyRoute(path, query, op, body)) {
         return *safety;
     }

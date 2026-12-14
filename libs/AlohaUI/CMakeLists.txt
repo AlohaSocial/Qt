@@ -15,6 +15,7 @@ aloha_library(AlohaUI
         src/NextcloudConnection.cpp
         src/RouteResolver.cpp
         src/AccountBackup.cpp
+        src/EventCalendar.cpp
         src/ImageCache.cpp
         src/AboutInfo.cpp
         src/PhotoFilters.cpp
@@ -60,6 +61,7 @@ aloha_library(AlohaUI
         include/aloha/ui/NextcloudConnection.h
         include/aloha/ui/RouteResolver.h
         include/aloha/ui/AccountBackup.h
+        include/aloha/ui/EventCalendar.h
         include/aloha/ui/ImageCache.h
         include/aloha/ui/AboutInfo.h
         include/aloha/ui/PhotoFilters.h
@@ -156,4 +158,8 @@ aloha_test(tst_AlohaPhotoFilters
 
 aloha_test(tst_AlohaAccountBackup
     SOURCES tests/tst_AccountBackup.cpp
+    LINK AlohaUI)
+
+aloha_test(tst_AlohaFeatures
+    SOURCES tests/tst_Features.cpp
     LINK AlohaUI)

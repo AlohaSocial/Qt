@@ -101,6 +101,31 @@ private slots:
         QCOMPARE(none->rolePermissions, 0);
     }
 
+    void anEventIsReadAndKeptThroughTheCache()
+    {
+        // G44 — Nextcloud Social's `event` (from ActivityPub Event objects).
+        const auto s = Status::fromJson(obj(
+            "{\"id\":\"1\",\"uri\":\"u\",\"content\":\"\",\"created_at\":\"2026-12-01T10:00:00Z\",\"account\":{\"id\":\"2\",\"username\":\"club\",\"acct\":\"club\"},\"event\":{\"name\":\"Repair café\",\"start_time\":\"2026-12-20T14:00:00Z\",\"end_time\":\"2026-12-20T17:30:00Z\",\"location\":\"Library\",\"status\":\"tentative\",\"participation_url\":\"https://events.example/join\"}}"));
+        QVERIFY(s.has_value());
+        QVERIFY(s->event.has_value());
+        QCOMPARE(s->event->name, QStringLiteral("Repair café"));
+        QCOMPARE(s->event->start->toUTC().time().hour(), 14);
+        QCOMPARE(s->event->status, QStringLiteral("tentative"));
+        QCOMPARE(s->event->participationUrl->host(), QStringLiteral("events.example"));
+        // The cache writes it back the way it reads it.
+        const auto again = Status::fromJson(s->toJson());
+        QCOMPARE(again->event->location, QStringLiteral("Library"));
+        QCOMPARE(*again->event->end, *s->event->end);
+    }
+
+    void anEventWithoutAStartIsNoEvent()
+    {
+        const auto s = Status::fromJson(obj(
+            "{\"id\":\"1\",\"uri\":\"u\",\"content\":\"\",\"account\":{\"id\":\"2\",\"username\":\"a\",\"acct\":\"a\"},\"event\":{\"name\":\"Someday\"}}"));
+        QVERIFY(s.has_value());
+        QVERIFY(!s->event.has_value());
+    }
+
     void accountWithoutIdFails()
     {
         const auto a = Account::fromJson(obj(R"({"username":"alice"})"));

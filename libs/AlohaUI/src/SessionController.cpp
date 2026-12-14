@@ -2,6 +2,7 @@
 #include "aloha/ui/SessionController.h"
 #include "aloha/ui/RouteResolver.h"
 #include "aloha/ui/ImageCache.h"
+#include "aloha/ui/EventCalendar.h"
 #include <QImage>
 #include <QDir>
 #include <QFileInfo>
@@ -2793,50 +2794,17 @@ QUrl SessionController::eventCalendarFile(const QString& statusId)
         return {};
     }
     const models::Status& s = status->displayed();
-    if (!s.event) {
+    const QString calendar = eventCalendar(s);
+    if (calendar.isEmpty()) {
         return {};
     }
-    const models::StatusEvent& e = *s.event;
-    // RFC 5545: CRLF lines, commas, semicolons and backslashes escaped.
-    const auto escape = [](QString text) {
-        text.replace(u'\\', QStringLiteral("\\\\"));
-        text.replace(u';', QStringLiteral("\\;"));
-        text.replace(u',', QStringLiteral("\\,"));
-        text.replace(u'\n', QStringLiteral("\\n"));
-        return text;
-    };
-    const auto stamp = [](const QDateTime& t) {
-        return t.toUTC().toString(QStringLiteral("yyyyMMdd'T'HHmmss'Z'"));
-    };
-    QStringList lines{QStringLiteral("BEGIN:VCALENDAR"), QStringLiteral("VERSION:2.0"),
-                      QStringLiteral("PRODID:-//Aloha Social//Desktop//EN"),
-                      QStringLiteral("BEGIN:VEVENT"),
-                      QStringLiteral("UID:%1").arg(escape(s.uri.isEmpty() ? s.id : s.uri)),
-                      QStringLiteral("DTSTAMP:%1").arg(stamp(QDateTime::currentDateTimeUtc())),
-                      QStringLiteral("DTSTART:%1").arg(stamp(*e.start))};
-    if (e.end) {
-        lines << QStringLiteral("DTEND:%1").arg(stamp(*e.end));
-    }
-    lines << QStringLiteral("SUMMARY:%1").arg(escape(e.name.isEmpty() ? s.account.bestName() : e.name));
-    if (!e.location.isEmpty()) {
-        lines << QStringLiteral("LOCATION:%1").arg(escape(e.location));
-    }
-    if (s.url) {
-        lines << QStringLiteral("URL:%1").arg(s.url->toString());
-    }
-    if (e.status == QLatin1String("cancelled")) {
-        lines << QStringLiteral("STATUS:CANCELLED");
-    } else if (e.status == QLatin1String("tentative")) {
-        lines << QStringLiteral("STATUS:TENTATIVE");
-    }
-    lines << QStringLiteral("END:VEVENT") << QStringLiteral("END:VCALENDAR");
     const QString path = QDir::temp().filePath(QStringLiteral("aloha-event-%1.ics")
                                                    .arg(QString(s.id).remove(QRegularExpression(QStringLiteral("[^A-Za-z0-9_-]")))));
     QFile file(path);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
         return {};
     }
-    file.write(lines.join(QStringLiteral("\r\n")).toUtf8() + "\r\n");
+    file.write(calendar.toUtf8());
     return QUrl::fromLocalFile(path);
 }
 

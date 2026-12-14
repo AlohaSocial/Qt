@@ -659,6 +659,46 @@ private slots:
         QCOMPARE(compose.count(), 1);
     }
 
+    void focusHidesTheNumbersAndHoldsNotificationsUntilItIsOff()
+    {
+        // G91 — one switch: no numbers, no boosts, notifications held.
+        server_->setMarker(QStringLiteral("notifications"), QStringLiteral("1"));
+        startSignedIn(1);
+        SettingsController* prefs = session_->settings();
+        QVERIFY(prefs->showCounts());
+        QVERIFY(prefs->showBoosts());
+
+        desktop_->setFocusMode(true);
+        QVERIFY(desktop_->focusMode());
+        QVERIFY(desktop_->paused());
+        QCOMPARE(desktop_->pausedText(), QStringLiteral("Notifications wait while Focus is on"));
+        QVERIFY(!prefs->showCounts());
+        QVERIFY(!prefs->showBoosts());
+
+        server_->setNotificationCount(2);
+        session_->refreshNotifications();
+        QTRY_COMPARE(notifications_->rowCount(), 2);
+        QTest::qWait(50);
+        QVERIFY(system_->posted.isEmpty());
+
+        // Off again: what waited arrives, and the earlier choices come back.
+        desktop_->setFocusMode(false);
+        QVERIFY(!desktop_->paused());
+        QCOMPARE(keys(system_->posted), QStringList{QStringLiteral("2")});
+        QVERIFY(prefs->showCounts());
+        QVERIFY(prefs->showBoosts());
+    }
+
+    void focusKeepsAChoiceMadeBeforeIt()
+    {
+        startSignedIn(1);
+        session_->settings()->setShowCounts(false);
+        desktop_->setFocusMode(true);
+        desktop_->setFocusMode(false);
+        QVERIFY(!session_->settings()->showCounts());   // it was off before Focus
+        QVERIFY(session_->settings()->showBoosts());
+    }
+
     void closingHidesToTheTrayAndSaysSoOnce()
     {
         startSignedIn(0);
