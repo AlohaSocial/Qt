@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #include "aloha/models/ServerCapabilities.h"
 
+#include <algorithm>
+
 namespace aloha::models {
 
 bool ServerCapabilities::isNextcloudSocial() const
@@ -36,6 +38,7 @@ ServerCapabilities ServerCapabilities::fromInstance(const Instance& instance,
     c.webPushVapidKey = instance.vapidKey;
     c.translation     = instance.translationEnabled;
     c.limits          = instance.limits;
+    c.breakReminderMinutes = instance.breakReminderMinutes;
     return c;
 }
 
@@ -67,6 +70,7 @@ QJsonObject ServerCapabilities::toJson() const
     o[u"preferences_write"]     = preferencesWrite;
     o[u"nextcloud_connected"]   = nextcloudConnected;
     o[u"limits"]                = limits.toJson();
+    o[u"break_reminder_minutes"] = breakReminderMinutes;
     QJsonObject langs;
     for (auto it = translationLanguages.constBegin();
          it != translationLanguages.constEnd(); ++it) {
@@ -107,6 +111,11 @@ ServerCapabilities ServerCapabilities::fromJson(const QJsonObject& o)
     c.preferencesWrite     = readBool(o[u"preferences_write"]);
     c.nextcloudConnected   = readBool(o[u"nextcloud_connected"]);
     c.limits               = ServerLimits::fromJson(readObject(o[u"limits"]));
+    // Capabilities stored before the key existed carry no value, and an
+    // account restored from them gets the default until the next instance
+    // refresh rather than silently having the reminder off.
+    c.breakReminderMinutes = std::max(
+        readInt(o[u"break_reminder_minutes"], kDefaultBreakReminderMinutes), 0);
     const QJsonObject langs = readObject(o[u"translation_languages"]);
     for (auto it = langs.constBegin(); it != langs.constEnd(); ++it) {
         QStringList targets;

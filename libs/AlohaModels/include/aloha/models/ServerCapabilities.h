@@ -46,6 +46,10 @@ struct ServerCapabilities {
 
     ServerLimits limits;
 
+    /// Aloha wellbeing SPEC — `configuration.wellbeing.break_reminder_minutes`.
+    /// Per account, because it is the account's server that decides. 0 = off.
+    int breakReminderMinutes = kDefaultBreakReminderMinutes;
+
     // Desktop-only, not from the Mastodon surface. 03 §8.
     bool nextcloudConnected = false;
 

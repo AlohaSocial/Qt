@@ -9,6 +9,7 @@
 #include <QNetworkAccessManager>
 #include <QStringList>
 
+#include <optional>
 #include <utility>
 
 namespace aloha::network::testing {
@@ -52,6 +53,16 @@ public:
     /// short-page and gap rules.
     void setPageSize(int n) { pageSize_ = n; }
 
+    /// `configuration.wellbeing.break_reminder_minutes` in both instance
+    /// documents. The Nextcloud flavours publish the server's default of 30
+    /// unless told otherwise; the others publish nothing, as Mastodon does.
+    /// std::nullopt removes the key.
+    void setBreakReminderMinutes(std::optional<int> minutes)
+    {
+        breakReminderMinutes_ = minutes;
+        breakReminderSet_ = true;
+    }
+
 protected:
     QNetworkReply* createRequest(Operation, const QNetworkRequest&,
                                  QIODevice* outgoing) override;
@@ -82,11 +93,14 @@ private:
                                 Operation) const;
     [[nodiscard]] bool pathIsUnderApiBase(QString& path) const;
     [[nodiscard]] QByteArray timelinePage(const QUrlQuery&) const;
+    [[nodiscard]] std::optional<int> breakReminderMinutes() const;
 
     Flavour flavour_;
     QString host_ = QStringLiteral("cloud.example");
     QStringList requestLog_;
     int pageSize_ = 20;
+    std::optional<int> breakReminderMinutes_;
+    bool breakReminderSet_ = false;
     mutable int requestCount_ = 0;
 };
 
