@@ -137,4 +137,48 @@
         </translation>
     </message>
 </context>
+<context>
+    <name>NotificationRow</name>
+    <message numerus="yes">
+        <source>Show all %n others</source>
+        <extracomment>G67: under a grouped activity; opens everyone in it. %n is how many more people than the row names.</extracomment>
+        <translation>
+            <numerusform>Show %n other</numerusform>
+            <numerusform>Show all %n others</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>FollowRequestsSection</name>
+    <message numerus="yes">
+        <source>%n people ask to follow you</source>
+        <extracomment>G64: the heading over the follow requests at the top of Activities (the web app&apos;s words).</extracomment>
+        <translation>
+            <numerusform>%n person asks to follow you</numerusform>
+            <numerusform>%n people ask to follow you</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>DesktopNotifier</name>
+    <message numerus="yes">
+        <source>%n new activities</source>
+        <extracomment>G65: the title of the one desktop notification that stands for several.</extracomment>
+        <translation>
+            <numerusform>%n new activity</numerusform>
+            <numerusform>%n new activities</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>aloha::ui::DesktopController</name>
+    <message numerus="yes">
+        <source>%n unread activities</source>
+        <extracomment>G66: the tray menu&apos;s line that opens Activities.</extracomment>
+        <translation>
+            <numerusform>%n unread activity</numerusform>
+            <numerusform>%n unread activities</numerusform>
+        </translation>
+    </message>
+</context>
 </TS>

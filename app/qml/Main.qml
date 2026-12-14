@@ -26,6 +26,11 @@ ApplicationWindow {
     // The context properties, held once as typed members of the window.
     readonly property var app: session
     readonly property var actions: appMenu
+    /// Batch 4 — notifications, the tray, the badge, open at login.
+    readonly property var presence: desktop
+    readonly property var notes: notificationModel
+    readonly property var posts: timelineModel
+    readonly property var draft: composer
 
     // 05 §9 — the menu bar. Native on macOS; drawn here on Windows and
     // Linux from the same table, with the same ids and enabled states.
@@ -149,7 +154,68 @@ ApplicationWindow {
         case "view.sidebar":      window.sidebarHidden = !window.sidebarHidden; break
         case "view.back":         window.goBack(); break
         case "account.signOut":   signOutConfirm.open(); break
+        // G64 — the requests wait at the top of Activities, as on the web.
+        case "account.requests":  window.showActivities(); break
         }
+    }
+
+    /// Activities, unfiltered, from the top: where a desktop notification,
+    /// the tray and Follow Requests lead.
+    function showActivities() {
+        if (!window.app.signedIn) {
+            return
+        }
+        if (window.notes.filter !== "All") {
+            window.notes.filter = "All"
+            window.app.refreshNotifications()
+        }
+        sidebar.currentMode = sidebar.notificationsMode
+    }
+
+    function bringForward() {
+        window.show()
+        window.raise()
+        window.requestActivate()
+    }
+
+    // G66 — closing hides the window where the app keeps running: always on
+    // macOS, with "Close to tray" elsewhere. Otherwise closing quits.
+    onClosing: (close) => {
+        if (window.presence.keepRunningOnClose()) {
+            close.accepted = false
+            window.hide()
+        } else {
+            Qt.quit()
+        }
+    }
+
+    Connections {
+        target: window.presence
+        function onShowWindowRequested() { window.bringForward() }
+        function onActivitiesRequested() { window.showActivities() }
+        function onComposeRequested() { if (window.app.signedIn) composerWindow.open() }
+        function onPopoverRequested() { trayPopover.toggle() }
+        function onQuitRequested() { Qt.quit() }
+        // macOS: the Dock icon, clicked with no window shown.
+        function onReopenRequested() {
+            if (!window.visible && !trayPopover.visible) window.bringForward()
+        }
+    }
+
+    TrayPopover {
+        id: trayPopover
+        visible: false
+        app: window.app
+        presence: window.presence
+        notes: window.notes
+        onOpenStatus: (id) => { window.bringForward(); window.app.openThread(id) }
+        onOpenProfile: (id) => { window.bringForward(); window.app.openProfile(id) }
+        onShowActivities: { window.bringForward(); window.showActivities() }
+        onShowMessages: {
+            window.bringForward()
+            if (window.app.signedIn) sidebar.currentMode = sidebar.messagesMode
+        }
+        onCompose: { window.bringForward(); composerWindow.open() }
     }
 
     /// Refresh means the list on screen, not always Home.
@@ -509,19 +575,19 @@ ApplicationWindow {
     }
 
     Connections {
-        target: timelineModel
+        target: window.posts
         enabled: typeof startupOpenMedia !== "undefined" && startupOpenMedia
         property bool done: false
         function onCountChanged() {
-            if (done || timelineModel.count === 0) {
+            if (done || window.posts.count === 0) {
                 return
             }
             // Find the first row that actually has media to show.
-            for (let i = 0; i < Math.min(20, timelineModel.count); ++i) {
-                const a = timelineModel.attachmentsAt(i)
+            for (let i = 0; i < Math.min(20, window.posts.count); ++i) {
+                const a = window.posts.attachmentsAt(i)
                 if (a.length > 0) {
                     done = true
-                    mediaViewer.show(a, 0, timelineModel.authorNameAt(i))
+                    mediaViewer.show(a, 0, window.posts.authorNameAt(i))
                     return
                 }
             }
@@ -717,11 +783,13 @@ ApplicationWindow {
                     onOpenStatus: (id) => window.app.openThread(id)
                 }
             }
-            // G15 — opening Activities reads them.
+            // G15 — opening Activities reads them. In the focused window only
+            // (08 §5): a window behind others has not been read, and its
+            // activities still raise desktop notifications and the badge.
             Binding {
                 target: window.app
                 property: "notificationsVisible"
-                value: sidebar.currentMode === sidebar.notificationsMode && window.visible
+                value: sidebar.currentMode === sidebar.notificationsMode && window.active
             }
 
             // G23 — News, where the server can pick it out and the reader
@@ -802,9 +870,9 @@ ApplicationWindow {
                 sourceComponent: ConversationsPane {
                     onOpenStatus: (id) => window.app.openThread(id)
                     onReplyTo: (handles) => {
-                        composer.reset()
-                        composer.visibility = "direct"
-                        composer.body = handles + " "
+                        window.draft.reset()
+                        window.draft.visibility = "direct"
+                        window.draft.body = handles + " "
                         composerWindow.open()
                     }
                 }
@@ -826,7 +894,7 @@ ApplicationWindow {
                 Layout.fillHeight: sidebar.currentMode === 0
                 Layout.preferredHeight: sidebar.currentMode === 0 ? -1 : 0
                 clip: true
-                model: timelineModel
+                model: window.posts
                 // 05 §4 — reuseItems, and a cacheBuffer of roughly two screens.
                 reuseItems: true
                 cacheBuffer: height * 2

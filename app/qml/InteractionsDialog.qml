@@ -6,15 +6,19 @@ import QtQuick.Layouts
 
 // G38 — who liked a post and who boosted it, one list at a time with a
 // switch between them, as Apple's sheet has. A person opens their profile.
+// G67 — the same list shows everyone in a grouped activity, without the
+// switch, under Android's title.
 Dialog {
     id: root
 
     required property var app
     readonly property var people: root.app.interactions
     readonly property bool boosts: root.app.interactionsKind === "boosts"
+    readonly property bool group: root.app.interactionsKind === "group"
 
     modal: true
-    title: root.boosts ? qsTr("Boosted by") : qsTr("Liked by")
+    title: root.group ? qsTr("Everyone in this activity")
+         : root.boosts ? qsTr("Boosted by") : qsTr("Liked by")
     standardButtons: Dialog.Close
 
     ColumnLayout {
@@ -23,6 +27,7 @@ Dialog {
 
         RowLayout {
             Layout.alignment: Qt.AlignHCenter
+            visible: !root.group
             spacing: 0
             Button {
                 text: qsTr("Likes")

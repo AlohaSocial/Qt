@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -10,7 +11,7 @@ import QtQuick.Layouts
 Window {
     id: root
 
-    width: 560
+    width: 720
     height: 640
     minimumWidth: 460
     minimumHeight: 420
@@ -19,8 +20,15 @@ Window {
 
     /// The settings, held once as a typed member of the window.
     readonly property var prefs: settings
+    /// Batch 4 — the tray, the login item, notification availability.
+    readonly property var presence: desktop
 
     function open() { root.show(); root.raise(); root.requestActivate() }
+    /// "07:00" — whole hours, as quiet hours are kept.
+    function hourText(hour: int): string {
+        return (hour < 10 ? "0" : "") + hour + ":00"
+    }
+    readonly property var hours: Array.from({ length: 24 }, (_, h) => root.hourText(h))
 
     ColumnLayout {
         anchors.fill: parent
@@ -33,6 +41,8 @@ Window {
             TabButton { text: qsTr("Reading") }
             TabButton { text: qsTr("Feeds") }
             TabButton { text: qsTr("Sync") }
+            TabButton { text: qsTr("Notifications") }
+            TabButton { text: qsTr("Desktop") }
             TabButton { text: qsTr("Server") }
             TabButton { text: qsTr("Privacy") }
         }
@@ -85,7 +95,7 @@ Window {
                                 qsTr("Dark")]
                         currentIndex: root.prefs.colourScheme === "light" ? 1
                                     : root.prefs.colourScheme === "dark" ? 2 : 0
-                        onActivated: root.prefs.colourScheme =
+                        onActivated: (index) => root.prefs.colourScheme =
                             index === 1 ? "light" : index === 2 ? "dark" : "system"
                     }
 
@@ -274,10 +284,208 @@ Window {
                                    + "server's rate limit. 90 seconds is what "
                                    + "the phone app uses.")
                     }
+                }
+            }
 
-                    // "Show desktop notifications" returns with the feature
-                    // itself (G65): nothing posts a system notification yet,
-                    // and a switch that changes nothing is not shown.
+            // -- Notifications. G65, 08 §5. ---------------------------------
+            SettingsPage {
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.s2
+
+                    CheckBox {
+                        id: showNotifications
+                        Layout.fillWidth: true
+                        text: qsTr("Show desktop notifications")
+                        checked: root.prefs.desktopNotifications
+                        onToggled: root.prefs.desktopNotifications = checked
+                    }
+                    // 08 §6 — the honest sentence: there is no push.
+                    SettingsHint {
+                        text: qsTr("Shown while Aloha Social is running. Nothing arrives "
+                                   + "while it is closed; see Desktop for opening it at "
+                                   + "login.")
+                    }
+                    SettingsHint {
+                        visible: !root.presence.notificationsAvailable
+                        text: root.presence.notificationsUnavailableReason
+                    }
+
+                    SettingsLabel { text: qsTr("Tell me about") }
+                    Repeater {
+                        model: root.prefs.notificationKinds
+                        delegate: CheckBox {
+                            id: kindChoice
+                            required property var modelData
+                            Layout.fillWidth: true
+                            enabled: showNotifications.checked
+                            text: kindChoice.modelData.name
+                            checked: kindChoice.modelData.enabled
+                            onToggled: root.prefs.setNotificationKindEnabled(
+                                           kindChoice.modelData.key, kindChoice.checked)
+                        }
+                    }
+
+                    SettingsSeparator {}
+
+                    CheckBox {
+                        id: quiet
+                        Layout.fillWidth: true
+                        text: qsTr("Quiet hours")
+                        checked: root.prefs.quietHours
+                        onToggled: root.prefs.quietHours = checked
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        enabled: quiet.checked
+                        spacing: Theme.s2
+                        Text {
+                            text: qsTr("From")
+                            color: Theme.secondaryLabel
+                            font.pointSize: Theme.footnote
+                        }
+                        ComboBox {
+                            model: root.hours
+                            currentIndex: root.prefs.quietFrom
+                            onActivated: (index) => root.prefs.quietFrom = index
+                            Accessible.name: qsTr("Quiet hours start")
+                        }
+                        Text {
+                            text: qsTr("to")
+                            color: Theme.secondaryLabel
+                            font.pointSize: Theme.footnote
+                        }
+                        ComboBox {
+                            model: root.hours
+                            currentIndex: root.prefs.quietTo
+                            onActivated: (index) => root.prefs.quietTo = index
+                            Accessible.name: qsTr("Quiet hours end")
+                        }
+                        Item { Layout.fillWidth: true }
+                    }
+                    SettingsHint {
+                        text: qsTr("Nothing is shown from %1 to %2. What arrives then is "
+                                   + "shown when they end, if it is still unread. The badge "
+                                   + "still counts.")
+                                  .arg(root.hourText(root.prefs.quietFrom))
+                                  .arg(root.hourText(root.prefs.quietTo))
+                    }
+
+                    SettingsSeparator {}
+
+                    // Android's pause, an hour at a time, as the tray offers it.
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.s2
+                        Text {
+                            Layout.fillWidth: true
+                            visible: root.presence.paused
+                            text: root.presence.pausedText
+                            color: Theme.label
+                            font.pointSize: Theme.footnote
+                            wrapMode: Text.Wrap
+                        }
+                        Button {
+                            text: root.presence.paused ? qsTr("Resume now")
+                                                       : qsTr("Pause notifications for an hour")
+                            flat: true
+                            font.pointSize: Theme.footnote
+                            onClicked: root.presence.paused ? root.presence.resumeNotifications()
+                                                            : root.presence.pauseForAnHour()
+                        }
+                        Item { Layout.fillWidth: !root.presence.paused }
+                    }
+                }
+            }
+
+            // -- Desktop. G66, G116, 09 §4–§5. ------------------------------
+            SettingsPage {
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.s2
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.s2
+                        visible: root.presence.trayAvailable
+                        CheckBox {
+                            id: trayShown
+                            Layout.fillWidth: true
+                            text: root.presence.trayStyle === "menuBar"
+                                  ? qsTr("Show in menu bar") : qsTr("Show in the system tray")
+                            checked: root.presence.trayShown
+                            onToggled: root.presence.trayShown = checked
+                        }
+                        SettingsHint {
+                            text: qsTr("The unread count, your newest activities and New "
+                                       + "Post, from anywhere.")
+                        }
+                        CheckBox {
+                            Layout.fillWidth: true
+                            visible: !root.presence.closingKeepsRunning
+                            enabled: trayShown.checked
+                            text: qsTr("Keep running in the tray when the window is closed")
+                            checked: root.presence.closeToTray
+                            onToggled: root.presence.closeToTray = checked
+                        }
+                        SettingsHint {
+                            visible: !root.presence.closingKeepsRunning
+                            text: qsTr("Aloha Social keeps checking, so notifications arrive. "
+                                       + "Quit it from the tray icon's menu.")
+                        }
+                    }
+                    // 09 §3 — GNOME without an extension: said, not offered.
+                    SettingsHint {
+                        visible: !root.presence.trayAvailable
+                                 && !root.presence.closingKeepsRunning
+                        text: qsTr("This desktop has no system tray, so Aloha Social "
+                                   + "cannot keep an icon there.")
+                    }
+                    SettingsHint {
+                        visible: root.presence.closingKeepsRunning
+                        text: qsTr("Closing the last window keeps Aloha Social running, so "
+                                   + "notifications keep coming. Quit it with ⌘Q.")
+                    }
+
+                    SettingsSeparator {}
+
+                    CheckBox {
+                        Layout.fillWidth: true
+                        text: qsTr("Open at login")
+                        enabled: root.presence.startAtLoginAvailable
+                        checked: root.presence.startAtLogin
+                        onToggled: root.presence.startAtLogin = checked
+                    }
+                    SettingsHint {
+                        text: root.presence.startAtLoginAvailable
+                              ? qsTr("Aloha Social starts when you log in, so notifications "
+                                     + "arrive without opening it first.")
+                                + (!root.presence.closingKeepsRunning && root.presence.trayShown
+                                   ? " " + qsTr("It starts in the tray, without a window.")
+                                   : "")
+                              : root.presence.startAtLoginReason
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        visible: root.presence.startAtLoginNeedsApproval
+                        spacing: Theme.s2
+                        Text {
+                            Layout.fillWidth: true
+                            text: qsTr("Allow Aloha Social in Login Items to finish.")
+                            color: Theme.label
+                            font.pointSize: Theme.footnote
+                            wrapMode: Text.Wrap
+                        }
+                        Button {
+                            text: qsTr("Open Login Items…")
+                            flat: true
+                            onClicked: root.presence.openLoginItems()
+                        }
+                    }
+                    SettingsHint {
+                        visible: root.presence.startAtLoginError.length > 0
+                        text: root.presence.startAtLoginError
+                    }
                 }
             }
 
@@ -315,12 +523,13 @@ Window {
                     Repeater {
                         model: root.prefs.capabilityRows
                         delegate: RowLayout {
+                            id: capability
                             required property var modelData
                             Layout.fillWidth: true
                             spacing: Theme.s2
                             Text {
-                                text: modelData.present ? "✓" : "—"
-                                color: modelData.present ? Theme.boost
+                                text: capability.modelData.present ? "✓" : "—"
+                                color: capability.modelData.present ? Theme.boost
                                                          : Theme.tertiaryLabel
                                 font.pointSize: Theme.footnote
                                 Layout.preferredWidth: 16
@@ -330,16 +539,16 @@ Window {
                                 spacing: 0
                                 Text {
                                     Layout.fillWidth: true
-                                    text: modelData.name
-                                    color: modelData.present ? Theme.label
+                                    text: capability.modelData.name
+                                    color: capability.modelData.present ? Theme.label
                                                              : Theme.secondaryLabel
                                     font.pointSize: Theme.caption
                                     elide: Text.ElideRight
                                 }
                                 Text {
                                     Layout.fillWidth: true
-                                    visible: modelData.note.length > 0
-                                    text: modelData.note
+                                    visible: capability.modelData.note.length > 0
+                                    text: capability.modelData.note
                                     color: Theme.tertiaryLabel
                                     font.pointSize: Theme.caption * 0.92
                                     wrapMode: Text.Wrap

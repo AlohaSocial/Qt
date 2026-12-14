@@ -59,7 +59,10 @@ set(ALOHA_QML
     InteractionsDialog.qml
     SourceSwitcher.qml
     AnnouncementsCard.qml
-    NewsMode.qml)
+    NewsMode.qml
+    NotificationRow.qml
+    FollowRequestsSection.qml
+    TrayPopover.qml)
 
 foreach(f IN LISTS ALOHA_QML)
     set_source_files_properties(qml/${f} PROPERTIES QT_RESOURCE_ALIAS ${f})

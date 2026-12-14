@@ -8,7 +8,9 @@ import QtQuick.Layouts
 // the top, backed by types/exclude_types on the wire. G68 — older pages load
 // as the list scrolls; "Mark all as read" and "Refresh" sit beside the chips.
 // G15 — rows newer than the read marker are drawn as new, with "You're
-// caught up" under the last of them.
+// caught up" under the last of them. G67 — day sections, the person behind
+// each row, everyone in a group, Mute conversation; G64 — follow requests at
+// the top. The row itself is NotificationRow, which the tray popover draws too.
 ColumnLayout {
     id: root
     spacing: 0
@@ -96,12 +98,43 @@ ColumnLayout {
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
+        /// The top is in view: rows arriving above are shown, not slid in
+        /// over the reader's head (finding 14; the same rule as My Feed).
+        readonly property bool atTop: list.contentY <= list.originY + 4
+        property bool wasAtTop: true
+        onCountChanged: if (list.wasAtTop) list.positionViewAtBeginning()
+
         // G68 — the next page, ten rows before the end.
         onContentYChanged: {
+            list.wasAtTop = list.atTop
             if (count > 0 && indexAt(contentX, contentY + height) >= count - 10) {
                 root.app.loadOlderNotifications()
             }
         }
+
+        // G64 — the requests wait at the top, on All and on Follows.
+        header: Item {
+            width: list.width
+            readonly property bool shown: (root.app.followRequestCount > 0
+                                           || root.app.followRequests.error.length > 0)
+                                          && (root.notes.filter === "All"
+                                              || root.notes.filter === "Follows")
+            height: shown ? requests.implicitHeight : 0
+            visible: shown
+            // Growing moves the view's origin, which can read as having
+            // scrolled away; a reader still at the first row is at the top.
+            onHeightChanged: {
+                if (list.wasAtTop || list.indexAt(list.contentX, list.contentY + 1) <= 0) {
+                    list.positionViewAtBeginning()
+                }
+            }
+            FollowRequestsSection {
+                id: requests
+                width: parent.width
+                app: root.app
+            }
+        }
+
         footer: Item {
             width: list.width
             height: root.app.notificationsLoading ? 36 : 0
@@ -114,124 +147,39 @@ ColumnLayout {
             }
         }
 
-        delegate: Item {
-            id: entry
-            required property string summary
-            required property string avatarInitials
-            required property int    avatarHue
-            required property string avatarUrl
-            required property string timeAgo
-            required property int    groupCount
-            required property string statusExcerpt
-            required property string statusId
-            required property string glyph
-            required property string tint
-            required property bool   unread
-            required property bool   caughtUpAbove
-
-            readonly property int dividerHeight: entry.caughtUpAbove ? caughtUp.implicitHeight : 0
+        // G67 — the web app's day sections: Today, This week, Earlier.
+        section.property: "day"
+        section.delegate: Item {
+            id: dayHeader
+            required property string section
             width: list.width
-            implicitHeight: body.implicitHeight + Theme.s3 * 2 + entry.dividerHeight
-            Accessible.role: Accessible.ListItem
-            Accessible.name: entry.unread ? qsTr("New") + ", " + entry.summary : entry.summary
-
-            RowLayout {
-                id: caughtUp
-                visible: entry.caughtUpAbove
-                anchors { left: parent.left; right: parent.right; top: parent.top
-                          leftMargin: Theme.s3; rightMargin: Theme.s3 }
-                spacing: Theme.s2
-                Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.separator }
-                Text {
-                    topPadding: Theme.s2
-                    bottomPadding: Theme.s2
-                    text: qsTr("You're caught up")
-                    color: Theme.tertiaryLabel
-                    font.pointSize: Theme.caption
-                }
-                Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.separator }
+            implicitHeight: dayText.implicitHeight + Theme.s2 * 2
+            Text {
+                id: dayText
+                anchors { left: parent.left; verticalCenter: parent.verticalCenter
+                          leftMargin: Theme.s4 }
+                text: dayHeader.section
+                color: Theme.tertiaryLabel
+                font.pointSize: Theme.caption
+                font.weight: Font.DemiBold
+                Accessible.role: Accessible.Heading
+                Accessible.name: dayHeader.section
             }
+        }
 
-            Rectangle {
-                anchors { fill: parent; topMargin: entry.dividerHeight }
-                // A new one is tinted, lightly, as Android draws it.
-                color: rowHover.hovered ? Theme.surface
-                     : entry.unread ? Theme.translucent(Theme.accent, 0.06) : "transparent"
-            }
-            HoverHandler { id: rowHover }
-            TapHandler {
-                onTapped: if (entry.statusId.length > 0) root.openStatus(entry.statusId)
-            }
-            Rectangle {
-                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                height: 1
-                color: Theme.separator
-            }
-
-            RowLayout {
-                id: body
-                anchors { fill: parent; margins: Theme.s3
-                          topMargin: Theme.s3 + entry.dividerHeight }
-                spacing: Theme.s3
-
-                Text {
-                    Layout.alignment: Qt.AlignTop
-                    text: entry.glyph
-                    font.pointSize: Theme.footnote
-                    color: entry.tint === "favourite" ? Theme.favourite
-                         : entry.tint === "boost"     ? Theme.boost
-                         : entry.tint === "accent"    ? Theme.accent
-                                                      : Theme.tertiaryLabel
-                }
-
-                Avatar {
-                    Layout.alignment: Qt.AlignTop
-                    initials: entry.avatarInitials
-                    hue: entry.avatarHue
-                    source: entry.avatarUrl
-                    size: 30
-                }
-
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 2
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: Theme.s2
-                        Text {
-                            Layout.fillWidth: true
-                            text: entry.summary
-                            color: Theme.label
-                            font.pointSize: Theme.footnote
-                            font.weight: entry.unread ? Font.DemiBold : Font.Normal
-                            elide: Text.ElideRight
-                            wrapMode: Text.Wrap
-                        }
-                        Text {
-                            text: entry.timeAgo
-                            color: Theme.tertiaryLabel
-                            font.pointSize: Theme.caption
-                        }
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        visible: entry.statusExcerpt.length > 0
-                        text: entry.statusExcerpt
-                        color: Theme.secondaryLabel
-                        font.pointSize: Theme.caption
-                        elide: Text.ElideRight
-                        maximumLineCount: 2
-                        wrapMode: Text.Wrap
-                    }
-                }
-            }
+        delegate: NotificationRow {
+            width: list.width
+            onOpenStatus: (id) => root.openStatus(id)
+            onOpenProfile: (id) => root.app.openProfile(id)
+            onOpenGroup: (key) => root.app.openGroupAccounts(key)
+            onMuteToggled: (id) => root.app.toggleMuteConversation(id)
         }
 
         // 05 §11 — designed, not a spinner.
         ColumnLayout {
             anchors.centerIn: parent
             width: parent.width - Theme.s6
-            visible: list.count === 0
+            visible: list.count === 0 && root.app.followRequestCount === 0
             Text {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter

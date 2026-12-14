@@ -18,8 +18,13 @@
 #include "aloha/media/BlurHashProvider.h"
 #include "aloha/media/MpvPlayer.h"
 #include "aloha/platform/ActionTable.h"
+#include "aloha/platform/AutostartService.h"
+#include "aloha/platform/BadgeService.h"
 #include "aloha/platform/MenuBar.h"
+#include "aloha/platform/NotificationService.h"
+#include "aloha/platform/TrayService.h"
 #include "aloha/ui/ChromeBridge.h"
+#include "aloha/ui/DesktopController.h"
 #include "aloha/ui/SampleData.h"
 #include "aloha/ui/ComposerController.h"
 #include "aloha/ui/MediaActions.h"
@@ -92,6 +97,22 @@ int main(int argc, char* argv[])
     // active; the window's own visibility is bound from Main.qml.
     session.breakReminder()->followApplicationState(&app);
 
+    // Batch 4 — the desktop presence. Closing the main window is decided in
+    // Main.qml (hide where the app keeps running, quit otherwise), so Qt's
+    // own quit-on-last-window is off: the composer or Settings closing last
+    // must not quit an app whose tray icon is still there.
+    app.setQuitOnLastWindowClosed(false);
+    const auto tray = aloha::platform::TrayService::create();
+    const auto systemNotifications = aloha::platform::NotificationService::create(tray.get());
+    const auto badge = aloha::platform::BadgeService::create();
+    const auto autostart = aloha::platform::AutostartService::create();
+    aloha::ui::DesktopController::Services desktopServices;
+    desktopServices.notifications = systemNotifications.get();
+    desktopServices.tray = tray.get();
+    desktopServices.badge = badge.get();
+    desktopServices.autostart = autostart.get();
+    aloha::ui::DesktopController desktop(&session, &notificationModel, desktopServices);
+
     // 05 §9 — native on macOS, in-window elsewhere, identical in content.
     // Items that need no view model (editing, the window, quitting) are
     // handled here; the session handles the Post menu and My Profile, and
@@ -152,6 +173,11 @@ int main(int argc, char* argv[])
     parser.addOption(threadOption);
     parser.addOption(modeOption);
     parser.addOption(mediaOption);
+    // G116 — what a login launch passes on Windows and Linux.
+    QCommandLineOption backgroundOption(
+        aloha::platform::AutostartService::backgroundArgument().mid(2),
+        QStringLiteral("Start in the tray, without a window (used at login)."));
+    parser.addOption(backgroundOption);
     parser.addHelpOption();
     parser.parse(app.arguments());
 
@@ -174,6 +200,7 @@ int main(int argc, char* argv[])
     engine.rootContext()->setContextProperty(QStringLiteral("tokens"), &tokens);
     engine.rootContext()->setContextProperty(QStringLiteral("settings"),
                                              session.settings());
+    engine.rootContext()->setContextProperty(QStringLiteral("desktop"), &desktop);
     engine.rootContext()->setContextProperty(QStringLiteral("startupOpenMedia"),
                                              parser.isSet(mediaOption));
     engine.rootContext()->setContextProperty(
@@ -234,8 +261,17 @@ int main(int argc, char* argv[])
     // hidden. Changing the style mask after Qt has computed its content
     // geometry leaves the content inset by the title-bar height, with an
     // unpainted band above it; the QML therefore starts invisible.
+    const bool startHidden = !parser.isSet(shotOption) && !parser.isSet(gateOption)
+                          && desktop.startHidden(parser.isSet(backgroundOption));
     for (QObject* root : engine.rootObjects()) {
         if (auto* window = qobject_cast<QQuickWindow*>(root)) {
+            // G114 — the taskbar button the overlay badge sits on (Windows).
+            badge->setWindow(window);
+            // G116 — a login launch stays in the tray until asked for. Never
+            // on macOS, where the chrome below needs the window shown first.
+            if (startHidden) {
+                continue;
+            }
             // Shown first: replacing the NSWindow's contentView before Qt has
             // shown the window leaves Qt unable to order it on screen at all
             // — the process runs with zero windows.

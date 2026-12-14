@@ -1,0 +1,206 @@
+// SPDX-License-Identifier: MIT
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+
+// G66 — 09 §4, the popover the tray (or menu bar) icon opens: a real panel,
+// not a menu. As the Apple Mac app's menu bar extra has it — "Activities"
+// with New Post, the newest activities (the same model and row as the main
+// window's), a field that opens the composer, and "All Activities" /
+// "Direct messages" at the foot. It closes when it loses focus.
+Window {
+    id: root
+
+    required property var app
+    required property var presence
+    required property var notes
+
+    signal openStatus(string id)
+    signal openProfile(string id)
+    signal showActivities()
+    signal showMessages()
+    signal compose()
+
+    width: 380
+    height: Math.min(560, content.implicitHeight)
+    flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
+    color: "transparent"
+    title: qsTr("Aloha Social")
+
+    function toggle() {
+        if (root.visible) {
+            root.hide()
+            return
+        }
+        const at = root.presence.popoverPosition(root.width, 560)
+        root.x = at.x
+        root.y = at.y
+        root.show()
+        root.raise()
+        root.requestActivate()
+    }
+
+    onActiveChanged: if (!root.active && root.visible) root.hide()
+
+    Shortcut {
+        sequence: "Esc"
+        onActivated: root.hide()
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        radius: 10
+        color: Theme.background
+        border.width: 1
+        border.color: Theme.separator
+        clip: true
+
+        ColumnLayout {
+            id: content
+            anchors { left: parent.left; right: parent.right; top: parent.top }
+            spacing: 0
+
+            // Header: whose activities, and New Post.
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.margins: Theme.s3
+                spacing: Theme.s2
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+                    Text {
+                        text: qsTr("Activities")
+                        color: Theme.label
+                        font.pointSize: Theme.body
+                        font.weight: Font.Bold
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        visible: root.app.signedIn
+                        text: root.notes.unread > 0
+                              ? qsTr("%n unread", "", root.notes.unread) + " · " + root.app.handle
+                              : root.app.handle
+                        color: Theme.tertiaryLabel
+                        font.pointSize: Theme.caption
+                        elide: Text.ElideRight
+                    }
+                }
+                ToolButton {
+                    text: qsTr("New Post")
+                    enabled: root.app.signedIn
+                    font.pointSize: Theme.caption
+                    onClicked: { root.hide(); root.compose() }
+                }
+            }
+
+            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.separator }
+
+            // The newest six, as Apple's panel shows them.
+            ListView {
+                id: list
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(contentHeight, 360)
+                visible: root.app.signedIn && list.count > 0
+                clip: true
+                interactive: contentHeight > height
+                boundsBehavior: Flickable.StopAtBounds
+                model: root.notes
+                // Six rows, however many the list holds.
+                cacheBuffer: 0
+                delegate: NotificationRow {
+                    required property int index
+                    width: list.width
+                    visible: index < 6
+                    height: index < 6 ? implicitHeight : 0
+                    compact: true
+                    onOpenStatus: (id) => { root.hide(); root.openStatus(id) }
+                    onOpenProfile: (id) => { root.hide(); root.openProfile(id) }
+                }
+            }
+
+            Text {
+                Layout.fillWidth: true
+                Layout.margins: Theme.s4
+                visible: !root.app.signedIn || list.count === 0
+                horizontalAlignment: Text.AlignHCenter
+                text: root.app.signedIn ? qsTr("Nothing new.")
+                                       : qsTr("Sign in to see your activities.")
+                color: Theme.tertiaryLabel
+                font.pointSize: Theme.footnote
+                wrapMode: Text.Wrap
+            }
+
+            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.separator }
+
+            // Apple's quick post field: the full composer opens on focus.
+            TextField {
+                Layout.fillWidth: true
+                Layout.margins: Theme.s3
+                visible: root.app.signedIn
+                placeholderText: qsTr("What's happening?")
+                font.pointSize: Theme.footnote
+                onActiveFocusChanged: if (activeFocus) {
+                    focus = false
+                    root.hide()
+                    root.compose()
+                }
+            }
+
+            Text {
+                Layout.fillWidth: true
+                Layout.leftMargin: Theme.s3
+                Layout.rightMargin: Theme.s3
+                visible: root.presence.paused
+                text: root.presence.pausedText
+                color: Theme.tertiaryLabel
+                font.pointSize: Theme.caption
+                wrapMode: Text.Wrap
+            }
+
+            // The foot: quiet links, then a menu for the rest (on macOS the
+            // icon has no right-click menu of its own).
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.margins: Theme.s2
+                spacing: 0
+                ToolButton {
+                    text: qsTr("All Activities")
+                    enabled: root.app.signedIn
+                    font.pointSize: Theme.caption
+                    onClicked: { root.hide(); root.showActivities() }
+                }
+                ToolButton {
+                    text: qsTr("Direct messages")
+                    enabled: root.app.signedIn
+                    font.pointSize: Theme.caption
+                    onClicked: { root.hide(); root.showMessages() }
+                }
+                Item { Layout.fillWidth: true }
+                ToolButton {
+                    id: moreButton
+                    text: "⋯"
+                    font.pointSize: Theme.caption
+                    Accessible.name: qsTr("More")
+                    onClicked: moreMenu.popup(moreButton, 0, moreButton.height)
+                }
+            }
+        }
+
+        Menu {
+            id: moreMenu
+            MenuItem {
+                text: root.presence.paused ? qsTr("Resume notifications")
+                                           : qsTr("Pause notifications for an hour")
+                enabled: root.app.signedIn || root.presence.paused
+                onTriggered: root.presence.paused ? root.presence.resumeNotifications()
+                                                  : root.presence.pauseForAnHour()
+            }
+            MenuSeparator {}
+            MenuItem {
+                text: qsTr("Quit Aloha Social")
+                onTriggered: Qt.quit()
+            }
+        }
+    }
+}

@@ -29,10 +29,14 @@ Rectangle {
     /// list offers Unblock, not Follow.
     property bool showFollowButton: true
     property string actionText: ""
+    /// A second answer beside the first — Reject beside Accept on a follow
+    /// request (G64).
+    property string secondaryActionText: ""
 
     signal openRequested(string accountId)
     signal followToggled(int row)
     signal actionTriggered(int row)
+    signal secondaryActionTriggered(int row)
 
     implicitHeight: layout.implicitHeight + Theme.s3 * 2
     color: hover.hovered ? Theme.surfaceRaised : "transparent"
@@ -154,6 +158,14 @@ Rectangle {
             visible: root.actionText.length > 0
             text: root.actionText
             onClicked: root.actionTriggered(root.index)
+        }
+
+        Button {
+            Layout.alignment: Qt.AlignTop
+            visible: root.secondaryActionText.length > 0
+            text: root.secondaryActionText
+            flat: true
+            onClicked: root.secondaryActionTriggered(root.index)
         }
     }
 }
