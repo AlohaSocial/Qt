@@ -86,6 +86,12 @@ struct Reaction {
     static Decoded<Reaction> fromJson(const QJsonObject&);
 };
 
+/// The app a post was written with — "via <name>" under an opened post.
+struct StatusApplication {
+    QString name;
+    std::optional<QUrl> website;
+};
+
 struct Status {
     QString id;
     QString uri;
@@ -114,6 +120,16 @@ struct Status {
     std::optional<QString> inReplyToId;
     std::optional<QString> inReplyToAccountId;
     std::optional<QString> quoteOfId;
+    /// The quoted post, where the server embeds it: Mastodon 4.4's
+    /// `quote: {state, quoted_status}`, or the status itself on servers that
+    /// send it bare. Absent when only `quote_id` came, in which case the row
+    /// fetches it. Not cached: the cache keeps quote_of_id and the row asks
+    /// again.
+    std::shared_ptr<const Status> quote;
+    /// `quote.state`: accepted, pending, rejected, revoked, deleted,
+    /// unauthorized. Empty where the server sent no state.
+    QString quoteState;
+    std::optional<StatusApplication> application;
 
     Account account;
 
@@ -145,6 +161,22 @@ struct Status {
 
     static Decoded<Status> fromJson(const QJsonObject&);
     [[nodiscard]] QJsonObject toJson() const;
+};
+
+/// 05 §5 — one version of an edited post, from /api/v1/statuses/:id/history.
+/// The server lists them oldest first; the last is the current version.
+struct StatusEdit {
+    QString content;
+    QString spoilerText;
+    bool    sensitive = false;
+    std::optional<QDateTime> createdAt;
+    Account account;
+    QList<MediaAttachment> attachments;
+    QList<CustomEmoji> emojis;
+    /// The poll's options as they read in this version, where it had one.
+    QStringList pollOptions;
+
+    static Decoded<StatusEdit> fromJson(const QJsonObject&);
 };
 
 }  // namespace aloha::models

@@ -191,6 +191,39 @@ Decoded<Status> Status::fromJson(const QJsonObject& o)
     if (const QString v = readId(o[u"quote_id"]); !v.isEmpty()) {
         s.quoteOfId = v;
     }
+    // Two shapes: Mastodon 4.4's {state, quoted_status | quoted_status_id},
+    // and the quoted status itself on servers that embed it bare.
+    if (o.contains(u"quote") && o[u"quote"].isObject()) {
+        const QJsonObject quote = o[u"quote"].toObject();
+        const bool wrapped = quote.contains(u"state") || quote.contains(u"quoted_status")
+                          || quote.contains(u"quoted_status_id");
+        if (wrapped) {
+            s.quoteState = readString(quote[u"state"]);
+            if (quote[u"quoted_status"].isObject()) {
+                if (auto inner = Status::fromJson(quote[u"quoted_status"].toObject())) {
+                    s.quote = std::make_shared<const Status>(std::move(inner.value()));
+                }
+            }
+            if (const QString v = readId(quote[u"quoted_status_id"]);
+                !v.isEmpty() && !s.quoteOfId) {
+                s.quoteOfId = v;
+            }
+        } else if (auto inner = Status::fromJson(quote)) {
+            s.quote = std::make_shared<const Status>(std::move(inner.value()));
+        }
+        if (s.quote && !s.quoteOfId) {
+            s.quoteOfId = s.quote->id;
+        }
+    }
+    if (o.contains(u"application") && o[u"application"].isObject()) {
+        const QJsonObject app = o[u"application"].toObject();
+        StatusApplication application;
+        application.name = readString(app[u"name"]).trimmed();
+        application.website = readUrl(app[u"website"]);
+        if (!application.name.isEmpty()) {
+            s.application = std::move(application);
+        }
+    }
 
     // The account is the one field whose absence really is fatal: a status
     // with no author cannot be rendered as a row at all.
@@ -262,7 +295,47 @@ QJsonObject Status::toJson() const
     o[u"media_attachments"] = atts;
     if (poll) { o[u"poll"] = poll->toJson(); }
     if (card) { o[u"card"] = card->toJson(); }
+    o[u"muted"] = muted;
+    if (inReplyToId) { o[u"in_reply_to_id"] = *inReplyToId; }
+    if (inReplyToAccountId) { o[u"in_reply_to_account_id"] = *inReplyToAccountId; }
+    if (quoteOfId) { o[u"quote_id"] = *quoteOfId; }
+    if (quote) {
+        QJsonObject wrapped;
+        if (!quoteState.isEmpty()) {
+            wrapped[u"state"] = quoteState;
+        }
+        wrapped[u"quoted_status"] = quote->toJson();
+        o[u"quote"] = wrapped;
+    }
+    if (application) {
+        QJsonObject app;
+        app[u"name"] = application->name;
+        if (application->website) {
+            app[u"website"] = application->website->toString();
+        }
+        o[u"application"] = app;
+    }
     return o;
+}
+
+Decoded<StatusEdit> StatusEdit::fromJson(const QJsonObject& o)
+{
+    StatusEdit e;
+    e.content     = readString(o[u"content"]);
+    e.spoilerText = readString(o[u"spoiler_text"]);
+    e.sensitive   = readBool(o[u"sensitive"]);
+    e.createdAt   = readDateTime(o[u"created_at"]);
+    if (auto account = Account::fromJson(readObject(o[u"account"]))) {
+        e.account = std::move(account.value());
+    }
+    e.attachments = lossyArray<MediaAttachment>(readArray(o[u"media_attachments"]));
+    e.emojis      = lossyArray<CustomEmoji>(readArray(o[u"emojis"]));
+    if (o[u"poll"].isObject()) {
+        for (const QJsonValue& v : readArray(o[u"poll"].toObject()[u"options"])) {
+            e.pollOptions.append(readString(readObject(v)[u"title"]));
+        }
+    }
+    return e;
 }
 
 }  // namespace aloha::models

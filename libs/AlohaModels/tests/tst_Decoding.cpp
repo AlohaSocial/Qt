@@ -248,6 +248,72 @@ private slots:
         QVERIFY(!s->isBoost());
     }
 
+    // ---- Quotes, application, edit history: G32, G30, G37 --------------
+
+    void aWrappedQuoteCarriesItsStateAndThePost()
+    {
+        // Mastodon 4.4: {state, quoted_status}.
+        const auto s = Status::fromJson(statusWith(QStringLiteral(
+            R"("quote":{"state":"accepted","quoted_status":{"id":"5","uri":"u",)"
+            R"("content":"<p>quoted</p>","account":{"id":"3","username":"carol",)"
+            R"("acct":"carol@c.example"}}})")));
+        QVERIFY(s.has_value());
+        QVERIFY(s->quote != nullptr);
+        QCOMPARE(s->quote->account.acct, QStringLiteral("carol@c.example"));
+        QCOMPARE(s->quoteState, QStringLiteral("accepted"));
+        QCOMPARE(s->quoteOfId.value_or(QString()), QStringLiteral("5"));
+    }
+
+    void aBareQuoteIsTheQuotedStatusItself()
+    {
+        const auto s = Status::fromJson(statusWith(QStringLiteral(
+            R"("quote_id":"6","quote":{"id":"6","uri":"u","content":"<p>q</p>",)"
+            R"("account":{"id":"3","username":"carol","acct":"carol"}})")));
+        QVERIFY(s.has_value());
+        QVERIFY(s->quote != nullptr);
+        QCOMPARE(s->quote->id, QStringLiteral("6"));
+        QVERIFY(s->quoteState.isEmpty());
+    }
+
+    void aQuoteIdAloneIsFetchedLater()
+    {
+        const auto s = Status::fromJson(statusWith(QStringLiteral(
+            R"("quote":{"state":"revoked","quoted_status_id":"8"})")));
+        QVERIFY(s.has_value());
+        QVERIFY(s->quote == nullptr);
+        QCOMPARE(s->quoteOfId.value_or(QString()), QStringLiteral("8"));
+        QCOMPARE(s->quoteState, QStringLiteral("revoked"));
+    }
+
+    void theApplicationIsReadAndAnEmptyOneIgnored()
+    {
+        const auto s = Status::fromJson(statusWith(QStringLiteral(
+            R"("application":{"name":"Aloha Social","website":"https:\/\/aloha.example"})")));
+        QVERIFY(s.has_value());
+        QVERIFY(s->application.has_value());
+        QCOMPARE(s->application->name, QStringLiteral("Aloha Social"));
+        QCOMPARE(s->application->website.value_or(QUrl()).host(),
+                 QStringLiteral("aloha.example"));
+
+        const auto none = Status::fromJson(
+            statusWith(QStringLiteral(R"("application":{"name":""})")));
+        QVERIFY(!none->application.has_value());
+    }
+
+    void anEditVersionDecodes()
+    {
+        const auto e = StatusEdit::fromJson(obj(
+            R"({"content":"<p>v1</p>","spoiler_text":"cw","sensitive":true,)"
+            R"("created_at":"2026-12-01T10:00:00.000Z",)"
+            R"("account":{"id":"1","username":"alice","acct":"alice"},)"
+            R"("media_attachments":[],"poll":{"options":[{"title":"A"},{"title":"B"}]}})"));
+        QVERIFY(e.has_value());
+        QCOMPARE(e->content, QStringLiteral("<p>v1</p>"));
+        QCOMPARE(e->spoilerText, QStringLiteral("cw"));
+        QVERIFY(e->createdAt.has_value());
+        QCOMPARE(e->pollOptions, (QStringList{QStringLiteral("A"), QStringLiteral("B")}));
+    }
+
     // ---- ContentClassifier: 06 §4 --------------------------------------
 
     void classifiesTextAndPhoto()
