@@ -21,6 +21,7 @@ aloha_library(AlohaUI
         src/FeedController.cpp
         src/MediaActions.cpp
         src/BreakReminderClock.cpp
+        src/BreakReminderPreference.cpp
     HEADERS
         include/aloha/ui/TimelineModel.h
         include/aloha/ui/SampleData.h
@@ -42,6 +43,7 @@ aloha_library(AlohaUI
         include/aloha/ui/FeedController.h
         include/aloha/ui/MediaActions.h
         include/aloha/ui/BreakReminderClock.h
+        include/aloha/ui/BreakReminderPreference.h
     LINK AlohaModels AlohaHTML AlohaNetwork AlohaStore AlohaPlatform AlohaDesign AlohaIntelligence Qt6::Quick Qt6::Gui Qt6::Sql Qt6::Widgets)
 
 aloha_test(tst_AlohaUI
@@ -50,4 +52,8 @@ aloha_test(tst_AlohaUI
 
 aloha_test(tst_AlohaBreakReminder
     SOURCES tests/tst_BreakReminder.cpp
+    LINK AlohaUI)
+
+aloha_test(tst_AlohaBreakReminderPreference
+    SOURCES tests/tst_BreakReminderPreference.cpp
     LINK AlohaUI)

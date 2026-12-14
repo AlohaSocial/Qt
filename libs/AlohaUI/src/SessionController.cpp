@@ -63,6 +63,14 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
     translation_ = new intelligence::ServerTranslationService(client_, this);
     settings_ = new SettingsController(tokens_, this);
     breakReminder_ = new BreakReminderClock(this);
+    breakReminderPreference_ = new BreakReminderPreference(nullptr, this);
+    // A new choice applies to the running clock at once: it keeps what it
+    // has counted, a lower limit already passed brings the reminder up, and
+    // Off takes it down.
+    connect(breakReminderPreference_, &BreakReminderPreference::minutesChanged,
+            breakReminder_, [this] {
+                breakReminder_->setLimitMinutes(breakReminderPreference_->minutes());
+            });
     settings_->setStreamingClient(streaming_);
     settings_->setTranslationService(translation_);
 
@@ -220,7 +228,10 @@ void SessionController::rewireForAccount()
     }
     uploader_->setLimits(capabilities_.limits);
     translation_->setCapabilities(capabilities_);
+    // The limit is the account's own choice; switching account switches it.
     // Reading anonymously never counts, because nobody is signed in.
+    breakReminderPreference_->setAccount(accountId_, signedIn() ? client_ : nullptr);
+    breakReminder_->setLimitMinutes(breakReminderPreference_->minutes());
     breakReminder_->setSignedIn(signedIn());
 
     // 08 §2 — the socket is only opened where a URL was advertised. Against
@@ -383,6 +394,7 @@ void SessionController::signOut()
     account_ = {};
     token_.clear();
     breakReminder_->setSignedIn(false);
+    breakReminderPreference_->setAccount(QStringLiteral("local-public"), nullptr);
     client_->setAccessToken({});
     accountId_   = QStringLiteral("local-public");
     timelineKey_ = QStringLiteral("public:federated");

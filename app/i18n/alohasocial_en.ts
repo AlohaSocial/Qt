@@ -20,4 +20,15 @@
         </translation>
     </message>
 </context>
+<context>
+    <name>aloha::ui::BreakReminderPreference</name>
+    <message numerus="yes">
+        <source>%n minutes</source>
+        <extracomment>A break-reminder length set elsewhere that is not one of the offered choices.</extracomment>
+        <translation>
+            <numerusform>%n minute</numerusform>
+            <numerusform>%n minutes</numerusform>
+        </translation>
+    </message>
+</context>
 </TS>

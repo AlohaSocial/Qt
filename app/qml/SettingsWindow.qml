@@ -19,6 +19,9 @@ Window {
 
     function open() { root.show(); root.raise(); root.requestActivate() }
 
+    // A break-reminder length changed on another device shows up here.
+    onVisibleChanged: if (visible) session.breakReminderPreference.refresh()
+
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
@@ -136,6 +139,15 @@ Window {
                         text: qsTr("Ask before boosting")
                         checked: settings.confirmBeforeBoosting
                         onToggled: settings.confirmBeforeBoosting = checked
+                    }
+
+                    SettingsSeparator {}
+
+                    // 05 §10 / §12 — each person's own choice, kept on their
+                    // server where it can be and on this device otherwise.
+                    BreakReminderSetting {
+                        Layout.fillWidth: true
+                        preference: session.breakReminderPreference
                     }
 
                     SettingsSeparator {}
