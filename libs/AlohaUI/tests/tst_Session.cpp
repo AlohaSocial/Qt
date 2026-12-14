@@ -509,7 +509,8 @@ private slots:
             QStringLiteral("file.drafts"), QStringLiteral("file.scheduled"),
             QStringLiteral("help.shortcuts"), QStringLiteral("help.palette"),
             QStringLiteral("help.aboutServer"), QStringLiteral("help.issue"),
-            QStringLiteral("app.about"),
+            QStringLiteral("app.about"), QStringLiteral("file.newWindow"),
+            QStringLiteral("view.columns"), QStringLiteral("view.trends"), QStringLiteral("window.mini"),
             QStringLiteral("edit.find"), QStringLiteral("app.settings"),
             QStringLiteral("view.home"), QStringLiteral("view.notifications"),
             QStringLiteral("view.audio"),
@@ -539,9 +540,8 @@ private slots:
 
     void menuItemsWithoutAFeatureAreHidden()
     {
-        // Each comes back with its gap: G09, G02.
+        // Each comes back with its gap: G02.
         const QStringList later{
-            QStringLiteral("file.newWindow"),
             QStringLiteral("post.open")};
         QStringList hidden;
         for (const platform::ActionSpec& spec : platform::ActionTable::all()) {

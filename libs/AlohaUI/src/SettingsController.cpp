@@ -133,6 +133,8 @@ void SettingsController::load()
     readingWidth_ = settings.value(QStringLiteral("appearance/readingWidth"), QStringLiteral("medium")).toString();
     restorePlace_ = settings.value(QStringLiteral("appearance/restorePlace"), true).toBool();
     playSounds_ = settings.value(QStringLiteral("appearance/playSounds"), false).toBool();
+    showColumns_ = settings.value(QStringLiteral("appearance/showColumns"), false).toBool();
+    showTrends_ = settings.value(QStringLiteral("appearance/showTrends"), false).toBool();
     if (tokens_ != nullptr) {
         tokens_->setVariantName(variant_);
     }
@@ -357,6 +359,26 @@ QVariant SettingsController::place(const QString& key) const
 void SettingsController::setPlace(const QString& key, const QVariant& value)
 {
     store(QStringLiteral("account/place/") + key, value);
+}
+
+void SettingsController::setShowColumns(bool on)
+{
+    if (on == showColumns_) {
+        return;
+    }
+    showColumns_ = on;
+    QSettings().setValue(QStringLiteral("appearance/showColumns"), on);
+    Q_EMIT appearanceChanged();
+}
+
+void SettingsController::setShowTrends(bool on)
+{
+    if (on == showTrends_) {
+        return;
+    }
+    showTrends_ = on;
+    QSettings().setValue(QStringLiteral("appearance/showTrends"), on);
+    Q_EMIT appearanceChanged();
 }
 
 void SettingsController::setPlaySounds(bool on)

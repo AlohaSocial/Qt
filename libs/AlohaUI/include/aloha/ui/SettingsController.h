@@ -55,6 +55,9 @@ class SettingsController : public QObject {
     Q_PROPERTY(bool restorePlace READ restorePlace WRITE setRestorePlace NOTIFY appearanceChanged)
     /// G42 — a tick on like and boost, a note when a post goes out.
     Q_PROPERTY(bool playSounds READ playSounds WRITE setPlaySounds NOTIFY appearanceChanged)
+    /// G113 — the Activities column and the Trends column.
+    Q_PROPERTY(bool showColumns READ showColumns WRITE setShowColumns NOTIFY appearanceChanged)
+    Q_PROPERTY(bool showTrends READ showTrends WRITE setShowTrends NOTIFY appearanceChanged)
 
     // Reading. 05 §4, 06 §9.
     Q_PROPERTY(bool alwaysExpandContentWarnings READ alwaysExpandContentWarnings
@@ -159,6 +162,10 @@ public:
     void setRestorePlace(bool);
     [[nodiscard]] bool playSounds() const { return playSounds_; }
     void setPlaySounds(bool);
+    [[nodiscard]] bool showColumns() const { return showColumns_; }
+    void setShowColumns(bool);
+    [[nodiscard]] bool showTrends() const { return showTrends_; }
+    void setShowTrends(bool);
     void setReadingWidth(const QString&);
     void setColourScheme(const QString&);
     [[nodiscard]] bool dark() const { return dark_; }
@@ -281,6 +288,8 @@ private:
     QString readingWidth_ = QStringLiteral("medium");
     bool restorePlace_ = true;
     bool playSounds_ = false;
+    bool showColumns_ = false;
+    bool showTrends_ = false;
     Qt::ColorScheme systemScheme_ = Qt::ColorScheme::Unknown;
     bool dark_ = false;
     bool systemColours_ = true;

@@ -41,7 +41,7 @@ const QList<ActionSpec>& ActionTable::all()
     // the web app's (My Feed, Videos, Activities, Like).
     static const QList<ActionSpec> table{
         make("file.newPost",    "File", QT_TRANSLATE_NOOP("ActionTable", "New Post"),        "Ctrl+N"),
-        later(make("file.newWindow", "File", QT_TRANSLATE_NOOP("ActionTable", "New Window"), "Ctrl+Shift+N")),   // G09
+        make("file.newWindow", "File", QT_TRANSLATE_NOOP("ActionTable", "New Window"), "Ctrl+Shift+N"),   // G09
         make("file.openLink",   "File", QT_TRANSLATE_NOOP("ActionTable", "Open Link…"), "Ctrl+L", "", true),
         make("file.drafts",     "File", QT_TRANSLATE_NOOP("ActionTable", "Drafts…"), "Ctrl+Shift+D", "", true),   // G47
         make("file.scheduled",  "File", QT_TRANSLATE_NOOP("ActionTable", "Scheduled Posts…"), "", "", true),       // G48
@@ -66,6 +66,8 @@ const QList<ActionSpec>& ActionTable::all()
         make("view.notifications", "View", QT_TRANSLATE_NOOP("ActionTable", "Activities"),   "Ctrl+0", "", true),
         make("view.refresh",    "View", QT_TRANSLATE_NOOP("ActionTable", "Refresh"),         "Ctrl+R", "", true),
         make("view.sidebar",    "View", QT_TRANSLATE_NOOP("ActionTable", "Toggle Sidebar"),  "Ctrl+Shift+S", "", true),
+        make("view.columns",    "View", QT_TRANSLATE_NOOP("ActionTable", "Show Columns")),                 // G113
+        make("view.trends",     "View", QT_TRANSLATE_NOOP("ActionTable", "Show Trends")),                  // G113
         make("view.back",       "View", QT_TRANSLATE_NOOP("ActionTable", "Back"),            "Ctrl+["),
 
         // 05 §9 — the Post menu acts on the post open in the thread pane,
@@ -91,6 +93,7 @@ const QList<ActionSpec>& ActionTable::all()
         make("account.signOut", "Account", QT_TRANSLATE_NOOP("ActionTable", "Sign Out…"), "", "", true),
 
         make("window.minimise", "Window", QT_TRANSLATE_NOOP("ActionTable", "Minimise"),      "Ctrl+M"),
+        make("window.mini",     "Window", QT_TRANSLATE_NOOP("ActionTable", "Mini Timeline"), "Ctrl+Shift+M"),  // G113
         make("window.zoom",     "Window", QT_TRANSLATE_NOOP("ActionTable", "Zoom")),
 
         make("help.shortcuts",  "Help", QT_TRANSLATE_NOOP("ActionTable", "Keyboard Shortcuts"), "", "?"),          // G02

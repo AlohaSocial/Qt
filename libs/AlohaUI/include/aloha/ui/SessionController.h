@@ -43,6 +43,7 @@
 #include "aloha/ui/TimelineModel.h"
 
 #include <QObject>
+#include <QPointer>
 #include <QSet>
 #include <QTimer>
 
@@ -449,6 +450,12 @@ public:
     Q_INVOKABLE void peek(const QString& statusId) { Q_EMIT peekRequested(statusId); }
     Q_INVOKABLE void shareAsImage(const QString& statusId) { Q_EMIT shareImageRequested(statusId); }
     Q_INVOKABLE void readThreadAsArticle() { Q_EMIT readerRequested(); }
+    /// G09 — a thread in a window of its own: a model of the window's, kept
+    /// in step with every other list while it lives.
+    Q_INVOKABLE QObject* newThreadModel();
+    Q_INVOKABLE void loadThreadInto(QObject* model, const QString& statusId);
+    Q_INVOKABLE void releaseThreadModel(QObject* model);
+    Q_INVOKABLE void openInNewWindow(const QString& statusId) { Q_EMIT threadWindowRequested(statusId); }
     /// G44 — the post's event as an .ics file in the temporary folder, for
     /// the calendar app the system opens it with. Empty when it has none.
     Q_INVOKABLE [[nodiscard]] QUrl eventCalendarFile(const QString& statusId);
@@ -570,6 +577,7 @@ public:
     void loadFromCache();
 
 Q_SIGNALS:
+    void threadWindowRequested(const QString& statusId);
     void peekRequested(const QString& statusId);
     void shareImageRequested(const QString& statusId);
     void readerRequested();
@@ -704,6 +712,7 @@ private:
 
     TimelineModel* model_ = nullptr;
     ThreadModel* thread_ = nullptr;
+    QList<QPointer<ThreadModel>> windowThreads_;
     ComposerController* composer_ = nullptr;
     NotificationModel* notifications_ = nullptr;
     QHash<models::FeedMode, FeedController*> feeds_;

@@ -194,6 +194,14 @@
         <translation>Seitenleiste ein/aus</translation>
     </message>
     <message>
+        <source>Show Columns</source>
+        <translation>Spalten anzeigen</translation>
+    </message>
+    <message>
+        <source>Show Trends</source>
+        <translation>Trends anzeigen</translation>
+    </message>
+    <message>
         <source>Back</source>
         <translation>Zurück</translation>
     </message>
@@ -268,6 +276,10 @@
     <message>
         <source>Minimise</source>
         <translation>Minimieren</translation>
+    </message>
+    <message>
+        <source>Mini Timeline</source>
+        <translation>Mini-Timeline</translation>
     </message>
     <message>
         <source>Zoom</source>
@@ -1353,6 +1365,33 @@
     </message>
 </context>
 <context>
+    <name>FeedWindow</name>
+    <message>
+        <source>My Feed</source>
+        <translation>Mein Feed</translation>
+    </message>
+    <message>
+        <source>Photos</source>
+        <translation>Fotos</translation>
+    </message>
+    <message>
+        <source>Videos</source>
+        <translation>Videos</translation>
+    </message>
+    <message>
+        <source>News</source>
+        <translation>Nachrichten</translation>
+    </message>
+    <message>
+        <source>Mini Timeline</source>
+        <translation>Mini-Timeline</translation>
+    </message>
+    <message>
+        <source>Feed</source>
+        <translation>Feed</translation>
+    </message>
+</context>
+<context>
     <name>FollowRequestsSection</name>
     <message numerus="yes">
         <source>%n people ask to follow you</source>
@@ -2380,6 +2419,10 @@
     <message>
         <source>Share…</source>
         <translation>Teilen …</translation>
+    </message>
+    <message>
+        <source>Open in New Window</source>
+        <translation>In neuem Fenster öffnen</translation>
     </message>
     <message>
         <source>Share as Image…</source>
@@ -4648,6 +4691,13 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     <message>
         <source>Select a post to see the thread</source>
         <translation>Wähle einen Beitrag, um den Thread zu sehen</translation>
+    </message>
+</context>
+<context>
+    <name>ThreadWindow</name>
+    <message>
+        <source>Thread</source>
+        <translation>Thread</translation>
     </message>
 </context>
 <context>

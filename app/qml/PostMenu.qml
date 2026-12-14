@@ -82,6 +82,10 @@ Menu {
         onTriggered: root.media.share(root.statusUrl, root.shareAnchor)
     }
     MenuItem {
+        text: qsTr("Open in New Window")
+        onTriggered: root.app.openInNewWindow(root.statusId)
+    }
+    MenuItem {
         text: qsTr("Share as Image…")
         onTriggered: root.app.shareAsImage(root.statusId)
     }

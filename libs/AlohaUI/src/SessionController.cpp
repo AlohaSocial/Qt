@@ -1762,6 +1762,11 @@ QList<TimelineModel*> SessionController::timelineModels()
     if (thread_ != nullptr) {
         out.append(thread_);
     }
+    for (const QPointer<ThreadModel>& m : std::as_const(windowThreads_)) {
+        if (m != nullptr) {
+            out.append(m.data());
+        }
+    }
     return out;
 }
 
@@ -2406,6 +2411,62 @@ void SessionController::composeWith(const QString& text, const QList<QUrl>& file
         }
     }
     Q_EMIT composeRequested();
+}
+
+QObject* SessionController::newThreadModel()
+{
+    auto* model = new ThreadModel(this);
+    QQmlEngine::setObjectOwnership(model, QQmlEngine::CppOwnership);
+    windowThreads_.append(model);
+    return model;
+}
+
+void SessionController::releaseThreadModel(QObject* model)
+{
+    auto* thread = qobject_cast<ThreadModel*>(model);
+    windowThreads_.removeAll(thread);
+    if (thread != nullptr) {
+        thread->deleteLater();
+    }
+}
+
+void SessionController::loadThreadInto(QObject* model, const QString& statusId)
+{
+    QPointer<ThreadModel> thread = qobject_cast<ThreadModel*>(model);
+    if (thread == nullptr || statusId.isEmpty()) {
+        return;
+    }
+    const auto known = findStatus(statusId);
+    if (known) {
+        thread->setThread(*known, {}, {});
+    }
+    thread->setLoading(true);
+    client_->send(network::Endpoint::statuses::context(statusId))
+        .then(this, [this, thread, statusId](const network::Result<network::Response>& r) {
+            if (thread == nullptr) {
+                return;   // the window closed
+            }
+            if (!r) {
+                thread->setError(r.error().serverMessage.isEmpty() ? r.error().toString()
+                                                                   : r.error().serverMessage);
+                return;
+            }
+            const QJsonObject o = r->object();
+            const auto ancestors = models::lossyArray<models::Status>(o.value(u"ancestors").toArray());
+            const auto descendants = models::lossyArray<models::Status>(o.value(u"descendants").toArray());
+            client_->status(network::Endpoint::statuses::fetch(statusId))
+                .then(this, [thread, ancestors, descendants](const network::Result<models::Status>& s) {
+                    if (thread == nullptr) {
+                        return;
+                    }
+                    if (!s) {
+                        thread->setError(s.error().toString());
+                        return;
+                    }
+                    thread->setThread(*s, ancestors, descendants);
+                    thread->setLoading(false);
+                });
+        });
 }
 
 QVariantMap SessionController::statusCard(const QString& statusId)

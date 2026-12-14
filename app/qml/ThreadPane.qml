@@ -18,7 +18,12 @@ Item {
     /// GNOME: room for the window buttons at the header's end.
     property int trailingInset: 0
 
-    readonly property var thread: threadModel
+    /// The session's thread, or (G09) a window's own.
+    property var thread: threadModel
+    /// G09 — in a window of its own: closing closes the window, and a post
+    /// opened from it opens in the same window.
+    property bool inWindow: false
+    signal closeRequested()
     readonly property var app: session
     signal mediaRequested(var attachments, int index, string author)
 
@@ -63,7 +68,7 @@ Item {
                 }
                 property bool threadTranslated: false
                 HeaderLink {
-                    visible: root.app.translationAvailable && root.thread.count > 1 && !root.thread.loading
+                    visible: !root.inWindow && root.app.translationAvailable && root.thread.count > 1 && !root.thread.loading
                     text: parent.threadTranslated ? qsTr("Show originals") : qsTr("Translate thread")
                     onActivated: {
                         if (parent.threadTranslated) { root.app.showThreadOriginals(); parent.threadTranslated = false }
@@ -72,7 +77,7 @@ Item {
                     }
                 }
                 HeaderLink {
-                    visible: root.thread.count > 1 && !root.thread.loading
+                    visible: !root.inWindow && root.thread.count > 1 && !root.thread.loading
                     text: qsTr("Read as article")
                     onActivated: root.app.readThreadAsArticle()
                 }
@@ -83,8 +88,8 @@ Item {
                     color: Theme.tertiaryLabel
                     Accessible.role: Accessible.Button
                     Accessible.name: qsTr("Close thread")
-                    Accessible.onPressAction: root.app.closeThread()
-                    TapHandler { onTapped: root.app.closeThread() }
+                    Accessible.onPressAction: root.inWindow ? root.closeRequested() : root.app.closeThread()
+                    TapHandler { onTapped: root.inWindow ? root.closeRequested() : root.app.closeThread() }
                     HoverHandler { cursorShape: Qt.PointingHandCursor }
                 }
             }
@@ -130,7 +135,8 @@ Item {
                 threadFolds: entry.folds
                 onOpenRequested: (id) => {
                     if (id !== root.thread.focusedStatusId) {
-                        root.app.openThread(id)
+                        if (root.inWindow) root.app.loadThreadInto(root.thread, id)
+                        else root.app.openThread(id)
                     }
                 }
                 onMediaRequested: (a, i, who) => root.mediaRequested(a, i, who)

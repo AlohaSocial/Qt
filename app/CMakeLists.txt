@@ -124,6 +124,8 @@ set(ALOHA_QML
     ReaderView.qml
     Burst.qml
     Sounds.qml
+    ThreadWindow.qml
+    FeedWindow.qml
     DiscoverPane.qml
     ListKeys.js
     MiniPlayer.qml

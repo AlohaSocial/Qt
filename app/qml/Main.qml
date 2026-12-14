@@ -29,6 +29,8 @@ ApplicationWindow {
 
     readonly property bool wide:   width >= 1000
     readonly property bool medium: width >= 700
+    readonly property int extraColumnsWidth: (settings.showColumns && width >= 1280 ? 380 : 0)
+                                           + (settings.showTrends && width >= 1500 ? 320 : 0)
     readonly property int readingMax: settings.readingWidth === "narrow" ? 560
                                     : settings.readingWidth === "wide" ? 100000 : 760
     /// View → Toggle Sidebar.
@@ -212,6 +214,10 @@ ApplicationWindow {
             break
         case "view.refresh":      window.refreshCurrentMode(); break
         case "view.sidebar":      window.sidebarHidden = !window.sidebarHidden; break
+        case "view.columns":      settings.showColumns = !settings.showColumns; break
+        case "view.trends":       settings.showTrends = !settings.showTrends; break
+        case "file.newWindow":    window.openFeedWindow(false); break
+        case "window.mini":       window.openFeedWindow(true); break
         case "view.back":         window.goBack(); break
         case "account.signOut":   signOutConfirm.open(); break
         case "account.add":       window.app.addAccount(); break
@@ -314,6 +320,12 @@ ApplicationWindow {
 
     ComposerWindow { id: composerWindow; visible: false }
     AboutServer { id: aboutServer }
+    Component { id: threadWindowComponent; ThreadWindow {} }
+    Component { id: feedWindowComponent; FeedWindow {} }
+    function openFeedWindow(mini) {
+        const w = feedWindowComponent.createObject(null, { mini: mini })
+        if (w) w.mediaRequested.connect((a, i, who) => { window.bringForward(); mediaViewer.show(a, i, who) })
+    }
     // G42 — the note when a post goes out.
     Connections {
         target: composer
@@ -434,6 +446,11 @@ ApplicationWindow {
         function onPeekRequested(id) { peek.peek(id) }
         function onShareImageRequested(id) { shareImage.openFor(id) }
         function onReaderRequested() { reader.openThread() }
+        // G09 — a thread in a window of its own.
+        function onThreadWindowRequested(id) {
+            const w = threadWindowComponent.createObject(null, { statusId: id })
+            if (w) w.mediaRequested.connect((a, i, who) => { window.bringForward(); mediaViewer.show(a, i, who) })
+        }
         function onModeRequested(mode) {
             if (mode >= 0 && mode < sidebar.modes.length && sidebar.shows(mode)) sidebar.currentMode = mode
         }
@@ -1747,6 +1764,26 @@ ApplicationWindow {
             }
         }
 
+        // G113 — Show Columns: Activities beside My Feed, on a wide window.
+        Rectangle {
+            Layout.preferredWidth: 380
+            Layout.fillHeight: true
+            visible: settings.showColumns && window.width >= 1280 && window.app.signedIn
+                     && !window.showSignIn && sidebar.currentMode !== sidebar.notificationsMode
+            color: Theme.background
+            Rectangle { anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+                        width: 1; color: Theme.separator }
+            Loader {
+                anchors { fill: parent; leftMargin: 1 }
+                active: parent.visible
+                // Shown is asked for, as opening Activities does.
+                onLoaded: window.app.refreshNotifications()
+                sourceComponent: NotificationPane {
+                    onOpenStatus: (id) => window.app.openThread(id)
+                }
+            }
+        }
+
         // The detail column: the selected status's thread, a profile, or the
         // media viewer.
         Rectangle {
@@ -1756,7 +1793,7 @@ ApplicationWindow {
             // G113 — the reading column grows to the person's chosen width;
             // the room past it goes to the thread or profile beside it.
             Layout.preferredWidth: Math.max(380, columns.width - (sidebar.visible ? sidebar.width : 0)
-                                                 - window.readingMax)
+                                                 - window.readingMax - window.extraColumnsWidth)
             Layout.fillHeight: true
             visible: !window.showSignIn
                      && (window.wide || window.detailTop === "profile"
@@ -1809,6 +1846,27 @@ ApplicationWindow {
                 visible: window.detailTop === "saved"
                 onOpenStatus: (id) => window.app.openThread(id)
                 onOpenMedia: (a, i, who) => mediaViewer.show(a, i, who)
+            }
+        }
+
+        // G113 — Show Trends: what is moving on the server, at the side of a
+        // very wide window.
+        Rectangle {
+            Layout.preferredWidth: 320
+            Layout.fillHeight: true
+            visible: settings.showTrends && window.width >= 1500 && !window.showSignIn
+                     && sidebar.currentMode !== sidebar.searchMode
+            color: Theme.sidebarFill
+            Rectangle { anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+                        width: 1; color: Theme.separator }
+            Loader {
+                anchors { fill: parent; leftMargin: 1 }
+                active: parent.visible
+                sourceComponent: DiscoverPane {
+                    onOpenStatus: (id) => window.app.openThread(id)
+                    onOpenProfile: (id) => window.app.openProfile(id)
+                    onOpenMedia: (a, i, who) => mediaViewer.show(a, i, who)
+                }
             }
         }
     }
