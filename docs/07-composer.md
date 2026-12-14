@@ -350,3 +350,20 @@ Unchanged from [Apple 07 §8](../../Apple/docs/07-composer.md).
   detection; Android's "Unlisted replies to public posts" and "re:" before a
   reply's warning; held and archived posts in Drafts (Nextcloud, Batch 11);
   the three-way sensitive-media choice (Reading keeps its switch).
+
+## As built — Batches 10–13
+
+- **Quotes and who may quote (G35)**, **stories (G55)** and **Nextcloud's
+  fields (G56: reply policy, made with AI, place, GIFs, Attach from your
+  Nextcloud)** — Batches 10 and 11.
+- **Pictures (G50).** "Edit picture" in the attachment tray: the eight
+  adjustments (Original, Mono, Noir, Warm, Cool, Vivid, Faded, Sepia —
+  `applyPhotoFilter`, applied to the original with its EXIF orientation and
+  uploaded in its place) and a focal point sent as `focus` with the media
+  update. Video trim is not done.
+- **Rewrite (G97)** and **Describe (G98)** through the person's Nextcloud
+  Assistant, when connected and switched on; a description is filled in as
+  a draft "please check".
+- **Starting a post from outside (G08, G110, G115):** `--compose`,
+  `alohasocial://compose?text=&url=`, media files opened with the app, a drop
+  on the main window, the global shortcut and macOS Services.

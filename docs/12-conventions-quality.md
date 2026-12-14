@@ -397,3 +397,18 @@ Linux with `perf stat` over a 60-second idle window, and treated as failures.
 
 Budgets are asserted where testable and profiled where not. Regressions are
 bugs.
+
+## As built — translation (G108)
+
+- `qt_add_translations` reads every string of the app and its libraries;
+  `ninja update_translations` updates `app/i18n/alohasocial_de.ts` (the full
+  German catalog) and `alohasocial_en.ts` (plural forms only,
+  `PLURALS_TS_FILE`).
+- Menu titles are marked with `QT_TRANSLATE_NOOP("ActionTable", …)` and
+  translated where shown (`ActionTable::menuTitle`); menu names stay keys.
+- German uses the Apple app's wording where the English matches (informal
+  "du"; Beitrag, Teilen, Favorisieren). `tst_AlohaCatalog` checks menus,
+  plurals and a context lupdate once lost (a class whose own method is
+  called `translate`).
+- Dates follow `QLocale()`: the system's conventions, as macOS itself shows
+  them for a mixed language and region.

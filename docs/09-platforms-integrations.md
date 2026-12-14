@@ -329,3 +329,29 @@ widget, no Shortcut, no Handoff, no Spotlight index, no Live Activity, no share
 extension, no watch app, no TV app and no push. Each is an Apple platform
 feature with no worthwhile counterpart on these three, and each is accounted for
 in [00 §7](00-overview.md) with what took its place.
+
+## As built — Batch 12
+
+- **Packaging.** `app/packaging`: icons (hicolor PNG and SVG, symbolic SVG,
+  .icns, .ico), `Info.plist.in` (alohasocial:// scheme, media document
+  types, NSServices), the Windows resource, the `.desktop` file with a
+  "New post" action and MimeType, AppStream metainfo; `LICENSES/` and
+  `ACKNOWLEDGEMENTS.md` installed beside the app. The desktop file name and,
+  on Windows, the AppUserModelID are set at start.
+- **One instance (G08).** `SingleInstance` (a per-user `QLocalServer`): a
+  second launch hands its arguments over and exits. `RouteResolver` reads
+  them: `--compose [text]`, `--open <url>`, `--mode N`, `alohasocial://`
+  `compose?text=&url=`, `tag/<name>`, `profile/@who@where`, `post/<url>`,
+  `settings`, web links and media files. macOS `QFileOpenEvent`s take the
+  same path. Tested in `tst_AlohaRouteResolver`.
+- **New post from anywhere (G115).** `GlobalShortcut`: Carbon
+  `RegisterEventHotKey` (⌃⌥N) on macOS, `RegisterHotKey` (Ctrl+Alt+N) on
+  Windows, the XDG GlobalShortcuts portal on Linux (Plasma 6, GNOME 48+,
+  where the desktop confirms the key). Off by default (Settings → Desktop).
+  macOS Services → "Post to Aloha Social" sends selected text to the
+  composer. The Linux and Windows backends have not been compiled here.
+- **Images on disk (G84).** The QML engine's network access goes through a
+  `QNetworkDiskCache` (300 MB) in the cache location.
+- **Languages (G108).** The system language's catalog and Qt's own are
+  installed at start (`ALOHA_LANG` overrides it); every window mirrors for
+  right-to-left layouts.

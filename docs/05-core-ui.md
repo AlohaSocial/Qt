@@ -882,3 +882,56 @@ composer is its own window, the reminder could not touch a draft even if it
 did appear — but the contract asks for waiting, and waiting is what it does.
 Main.qml's own Escape shortcut is disabled while the reminder shows: two
 enabled shortcuts on one key are ambiguous and Qt fires neither.
+
+## As built — Batches 7–13
+
+Where this document's plan and the app now differ, the app is described
+here; GAPS.md numbers name each part.
+
+- **Search and Discover (G73, G74).** Search has All / People / Hashtags /
+  Posts, recent searches on this computer, and "Look up on other servers"
+  (resolve only when asked). Discover is a sidebar destination: People
+  (suggestions, directory), Hashtags, Posts, Links. Under Focus (G91) its
+  trends are hidden.
+- **Keys (G02, G03, G109, G41).** J/K or the arrows, O/Return, L, B, R, D in
+  every list (`ListKeys.js`); Space shows the selected post whole (Quick
+  Look, `PeekPopup`); Ctrl+K "Go to…" over modes, menu items and accounts.
+- **Direct messages (G70)** open as a chat (`ChatController`).
+- **Appearance (G81).** Colour scheme, and a theme over it: Standard, Warm,
+  High contrast (all text 7:1), Dim and Black (dark only) —
+  `Palette::withVariant`, tested per look. Density (row padding), serif body
+  text, "Show the numbers" (synced with `/api/v1/social/counts` on
+  Nextcloud), reading column width (G113), Play sounds (G42).
+- **Settings.** Storage (G84: post cache and an on-disk image cache with
+  Clear cache), About (G85: version, licences with their texts, source,
+  Report an Issue), Search settings (G86, over the labels the pages show).
+  Help → About This Server shows rules, activity, policies, peers and
+  refused servers; anything a server does not publish is left out.
+- **Open where I left off (G10):** the mode, the open post and the top of My
+  Feed, per account, restored after launch.
+- **Windows and columns (G09, G113).** Open in New Window (a thread with a
+  model of its own); File → New Window (a feed window); Window → Mini
+  Timeline (always on top); View → Show Columns (Activities beside My Feed
+  from 1280 px) and Show Trends (Discover at the side from 1500 px).
+- **Reading (G39, G100, G44).** Read as article (the thread's author's posts
+  in one column, minutes to read, serif); Share as Image (a card, copied or
+  saved at 2×); Translate thread / Show originals; event cards with Add to
+  calendar (an RFC 5545 .ics), Add to Nextcloud Calendar, Take part.
+- **Celebrations (G42).** A small burst when the reader's own press turns
+  on a like or a boost; none under Reduce motion.
+- **Drag and drop (G110).** A post's address drags out from its time, media
+  from its tile; anything dropped on the window starts a post with it.
+- **Focus (G91).** Account menu, tray and View: no numbers, no boosts, no
+  trends, notifications held until it is off.
+- **Catch up (G27).** View → Catch Up: My Feed since the visit began, by
+  person and kind, newest or most talked about.
+- **Pinned feeds (G26).** Lists, hashtag groups (any / all / none, local),
+  Bookmarks and Favourites pinned after My Feed / Local / Global, shown in
+  the main column. Not done: another server's public timeline.
+- **Collections (G77)**, **the Bluesky bridge (G89)**, **moderation (G94,
+  with its own sign-in for admin scopes, see 03)** and **acting as another
+  account (G11: like, boost, bookmark)** are windows or menu items of their
+  own. A merged timeline over several accounts stays out (00 §7).
+- **The Nextcloud Assistant (G97–G99)**, off until switched on in Settings →
+  Nextcloud: Rewrite in the composer, Describe in the attachment tray,
+  Summarize in the thread header (see 10 §5).

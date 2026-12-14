@@ -381,3 +381,13 @@ and failed (what was tried, the server's own words, and Advanced → API
 address). "Read without signing in" (first sign-in only) reads a found server as a guest, under a strip "You're reading … without signing in." with Sign in… and Use another server; the old connect bar is gone. Before the first
 sign-in on a computer, "Before you start" (the safety pledge) is shown once per
 text version. **Not built:** the "Servers you already use" list from §9.
+
+**As built (Batch 13, G94, G11):** the signed-in account's role is read from
+verify_credentials (`role.permissions`, a string on Mastodon and Nextcloud
+Social). Moderating needs `admin:read admin:write`, which the everyday
+sign-in does not ask for: "Allow Moderation…" signs in again with
+`OAuthFlow::kModerationScopes`, through an app registration cached under its
+own key (a server refuses scopes its app row was not registered with). The
+broader token then replaces the account's. "As another account" uses a
+short-lived `ApiClient` with that account's stored token, for one search and
+one action.

@@ -403,3 +403,14 @@ Unchanged, and they are what keep six modes from becoming six apps:
    non-Nextcloud server simply does not appear in the sidebar.
 4. **No mode invents content.** Nothing is re-ranked, re-ordered or injected.
    Ordering is the server's, filtering is the reader's.
+
+## As built — Batch 10
+
+Shorts play their video (a `videoUrl` role) with a full action rail; audio
+plays in a docked mini player with the system's media controls
+(`NowPlayingService`: Now Playing on macOS, MPRIS on Linux); videos open a
+watch page with Continue watching, and every video has one transport
+(`VideoControls`: speed, subtitles, sound tracks, Pop out, Full screen).
+Photos reveal sensitive pictures on click and like on double click; emoji
+reactions and quotes where the server has them; a stories rail and player
+over Photos (`StoriesController`), with posting a story.
