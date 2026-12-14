@@ -17,6 +17,9 @@ Window {
     title: qsTr("Settings")
     color: Theme.background
 
+    /// The settings, held once as a typed member of the window.
+    readonly property var prefs: settings
+
     function open() { root.show(); root.raise(); root.requestActivate() }
 
     ColumnLayout {
@@ -28,6 +31,7 @@ Window {
             Layout.fillWidth: true
             TabButton { text: qsTr("Appearance") }
             TabButton { text: qsTr("Reading") }
+            TabButton { text: qsTr("Feeds") }
             TabButton { text: qsTr("Sync") }
             TabButton { text: qsTr("Server") }
             TabButton { text: qsTr("Privacy") }
@@ -54,12 +58,12 @@ Window {
                             from: 0.8
                             to: 2.0
                             stepSize: 0.05
-                            value: settings.textScale
-                            onMoved: settings.textScale = value
+                            value: root.prefs.textScale
+                            onMoved: root.prefs.textScale = value
                             Accessible.name: qsTr("Text size")
                         }
                         Text {
-                            text: Math.round(settings.textScale * 100) + "%"
+                            text: Math.round(root.prefs.textScale * 100) + "%"
                             color: Theme.secondaryLabel
                             font.pointSize: Theme.caption
                         }
@@ -79,9 +83,9 @@ Window {
                         Layout.fillWidth: true
                         model: [qsTr("Follow the system"), qsTr("Light"),
                                 qsTr("Dark")]
-                        currentIndex: settings.colourScheme === "light" ? 1
-                                    : settings.colourScheme === "dark" ? 2 : 0
-                        onActivated: settings.colourScheme =
+                        currentIndex: root.prefs.colourScheme === "light" ? 1
+                                    : root.prefs.colourScheme === "dark" ? 2 : 0
+                        onActivated: root.prefs.colourScheme =
                             index === 1 ? "light" : index === 2 ? "dark" : "system"
                     }
 
@@ -90,8 +94,8 @@ Window {
                     CheckBox {
                         Layout.fillWidth: true
                         text: qsTr("Reduce motion")
-                        checked: settings.reduceMotion
-                        onToggled: settings.reduceMotion = checked
+                        checked: root.prefs.reduceMotion
+                        onToggled: root.prefs.reduceMotion = checked
                     }
                     SettingsHint {
                         text: qsTr("Removes transitions and stops Shorts "
@@ -109,14 +113,14 @@ Window {
                     CheckBox {
                         Layout.fillWidth: true
                         text: qsTr("Always expand content warnings")
-                        checked: settings.alwaysExpandContentWarnings
-                        onToggled: settings.alwaysExpandContentWarnings = checked
+                        checked: root.prefs.alwaysExpandContentWarnings
+                        onToggled: root.prefs.alwaysExpandContentWarnings = checked
                     }
                     CheckBox {
                         Layout.fillWidth: true
                         text: qsTr("Always show sensitive media")
-                        checked: settings.alwaysShowSensitiveMedia
-                        onToggled: settings.alwaysShowSensitiveMedia = checked
+                        checked: root.prefs.alwaysShowSensitiveMedia
+                        onToggled: root.prefs.alwaysShowSensitiveMedia = checked
                     }
                     SettingsHint {
                         text: qsTr("This is a reading preference only. It does "
@@ -128,14 +132,14 @@ Window {
                     CheckBox {
                         Layout.fillWidth: true
                         text: qsTr("Play videos automatically")
-                        checked: settings.autoplayVideo
-                        onToggled: settings.autoplayVideo = checked
+                        checked: root.prefs.autoplayVideo
+                        onToggled: root.prefs.autoplayVideo = checked
                     }
                     CheckBox {
                         Layout.fillWidth: true
                         text: qsTr("Ask before boosting")
-                        checked: settings.confirmBeforeBoosting
-                        onToggled: settings.confirmBeforeBoosting = checked
+                        checked: root.prefs.confirmBeforeBoosting
+                        onToggled: root.prefs.confirmBeforeBoosting = checked
                     }
 
                     SettingsSeparator {}
@@ -146,20 +150,84 @@ Window {
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: Theme.s2
-                        visible: settings.translationAvailable
+                        visible: root.prefs.translationAvailable
 
                         SettingsLabel { text: qsTr("Translation") }
                         CheckBox {
                             Layout.fillWidth: true
                             text: qsTr("Offer to translate posts")
-                            checked: settings.translationEnabled
-                            onToggled: settings.translationEnabled = checked
+                            checked: root.prefs.translationEnabled
+                            onToggled: root.prefs.translationEnabled = checked
                         }
                         SettingsHint {
                             text: qsTr("Translation runs on your server, using "
                                        + "the provider your administrator "
                                        + "chose. See Privacy.")
                         }
+                    }
+                }
+            }
+
+            // -- Feeds. G83, G16, G14 — per account. ------------------------
+            SettingsPage {
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.s2
+
+                    SettingsLabel { text: qsTr("Feeds") }
+                    Repeater {
+                        model: root.prefs.feedChoices
+                        delegate: CheckBox {
+                            id: feedChoice
+                            required property var modelData
+                            Layout.fillWidth: true
+                            text: feedChoice.modelData.name
+                            checked: feedChoice.modelData.enabled
+                            // The last feed left stays: there would be
+                            // nothing to read.
+                            enabled: !feedChoice.modelData.enabled
+                                     || root.prefs.enabledFeeds.length > 1
+                            onToggled: root.prefs.setFeedEnabled(feedChoice.modelData.key,
+                                                                 feedChoice.checked)
+                            ToolTip.visible: feedChoice.hovered
+                            ToolTip.delay: 600
+                            ToolTip.text: feedChoice.modelData.description
+                            Accessible.description: feedChoice.modelData.description
+                        }
+                    }
+                    SettingsHint {
+                        text: qsTr("Each feed is its own screen. Only what this server "
+                                   + "can source is offered.")
+                    }
+
+                    SettingsSeparator {}
+
+                    SettingsLabel { text: qsTr("My Feed") }
+                    CheckBox {
+                        Layout.fillWidth: true
+                        text: qsTr("Show boosts")
+                        checked: root.prefs.showBoosts
+                        onToggled: root.prefs.showBoosts = checked
+                    }
+                    CheckBox {
+                        Layout.fillWidth: true
+                        text: qsTr("Show replies")
+                        checked: root.prefs.showReplies
+                        onToggled: root.prefs.showReplies = checked
+                    }
+                    SettingsHint {
+                        text: qsTr("Replies in a thread by its author, and replies to "
+                                   + "you, always show.")
+                    }
+                    CheckBox {
+                        Layout.fillWidth: true
+                        text: qsTr("Hold new posts behind a button")
+                        checked: root.prefs.holdNewPosts
+                        onToggled: root.prefs.holdNewPosts = checked
+                    }
+                    SettingsHint {
+                        text: qsTr("Off, new posts join the timeline as they arrive, "
+                                   + "without moving what you read.")
                     }
                 }
             }
@@ -178,7 +246,7 @@ Window {
                         Text {
                             id: syncText
                             anchors { fill: parent; margins: Theme.s4 }
-                            text: settings.syncSummary
+                            text: root.prefs.syncSummary
                             color: Theme.label
                             font.pointSize: Theme.footnote
                             wrapMode: Text.Wrap
@@ -198,8 +266,8 @@ Window {
                             { label: qsTr("5 minutes"),  seconds: 300 }
                         ]
                         Component.onCompleted:
-                            currentIndex = indexOfValue(settings.pollIntervalSeconds)
-                        onActivated: settings.pollIntervalSeconds = currentValue
+                            currentIndex = indexOfValue(root.prefs.pollIntervalSeconds)
+                        onActivated: root.prefs.pollIntervalSeconds = currentValue
                     }
                     SettingsHint {
                         text: qsTr("A shorter interval uses more of your "
@@ -222,14 +290,14 @@ Window {
                     SettingsLabel { text: qsTr("Software") }
                     Text {
                         Layout.fillWidth: true
-                        text: settings.serverSoftware
+                        text: root.prefs.serverSoftware
                         color: Theme.label
                         font.pointSize: Theme.footnote
                     }
                     SettingsLabel { text: qsTr("API base") }
                     Text {
                         Layout.fillWidth: true
-                        text: settings.apiBase
+                        text: root.prefs.apiBase
                         color: Theme.secondaryLabel
                         font.pointSize: Theme.caption
                         wrapMode: Text.WrapAnywhere
@@ -245,7 +313,7 @@ Window {
                     }
 
                     Repeater {
-                        model: settings.capabilityRows
+                        model: root.prefs.capabilityRows
                         delegate: RowLayout {
                             required property var modelData
                             Layout.fillWidth: true
@@ -291,7 +359,7 @@ Window {
                     SettingsLabel { text: qsTr("AI and your words") }
                     Text {
                         Layout.fillWidth: true
-                        text: settings.privacyStatement
+                        text: root.prefs.privacyStatement
                         color: Theme.label
                         font.pointSize: Theme.footnote
                         wrapMode: Text.Wrap

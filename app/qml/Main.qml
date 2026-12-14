@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Qt.labs.qmlmodels
 
 // 05 §1 — every window is a three-column split: sidebar, content, detail.
 // There is no compact variant; a window narrower than the threshold collapses
@@ -125,14 +126,25 @@ ApplicationWindow {
         case "file.openLink":     openLinkDialog.open(); break
         case "edit.find":         sidebar.currentMode = sidebar.searchMode; break
         case "app.settings":      settingsWindow.open(); break
-        case "view.home":         sidebar.currentMode = sidebar.homeMode; break
         case "view.notifications":
             if (window.app.signedIn) sidebar.currentMode = sidebar.notificationsMode
             break
-        case "view.photos":       sidebar.currentMode = 2; break
-        case "view.video":        sidebar.currentMode = 3; break
-        case "view.shorts":       sidebar.currentMode = 4; break
-        case "view.audio":        sidebar.currentMode = 5; break
+        // G83 — only a feed that is in the sidebar.
+        case "view.home":
+            if (window.app.actionEnabled(id)) sidebar.currentMode = sidebar.homeMode
+            break
+        case "view.photos":
+            if (window.app.actionEnabled(id)) sidebar.currentMode = 2
+            break
+        case "view.video":
+            if (window.app.actionEnabled(id)) sidebar.currentMode = 3
+            break
+        case "view.shorts":
+            if (window.app.actionEnabled(id)) sidebar.currentMode = 4
+            break
+        case "view.news":
+            if (window.app.actionEnabled(id)) sidebar.currentMode = sidebar.newsMode
+            break
         case "view.refresh":      window.refreshCurrentMode(); break
         case "view.sidebar":      window.sidebarHidden = !window.sidebarHidden; break
         case "view.back":         window.goBack(); break
@@ -162,8 +174,14 @@ ApplicationWindow {
     }
 
     Component.onCompleted: {
-        if (typeof startupMode !== "undefined" && startupMode > 0) {
-            sidebar.currentMode = startupMode
+        const start = typeof startupMode !== "undefined" ? startupMode : 0
+        if (start > 0 && start < sidebar.modes.length) {
+            sidebar.currentMode = start
+        }
+        // G83 — My Feed may be switched off; start on the first feed that
+        // is not.
+        if (!sidebar.shows(sidebar.currentMode)) {
+            sidebar.currentMode = sidebar.firstFeed()
         }
     }
 
@@ -186,7 +204,8 @@ ApplicationWindow {
         return m === 2 ? window.app.photos
              : m === 3 ? window.app.video
              : m === 4 ? window.app.shorts
-             : m === 5 ? window.app.audio : null
+             : m === 5 ? window.app.audio
+             : m === 9 ? window.app.news : null
     }
 
     function ensureModeLoaded() {
@@ -569,12 +588,24 @@ ApplicationWindow {
                     }
                     spacing: Theme.s3
                     Text {
+                        // The switcher names the source itself.
+                        visible: !sourceSwitcher.visible
                         text: window.app.connected && sidebar.currentMode === 0
                               ? window.app.timelineName
                               : sidebar.modes[sidebar.currentMode].name
                         color: Theme.label
                         font.pointSize: Theme.title3
                         font.weight: Font.Bold
+                    }
+                    // G12 — My Feed, Local, Global: whose posts the list
+                    // shows. Hidden when there is nothing to choose.
+                    SourceSwitcher {
+                        id: sourceSwitcher
+                        visible: window.app.connected && sidebar.currentMode === 0
+                                 && window.app.sourceChoices.length > 1
+                        choices: window.app.sourceChoices
+                        current: window.app.source
+                        onChosen: (key) => window.app.setSource(key)
                     }
                     Item { Layout.fillWidth: true }
 
@@ -642,6 +673,32 @@ ApplicationWindow {
                 }
             }
 
+            // G14 — no reply from the server: what shows is the cache, and
+            // the list says so rather than looking merely quiet.
+            Rectangle {
+                Layout.fillWidth: true
+                visible: window.app.offline && !window.app.sessionExpired
+                         && sidebar.currentMode === 0
+                implicitHeight: offlineText.implicitHeight + Theme.s2 * 2
+                color: Theme.surface
+                Accessible.role: Accessible.AlertMessage
+                Accessible.name: offlineText.text
+                Text {
+                    id: offlineText
+                    anchors { fill: parent; margins: Theme.s2
+                              leftMargin: Theme.s4; rightMargin: Theme.s4 }
+                    text: qsTr("Offline — showing what's cached")
+                    color: Theme.secondaryLabel
+                    font.pointSize: Theme.caption
+                    elide: Text.ElideRight
+                }
+                Rectangle {
+                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                    height: 1
+                    color: Theme.separator
+                }
+            }
+
             ConnectBar {
                 Layout.fillWidth: true
                 visible: sidebar.currentMode === 0
@@ -658,6 +715,26 @@ ApplicationWindow {
                 visible: active
                 sourceComponent: NotificationPane {
                     onOpenStatus: (id) => window.app.openThread(id)
+                }
+            }
+            // G15 — opening Activities reads them.
+            Binding {
+                target: window.app
+                property: "notificationsVisible"
+                value: sidebar.currentMode === sidebar.notificationsMode && window.visible
+            }
+
+            // G23 — News, where the server can pick it out and the reader
+            // switched it on.
+            Loader {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                active: sidebar.currentMode === sidebar.newsMode
+                visible: active
+                sourceComponent: NewsMode {
+                    feed: window.app.news
+                    onOpenStatus: (id) => window.app.openThread(id)
+                    onOpenMedia: (a, i, who) => mediaViewer.show(a, i, who)
                 }
             }
 
@@ -757,7 +834,14 @@ ApplicationWindow {
 
                 ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
+                /// The top row is in view: new posts join at once.
+                readonly property bool atTop: timeline.contentY <= timeline.originY + 4
+
                 onContentYChanged: {
+                    // Read before rows arrive: an insertion above keeps the
+                    // rows in view where they are and leaves contentY alone.
+                    timeline.wasAtTop = timeline.atTop
+                    markerTimer.restart()
                     if (!window.app.connected || count === 0) {
                         return
                     }
@@ -767,21 +851,162 @@ ApplicationWindow {
                         window.app.loadOlder()
                     }
                 }
+                // Rows arriving at the top while the reader is there are
+                // shown, not slid in above the view.
+                property bool wasAtTop: true
+                onCountChanged: if (timeline.wasAtTop) timeline.positionViewAtBeginning()
 
-                // The row wires its own post actions; see StatusRow.
-                delegate: StatusRow {
-                    onOpenRequested:  (id) => window.app.openThread(id)
-                    onMediaRequested: (a, i, who) => mediaViewer.show(a, i, who)
+                // G15 — the home read marker follows the top of the view,
+                // once scrolling has settled for a moment.
+                Timer {
+                    id: markerTimer
+                    interval: 1000
+                    onTriggered: {
+                        if (!timeline.visible || timeline.count === 0) return
+                        const row = Math.max(0, timeline.indexAt(timeline.contentX,
+                                                                 timeline.contentY + 1))
+                        window.app.markReadUpTo(timeline.model.entryIdFrom(row))
+                    }
+                }
+
+                // G17 — above My Feed only, as the web app and Apple place it.
+                header: Item {
+                    width: timeline.width
+                    readonly property bool shown: window.app.signedIn
+                                                  && window.app.source === "home"
+                                                  && window.app.announcements.count > 0
+                    height: shown ? card.implicitHeight + Theme.s3 * 2 : 0
+                    visible: shown
+                    // Arriving while the reader is at the top, it is shown
+                    // rather than slid in above the view.
+                    onHeightChanged: if (timeline.wasAtTop) timeline.positionViewAtBeginning()
+                    AnnouncementsCard {
+                        id: card
+                        anchors { left: parent.left; right: parent.right; top: parent.top
+                                  margins: Theme.s3 }
+                        announcements: window.app.announcements
+                        onLinkActivated: (link) => window.app.openUrl(link)
+                    }
+                }
+
+                // The row wires its own post actions; see StatusRow. A gap
+                // in the cache draws as a row that loads it (G14).
+                delegate: DelegateChooser {
+                    role: "isGapMarker"
+                    DelegateChoice {
+                        roleValue: true
+                        delegate: Item {
+                            id: gapRow
+                            required property string statusId
+                            readonly property bool loading: window.app.fillingGap === gapRow.statusId
+                            width: ListView.view ? ListView.view.width : 600
+                            implicitHeight: 44
+                            Rectangle {
+                                anchors { left: parent.left; right: parent.right
+                                          bottom: parent.bottom }
+                                height: 1
+                                color: Theme.separator
+                            }
+                            Button {
+                                anchors.centerIn: parent
+                                flat: true
+                                enabled: !gapRow.loading && window.app.connected
+                                text: gapRow.loading ? qsTr("Loading…")
+                                                     : qsTr("Load the posts in between")
+                                font.pointSize: Theme.footnote
+                                onClicked: window.app.loadGap(gapRow.statusId)
+                            }
+                        }
+                    }
+                    DelegateChoice {
+                        delegate: StatusRow {
+                            onOpenRequested:  (id) => window.app.openThread(id)
+                            onMediaRequested: (a, i, who) => mediaViewer.show(a, i, who)
+                        }
+                    }
+                }
+
+                // G14 — new posts wait here while the reader is further down.
+                Button {
+                    id: newPostsPill
+                    z: 10
+                    anchors { top: parent.top; horizontalCenter: parent.horizontalCenter
+                              topMargin: Theme.s3 }
+                    visible: window.app.newPostsCount > 0
+                    text: qsTr("%n new post(s)", "", window.app.newPostsCount)
+                    font.pointSize: Theme.footnote
+                    onClicked: window.app.showNewPosts()
+                    background: Rectangle {
+                        radius: height / 2
+                        color: Theme.accent
+                    }
+                    contentItem: Text {
+                        text: newPostsPill.text
+                        font: newPostsPill.font
+                        color: Theme.dark ? "#241d19" : "#ffffff"
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                    leftPadding: Theme.s4
+                    rightPadding: Theme.s4
+                    Accessible.name: newPostsPill.text
+                }
+                Connections {
+                    target: window.app
+                    function onNewPostsShown() {
+                        timeline.wasAtTop = true
+                        timeline.positionViewAtBeginning()
+                    }
+                    function onSourceChanged() {
+                        timeline.wasAtTop = true
+                        timeline.positionViewAtBeginning()
+                    }
+                }
+                Binding {
+                    target: window.app
+                    property: "readingAtTop"
+                    value: timeline.atTop
+                    when: timeline.visible
                 }
 
                 // 05 §11 — every list has three non-default states and each
                 // is designed, not a spinner.
-                Text {
+                ColumnLayout {
                     anchors.centerIn: parent
+                    width: Math.min(360, parent.width - Theme.s6)
                     visible: timeline.count === 0
-                    text: qsTr("Nothing here yet")
-                    color: Theme.tertiaryLabel
-                    font.pointSize: Theme.body
+                    spacing: Theme.s2
+                    Text {
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignHCenter
+                        text: window.app.timelineLoading ? qsTr("Looking…")
+                                                         : qsTr("Nothing here yet")
+                        color: Theme.tertiaryLabel
+                        font.pointSize: Theme.body
+                        wrapMode: Text.Wrap
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignHCenter
+                        visible: window.app.connected && !window.app.timelineLoading
+                                 && !window.app.sessionExpired
+                        text: window.app.source === "home"
+                              ? qsTr("Follow people and their posts show up here.")
+                              : qsTr("No posts here yet.")
+                        color: Theme.tertiaryLabel
+                        font.pointSize: Theme.footnote
+                        wrapMode: Text.Wrap
+                    }
+                    // Android's way out of an empty My Feed.
+                    Button {
+                        Layout.alignment: Qt.AlignHCenter
+                        visible: window.app.connected && !window.app.timelineLoading
+                                 && window.app.source === "home"
+                                 && window.app.sourceChoices.some((c) => c.key === "local")
+                        flat: true
+                        text: qsTr("See what's happening on this server")
+                        onClicked: window.app.setSource("local")
+                    }
                 }
             }
         }

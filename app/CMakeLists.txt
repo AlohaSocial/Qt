@@ -56,7 +56,10 @@ set(ALOHA_QML
     PostMenu.qml
     PostDetail.qml
     EditHistoryDialog.qml
-    InteractionsDialog.qml)
+    InteractionsDialog.qml
+    SourceSwitcher.qml
+    AnnouncementsCard.qml
+    NewsMode.qml)
 
 foreach(f IN LISTS ALOHA_QML)
     set_source_files_properties(qml/${f} PROPERTIES QT_RESOURCE_ALIAS ${f})

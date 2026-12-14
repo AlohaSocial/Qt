@@ -61,4 +61,80 @@
         </translation>
     </message>
 </context>
+<context>
+    <name>Main</name>
+    <message numerus="yes">
+        <source>%n new post(s)</source>
+        <extracomment>G14 — the pill over My Feed holding posts that arrived while the reader was further down.</extracomment>
+        <translation>
+            <numerusform>%n new post</numerusform>
+            <numerusform>%n new posts</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>aloha::ui::SessionController</name>
+    <message numerus="yes">
+        <source>%n post(s)</source>
+        <extracomment>The status line after a refresh.</extracomment>
+        <translation>
+            <numerusform>%n post</numerusform>
+            <numerusform>%n posts</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source> · %n skipped</source>
+        <extracomment>After the post count: entries the app could not read.</extracomment>
+        <translation>
+            <numerusform> · %n skipped</numerusform>
+            <numerusform> · %n skipped</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Checks every %n second(s)</source>
+        <extracomment>The sync line under the account in the sidebar.</extracomment>
+        <translation>
+            <numerusform>Checks every %n second</numerusform>
+            <numerusform>Checks every %n seconds</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>aloha::ui::FeedController</name>
+    <message numerus="yes">
+        <source>%n post(s)</source>
+        <extracomment>A mode&apos;s status line after a refresh.</extracomment>
+        <translation>
+            <numerusform>%n post</numerusform>
+            <numerusform>%n posts</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>aloha::ui::SettingsController</name>
+    <message numerus="yes">
+        <source>This server does not offer live updates, so Aloha checks for new posts every %n second(s). It also has no push notifications, so nothing arrives while the app is closed.</source>
+        <extracomment>Settings, Sync: the summary on a server without streaming.</extracomment>
+        <translation>
+            <numerusform>This server does not offer live updates, so Aloha checks for new posts every %n second. It also has no push notifications, so nothing arrives while the app is closed.</numerusform>
+            <numerusform>This server does not offer live updates, so Aloha checks for new posts every %n seconds. It also has no push notifications, so nothing arrives while the app is closed.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Connected for live updates. Aloha also checks every %n second(s) in case the connection drops.</source>
+        <extracomment>Settings, Sync: the summary while streaming is up.</extracomment>
+        <translation>
+            <numerusform>Connected for live updates. Aloha also checks every %n second in case the connection drops.</numerusform>
+            <numerusform>Connected for live updates. Aloha also checks every %n seconds in case the connection drops.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>This server offers live updates, but the connection is not up right now. Checking every %n second(s) instead.</source>
+        <extracomment>Settings, Sync: the summary while streaming is down.</extracomment>
+        <translation>
+            <numerusform>This server offers live updates, but the connection is not up right now. Checking every %n second instead.</numerusform>
+            <numerusform>This server offers live updates, but the connection is not up right now. Checking every %n seconds instead.</numerusform>
+        </translation>
+    </message>
+</context>
 </TS>

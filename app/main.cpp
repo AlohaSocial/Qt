@@ -136,9 +136,9 @@ int main(int argc, char* argv[])
                                                   "in the viewer once loaded."));
     QCommandLineOption modeOption(QStringLiteral("mode"),
                                   QStringLiteral("Open mode <n> at launch "
-                                                 "(0 Home, 1 Notifications, "
-                                                 "2 Photos, 3 Video, 4 Shorts, "
-                                                 "5 Audio)."),
+                                                 "(0 My Feed, 1 Activities, "
+                                                 "2 Photos, 3 Videos, 4 Shorts, "
+                                                 "9 News)."),
                                   QStringLiteral("n"));
     QCommandLineOption threadOption(QStringLiteral("open-first-thread"),
                                     QStringLiteral("Open the first post's thread "

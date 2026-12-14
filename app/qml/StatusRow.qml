@@ -55,6 +55,9 @@ Item {
     required property string application
     required property string applicationUrl
     required property var    links
+    /// G15 — "You're caught up" above this row: the post the read marker
+    /// stood on when the visit began, with newer posts above it.
+    required property bool   caughtUpAbove
 
     // ---- What only the thread sets. G30. -------------------------------
     /// Indentation steps, each with a thread line.
@@ -102,7 +105,8 @@ Item {
     ListView.onReused: { root.cwToggled = false; root.mediaRevealed = false }
 
     readonly property int indentStep: 14
-    implicitHeight: layout.implicitHeight + Theme.s4 * 2
+    readonly property int dividerHeight: root.caughtUpAbove ? caughtUp.implicitHeight : 0
+    implicitHeight: layout.implicitHeight + Theme.s4 * 2 + root.dividerHeight
     width: ListView.view ? ListView.view.width : 600
 
     // One accessibility element for the whole row, as 12 §3 requires: the
@@ -110,8 +114,28 @@ Item {
     Accessible.role: Accessible.ListItem
     Accessible.name: root.authorName + ", " + root.timeAgo + ", " + root.contentPlain
 
+    // G15 — where the last visit stopped reading. Muted, a line and a few
+    // words, as the web app's divider.
+    RowLayout {
+        id: caughtUp
+        visible: root.caughtUpAbove
+        anchors { left: parent.left; right: parent.right; top: parent.top
+                  leftMargin: Theme.s4; rightMargin: Theme.s4 }
+        height: implicitHeight
+        spacing: Theme.s2
+        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.separator }
+        Text {
+            topPadding: Theme.s2
+            bottomPadding: Theme.s2
+            text: qsTr("You're caught up")
+            color: Theme.tertiaryLabel
+            font.pointSize: Theme.caption
+        }
+        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.separator }
+    }
+
     Rectangle {
-        anchors.fill: parent
+        anchors { fill: parent; topMargin: root.dividerHeight }
         color: root.focusedPost ? Theme.surfaceRaised
                                 : hover.hovered ? Theme.surface : "transparent"
         Behavior on color { enabled: !Theme.reduceMotion
@@ -149,6 +173,7 @@ Item {
         anchors {
             fill: parent
             margins: Theme.s4
+            topMargin: Theme.s4 + root.dividerHeight
             leftMargin: Theme.s4 + root.threadIndent * root.indentStep
         }
         spacing: Theme.s2

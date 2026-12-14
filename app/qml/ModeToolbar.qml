@@ -25,6 +25,14 @@ Rectangle {
                   topMargin: Theme.s2; bottomMargin: Theme.s2 }
         spacing: Theme.s2
 
+        // G12 — whose posts the mode is drawn from.
+        SourceSwitcher {
+            choices: root.feed.sourceChoices
+            current: root.feed.source
+            onChosen: (key) => root.feed.setSource(key)
+        }
+        Item { implicitWidth: Theme.s2; visible: slot.children.length > 0 }
+
         Row { id: slot; spacing: Theme.s1 }
 
         Item { Layout.fillWidth: true }
