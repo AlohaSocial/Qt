@@ -9,9 +9,66 @@ ColumnLayout {
     id: root
     required property var feed
     signal openStatus(string id)
+    /// G20 — the watch page: {statusId, url, title, author, accountId, preview, description}
+    signal openVideo(var video)
     spacing: 0
 
     ModeToolbar { Layout.fillWidth: true; feed: root.feed }
+
+    // G20 — what was started and not finished.
+    ColumnLayout {
+        Layout.fillWidth: true
+        visible: session.continueWatching.length > 0
+        spacing: Theme.s1
+        Text {
+            Layout.leftMargin: Theme.s3
+            Layout.topMargin: Theme.s2
+            text: qsTr("Continue watching")
+            color: Theme.label
+            font.pointSize: Theme.footnote
+            font.bold: true
+        }
+        ListView {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 118
+            Layout.leftMargin: Theme.s3
+            orientation: ListView.Horizontal
+            spacing: Theme.s2
+            clip: true
+            model: session.continueWatching
+            delegate: Item {
+                id: resume
+                required property var modelData
+                width: 176
+                height: 118
+                RemoteImage {
+                    width: parent.width
+                    height: 99
+                    source: resume.modelData.preview
+                    radius: Theme.radius
+                    rounded: true
+                }
+                // How far along, as a bar along the foot of the still.
+                Rectangle {
+                    y: 96; width: parent.width; height: 3; color: Qt.rgba(0, 0, 0, 0.3)
+                    Rectangle { height: parent.height; color: Theme.accent
+                                width: parent.width * resume.modelData.position / Math.max(1, resume.modelData.duration) }
+                }
+                Text {
+                    y: 101
+                    width: parent.width
+                    text: resume.modelData.title
+                    color: Theme.label
+                    font.pointSize: Theme.caption
+                    elide: Text.ElideRight
+                }
+                TapHandler { onTapped: root.openVideo(resume.modelData) }
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
+                Accessible.role: Accessible.Button
+                Accessible.name: qsTr("Continue %1").arg(resume.modelData.title)
+            }
+        }
+    }
 
     GridView {
         id: grid
@@ -27,6 +84,9 @@ ColumnLayout {
         delegate: Item {
             id: card
             required property string statusId
+            required property string videoUrl
+            required property string accountId
+            required property string contentStyled
             required property string contentPlain
             required property string authorName
             required property string avatarInitials
@@ -96,7 +156,12 @@ ColumnLayout {
                     }
                 }
             }
-            TapHandler { onTapped: root.openStatus(card.statusId) }
+            TapHandler {
+                onTapped: root.openVideo({ statusId: card.statusId, url: card.videoUrl,
+                                           title: card.contentPlain.split("\n")[0] || qsTr("Video"),
+                                           author: card.authorName, accountId: card.accountId,
+                                           preview: card.attachmentUrl, description: card.contentStyled })
+            }
             HoverHandler { cursorShape: Qt.PointingHandCursor }
         }
 

@@ -668,6 +668,9 @@ ApplicationWindow {
 
     // G22 — the window's one audio player: sound keeps playing whatever
     // mode is on screen. The queue is the list the track was started from.
+    /// G20 — the video open on the watch page, or null.
+    property var watching: null
+    PopOutPlayer { id: popOut }
     property var audioTrack: null
     property var audioQueue: []
     property int audioIndex: -1
@@ -1348,11 +1351,24 @@ ApplicationWindow {
             Loader {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                active: sidebar.currentMode === 3
+                active: sidebar.currentMode === 3 && window.watching === null
                 visible: active
                 sourceComponent: VideoMode {
                     feed: window.app.video
                     onOpenStatus: (id) => window.app.openThread(id)
+                    onOpenVideo: (video) => window.watching = video
+                }
+            }
+            // G20 — a video's own page, in place of the grid.
+            Loader {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                active: sidebar.currentMode === 3 && window.watching !== null
+                visible: active
+                sourceComponent: WatchPane {
+                    video: window.watching
+                    onCloseRequested: window.watching = null
+                    onPopOutRequested: (url, position, title) => popOut.play(url, position, title)
                 }
             }
             Loader {

@@ -1,0 +1,121 @@
+// SPDX-License-Identifier: MIT
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import Aloha.Media
+
+// G20 — a video's own page: the player with its controls, what it is
+// called and who posted it, the actions, and its description. The
+// comments open beside it in the thread pane, with the reply field.
+// Where it was left is remembered for Continue watching.
+Item {
+    id: root
+    /// {statusId, url, title, author, accountId, preview, description}
+    required property var video
+    signal closeRequested()
+    signal popOutRequested(string url, real position, string title)
+
+    function remember() {
+        if (player.duration > 0) {
+            session.reportWatched({ statusId: root.video.statusId, url: root.video.url,
+                                    title: root.video.title, author: root.video.author,
+                                    preview: root.video.preview, position: player.position,
+                                    duration: player.duration })
+        }
+    }
+    Component.onDestruction: root.remember()
+    Timer { interval: 10000; repeat: true; running: player.playing; onTriggered: root.remember() }
+
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: 0
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.margins: Theme.s2
+            ToolButton {
+                text: qsTr("Back")
+                contentItem: Icon { name: "back"; fallback: "‹"; size: 16; color: Theme.label }
+                onClicked: { root.remember(); root.closeRequested() }
+                Accessible.name: qsTr("Back to videos")
+            }
+            Text {
+                Layout.fillWidth: true
+                text: root.video.title
+                color: Theme.label
+                font.pointSize: Theme.body
+                font.bold: true
+                elide: Text.ElideRight
+            }
+        }
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.min(width * 9 / 16, root.height * 0.6)
+            color: "black"
+            MpvPlayer {
+                id: player
+                anchors.fill: parent
+                source: root.video.url
+                loop: false
+                muted: settings.startMuted
+                Component.onCompleted: {
+                    if (settings.autoplayVideo) player.play()
+                    const resume = session.watchPosition(root.video.statusId)
+                    if (resume > 5) player.seek(resume)
+                }
+            }
+            HoverHandler { id: videoHover }
+            TapHandler { onTapped: player.togglePlay() }
+            VideoControls {
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.s2 }
+                player: player
+                canPopOut: true
+                opacity: videoHover.hovered || !player.playing ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: Theme.fast } }
+                onPopOutRequested: { player.pause(); root.remember()
+                                     root.popOutRequested(root.video.url, player.position, root.video.title) }
+            }
+        }
+        ScrollView {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            contentWidth: availableWidth
+            ColumnLayout {
+                width: parent.width
+                spacing: Theme.s2
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.margins: Theme.s3
+                    Text {
+                        Layout.fillWidth: true
+                        text: root.video.author
+                        color: Theme.secondaryLabel
+                        font.pointSize: Theme.footnote
+                        TapHandler { onTapped: session.openProfile(root.video.accountId) }
+                    }
+                    Button { text: qsTr("Comments"); flat: true
+                             onClicked: session.openThread(root.video.statusId) }
+                    Button { text: qsTr("Like"); flat: true
+                             onClicked: session.toggleFavourite(root.video.statusId) }
+                    Button { text: qsTr("Boost"); flat: true
+                             onClicked: session.toggleBoost(root.video.statusId) }
+                    Button { text: qsTr("Copy link"); flat: true
+                             onClicked: session.copyLink(root.video.statusId) }
+                }
+                Text {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.s3
+                    Layout.rightMargin: Theme.s3
+                    text: root.video.description
+                    textFormat: Text.StyledText
+                    wrapMode: Text.Wrap
+                    color: Theme.label
+                    linkColor: Theme.accent
+                    font.pointSize: Theme.body
+                    onLinkActivated: (link) => session.activateLink(link, "url")
+                }
+            }
+        }
+    }
+    Component.onCompleted: session.openThread(root.video.statusId)
+}

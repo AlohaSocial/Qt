@@ -2156,6 +2156,57 @@ void SessionController::redraftStatus(const QString& statusId)
     }
 }
 
+QVariantList SessionController::continueWatching() const
+{
+    if (!signedIn()) {
+        return {};
+    }
+    return QSettings().value(QStringLiteral("accounts/%1/continueWatching").arg(accountId_)).toList();
+}
+
+double SessionController::watchPosition(const QString& statusId) const
+{
+    for (const QVariant& v : continueWatching()) {
+        const QVariantMap entry = v.toMap();
+        if (entry.value(QStringLiteral("statusId")).toString() == statusId) {
+            return entry.value(QStringLiteral("position")).toDouble();
+        }
+    }
+    return 0;
+}
+
+void SessionController::reportWatched(const QVariantMap& entry)
+{
+    if (!signedIn()) {
+        return;
+    }
+    const QString id = entry.value(QStringLiteral("statusId")).toString();
+    const double position = entry.value(QStringLiteral("position")).toDouble();
+    const double duration = entry.value(QStringLiteral("duration")).toDouble();
+    QVariantList list = continueWatching();
+    for (qsizetype i = 0; i < list.size(); ++i) {
+        if (list.at(i).toMap().value(QStringLiteral("statusId")).toString() == id) {
+            list.removeAt(i);
+            break;
+        }
+    }
+    // Barely started or all but finished is not something to come back to.
+    if (duration > 0 && position > 5 && position < duration * 0.95) {
+        list.prepend(entry);
+    }
+    while (list.size() > 20) {
+        list.removeLast();
+    }
+    QSettings().setValue(QStringLiteral("accounts/%1/continueWatching").arg(accountId_), list);
+    Q_EMIT watchingChanged();
+}
+
+void SessionController::forgetWatched(const QString& statusId)
+{
+    QVariantMap gone{{QStringLiteral("statusId"), statusId}};
+    reportWatched(gone);
+}
+
 void SessionController::copyLink(const QString& statusId)
 {
     if (const auto status = findStatus(statusId); status && status->url) {

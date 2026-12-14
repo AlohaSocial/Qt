@@ -96,6 +96,9 @@ class SessionController : public QObject {
     Q_PROPERTY(ChatController* chat READ chat CONSTANT)
     /// G22, G112 — what is playing, for the system's media controls.
     Q_PROPERTY(MediaSession* media READ media CONSTANT)
+    /// G20 — videos started and not finished, newest first:
+    /// [{statusId, url, title, author, preview, position, duration}]
+    Q_PROPERTY(QVariantList continueWatching READ continueWatching NOTIFY watchingChanged)
     Q_PROPERTY(ListsModel* lists READ lists CONSTANT)
     /// 05 §12 — the break reminder. One clock for the app; its limit is the
     /// active account's own choice, handed over on every account change.
@@ -409,6 +412,11 @@ public:
     Q_INVOKABLE void copyText(const QString& statusId);
     /// The post's address to the clipboard, from any list.
     Q_INVOKABLE void copyLink(const QString& statusId);
+    /// G20 — where a video was left; finished ones leave the list.
+    Q_INVOKABLE void reportWatched(const QVariantMap& entry);
+    Q_INVOKABLE [[nodiscard]] double watchPosition(const QString& statusId) const;
+    Q_INVOKABLE void forgetWatched(const QString& statusId);
+    [[nodiscard]] QVariantList continueWatching() const;
     /// A link inside a post, straight to the browser ("Links in This Post").
     Q_INVOKABLE void openLinkInBrowser(const QString& url);
     /// Mute or unmute the conversation: no more notifications from it.
@@ -504,6 +512,7 @@ public:
     void loadFromCache();
 
 Q_SIGNALS:
+    void watchingChanged();
     void filterPostRequested(const QString& statusId);
     void listMembershipRequested(const QString& accountId, const QString& name);
     void tagsChanged();

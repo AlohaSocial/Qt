@@ -77,7 +77,10 @@ set(ALOHA_QML
     LinkRow.qml
     DiscoverPane.qml
     ListKeys.js
-    MiniPlayer.qml)
+    MiniPlayer.qml
+    VideoControls.qml
+    PopOutPlayer.qml
+    WatchPane.qml)
 
 foreach(f IN LISTS ALOHA_QML)
     set_source_files_properties(qml/${f} PROPERTIES QT_RESOURCE_ALIAS ${f})

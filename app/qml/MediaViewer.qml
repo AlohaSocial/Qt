@@ -114,6 +114,18 @@ Item {
             }
             onLoaded: if (root.prefs.autoplayVideo) root.video.play()
         }
+        // G111 — the video's transport, over its foot.
+        Loader {
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom
+                      margins: Theme.s4; bottomMargin: 72 }
+            active: root.video !== null
+            sourceComponent: VideoControls {
+                player: root.video
+                canPopOut: true
+                onPopOutRequested: { const at = root.video.position; root.video.pause()
+                                     popOut.play(root.current.url, at, qsTr("Video")) }
+            }
+        }
         Rectangle {
             anchors.centerIn: parent
             visible: root.video !== null && !root.video.playing
