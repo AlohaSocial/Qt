@@ -154,8 +154,12 @@ subclass, serving the same fixture corpus. It can be configured to behave as:
   the new configuration, and the one [02 §3](02-server-api.md)'s health probe
   exists for.
 
-It records every request (method, URL, body, bearer) for a test to assert on,
-can refuse every bearer token with 401, and can fail every status action.
+It records every request (method, URL, body, bearer, Idempotency-Key) for a
+test to assert on, can refuse every bearer token with 401, can fail every
+status action (and delete, block, mute, the edit history) and refuse a post
+with 422. It serves a small thread tree (post 7) and a branch long enough to
+fold (post 70), posting, link cards, edit history, who liked and boosted,
+pin / mute / delete, blocking and muting, and a poll read again.
 
 Every configuration must produce a working app in the integration tests.
 **The no-rewrite configuration is still the most important test in the suite.**

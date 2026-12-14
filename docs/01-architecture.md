@@ -188,6 +188,13 @@ Custom emoji become `<img src="image://aloha-emoji/{sha1}" width="…" height="�
 served by a `QQuickImageProvider` backed by the shared image cache. This is the
 one place the StyledText subset does exactly what is needed.
 
+*As built:* there is no `aloha-emoji` provider. The parser writes the emoji's
+own address (`<img src="https://…" width="18" height="18">`, the static URL
+under Reduce Motion) and `Text` fetches it through the engine's network access
+manager. A shortcode is not a usable key on its own — `:blobcat:` on one server
+is not `:blobcat:` on another. Display names go through the same parser, so a
+name's custom emoji are drawn too.
+
 Parsing runs on a worker thread and results are cached by content hash in an
 `QCache` keyed on `(contentHash, emojiSetHash)`. A row that scrolls into view
 with an uncached parse renders its plain-text projection for one frame and
@@ -387,6 +394,11 @@ The interfaces, and their per-OS implementations:
 | `AutostartService` | `SMAppService` (.mm) | registry Run key | XDG autostart `.desktop` |
 | `SystemTextScale` | none (returns 1.0) | `UISettings.TextScaleFactor` | `org.gnome.desktop.interface text-scaling-factor` / Qt font DPI |
 | `DesktopClientConfig` | reads Nextcloud Desktop's `nextcloud.cfg` | same | same |
+
+*As built,* of these only `CredentialStore` and the menu bar (`MenuBar`,
+`ActionTable`) exist, plus `WindowChrome` and `ShareService` — the share sheet
+behind a post's Share… item: `NSSharingServicePicker` on macOS, the null
+implementation elsewhere (Windows' `DataTransferManager` is not written yet).
 
 Every interface has a **null implementation** that compiles and does nothing, so
 the app runs on a platform where a service is unavailable — a Wayland session

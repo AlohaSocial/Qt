@@ -174,6 +174,13 @@ CREATE TABLE notification (
 ) WITHOUT ROWID;
 ```
 
+*As built:* every column `TimelineRepository` writes is read back, a boost's
+target is reattached through `reblog_of_id`, and a deleted post takes the boosts
+of it with it; after a block or a mute the account's posts are removed by
+`author_json`'s id. Not stored, and not needed to be: the embedded quoted post
+(the row fetches it again from `quote_of_id`), the posting application (read
+again when a thread opens) and `reactions_json` (no reactions yet, G34).
+
 Plus, with the same shape and the same `account_id` cascade: `draft`
 ([07 §5](07-composer.md)), `marker`, `watch_position`
 ([06 §3](06-media-modes.md)), `story` (TTL ≤ 24 h), `relationship`, `filter`,

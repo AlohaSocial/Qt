@@ -177,6 +177,13 @@ where one exists — `NSSharingServicePicker` on macOS, the Windows share charm
 via `DataTransferManager`, and on Linux nothing, because there is nothing.
 Where there is no share sheet the menu item is absent, not disabled.
 
+*As built:* a post's menu has Share… on macOS only (`platform::ShareService`,
+`NSSharingServicePicker`, anchored at the menu's button); the Windows
+`DataTransferManager` implementation is not written, so Windows has no Share…
+yet, like Linux. Copy link to post, Copy text and Open in browser are on every
+platform, and so is "Links in this post", which opens or copies each web link a
+post holds.
+
 ## 8. Scripting and automation
 
 The Apple app has App Intents and Shortcuts. Two things replace them, and both

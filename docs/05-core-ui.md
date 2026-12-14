@@ -244,6 +244,9 @@ Rules, unchanged from [Apple 05 §3](../../Apple/docs/05-core-ui.md):
 
 - **The context line** carries boost attribution, reply attribution, pin markers
   and filter warnings. One line, never two.
+  *As built:* boost ("Boosted by …"), else "Pinned", else "Replying to @x",
+  "Continued thread" (a self-reply) or "Replying". Filter warnings wait for
+  G78. The thread hides the line; the tree already says it.
 - **Handles show the host** when it differs from the reading account's host.
 - **Content warnings collapse the body and the media**, both; the disclosure
   state is per-status and remembered for the session only.
@@ -259,11 +262,33 @@ Rules, unchanged from [Apple 05 §3](../../Apple/docs/05-core-ui.md):
   like, boost, bookmark, reply, report, translate, poll votes and links work
   the same in Home, the modes, a profile, a saved feed, search results and the
   Post menu, and a change is applied to every list showing that post.
+- **Rich content.** *As built:* the display name and body draw custom emoji;
+  a bot shows a small badge ("Automated account"); an edited post shows ✎,
+  which opens the edit history; every attachment is drawn — one at its aspect,
+  two side by side, three or four in a two-by-two grid with "+N" — each with
+  an ALT badge or a quieter "No ALT", and a GIF mark for gifv (no inline loop
+  yet); a link card (picture, host, title, description) appears only where the
+  post has no media; a quoted post is drawn as a small card (fetched once
+  where only its id came) or replaced by the web app's notice for a pending,
+  rejected, withdrawn or unavailable quote. The visibility is not drawn yet;
+  NC chips (place, Made with AI, archived) wait for G40.
 - **Counts** are hidden when zero, and the action row is a single accessibility
   group with per-action actions.
 - **Context menu** on right-click — the desktop's long-press — with every
   action: Share, Copy Link, Open in Browser, Translate, Report, Mute
   Conversation, and for own posts Edit, Delete, Delete & Redraft, Pin.
+  *As built:* the "⋯" button opens it (no right-click yet), made fresh for
+  each opening with only what applies: Open profile; Share… (macOS only),
+  Copy link to post, Copy text, Open in browser, Links in this post (open or
+  copy each web link); Translate / Show original, Edit history, Mute / Unmute
+  conversation; for own posts Pin to / Unpin from profile and Delete… (asks
+  "Delete this post?" in the web app's words); then Report post, Mute
+  *name*… and Block *name*… on others' posts (each asks first, in
+  Apple's words, then their posts leave every list and the cache). Edit and
+  Delete & redraft (G45), Add to list (G76), Filter this post (G79), Quote
+  (G35), Share as image (G39) and Open in New Window (G09) are not there yet.
+- **Polls** *as built:* "N votes · Closed" or "· Ends *date*", and an open
+  poll has "Refresh results", which reads it again in place in every list.
 - **Hover** reveals the action row's less-used members on a dense row, and
   never moves anything. A control that appears on hover must already occupy its
   space.
@@ -351,6 +376,24 @@ Unchanged from [Apple 05 §4](../../Apple/docs/05-core-ui.md).
 - Edit history (`/history`) from the status's menu when `edited_at` is set,
   shown as a diff between versions.
 - Favourited-by / boosted-by / quotes / reactions are pushed views.
+
+*As built* (`ThreadModel`, `ThreadPane.qml`): the thread is a `TimelineModel`,
+so every entry is the same `StatusRow` every list draws — actions, the post
+menu, links, polls, translation, content warnings and sensitive media all
+work there by status id. Replies are laid out depth first under what they
+answer (the Apple app's `ThreadLayout`): a direct reply sits flush, indentation
+stops at five steps, everything below the deepest step folds behind "Show N
+more replies", and so does the tail of a top-level branch longer than eight
+(its first three show). A fold opens in place. Opening a thread reads the post
+again (fresh counts, the posting app) and fetches its link card where the
+server left it out. Under the opened post: the full time, "via *app*",
+"Edited *date*" (opens the history), "Liked by / Boosted by N people"
+(each opens a Likes / Boosts list of people), and a reply field that sends by
+the composer's rules — everyone the post names but the reader, the post's
+visibility and warning, the character limit, one idempotency key per text —
+or hands its words to the composer. The edit history lists versions oldest
+first ("As first posted", "Edited"), each later one as a word diff. Quotes and
+reactions lists wait for G35 and G34.
 
 ## 6. Profile
 
@@ -448,7 +491,7 @@ shown and dead. The table keeps it, marked with the gap that brings it back.
 | **File** | New Post · Open Link… · Close Window · Quit | New Window (G09) · Drafts… (G47) |
 | **Edit** | Undo · Redo · Cut · Copy · Paste · Select All (sent to the focused text field) · Find… · Settings… | |
 | **View** | My Feed · Photos · Videos · Shorts · Audio (`Ctrl/⌘1`–`6`) · Activities (`Ctrl/⌘0`) · Refresh (the list on screen) · Toggle Sidebar · Back (`Ctrl/⌘[`) | News (G23) |
-| **Post** | Reply · Boost · Like · Bookmark · Translate · Copy Link · Open in Browser · Report Post… — on the post open in the thread pane | Open (G02) |
+| **Post** | Reply · Boost · Like · Bookmark · Translate · Copy Link · Copy Text · Open in Browser · Delete Post… (own posts; asks first) · Report Post… — on the post open in the thread pane | Open (G02) |
 | **Account** | My Profile · Sign Out… (asks first) | Follow Requests (G64) · Add Account… (G04) |
 | **Window** | Minimise · Zoom | |
 | **Help** | — (not shown) | Keyboard Shortcuts (G02) · About This Server, Report an Issue (G85) |
