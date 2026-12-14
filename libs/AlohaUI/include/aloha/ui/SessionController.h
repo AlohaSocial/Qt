@@ -429,6 +429,9 @@ public:
     /// G84 — {posts, images} in bytes, and both cleared (accounts, drafts
     /// and settings stay).
     Q_INVOKABLE [[nodiscard]] QVariantMap storageUsage() const;
+    /// G110 — what was dropped on the window: text (or a link) for the
+    /// body, local files as attachments. Opens the composer.
+    Q_INVOKABLE void composeWith(const QString& text, const QList<QUrl>& files);
     Q_INVOKABLE void clearCache();
     /// Opens the composer as a reply, carrying the parent's handle, an
     /// excerpt and its visibility so 07 §3's clamp can apply.

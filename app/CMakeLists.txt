@@ -116,6 +116,7 @@ set(ALOHA_QML
     DraftsList.qml
     LinkRow.qml
     AboutServer.qml
+    DragOut.qml
     DiscoverPane.qml
     ListKeys.js
     MiniPlayer.qml

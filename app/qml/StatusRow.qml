@@ -315,6 +315,8 @@ Item {
                         text: root.timeAgo
                         color: Theme.tertiaryLabel
                         font.pointSize: Theme.footnote
+                        // G110 — the post's address drags out from its time.
+                        DragOut { anchors.fill: parent; url: root.statusUrl; title: root.authorName }
                     }
                     // G37 — edited since it was posted; a click shows how.
                     Icon {

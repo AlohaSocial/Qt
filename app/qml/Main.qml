@@ -1800,4 +1800,53 @@ ApplicationWindow {
             }
         }
     }
+
+    // G110 — drop text, a link or pictures anywhere on the window to start a
+    // post with them. The composer window takes drops of its own.
+    DropArea {
+        id: dropToPost
+        anchors.fill: parent
+        enabled: window.app.signedIn
+        keys: ["text/uri-list", "text/plain"]
+        onEntered: (drag) => {
+            drag.accepted = drag.hasUrls || drag.hasText
+            if (drag.accepted) drag.acceptProposedAction()
+        }
+        onDropped: (drop) => {
+            const files = []
+            let text = ""
+            for (const u of drop.urls) {
+                const s = u.toString()
+                if (s.startsWith("file:")) files.push(u)
+                else text += (text ? " " : "") + s
+            }
+            if (!text && drop.hasText && files.length === 0) text = drop.text
+            window.app.composeWith(text, files)
+            drop.acceptProposedAction()
+        }
+        Rectangle {
+            anchors.fill: parent
+            visible: dropToPost.containsDrag
+            color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.08)
+            border.width: 2
+            border.color: Theme.accent
+            radius: Theme.radius
+            Rectangle {
+                anchors.centerIn: parent
+                width: dropLabel.implicitWidth + Theme.s5 * 2
+                height: dropLabel.implicitHeight + Theme.s3 * 2
+                radius: height / 2
+                color: Theme.surfaceRaised
+                border.width: 1
+                border.color: Theme.separator
+                Text {
+                    id: dropLabel
+                    anchors.centerIn: parent
+                    text: qsTr("Drop to start a post")
+                    color: Theme.label
+                    font.pointSize: Theme.body
+                }
+            }
+        }
+    }
 }

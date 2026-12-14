@@ -2390,6 +2390,22 @@ QVariantMap SessionController::storageUsage() const
     return {{QStringLiteral("posts"), posts}, {QStringLiteral("images"), ImageCacheFactory::size()}};
 }
 
+void SessionController::composeWith(const QString& text, const QList<QUrl>& files)
+{
+    if (composer_ == nullptr || !signedIn()) {
+        return;
+    }
+    if (!text.isEmpty()) {
+        composer_->setBody(composer_->body().isEmpty() ? text : composer_->body() + u'\n' + text);
+    }
+    for (const QUrl& file : files) {
+        if (file.isLocalFile()) {
+            composer_->attachments()->attach(file);
+        }
+    }
+    Q_EMIT composeRequested();
+}
+
 void SessionController::clearCache()
 {
     if (db_ != nullptr) {

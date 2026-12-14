@@ -1794,6 +1794,10 @@
         <source>See what&apos;s happening on this server</source>
         <translation>Sieh, was auf diesem Server los ist</translation>
     </message>
+    <message>
+        <source>Drop to start a post</source>
+        <translation>Ablegen, um einen Beitrag zu beginnen</translation>
+    </message>
 </context>
 <context>
     <name>MediaGrid</name>

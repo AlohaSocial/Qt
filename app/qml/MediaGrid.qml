@@ -57,6 +57,12 @@ Item {
                                : cell.described ? cell.item.description
                                : qsTr("Media without a description")
 
+                // G110 — the media's address drags out.
+                DragOut {
+                    anchors.fill: parent
+                    z: 2
+                    url: root.covered ? "" : (cell.item.url || "")
+                }
                 RemoteImage {
                     anchors.fill: parent
                     // A video's still is its preview; an image is itself.
