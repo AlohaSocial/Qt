@@ -4,6 +4,7 @@ aloha_library(AlohaUI
         src/TimelineModel.cpp
         src/SampleData.cpp
         src/SessionController.cpp
+        src/StylePalette.cpp
         src/ChromeBridge.cpp
         src/ThreadModel.cpp
         src/ComposerController.cpp
@@ -35,6 +36,7 @@ aloha_library(AlohaUI
         include/aloha/ui/TimelineModel.h
         include/aloha/ui/SampleData.h
         include/aloha/ui/SessionController.h
+        include/aloha/ui/StylePalette.h
         include/aloha/ui/ChromeBridge.h
         include/aloha/ui/ThreadModel.h
         include/aloha/ui/ComposerController.h
@@ -112,3 +114,7 @@ if(TARGET tst_AlohaAccounts)
     set_tests_properties(tst_AlohaAccounts PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
+
+aloha_test(tst_AlohaStylePalette
+    SOURCES tests/tst_StylePalette.cpp
+    LINK AlohaUI)

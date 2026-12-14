@@ -355,7 +355,7 @@ Rectangle {
                 spacing: Theme.s3
                 ColumnLayout {
                     Layout.fillWidth: true
-                    Layout.leftMargin: accountItem.indicator ? accountItem.indicator.width : 0
+                    Layout.leftMargin: accountItem.indicator ? accountItem.indicator.width + Theme.s2 : 0
                     spacing: 0
                     Text {
                         Layout.fillWidth: true

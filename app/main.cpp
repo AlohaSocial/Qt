@@ -13,6 +13,10 @@
 #include <QLibraryInfo>
 #include <QPalette>
 #include <QQuickStyle>
+#include <QtQml/qqmlextensionplugin.h>
+
+// 05 §2 — the app's own style (app/style/AlohaStyle), linked in statically.
+Q_IMPORT_QML_PLUGIN(AlohaStylePlugin)
 #include <QSurfaceFormat>
 #include <QQuickWindow>
 #include <QTimer>
@@ -35,6 +39,7 @@
 #include "aloha/ui/MediaActions.h"
 #include "aloha/ui/NotificationModel.h"
 #include "aloha/ui/SessionController.h"
+#include "aloha/ui/StylePalette.h"
 #include "aloha/ui/ThreadModel.h"
 #include "aloha/ui/TimelineModel.h"
 
@@ -142,6 +147,9 @@ int main(int argc, char* argv[])
         return colours;
     };
     tokens.setPlatformLook(designLook, systemColours());
+    // Basic and the app's own style draw from the application palette;
+    // it follows the tokens so a control never disagrees with its window.
+    aloha::ui::followTokens(&tokens, look.quickStyle);
     QObject::connect(&systemAppearance, &aloha::platform::SystemAppearance::changed, &tokens,
                      [&tokens, systemColours] { tokens.setSystemColours(systemColours()); });
     aloha::ui::SessionController session(&timelineModel, &threadModel, &composer,

@@ -138,6 +138,24 @@ never asks which OS it is on.
   Aloha's own palette — kept in `SettingsController`, **not yet offered in
   Settings**. A scheme chosen in the app is pushed to the style hints, so
   Fluent and KDE's style draw dark controls in a dark app.
+- **`AlohaStyle`** (`app/style/AlohaStyle`, a static QML plugin): the app's
+  own Qt Quick Controls style, falling back to Basic for anything it does not
+  draw. Two flavours from `chrome.look`: **adwaita** (libadwaita 1.6/1.7 —
+  34 px tinted buttons, suggested-action accent fill for `highlighted`,
+  tinted entries with the accent focus ring, 16 px check boxes that fill with
+  the accent, the 46 × 26 switch, 12 px popover menus with 6 px items,
+  centred-title dialogs with equal-width buttons, the view-switcher tab bar,
+  thin overlay scroll bars that widen under the pointer) and **breeze**
+  (framed 5 px buttons and fields lit by the highlight on hover and focus,
+  highlight-filled menu items, tabs with a highlight foot). Shadows are drawn
+  from plain rectangles: no shader, so the software renderer draws them
+  too. A destructive button is `highlighted` with `palette.accent` set to
+  `Theme.destructive` — the same reads right under Fluent.
+- **Palette sync** (`ui::followTokens`, `StylePalette`): under `AlohaStyle`
+  and `Basic` the application palette is built from the design tokens and
+  follows them, so a control never disagrees with its window (the dark tabs
+  in a light window of Batch 5's finding 22 are gone). Fluent and KDE's
+  style keep their own palettes.
 - `lookMetrics()` is the one table of per-look sizes: Fluent's 48 px bars and
   4 px corners, Adwaita's 47 px header bars, Breeze's 42 px toolbars. Every
   column's header shares that height.

@@ -84,6 +84,58 @@ qt_add_qml_module(alohasocial
     VERSION 1.0
     QML_FILES ${ALOHA_QML_PATHS})
 
+# 05 §2 — the app's own Qt Quick Controls style: libadwaita's look on GNOME,
+# Breeze's where KDE's style is missing. A static QML plugin, so
+# QQuickStyle::setStyle("AlohaStyle") finds it inside the binary.
+set(ALOHA_STYLE_QML
+    style/AlohaStyle/BusyIndicator.qml
+    style/AlohaStyle/Button.qml
+    style/AlohaStyle/CheckBox.qml
+    style/AlohaStyle/CheckIndicator.qml
+    style/AlohaStyle/ComboBox.qml
+    style/AlohaStyle/Dialog.qml
+    style/AlohaStyle/DialogButtonBox.qml
+    style/AlohaStyle/FocusRing.qml
+    style/AlohaStyle/Frame.qml
+    style/AlohaStyle/ItemDelegate.qml
+    style/AlohaStyle/Look.qml
+    style/AlohaStyle/Menu.qml
+    style/AlohaStyle/MenuBar.qml
+    style/AlohaStyle/MenuBarItem.qml
+    style/AlohaStyle/MenuItem.qml
+    style/AlohaStyle/MenuSeparator.qml
+    style/AlohaStyle/Pane.qml
+    style/AlohaStyle/Popup.qml
+    style/AlohaStyle/PopupFrame.qml
+    style/AlohaStyle/ProgressBar.qml
+    style/AlohaStyle/RadioButton.qml
+    style/AlohaStyle/RoundButton.qml
+    style/AlohaStyle/ScrollBar.qml
+    style/AlohaStyle/ScrollIndicator.qml
+    style/AlohaStyle/Slider.qml
+    style/AlohaStyle/Switch.qml
+    style/AlohaStyle/TabBar.qml
+    style/AlohaStyle/TabButton.qml
+    style/AlohaStyle/TextArea.qml
+    style/AlohaStyle/TextField.qml
+    style/AlohaStyle/ToolBar.qml
+    style/AlohaStyle/ToolButton.qml
+    style/AlohaStyle/ToolSeparator.qml
+    style/AlohaStyle/ToolTip.qml)
+set_source_files_properties(style/AlohaStyle/Look.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+foreach(f IN LISTS ALOHA_STYLE_QML)
+    get_filename_component(name ${f} NAME)
+    set_source_files_properties(${f} PROPERTIES QT_RESOURCE_ALIAS ${name})
+endforeach()
+qt_add_library(alohastyle STATIC)
+qt_add_qml_module(alohastyle
+    URI AlohaStyle
+    VERSION 1.0
+    OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/AlohaStyle
+    QML_FILES ${ALOHA_STYLE_QML}
+    IMPORTS QtQuick.Controls.Basic)
+target_link_libraries(alohasocial PRIVATE alohastyleplugin)
+
 # 05 §2 — the rounded corners of a window that draws its own frame (GNOME).
 find_package(Qt6 REQUIRED COMPONENTS ShaderTools)
 qt_add_shaders(alohasocial "alohasocial_shaders"
