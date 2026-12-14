@@ -51,6 +51,8 @@ class SettingsController : public QObject {
     Q_PROPERTY(bool showCounts READ showCounts WRITE setShowCounts NOTIFY appearanceChanged)
     /// G113 — how wide the reading column may grow: narrow, medium, wide.
     Q_PROPERTY(QString readingWidth READ readingWidth WRITE setReadingWidth NOTIFY appearanceChanged)
+    /// G10 — open on the mode, post and place left at the last run.
+    Q_PROPERTY(bool restorePlace READ restorePlace WRITE setRestorePlace NOTIFY appearanceChanged)
 
     // Reading. 05 §4, 06 §9.
     Q_PROPERTY(bool alwaysExpandContentWarnings READ alwaysExpandContentWarnings
@@ -148,6 +150,11 @@ public:
     [[nodiscard]] bool showCounts() const { return showCounts_; }
     void setShowCounts(bool);
     [[nodiscard]] QString readingWidth() const { return readingWidth_; }
+    [[nodiscard]] bool restorePlace() const { return restorePlace_; }
+    /// G10 — the account's place: "mode", "thread", "anchor".
+    Q_INVOKABLE [[nodiscard]] QVariant place(const QString& key) const;
+    Q_INVOKABLE void setPlace(const QString& key, const QVariant& value);
+    void setRestorePlace(bool);
     void setReadingWidth(const QString&);
     void setColourScheme(const QString&);
     [[nodiscard]] bool dark() const { return dark_; }
@@ -268,6 +275,7 @@ private:
     bool serif_ = false;
     bool showCounts_ = true;
     QString readingWidth_ = QStringLiteral("medium");
+    bool restorePlace_ = true;
     Qt::ColorScheme systemScheme_ = Qt::ColorScheme::Unknown;
     bool dark_ = false;
     bool systemColours_ = true;

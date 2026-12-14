@@ -3454,6 +3454,14 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Nächsten Short abspielen, wenn einer endet</translation>
     </message>
     <message>
+        <source>Open where I left off</source>
+        <translation>Dort öffnen, wo ich aufgehört habe</translation>
+    </message>
+    <message>
+        <source>At launch, the feed, the open post and your place in My Feed come back.</source>
+        <translation>Beim Start kommen der Feed, der offene Beitrag und deine Stelle in Mein Feed zurück.</translation>
+    </message>
+    <message>
         <source>Always expand content warnings</source>
         <translation>Inhaltswarnungen immer aufklappen</translation>
     </message>

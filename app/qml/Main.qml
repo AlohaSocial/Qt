@@ -117,8 +117,42 @@ ApplicationWindow {
             if (id !== window.shownThread) {
                 window.shownThread = id
                 window.setDetailOpen("thread", id.length > 0)
+                if (window.placeRestored) settings.setPlace("thread", id)
             }
         }
+    }
+
+    // G10 — where the reader was, per account (kept by the settings, under
+    // the account): the mode, the open post and the top post of My Feed.
+    // Written as they change, read back once the feed has arrived.
+    property bool placeRestored: false
+    function restorePlace() {
+        if (window.placeRestored) return
+        window.placeRestored = true
+        if (!settings.restorePlace || typeof startupMode !== "undefined" && startupMode > 0) return
+        const mode = Number(settings.place("mode") || 0)
+        const thread = String(settings.place("thread") || "")
+        const anchor = String(settings.place("anchor") || "")
+        if (mode > 0 && mode < sidebar.modes.length && sidebar.shows(mode)) {
+            sidebar.currentMode = mode
+        }
+        if (thread.length > 0) window.app.openThread(thread)
+        const row = anchor.length > 0 ? timelineModel.indexOfStatus(anchor) : -1
+        if (row > 0) {
+            timeline.wasAtTop = false
+            timeline.positionViewAtIndex(row, ListView.Beginning)
+        }
+    }
+    Connections {
+        target: timelineModel
+        function onCountChanged() {
+            if (!window.placeRestored && window.app.connected && timelineModel.rowCount() > 0)
+                Qt.callLater(window.restorePlace)
+        }
+    }
+    Connections {
+        target: sidebar
+        function onCurrentModeChanged() { if (window.placeRestored) settings.setPlace("mode", sidebar.currentMode) }
     }
     Connections {
         target: window.app.profile
@@ -148,7 +182,7 @@ ApplicationWindow {
         case "help.shortcuts":    shortcutsSheet.open(); break
         case "help.palette":      palette.openPalette(); break
         case "help.aboutServer":  aboutServer.open(); break
-        case "help.issue":        Qt.openUrlExternally(about.issueUrl); break
+        case "help.issue":        Qt.openUrlExternally(aboutApp.issueUrl); break
         case "app.about":         settingsWindow.openPage("about"); break
         case "file.drafts":       draftsWindow.section = "drafts"; draftsWindow.open(); break
         case "file.scheduled":    draftsWindow.section = "scheduled"; draftsWindow.open(); break
@@ -1528,6 +1562,7 @@ ApplicationWindow {
                         const row = Math.max(0, timeline.indexAt(timeline.contentX,
                                                                  timeline.contentY + 1))
                         window.app.markReadUpTo(timeline.model.entryIdFrom(row))
+                        if (window.placeRestored) settings.setPlace("anchor", timeline.model.statusIdAt(row))
                     }
                 }
 

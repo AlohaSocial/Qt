@@ -253,7 +253,7 @@ public:
     void setTranslation(const QString& statusId, const QString& content,
                         const QString& attribution);
     void clearTranslation(const QString& statusId);
-    [[nodiscard]] int indexOfStatus(const QString& statusId) const;
+    Q_INVOKABLE [[nodiscard]] int indexOfStatus(const QString& statusId) const;
 
 Q_SIGNALS:
     void countChanged();

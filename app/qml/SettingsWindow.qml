@@ -438,6 +438,15 @@ Window {
 
                     CheckBox {
                         Layout.fillWidth: true
+                        text: qsTr("Open where I left off")
+                        checked: root.prefs.restorePlace
+                        onToggled: root.prefs.restorePlace = checked
+                    }
+                    SettingsHint {
+                        text: qsTr("At launch, the feed, the open post and your place in My Feed come back.")
+                    }
+                    CheckBox {
+                        Layout.fillWidth: true
                         text: qsTr("Always expand content warnings")
                         checked: root.prefs.alwaysExpandContentWarnings
                         onToggled: root.prefs.alwaysExpandContentWarnings = checked
@@ -1207,16 +1216,16 @@ Window {
                         ColumnLayout {
                             spacing: 0
                             Text { text: "Aloha Social"; color: Theme.label; font.pointSize: Theme.title3; font.weight: Font.DemiBold }
-                            Text { text: qsTr("Version %1").arg(about.version); color: Theme.secondaryLabel; font.pointSize: Theme.footnote }
-                            Text { text: qsTr("Qt %1 · %2").arg(about.qtVersion).arg(about.platform)
+                            Text { text: qsTr("Version %1").arg(aboutApp.version); color: Theme.secondaryLabel; font.pointSize: Theme.footnote }
+                            Text { text: qsTr("Qt %1 · %2").arg(aboutApp.qtVersion).arg(aboutApp.platform)
                                    color: Theme.tertiaryLabel; font.pointSize: Theme.caption }
                         }
                     }
                     Flow {
                         Layout.fillWidth: true
                         spacing: Theme.s2
-                        Button { text: qsTr("Source code"); onClicked: Qt.openUrlExternally(about.sourceUrl) }
-                        Button { text: qsTr("Report an Issue"); onClicked: Qt.openUrlExternally(about.issueUrl) }
+                        Button { text: qsTr("Source code"); onClicked: Qt.openUrlExternally(aboutApp.sourceUrl) }
+                        Button { text: qsTr("Report an Issue"); onClicked: Qt.openUrlExternally(aboutApp.issueUrl) }
                         Button { text: qsTr("About This Server…"); enabled: session.connected
                                  onClicked: aboutServerWindow.open() }
                         Button { text: qsTr("Keyboard Shortcuts"); onClicked: appMenu.trigger("help.shortcuts") }
@@ -1229,7 +1238,7 @@ Window {
                                    + "under the GNU LGPL, linked so you can replace them with your own builds.")
                     }
                     Repeater {
-                        model: about.components
+                        model: aboutApp.components
                         delegate: RowLayout {
                             id: component
                             required property var modelData
@@ -1249,9 +1258,9 @@ Window {
                                 font.underline: licenceHover.hovered
                                 Accessible.role: Accessible.Link
                                 Accessible.name: qsTr("Show the %1 licence").arg(component.modelData.licence)
-                                Accessible.onPressAction: aboutPage.licence = about.licenceText(component.modelData.file)
+                                Accessible.onPressAction: aboutPage.licence = aboutApp.licenceText(component.modelData.file)
                                 HoverHandler { id: licenceHover; cursorShape: Qt.PointingHandCursor }
-                                TapHandler { onTapped: aboutPage.licence = about.licenceText(component.modelData.file) }
+                                TapHandler { onTapped: aboutPage.licence = aboutApp.licenceText(component.modelData.file) }
                             }
                         }
                     }

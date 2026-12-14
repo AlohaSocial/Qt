@@ -334,6 +334,13 @@ int main(int argc, char* argv[])
     // G84 — images on disk between runs. Declared first: the factory has
     // to outlive the engine.
     aloha::ui::ImageCacheFactory imageCache;
+    // G85 — before the engine too: bindings still read it while it tears down.
+#ifdef ALOHA_WITH_MPV
+    const unsigned long mpvApi = mpv_client_api_version();
+    aloha::ui::AboutInfo about(QStringLiteral("client API %1.%2").arg(mpvApi >> 16).arg(mpvApi & 0xffff));
+#else
+    aloha::ui::AboutInfo about;
+#endif
     QQmlApplicationEngine engine;
     engine.setNetworkAccessManagerFactory(&imageCache);
     engine.addImageProvider(QString::fromLatin1(aloha::media::BlurHashProvider::kId),
@@ -356,13 +363,7 @@ int main(int argc, char* argv[])
     engine.rootContext()->setContextProperty(QStringLiteral("settings"),
                                              session.settings());
     engine.rootContext()->setContextProperty(QStringLiteral("desktop"), &desktop);
-#ifdef ALOHA_WITH_MPV
-    const unsigned long mpvApi = mpv_client_api_version();
-    aloha::ui::AboutInfo about(QStringLiteral("client API %1.%2").arg(mpvApi >> 16).arg(mpvApi & 0xffff));
-#else
-    aloha::ui::AboutInfo about;
-#endif
-    engine.rootContext()->setContextProperty(QStringLiteral("about"), &about);
+    engine.rootContext()->setContextProperty(QStringLiteral("aboutApp"), &about);
     engine.rootContext()->setContextProperty(QStringLiteral("startupOpenMedia"),
                                              parser.isSet(mediaOption));
     engine.rootContext()->setContextProperty(

@@ -131,6 +131,7 @@ void SettingsController::load()
     serif_ = settings.value(QStringLiteral("appearance/serif"), false).toBool();
     showCounts_ = settings.value(QStringLiteral("appearance/showCounts"), true).toBool();
     readingWidth_ = settings.value(QStringLiteral("appearance/readingWidth"), QStringLiteral("medium")).toString();
+    restorePlace_ = settings.value(QStringLiteral("appearance/restorePlace"), true).toBool();
     if (tokens_ != nullptr) {
         tokens_->setVariantName(variant_);
     }
@@ -344,6 +345,26 @@ void SettingsController::setReadingWidth(const QString& width)
     }
     readingWidth_ = width;
     QSettings().setValue(QStringLiteral("appearance/readingWidth"), width);
+    Q_EMIT appearanceChanged();
+}
+
+QVariant SettingsController::place(const QString& key) const
+{
+    return QSettings().value(scopedKey(QStringLiteral("account/place/") + key));
+}
+
+void SettingsController::setPlace(const QString& key, const QVariant& value)
+{
+    store(QStringLiteral("account/place/") + key, value);
+}
+
+void SettingsController::setRestorePlace(bool restore)
+{
+    if (restore == restorePlace_) {
+        return;
+    }
+    restorePlace_ = restore;
+    QSettings().setValue(QStringLiteral("appearance/restorePlace"), restore);
     Q_EMIT appearanceChanged();
 }
 
