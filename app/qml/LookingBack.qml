@@ -11,9 +11,13 @@ Rectangle {
     property int onThisDay: 0
     property bool recap: false
     property bool dismissed: false
-    visible: !root.dismissed && session.signedIn && session.isNextcloud()
-             && (root.onThisDay > 0 || root.recap)
-    implicitHeight: visible ? row.implicitHeight + Theme.s3 * 2 : 0
+    /// Whether there is anything to show. Kept apart from `visible`, which
+    /// the place that shows the banner sets as it needs (and so replaces a
+    /// binding written here).
+    readonly property bool wanted: !root.dismissed && session.signedIn && session.isNextcloud()
+                                   && (root.onThisDay > 0 || root.recap)
+    visible: root.wanted
+    implicitHeight: root.wanted ? row.implicitHeight + Theme.s3 * 2 : 0
     color: Theme.accentMuted
 
     function load() {

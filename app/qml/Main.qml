@@ -1610,7 +1610,7 @@ ApplicationWindow {
 
                 Layout.fillWidth: true
 
-                visible: sidebar.currentMode === 0 && implicitHeight > 0
+                visible: sidebar.currentMode === 0 && wanted
 
             }
 
