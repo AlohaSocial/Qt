@@ -25,6 +25,8 @@
 #include "aloha/ui/EndpointFeed.h"
 #include "aloha/ui/FeedController.h"
 #include "aloha/ui/ListsModel.h"
+#include "aloha/ui/FiltersController.h"
+#include "aloha/ui/NotificationPolicyController.h"
 #include "aloha/ui/ModerationController.h"
 #include "aloha/ui/NotificationModel.h"
 #include "aloha/ui/ProfileController.h"
@@ -77,8 +79,16 @@ class SessionController : public QObject {
     Q_PROPERTY(ProfileController* profile READ profile CONSTANT)
     Q_PROPERTY(SearchController* search READ search CONSTANT)
     Q_PROPERTY(ModerationController* moderation READ moderation CONSTANT)
+    /// G78 — the person's filters.
+    Q_PROPERTY(FiltersController* filters READ filters CONSTANT)
+    /// G69 — the notification policy and filtered requests.
+    Q_PROPERTY(NotificationPolicyController* notificationPolicy READ notificationPolicy CONSTANT)
     Q_PROPERTY(SettingsController* settings READ settings CONSTANT)
     Q_PROPERTY(EndpointFeed* saved READ saved CONSTANT)
+    /// G75 — the hashtag open in the saved-feed pane: {name, following,
+    /// uses (last 7 days), people}; empty when none is open.
+    Q_PROPERTY(QVariantMap currentTag READ currentTag NOTIFY tagsChanged)
+    Q_PROPERTY(QStringList followedTags READ followedTags NOTIFY tagsChanged)
     Q_PROPERTY(ConversationsModel* conversations READ conversations CONSTANT)
     Q_PROPERTY(ListsModel* lists READ lists CONSTANT)
     /// 05 §12 — the break reminder. One clock for the app; its limit is the
@@ -208,6 +218,8 @@ public:
     [[nodiscard]] ProfileController* profile() { return &profile_; }
     [[nodiscard]] SearchController* search() { return &search_; }
     [[nodiscard]] ModerationController* moderation() { return &moderation_; }
+    [[nodiscard]] FiltersController* filters() { return &filters_; }
+    [[nodiscard]] NotificationPolicyController* notificationPolicy() { return &notificationPolicy_; }
     [[nodiscard]] SettingsController* settings() { return settings_; }
     [[nodiscard]] EndpointFeed* saved() { return &saved_; }
     [[nodiscard]] ConversationsModel* conversations() { return &conversations_; }
@@ -450,6 +462,10 @@ public:
     Q_INVOKABLE void requestRedraft(const QString& statusId);
     Q_INVOKABLE void redraftStatus(const QString& statusId);
     Q_INVOKABLE void openHashtag(const QString& tag);
+    [[nodiscard]] QVariantMap currentTag() const { return currentTag_; }
+    [[nodiscard]] QStringList followedTags() const { return followedTags_; }
+    Q_INVOKABLE void followTag(const QString& name, bool on);
+    Q_INVOKABLE void refreshFollowedTags();
     /// 10 §4 — translate a status in place, with an undo.
     Q_INVOKABLE void translateStatus(const QString& statusId);
     Q_INVOKABLE void undoTranslation(const QString& statusId);
@@ -472,6 +488,7 @@ public:
     void loadFromCache();
 
 Q_SIGNALS:
+    void tagsChanged();
     void redraftConfirmationRequested(const QString& statusId);
     void stateChanged();
     void syncChanged();
@@ -618,6 +635,10 @@ private:
     bool signingInShown_ = false;
     SearchController search_;
     ModerationController moderation_;
+    FiltersController filters_;
+    NotificationPolicyController notificationPolicy_;
+    QVariantMap currentTag_;
+    QStringList followedTags_;
     EndpointFeed saved_;
     ConversationsModel conversations_;
     ListsModel lists_;

@@ -101,6 +101,8 @@ void ModerationController::toggleRule(const QString& ruleId)
 
 void ModerationController::cancelReport()
 {
+    alsoBlock_ = false;
+    alsoMute_ = false;
     reportOpen_ = false;
     reportAccountId_.clear();
     reportHandle_.clear();
@@ -133,8 +135,22 @@ void ModerationController::submitReport()
                                   : r.error().serverMessage);
                 return;
             }
+            const QString account = reportAccountId_;
+            const bool block = alsoBlock_;
+            const bool mute = alsoMute_;
             cancelReport();
             Q_EMIT reportSubmitted();
+            if ((block || mute) && client_ != nullptr && !account.isEmpty()) {
+                const auto endpoint = block ? network::Endpoint::accounts::block(account, true)
+                                            : network::Endpoint::accounts::mute(account, true, 0);
+                client_->send(endpoint).then(this, [this, block, account](
+                                                       const network::Result<network::Response>& done) {
+                    if (done) {
+                        Q_EMIT accountModerated(block ? QStringLiteral("block") : QStringLiteral("mute"),
+                                                account);
+                    }
+                });
+            }
         });
 }
 

@@ -6,6 +6,9 @@
 // configuration must produce a working app in the integration tests, and the
 // no-rewrite one is still the most important test in the suite.
 
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QMap>
 #include <QDateTime>
 #include <QHash>
 #include <QJsonObject>
@@ -99,6 +102,8 @@ public:
     void setTimelineKind(int post, const QString& kind) { timelineKinds_.insert(post, kind); }
     /// Every request fails without a reply, as it does with no network.
     void setOffline(bool offline) { offline_ = offline; }
+    /// G69 — this many filtered notification requests, from strangers.
+    void setFilteredRequests(int count);
     /// Mastodon 4.4's configuration.timelines_access.live_feeds.
     void setLiveFeedsAccess(const QString& local, const QString& remote)
     {
@@ -243,6 +248,17 @@ private:
     [[nodiscard]] Route createStatus(const QByteArray& body) const;
     /// Each created post gets its own id (9999, 10000, …), so a thread chains.
     mutable int created_ = 0;
+    /// Batch 7 — filters, followed tags, lists, the notification policy and
+    /// filtered requests, kept as a server would between requests.
+    [[nodiscard]] std::optional<Route> safetyRoute(const QString& path, const QUrlQuery& query,
+                                                   Operation op, const QByteArray& body) const;
+    mutable QJsonArray filters_;
+    mutable int nextFilter_ = 1;
+    mutable QStringList followedTags_{QStringLiteral("photography")};
+    mutable QJsonObject policy_;
+    mutable QJsonArray filteredRequests_;
+    mutable QJsonArray lists_;
+    mutable QMap<QString, QStringList> listMembers_;
     [[nodiscard]] QByteArray worldPage(const QUrlQuery&) const;
     [[nodiscard]] int postNumber(const QString& id) const;
     [[nodiscard]] Route notificationsPage(bool grouped, const QUrlQuery&) const;

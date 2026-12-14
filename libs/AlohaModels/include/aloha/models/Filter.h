@@ -23,6 +23,8 @@ struct FilterV2 {
     QString actionRaw;
     std::optional<QDateTime> expiresAt;
     QList<FilterKeyword> keywords;
+    /// G79 — single posts added to the filter ("Filter this post…").
+    QStringList statusIds;
 
     [[nodiscard]] bool isExpired(const QDateTime& now) const;
     [[nodiscard]] bool appliesIn(FilterContext) const;

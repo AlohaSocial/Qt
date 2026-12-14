@@ -164,6 +164,30 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
     saved_.setClient(client_);
     conversations_.setClient(client_);
     lists_.setClient(client_);
+    filters_.setClient(client_);
+    notificationPolicy_.setClient(client_);
+    connect(&notificationPolicy_, &NotificationPolicyController::accepted, this,
+            [this] { refreshNotifications(); });
+    // G93 — blocked or muted along with a report: their posts leave every
+    // list, as after a block or mute from a menu.
+    connect(&moderation_, &ModerationController::accountModerated, this,
+            [this](const QString& kind, const QString& accountId) {
+                for (TimelineModel* m : timelineModels()) {
+                    m->removeAuthor(accountId);
+                }
+                if (repo_) {
+                    repo_->removeStatusesByAuthor(accountId_, accountId);
+                }
+                Q_EMIT toast(kind == QLatin1String("block") ? tr("Reported and blocked")
+                                                            : tr("Reported and muted"));
+            });
+    // G78 — every list wears the person's filters, as soon as they change.
+    connect(&filters_, &FiltersController::changed, this, [this] {
+        for (TimelineModel* m : timelineModels()) {
+            m->setFilters(filters_.list());
+        }
+    });
+    connect(&filters_, &FiltersController::message, this, &SessionController::toast);
     editHistory_.setClient(client_);
     interactions_.setClient(client_);
     followRequests_.setClient(client_);
@@ -412,6 +436,14 @@ void SessionController::rewireForAccount()
         composer_->setLimits(capabilities_.limits);
         composer_->setSignedIn(signedIn());
         composer_->setDrafts(drafts_.get(), signedIn() ? accountId_ : QString());
+        if (signedIn()) {
+            filters_.refresh();
+            notificationPolicy_.refresh();
+        } else {
+            filters_.clear();
+            notificationPolicy_.clear();
+        }
+        refreshFollowedTags();
         composer_->setDefaults(settings_->defaultVisibility(), settings_->defaultLanguage(),
                                settings_->defaultSensitive());
         // G82 — the server's posting preferences, where the person has not
@@ -2668,6 +2700,70 @@ void SessionController::openProfile(const QString& accountId)
 void SessionController::openHashtag(const QString& tag)
 {
     saved_.showHashtag(tag);
+    const QString name = tag.startsWith(u'#') ? tag.mid(1) : tag;
+    currentTag_ = QVariantMap{{QStringLiteral("name"), name},
+                              {QStringLiteral("following"), followedTags_.contains(name, Qt::CaseInsensitive)}};
+    Q_EMIT tagsChanged();
+    if (!signedIn()) {
+        return;
+    }
+    client_->send(network::Endpoint::discovery::tag(name))
+        .then(this, [this, name](const network::Result<network::Response>& r) {
+            if (!r || currentTag_.value(QStringLiteral("name")).toString() != name) {
+                return;
+            }
+            const QJsonObject o = r->object();
+            int uses = 0;
+            int people = 0;
+            for (const QJsonValue& day : o.value(u"history").toArray()) {
+                uses += day.toObject().value(u"uses").toString().toInt();
+                people += day.toObject().value(u"accounts").toString().toInt();
+            }
+            currentTag_[QStringLiteral("following")] = o.value(u"following").toBool();
+            currentTag_[QStringLiteral("uses")] = uses;
+            currentTag_[QStringLiteral("people")] = people;
+            Q_EMIT tagsChanged();
+        });
+}
+
+void SessionController::followTag(const QString& name, bool on)
+{
+    if (!signedIn() || name.isEmpty()) {
+        return;
+    }
+    client_->send(network::Endpoint::discovery::followTag(name, on))
+        .then(this, [this, name, on](const network::Result<network::Response>& r) {
+            if (!r) {
+                Q_EMIT toast(on ? tr("Couldn't follow #%1").arg(name)
+                                : tr("Couldn't unfollow #%1").arg(name));
+                return;
+            }
+            if (currentTag_.value(QStringLiteral("name")).toString() == name) {
+                currentTag_[QStringLiteral("following")] = on;
+            }
+            refreshFollowedTags();
+        });
+}
+
+void SessionController::refreshFollowedTags()
+{
+    if (!signedIn()) {
+        followedTags_.clear();
+        Q_EMIT tagsChanged();
+        return;
+    }
+    client_->send(network::Endpoint::discovery::followedTags())
+        .then(this, [this](const network::Result<network::Response>& r) {
+            if (!r) {
+                return;
+            }
+            QStringList tags;
+            for (const QJsonValue& v : r->array()) {
+                tags.append(v.toObject().value(u"name").toString());
+            }
+            followedTags_ = tags;
+            Q_EMIT tagsChanged();
+        });
 }
 
 // ---- Translation. 10 §4. --------------------------------------------------

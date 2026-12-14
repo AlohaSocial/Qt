@@ -201,6 +201,10 @@ struct Endpoint {
         static Endpoint unmute(const QString& id);
         static Endpoint relationships(const QStringList& ids);
         static Endpoint search(const QString& query, int limit);
+        /// G76 — people the reader follows, for adding to a list.
+        static Endpoint searchFollowing(const QString& query, int limit);
+        /// G76 — the reader's lists this account is on.
+        static Endpoint lists(const QString& id);
         /// G58 — multipart/form-data, with or without a picture.
         static Endpoint updateCredentials(const ProfileUpdate&);
         /// G58 — the server falls back to the picture it draws itself.
@@ -254,6 +258,8 @@ struct Endpoint {
         static Endpoint dismissSuggestion(const QString& accountId);
         static Endpoint followedTags();
         static Endpoint followTag(const QString& name, bool on);
+        /// G75 — a hashtag: its recent use and whether the reader follows it.
+        static Endpoint tag(const QString& name);
     };
 
     // -- Scheduled posts. 07 §7. ---------------------------------------------
@@ -341,6 +347,8 @@ struct Endpoint {
         static Endpoint createFilter(const QJsonObject&);
         static Endpoint updateFilter(const QString& id, const QJsonObject&);
         static Endpoint removeFilter(const QString& id);
+        /// G79 — one post into a filter.
+        static Endpoint addFilterStatus(const QString& filterId, const QString& statusId);
         static Endpoint followRequests();
         static Endpoint authorizeFollowRequest(const QString& accountId);
         static Endpoint rejectFollowRequest(const QString& accountId);

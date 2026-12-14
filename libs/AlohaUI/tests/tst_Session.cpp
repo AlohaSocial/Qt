@@ -1224,6 +1224,94 @@ private slots:
         }
         QVERIFY(german);
     }
+
+    // ---- Batch 7: safety and organisation ----------------------------------
+
+    void aFilterFoldsOrHidesMatchingPosts()
+    {
+        startSignedIn();
+        FiltersController* filters = session_->filters();
+        QTRY_VERIFY(!filters->loading());
+        // Status 3's text, whatever the mock writes, contains "number 3".
+        const QString text = timeline_->data(timeline_->index(2), TimelineModel::ContentPlainRole).toString();
+        QVERIFY(!text.isEmpty());
+        filters->save(QVariantMap{
+            {QStringLiteral("title"), QStringLiteral("Numbers")},
+            {QStringLiteral("action"), QStringLiteral("warn")},
+            {QStringLiteral("contexts"), QStringList{QStringLiteral("home")}},
+            {QStringLiteral("keywords"), QVariantList{QVariantMap{{QStringLiteral("keyword"), QStringLiteral("number 3")},
+                                                                  {QStringLiteral("wholeWord"), false}}}}});
+        QTRY_COMPARE(filters->filters().size(), 1);
+        QTRY_COMPARE(timeline_->data(timeline_->index(2), TimelineModel::FilterActionRole).toString(),
+                     QStringLiteral("warn"));
+        QCOMPARE(timeline_->data(timeline_->index(2), TimelineModel::FilterTitleRole).toString(),
+                 QStringLiteral("Numbers"));
+        QCOMPARE(timeline_->data(timeline_->index(0), TimelineModel::FilterActionRole).toString(), QString());
+        // G79 — one post hidden without a keyword.
+        const QString other = timeline_->statusIdAt(0);
+        filters->filterPost(QString(), other, QStringLiteral("Just this one"));
+        QTRY_COMPARE(timeline_->data(timeline_->index(0), TimelineModel::FilterActionRole).toString(),
+                     QStringLiteral("hide"));
+    }
+
+    void listsAreEditedAndPeopleAdded()
+    {
+        startSignedIn();
+        ListsModel* lists = session_->lists();
+        lists->create(QStringLiteral("Friends"));
+        QTRY_COMPARE(lists->rowCount(), 1);
+        lists->update(0, QStringLiteral("Close friends"), QStringLiteral("followed"), true);
+        QTRY_COMPARE(lists->titleAt(0), QStringLiteral("Close friends"));
+        const QString listId = lists->listIdAt(0);
+        lists->loadMembership(QStringLiteral("7"));
+        lists->setMember(listId, QStringLiteral("7"), true);
+        QTRY_COMPARE(lists->membership(), QStringList{listId});
+        lists->loadMembers(listId);
+        QTRY_COMPARE(lists->members()->rowCount(), 1);
+        lists->setMember(listId, QStringLiteral("7"), false);
+        QTRY_VERIFY(lists->membership().isEmpty());
+    }
+
+    void hashtagsAreFollowed()
+    {
+        startSignedIn();
+        QTRY_COMPARE(session_->followedTags(), QStringList{QStringLiteral("photography")});
+        session_->openHashtag(QStringLiteral("#fediverse"));
+        QTRY_COMPARE(session_->currentTag().value(QStringLiteral("uses")).toInt(), 12);
+        QCOMPARE(session_->currentTag().value(QStringLiteral("following")).toBool(), false);
+        session_->followTag(QStringLiteral("fediverse"), true);
+        QTRY_VERIFY(session_->followedTags().contains(QStringLiteral("fediverse")));
+        QVERIFY(session_->currentTag().value(QStringLiteral("following")).toBool());
+    }
+
+    void filteredRequestsAndThePolicy()
+    {
+        server_->setFilteredRequests(2);
+        startSignedIn();
+        NotificationPolicyController* policy = session_->notificationPolicy();
+        QTRY_VERIFY(policy->available());
+        QCOMPARE(policy->pendingCount(), 2);
+        QCOMPARE(policy->policy().value(QStringLiteral("for_new_accounts")).toString(),
+                 QStringLiteral("filter"));
+        policy->setPolicyValue(QStringLiteral("for_new_accounts"), QStringLiteral("accept"));
+        QTRY_COMPARE(server_->requestsTo("PATCH", QStringLiteral("/api/v2/notifications/policy")).size(), 1);
+        policy->loadRequests();
+        QTRY_COMPARE(policy->requests().size(), 2);
+        policy->accept(QStringLiteral("q1"));
+        QCOMPARE(policy->requests().size(), 1);
+        QTRY_COMPARE(server_->requestsTo("POST", QStringLiteral("/notifications/requests/q1/accept")).size(), 1);
+    }
+
+    void aReportCanAlsoBlock()
+    {
+        startSignedIn();
+        const QString author = QStringLiteral("1");
+        ModerationController* moderation = session_->moderation();
+        moderation->beginReport(author, QStringLiteral("@alice"), {});
+        moderation->setReportAlsoBlock(true);
+        moderation->submitReport();
+        QTRY_COMPARE(server_->requestsTo("POST", QStringLiteral("/api/v1/accounts/1/block")).size(), 1);
+    }
 };
 
 QTEST_MAIN(TestSession)

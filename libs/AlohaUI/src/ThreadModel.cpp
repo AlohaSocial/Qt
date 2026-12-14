@@ -177,7 +177,10 @@ QList<ThreadLayout::Item> ThreadLayout::rows(const QSet<QString>& expanded,
 
 // ---- ThreadModel -------------------------------------------------------------
 
-ThreadModel::ThreadModel(QObject* parent) : TimelineModel(parent) {}
+ThreadModel::ThreadModel(QObject* parent) : TimelineModel(parent)
+{
+    setFilterContext(models::FilterContext::Thread);
+}
 
 QHash<int, QByteArray> ThreadModel::roleNames() const
 {

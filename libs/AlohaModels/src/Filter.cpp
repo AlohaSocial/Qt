@@ -66,6 +66,12 @@ Decoded<FilterV2> FilterV2::fromJson(const QJsonObject& o)
             f.keywords.push_back(kw);
         }
     }
+    for (const QJsonValue& v : readArray(o[u"statuses"])) {
+        const QString statusId = v.toObject().value(u"status_id").toString();
+        if (!statusId.isEmpty()) {
+            f.statusIds.append(statusId);
+        }
+    }
     return f;
 }
 

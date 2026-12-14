@@ -11,6 +11,7 @@
 // function per binding evaluation is a dropped frame at 120 Hz.
 
 #include "aloha/html/Parser.h"
+#include "aloha/models/Filter.h"
 #include "aloha/models/Status.h"
 
 #include <QAbstractListModel>
@@ -110,6 +111,10 @@ public:
         /// post the read marker stood on when the visit began, and a newer
         /// post sits above it.
         CaughtUpAboveRole,
+        /// G78 — "warn" (folded, "Show anyway"), "hide" (not drawn) or ""
+        /// when none of the person's filters matches in this list's context.
+        FilterActionRole,
+        FilterTitleRole,
     };
 
     /// G14 — one row as a list with gaps draws it: a post, or (gapId set)
@@ -145,6 +150,12 @@ public:
     void setEntries(const QList<Entry>&);
     /// Applies to the next setEntries; the caller sets the entries again.
     void setFeedFilter(const FeedFilter& filter) { filter_ = filter; }
+    /// G78 — the person's filters, matched against every row in `context`
+    /// (Home, a public timeline, a thread, a profile). Cached and offline
+    /// rows are filtered too, which the server's per-request results
+    /// cannot do.
+    void setFilters(const QList<models::FilterV2>& filters);
+    void setFilterContext(models::FilterContext context);
     [[nodiscard]] const FeedFilter& feedFilter() const { return filter_; }
     /// G15 — the post the home read marker stood on at the start of the
     /// visit (its timeline id: a boost's own id). Empty for none.
@@ -257,6 +268,9 @@ protected:
         std::shared_ptr<const models::Status> fetchedQuote;
         html::RichText quoteRich;
         bool quoteFailed = false;
+        /// G78 — the strongest matching filter's action and title.
+        QString filterAction;
+        QString filterTitle;
         /// G14 — set for a gap row, which has no status.
         QString gapId;
     };
@@ -276,8 +290,11 @@ protected:
 private:
     [[nodiscard]] static QString keyOf(const Row&);
     [[nodiscard]] int caughtUpRow() const;
+    void applyFilters(Row&) const;
     FeedFilter filter_;
     QString caughtUpId_;
+    QList<models::FilterV2> filters_;
+    models::FilterContext filterContext_ = models::FilterContext::HomeTimeline;
 };
 
 /// Relative time, the one place it is formatted. Exposed for tests.

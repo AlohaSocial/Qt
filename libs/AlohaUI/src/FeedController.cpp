@@ -15,6 +15,8 @@ FeedController::FeedController(FeedMode mode, network::ApiClient* client,
                                QObject* parent)
     : QObject(parent), mode_(mode), client_(client)
 {
+    // G78 — the media modes read public timelines; filters apply as there.
+    model_.setFilterContext(models::FilterContext::PublicTimelines);
 }
 
 QString FeedController::modeName() const

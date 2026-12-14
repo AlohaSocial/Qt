@@ -32,6 +32,9 @@ class ModerationController : public QObject {
     Q_PROPERTY(bool reportForward READ reportForward WRITE setReportForward
                    NOTIFY reportChanged)
     Q_PROPERTY(bool reportSending READ reportSending NOTIFY reportChanged)
+    /// G93 — after the report is sent, also block or mute the account.
+    Q_PROPERTY(bool reportAlsoBlock READ reportAlsoBlock WRITE setReportAlsoBlock NOTIFY reportChanged)
+    Q_PROPERTY(bool reportAlsoMute READ reportAlsoMute WRITE setReportAlsoMute NOTIFY reportChanged)
     Q_PROPERTY(QStringList reportCategories READ reportCategories CONSTANT)
     Q_PROPERTY(QVariantList serverRules READ serverRules NOTIFY reportChanged)
     Q_PROPERTY(QStringList selectedRuleIds READ selectedRuleIds NOTIFY reportChanged)
@@ -72,6 +75,10 @@ public:
 
     /// Opens the sheet. `statusIds` are the posts being reported about —
     /// empty for a report about the account alone.
+    [[nodiscard]] bool reportAlsoBlock() const { return alsoBlock_; }
+    void setReportAlsoBlock(bool on) { alsoBlock_ = on; if (on) alsoMute_ = false; Q_EMIT reportChanged(); }
+    [[nodiscard]] bool reportAlsoMute() const { return alsoMute_; }
+    void setReportAlsoMute(bool on) { alsoMute_ = on; if (on) alsoBlock_ = false; Q_EMIT reportChanged(); }
     Q_INVOKABLE void beginReport(const QString& accountId, const QString& handle,
                                  const QStringList& statusIds = {});
     Q_INVOKABLE void toggleRule(const QString& ruleId);
@@ -87,6 +94,8 @@ public:
     Q_INVOKABLE void unblockDomain(const QString& domain);
 
 Q_SIGNALS:
+    /// G93 — blocked or muted after a report; the session drops their posts.
+    void accountModerated(const QString& kind, const QString& accountId);
     void reportChanged();
     void domainsChanged();
     void reportSubmitted();
@@ -101,6 +110,8 @@ private:
     QStringList ruleIds_;
     QStringList statusIds_;
     QString reportAccountId_;
+    bool alsoBlock_ = false;
+    bool alsoMute_ = false;
     QString reportHandle_;
     QString comment_;
     QString category_ = QStringLiteral("other");

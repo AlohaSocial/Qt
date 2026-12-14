@@ -492,6 +492,16 @@ std::optional<MockServer::Route> MockServer::accountsRoute(QString path, const Q
 
     const QString id = path.section(u'/', 4, 4);
     const QString action = path.section(u'/', 5, 5);
+    if (path.endsWith(QLatin1String("/lists")) && get) {
+        // G76 — the reader's lists this account is on: the first, for 7.
+        QJsonArray on;
+        for (const QJsonValue& l : lists_) {
+            if (listMembers_.value(l.toObject().value(u"id").toString()).contains(id)) {
+                on.append(l);
+            }
+        }
+        return Route{200, toJson(on)};
+    }
     if (path == QLatin1String("/api/v1/accounts/search") && get) {
         QJsonArray list;
         list.append(account(QStringLiteral("7"), QStringLiteral("alice"), QStringLiteral("alice")));
@@ -733,6 +743,10 @@ MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& q
         // RFC 7009 — 200 with an empty body, whether or not the token was
         // still valid.
         return {200, QByteArrayLiteral("{}")};
+    }
+
+    if (auto safety = safetyRoute(path, query, op, body)) {
+        return *safety;
     }
 
     // ---- Composer: scheduled posts, suggestions (Batch 6) ------------------
@@ -1339,6 +1353,214 @@ MockServer::Route MockServer::statusRoute(const QString& path, Operation op,
         return {200, toJson(s)};
     }
     return {404, QByteArrayLiteral(R"({"error":"Record not found"})")};
+}
+
+std::optional<MockServer::Route> MockServer::safetyRoute(const QString& path,
+                                                        const QUrlQuery& query, Operation op,
+                                                        const QByteArray& body) const
+{
+    const QJsonObject json = QJsonDocument::fromJson(body).object();
+    const QUrlQuery form(QString::fromUtf8(body));
+    // -- Filters v2 (G78, G79).
+    if (path == QLatin1String("/api/v2/filters")) {
+        if (op == GetOperation) {
+            return Route{200, toJson(filters_)};
+        }
+        if (op == PostOperation) {
+            QJsonObject f{{QStringLiteral("id"), QString::number(nextFilter_++)},
+                          {QStringLiteral("title"), json.value(u"title")},
+                          {QStringLiteral("context"), json.value(u"context")},
+                          {QStringLiteral("filter_action"), json.value(u"filter_action").toString(QStringLiteral("warn"))},
+                          {QStringLiteral("statuses"), QJsonArray{}}};
+            QJsonArray keywords;
+            int k = 1;
+            for (const QJsonValue& v : json.value(u"keywords_attributes").toArray()) {
+                keywords.append(QJsonObject{{QStringLiteral("id"), QStringLiteral("k%1").arg(k++)},
+                                            {QStringLiteral("keyword"), v.toObject().value(u"keyword")},
+                                            {QStringLiteral("whole_word"), v.toObject().value(u"whole_word")}});
+            }
+            f[u"keywords"] = keywords;
+            filters_.append(f);
+            return Route{200, toJson(f)};
+        }
+    }
+    if (path.startsWith(QLatin1String("/api/v2/filters/"))) {
+        const QString id = path.section(u'/', 4, 4);
+        for (qsizetype i = 0; i < filters_.size(); ++i) {
+            QJsonObject f = filters_.at(i).toObject();
+            if (f.value(u"id").toString() != id) {
+                continue;
+            }
+            if (path.endsWith(QLatin1String("/statuses")) && op == PostOperation) {
+                QJsonArray statuses = f.value(u"statuses").toArray();
+                statuses.append(QJsonObject{{QStringLiteral("id"), QStringLiteral("fs%1").arg(statuses.size() + 1)},
+                                            {QStringLiteral("status_id"), json.value(u"status_id")}});
+                f[u"statuses"] = statuses;
+                filters_[i] = f;
+                return Route{200, toJson(statuses.last().toObject())};
+            }
+            if (op == DeleteOperation) {
+                filters_.removeAt(i);
+                return Route{200, QByteArrayLiteral("{}")};
+            }
+            if (op == PutOperation) {
+                f[u"title"] = json.value(u"title");
+                f[u"filter_action"] = json.value(u"filter_action");
+                f[u"context"] = json.value(u"context");
+                filters_[i] = f;
+                return Route{200, toJson(f)};
+            }
+            return Route{200, toJson(f)};
+        }
+        return Route{404, QByteArrayLiteral(R"({"error":"Record not found"})")};
+    }
+    // -- Hashtags (G75).
+    if (path == QLatin1String("/api/v1/followed_tags") && op == GetOperation) {
+        QJsonArray tags;
+        for (const QString& t : std::as_const(followedTags_)) {
+            tags.append(QJsonObject{{QStringLiteral("name"), t}, {QStringLiteral("following"), true}});
+        }
+        return Route{200, toJson(tags)};
+    }
+    if (path.startsWith(QLatin1String("/api/v1/tags/"))) {
+        const QString name = path.section(u'/', 4, 4);
+        const QString action = path.section(u'/', 5, 5);
+        if (action == QLatin1String("follow") && op == PostOperation && !followedTags_.contains(name)) {
+            followedTags_.append(name);
+        } else if (action == QLatin1String("unfollow") && op == PostOperation) {
+            followedTags_.removeAll(name);
+        }
+        return Route{200, toJson(QJsonObject{
+            {QStringLiteral("name"), name},
+            {QStringLiteral("following"), followedTags_.contains(name)},
+            {QStringLiteral("history"), QJsonArray{QJsonObject{{QStringLiteral("uses"), QStringLiteral("12")},
+                                                               {QStringLiteral("accounts"), QStringLiteral("5")}}}}})};
+    }
+    // -- Lists (G76).
+    if (path == QLatin1String("/api/v1/lists")) {
+        if (op == GetOperation) {
+            return Route{200, toJson(lists_)};
+        }
+        if (op == PostOperation) {
+            const QString title = json.isEmpty() ? form.queryItemValue(QStringLiteral("title"))
+                                                 : json.value(u"title").toString();
+            QJsonObject l{{QStringLiteral("id"), QStringLiteral("L%1").arg(lists_.size() + 1)},
+                          {QStringLiteral("title"), title},
+                          {QStringLiteral("replies_policy"), QStringLiteral("list")},
+                          {QStringLiteral("exclusive"), false}};
+            lists_.append(l);
+            return Route{200, toJson(l)};
+        }
+    }
+    if (path.startsWith(QLatin1String("/api/v1/lists/"))) {
+        const QString id = path.section(u'/', 4, 4);
+        if (path.endsWith(QLatin1String("/accounts"))) {
+            QStringList ids = query.queryItemValue(QStringLiteral("account_ids[]")).split(u',', Qt::SkipEmptyParts);
+            for (const QJsonValue& v : json.value(u"account_ids").toArray()) {
+                ids.append(v.toString());
+            }
+            ids += form.allQueryItemValues(QStringLiteral("account_ids[]"));
+            if (op == GetOperation) {
+                QJsonArray people;
+                for (const QString& member : listMembers_.value(id)) {
+                    people.append(QJsonObject{{QStringLiteral("id"), member},
+                                              {QStringLiteral("username"), QStringLiteral("member%1").arg(member)},
+                                              {QStringLiteral("acct"), QStringLiteral("member%1").arg(member)},
+                                              {QStringLiteral("display_name"), QStringLiteral("Member %1").arg(member)}});
+                }
+                return Route{200, toJson(people)};
+            }
+            if (op == PostOperation) {
+                for (const QString& member : std::as_const(ids)) {
+                    if (!listMembers_[id].contains(member)) {
+                        listMembers_[id].append(member);
+                    }
+                }
+                return Route{200, QByteArrayLiteral("{}")};
+            }
+            if (op == DeleteOperation) {
+                for (const QString& member : std::as_const(ids)) {
+                    listMembers_[id].removeAll(member);
+                }
+                return Route{200, QByteArrayLiteral("{}")};
+            }
+        }
+        for (qsizetype i = 0; i < lists_.size(); ++i) {
+            QJsonObject l = lists_.at(i).toObject();
+            if (l.value(u"id").toString() != id) {
+                continue;
+            }
+            if (op == PutOperation) {
+                for (const char* key : {"title", "replies_policy", "exclusive"}) {
+                    const QString k = QString::fromLatin1(key);
+                    if (json.contains(k)) {
+                        l[k] = json.value(k);
+                    } else if (form.hasQueryItem(k)) {
+                        l[k] = k == QLatin1String("exclusive")
+                                   ? QJsonValue(form.queryItemValue(k) == QLatin1String("true"))
+                                   : QJsonValue(form.queryItemValue(k));
+                    }
+                }
+                lists_[i] = l;
+            } else if (op == DeleteOperation) {
+                lists_.removeAt(i);
+                return Route{200, QByteArrayLiteral("{}")};
+            }
+            return Route{200, toJson(l)};
+        }
+    }
+    // -- The notification policy and filtered requests (G69).
+    if (path == QLatin1String("/api/v2/notifications/policy")) {
+        if (policy_.isEmpty()) {
+            policy_ = QJsonObject{{QStringLiteral("for_not_following"), QStringLiteral("accept")},
+                                  {QStringLiteral("for_not_followers"), QStringLiteral("accept")},
+                                  {QStringLiteral("for_new_accounts"), QStringLiteral("filter")},
+                                  {QStringLiteral("for_private_mentions"), QStringLiteral("filter")},
+                                  {QStringLiteral("for_limited_accounts"), QStringLiteral("filter")}};
+        }
+        if (op != GetOperation) {
+            for (auto it = json.constBegin(); it != json.constEnd(); ++it) {
+                policy_[it.key()] = it.value();
+            }
+        }
+        QJsonObject out = policy_;
+        out[u"summary"] = QJsonObject{{QStringLiteral("pending_requests_count"), static_cast<int>(filteredRequests_.size())},
+                                      {QStringLiteral("pending_notifications_count"), static_cast<int>(filteredRequests_.size()) * 2}};
+        return Route{200, toJson(out)};
+    }
+    if (path == QLatin1String("/api/v1/notifications/requests") && op == GetOperation) {
+        return Route{200, toJson(filteredRequests_)};
+    }
+    if (path.startsWith(QLatin1String("/api/v1/notifications/requests/")) && op == PostOperation) {
+        const QString id = path.section(u'/', 5, 5);
+        for (qsizetype i = 0; i < filteredRequests_.size(); ++i) {
+            if (filteredRequests_.at(i).toObject().value(u"id").toString() == id) {
+                filteredRequests_.removeAt(i);
+                break;
+            }
+        }
+        return Route{200, QByteArrayLiteral("{}")};
+    }
+    // -- Reports (G93).
+    if (path == QLatin1String("/api/v1/reports") && op == PostOperation) {
+        return Route{200, QByteArrayLiteral(R"({"id":"r1","category":"other"})")};
+    }
+    return std::nullopt;
+}
+
+void MockServer::setFilteredRequests(int count)
+{
+    filteredRequests_ = QJsonArray{};
+    for (int i = 1; i <= count; ++i) {
+        filteredRequests_.append(QJsonObject{
+            {QStringLiteral("id"), QStringLiteral("q%1").arg(i)},
+            {QStringLiteral("notifications_count"), QString::number(i + 1)},
+            {QStringLiteral("account"), QJsonObject{{QStringLiteral("id"), QStringLiteral("9%1").arg(i)},
+                                                    {QStringLiteral("username"), QStringLiteral("stranger%1").arg(i)},
+                                                    {QStringLiteral("acct"), QStringLiteral("stranger%1@elsewhere.example").arg(i)},
+                                                    {QStringLiteral("display_name"), QStringLiteral("Stranger %1").arg(i)}}},
+            {QStringLiteral("last_status"), QJsonObject{{QStringLiteral("content"), QStringLiteral("<p>Hello there, number %1</p>").arg(i)}}}});
+    }
 }
 
 MockServer::Route MockServer::createStatus(const QByteArray& body) const

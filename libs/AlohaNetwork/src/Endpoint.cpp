@@ -394,6 +394,18 @@ Endpoint Endpoint::accounts::relationships(const QStringList& ids)
     return e;
 }
 
+Endpoint Endpoint::accounts::searchFollowing(const QString& query, int limit)
+{
+    Endpoint e = search(query, limit);
+    e.withQuery(QStringLiteral("following"), QStringLiteral("true"));
+    return e;
+}
+
+Endpoint Endpoint::accounts::lists(const QString& id)
+{
+    return get(QStringLiteral("api/v1/accounts/%1/lists").arg(id), QStringLiteral("read:lists"));
+}
+
 Endpoint Endpoint::accounts::search(const QString& query, int limit)
 {
     // 07 §2 — this route specifically, for the composer's @ autocomplete.
@@ -1115,6 +1127,11 @@ Endpoint Endpoint::discovery::followedTags()
     return get(QStringLiteral("api/v1/followed_tags"), kFollow);
 }
 
+Endpoint Endpoint::discovery::tag(const QString& name)
+{
+    return get(QStringLiteral("api/v1/tags/%1").arg(name));
+}
+
 Endpoint Endpoint::discovery::followTag(const QString& name, bool on)
 {
     return post(QStringLiteral("api/v1/tags/%1/%2")
@@ -1208,6 +1225,14 @@ Endpoint Endpoint::misc::updateFilter(const QString& id, const QJsonObject& payl
     Endpoint e = put(QStringLiteral("api/v2/filters/%1").arg(id),
                      QStringLiteral("write:filters"));
     e.withJsonBody(payload);
+    return e;
+}
+
+Endpoint Endpoint::misc::addFilterStatus(const QString& filterId, const QString& statusId)
+{
+    Endpoint e = post(QStringLiteral("api/v2/filters/%1/statuses").arg(filterId),
+                      QStringLiteral("write:filters"));
+    e.withJsonBody(QJsonObject{{QStringLiteral("status_id"), statusId}});
     return e;
 }
 

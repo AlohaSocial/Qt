@@ -27,6 +27,7 @@ QVariantMap face(const models::Account& a)
 
 ProfileController::ProfileController(QObject* parent) : QObject(parent)
 {
+    timeline_.setFilterContext(models::FilterContext::Profile);
     connect(&people_, &AccountListModel::actionFailed, this,
             &ProfileController::actionFailed);
 }

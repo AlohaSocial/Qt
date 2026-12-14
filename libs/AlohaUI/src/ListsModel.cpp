@@ -146,6 +146,113 @@ void ListsModel::rename(int row, const QString& title)
         });
 }
 
+void ListsModel::update(int row, const QString& title, const QString& repliesPolicy,
+                        bool exclusive)
+{
+    const QString trimmed = title.trimmed();
+    if (client_ == nullptr || row < 0 || row >= rows_.size() || trimmed.isEmpty()) {
+        return;
+    }
+    client_->send(network::Endpoint::lists::update(rows_.at(row).id, trimmed, repliesPolicy,
+                                                   exclusive))
+        .then(this, [this](const network::Result<network::Response>& r) {
+            if (!r) {
+                Q_EMIT failed(r.error().serverMessage.isEmpty() ? r.error().toString()
+                                                                : r.error().serverMessage);
+            }
+            refresh();
+        });
+}
+
+void ListsModel::loadMembers(const QString& listId)
+{
+    membersOf_ = listId;
+    members_.setClient(client_);
+    members_.load(network::Endpoint::lists::accounts(listId));
+}
+
+void ListsModel::addMember(const QString& listId, const QString& accountId)
+{
+    setMember(listId, accountId, true);
+}
+
+void ListsModel::removeMember(const QString& listId, const QString& accountId)
+{
+    setMember(listId, accountId, false);
+}
+
+void ListsModel::setMember(const QString& listId, const QString& accountId, bool member)
+{
+    if (client_ == nullptr || listId.isEmpty() || accountId.isEmpty()) {
+        return;
+    }
+    const auto endpoint = member ? network::Endpoint::lists::addAccounts(listId, {accountId})
+                                 : network::Endpoint::lists::removeAccounts(listId, {accountId});
+    client_->send(endpoint).then(this, [this, listId, member](const network::Result<network::Response>& r) {
+        if (!r) {
+            // Mastodon lists only people the reader follows.
+            Q_EMIT failed(r.error().serverMessage.isEmpty() ? r.error().toString()
+                                                            : r.error().serverMessage);
+        } else if (member && !membership_.contains(listId)) {
+            membership_.append(listId);
+        } else if (!member) {
+            membership_.removeAll(listId);
+        }
+        Q_EMIT membershipChanged();
+        if (listId == membersOf_) {
+            members_.reload();
+        }
+    });
+}
+
+void ListsModel::searchFollowing(const QString& query)
+{
+    if (client_ == nullptr || query.trimmed().isEmpty()) {
+        memberSearch_.clear();
+        Q_EMIT memberSearchChanged();
+        return;
+    }
+    client_->send(network::Endpoint::accounts::searchFollowing(query.trimmed(), 8))
+        .then(this, [this](const network::Result<network::Response>& r) {
+            memberSearch_.clear();
+            if (r) {
+                for (const QJsonValue& v : r->array()) {
+                    const QJsonObject a = v.toObject();
+                    memberSearch_.append(QVariantMap{
+                        {QStringLiteral("id"), a.value(u"id").toString()},
+                        {QStringLiteral("name"), a.value(u"display_name").toString().isEmpty()
+                                                     ? a.value(u"username").toString()
+                                                     : a.value(u"display_name").toString()},
+                        {QStringLiteral("handle"), u'@' + a.value(u"acct").toString()},
+                        {QStringLiteral("avatar"), a.value(u"avatar_static").toString()}});
+                }
+            }
+            Q_EMIT memberSearchChanged();
+        });
+}
+
+void ListsModel::loadMembership(const QString& accountId)
+{
+    membership_.clear();
+    Q_EMIT membershipChanged();
+    if (client_ == nullptr || accountId.isEmpty()) {
+        return;
+    }
+    if (rows_.isEmpty()) {
+        refresh();
+    }
+    client_->send(network::Endpoint::accounts::lists(accountId))
+        .then(this, [this](const network::Result<network::Response>& r) {
+            membership_.clear();
+            if (r) {
+                for (const QJsonValue& v : r->array()) {
+                    membership_.append(v.toObject().value(u"id").toString());
+                }
+            }
+            Q_EMIT membershipChanged();
+        });
+}
+
 void ListsModel::remove(int row)
 {
     if (client_ == nullptr || row < 0 || row >= rows_.size()) {

@@ -130,6 +130,8 @@ QHash<int, QByteArray> TimelineModel::roleNames() const
         {FavouritesNumberRole,  "favouritesNumber"},
         {ReblogsNumberRole,     "reblogsNumber"},
         {CaughtUpAboveRole,     "caughtUpAbove"},
+        {FilterActionRole,      "filterAction"},
+        {FilterTitleRole,       "filterTitle"},
     };
 }
 
@@ -345,6 +347,8 @@ QVariant TimelineModel::data(const QModelIndex& index, int role) const
     case IsGapMarkerRole:    return false;
     case CaughtUpAboveRole:
         return index.row() > 0 && !caughtUpId_.isEmpty() && row.status.id == caughtUpId_;
+    case FilterActionRole:   return row.filterAction;
+    case FilterTitleRole:    return row.filterTitle;
     case AuthorNameStyledRole: return row.authorStyled;
     case AuthorBotRole:      return s.account.bot;
     case VisibilityRole:     return s.visibilityRaw;
@@ -492,8 +496,58 @@ QVariant TimelineModel::data(const QModelIndex& index, int role) const
     }
 }
 
+void TimelineModel::setFilters(const QList<models::FilterV2>& filters)
+{
+    filters_ = filters;
+    for (int i = 0; i < rows_.size(); ++i) {
+        const QString before = rows_.at(i).filterAction;
+        applyFilters(rows_[i]);
+        if (rows_.at(i).filterAction != before) {
+            const QModelIndex at = index(i);
+            Q_EMIT dataChanged(at, at, {FilterActionRole, FilterTitleRole});
+        }
+    }
+}
+
+void TimelineModel::setFilterContext(models::FilterContext context)
+{
+    filterContext_ = context;
+    setFilters(filters_);
+}
+
+void TimelineModel::applyFilters(Row& row) const
+{
+    row.filterAction.clear();
+    row.filterTitle.clear();
+    if (filters_.isEmpty() || row.status.id.isEmpty()) {
+        return;
+    }
+    const models::Status& s = row.status.displayed();
+    const QString text = html::Parser::plainText(s.content) + u' ' + s.spoilerText;
+    const QDateTime now = QDateTime::currentDateTimeUtc();
+    for (const models::FilterV2& f : filters_) {
+        const bool hit = f.statusIds.contains(s.id) || f.statusIds.contains(row.status.id)
+                      || f.matches(text);
+        if (f.isExpired(now) || !f.appliesIn(filterContext_) || !hit) {
+            continue;
+        }
+        // Hide outranks warn: a post hidden by one filter is not shown
+        // folded by another.
+        if (f.action == models::FilterAction::Hide) {
+            row.filterAction = QStringLiteral("hide");
+            row.filterTitle = f.title;
+            return;
+        }
+        if (row.filterAction.isEmpty()) {
+            row.filterAction = QStringLiteral("warn");
+            row.filterTitle = f.title;
+        }
+    }
+}
+
 void TimelineModel::rebuild(Row& row) const
 {
+    applyFilters(row);
     const models::Status& s = row.status.displayed();
     row.rich     = html::Parser::parseStatus(s);
     row.initials = avatarInitials(s.account);
