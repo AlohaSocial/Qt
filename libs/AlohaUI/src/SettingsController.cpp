@@ -9,6 +9,7 @@
 
 #include <QGuiApplication>
 #include <QHash>
+#include <QLocale>
 #include <QPalette>
 #include <QSettings>
 #include <QStyleHints>
@@ -136,6 +137,14 @@ void SettingsController::load()
     showSensitive_ =
         settings.value(scopedKey(QStringLiteral("account/showSensitive")), false)
             .toBool();
+    defaultVisibility_ = settings.value(scopedKey(QStringLiteral("account/defaultVisibility")),
+                                        QStringLiteral("public")).toString();
+    defaultLanguage_ = settings.value(scopedKey(QStringLiteral("account/defaultLanguage")),
+                                      QLocale::system().name().left(2)).toString();
+    defaultSensitive_ = settings.value(scopedKey(QStringLiteral("account/defaultSensitive")), false).toBool();
+    warnMissingAlt_ = settings.value(scopedKey(QStringLiteral("account/warnMissingAlt")), true).toBool();
+    askBeforePosting_ = settings.value(scopedKey(QStringLiteral("account/askBeforePosting")), false).toBool();
+    startMuted_ = settings.value(scopedKey(QStringLiteral("account/startMuted")), true).toBool();
     autoplay_ = settings.value(scopedKey(QStringLiteral("account/autoplay")), true)
                     .toBool();
     confirmBoost_ =
@@ -300,6 +309,87 @@ void SettingsController::setAutoplayVideo(bool value)
     autoplay_ = value;
     store(QStringLiteral("account/autoplay"), value);
     Q_EMIT readingChanged();
+}
+
+void SettingsController::setDefaultVisibility(const QString& value)
+{
+    static const QStringList allowed{QStringLiteral("public"), QStringLiteral("unlisted"),
+                                     QStringLiteral("private"), QStringLiteral("direct")};
+    if (!allowed.contains(value) || defaultVisibility_ == value) {
+        return;
+    }
+    defaultVisibility_ = value;
+    store(QStringLiteral("account/defaultVisibility"), value);
+    Q_EMIT postingChanged();
+}
+
+void SettingsController::setDefaultLanguage(const QString& value)
+{
+    if (defaultLanguage_ == value) {
+        return;
+    }
+    defaultLanguage_ = value;
+    store(QStringLiteral("account/defaultLanguage"), value);
+    Q_EMIT postingChanged();
+}
+
+void SettingsController::setDefaultSensitive(bool value)
+{
+    if (defaultSensitive_ == value) {
+        return;
+    }
+    defaultSensitive_ = value;
+    store(QStringLiteral("account/defaultSensitive"), value);
+    Q_EMIT postingChanged();
+}
+
+void SettingsController::setWarnMissingDescriptions(bool value)
+{
+    if (warnMissingAlt_ == value) {
+        return;
+    }
+    warnMissingAlt_ = value;
+    store(QStringLiteral("account/warnMissingAlt"), value);
+    Q_EMIT postingChanged();
+}
+
+void SettingsController::setAskBeforePosting(bool value)
+{
+    if (askBeforePosting_ == value) {
+        return;
+    }
+    askBeforePosting_ = value;
+    store(QStringLiteral("account/askBeforePosting"), value);
+    Q_EMIT postingChanged();
+}
+
+void SettingsController::setStartMuted(bool value)
+{
+    if (startMuted_ == value) {
+        return;
+    }
+    startMuted_ = value;
+    store(QStringLiteral("account/startMuted"), value);
+    Q_EMIT readingChanged();
+}
+
+void SettingsController::adoptServerPreferences(const QString& visibility, const QString& language,
+                                                bool sensitive)
+{
+    QSettings settings;
+    // Only what the person has not chosen here.
+    if (!settings.contains(scopedKey(QStringLiteral("account/defaultVisibility")))
+        && !visibility.isEmpty()) {
+        defaultVisibility_ = visibility;
+    }
+    if (!settings.contains(scopedKey(QStringLiteral("account/defaultLanguage")))
+        && !language.isEmpty()) {
+        defaultLanguage_ = language;
+    }
+    if (!settings.contains(scopedKey(QStringLiteral("account/defaultSensitive")))) {
+        defaultSensitive_ = sensitive;
+    }
+    Q_EMIT postingChanged();
 }
 
 void SettingsController::setConfirmBeforeBoosting(bool value)

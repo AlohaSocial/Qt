@@ -356,8 +356,11 @@ void ComposerController::reset()
     body_.clear();
     spoiler_.clear();
     contentWarning_ = false;
-    sensitive_ = false;
-    visibility_ = QStringLiteral("public");
+    sensitive_ = defaultSensitive_;
+    visibility_ = defaultVisibility_;
+    if (!defaultLanguage_.isEmpty()) {
+        language_ = defaultLanguage_;
+    }
     replyToId_.clear();
     replyToHandle_.clear();
     replyToExcerpt_.clear();

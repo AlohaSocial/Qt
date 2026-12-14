@@ -138,6 +138,8 @@ ApplicationWindow {
         switch (id) {
         case "file.newPost":      if (window.app.signedIn) composerWindow.open(); break
         case "file.openLink":     openLinkDialog.open(); break
+        case "file.drafts":       draftsWindow.section = "drafts"; draftsWindow.open(); break
+        case "file.scheduled":    draftsWindow.section = "scheduled"; draftsWindow.open(); break
         case "edit.find":         sidebar.currentMode = sidebar.searchMode; break
         case "app.settings":      settingsWindow.open(); break
         case "view.notifications":
@@ -374,6 +376,10 @@ ApplicationWindow {
         }
         // G31 — deleting, blocking and muting federate and cannot be taken
         // back, so the session asks the shell to ask the person first.
+        function onRedraftConfirmationRequested(statusId) {
+            redraftConfirm.statusId = statusId
+            redraftConfirm.open()
+        }
         function onDeleteConfirmationRequested(statusId) {
             deleteConfirm.statusId = statusId
             deleteConfirm.open()
@@ -421,6 +427,43 @@ ApplicationWindow {
             color: Theme.secondaryLabel
             font.pointSize: Theme.footnote
             wrapMode: Text.Wrap
+        }
+    }
+
+    // G45 — as Apple and Android ask it: likes and boosts go with the post.
+    Dialog {
+        id: redraftConfirm
+        property string statusId: ""
+        anchors.centerIn: parent
+        width: 420
+        modal: true
+        title: qsTr("Delete and write again?")
+        standardButtons: Dialog.Cancel | Dialog.Ok
+        Component.onCompleted: standardButton(Dialog.Ok).text = qsTr("Delete & redraft")
+        onAccepted: window.app.redraftStatus(redraftConfirm.statusId)
+        Text {
+            width: redraftConfirm.availableWidth
+            text: qsTr("The post is deleted and opens in the composer with its text and media. "
+                       + "Its likes, boosts and replies are not carried over.")
+            color: Theme.secondaryLabel
+            font.pointSize: Theme.footnote
+            wrapMode: Text.Wrap
+        }
+    }
+
+    // G47, G48 — File → Drafts… and Scheduled Posts….
+    Dialog {
+        id: draftsWindow
+        anchors.centerIn: parent
+        width: Math.min(window.width - 60, 560)
+        height: Math.min(window.height - 60, 480)
+        modal: true
+        title: qsTr("Posts not yet out")
+        standardButtons: Dialog.Close
+        property string section: "drafts"
+        contentItem: DraftsList {
+            section: draftsWindow.section
+            onOpened: draftsWindow.close()
         }
     }
 

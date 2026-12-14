@@ -161,6 +161,7 @@ Dialog {
                 onTextEdited: root.editor.displayName = text
             }
             TextArea {
+                verticalAlignment: TextEdit.AlignTop
                 Layout.fillWidth: true
                 Layout.preferredHeight: 88
                 wrapMode: TextEdit.Wrap

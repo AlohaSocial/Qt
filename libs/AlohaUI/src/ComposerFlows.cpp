@@ -94,6 +94,25 @@ void ComposerController::setDrafts(store::DraftRepository* store, const QString&
     Q_EMIT draftsChanged();
 }
 
+void ComposerController::setDefaults(const QString& visibility, const QString& language,
+                                     bool sensitive)
+{
+    defaultVisibility_ = visibility.isEmpty() ? QStringLiteral("public") : visibility;
+    defaultLanguage_ = language;
+    defaultSensitive_ = sensitive;
+    // An untouched composer takes them at once.
+    if (!hasContent() && editingId_.isEmpty() && replyToId_.isEmpty()) {
+        visibility_ = defaultVisibility_;
+        sensitive_ = defaultSensitive_;
+        if (!defaultLanguage_.isEmpty()) {
+            language_ = defaultLanguage_;
+        }
+        Q_EMIT visibilityChanged();
+        Q_EMIT sensitiveChanged();
+        Q_EMIT languageChanged();
+    }
+}
+
 store::Draft ComposerController::toDraft() const
 {
     store::Draft d;
@@ -254,6 +273,8 @@ QVariantList ComposerController::drafts() const
             {QStringLiteral("excerpt"), excerpt.left(140)},
             {QStringLiteral("spoiler"), d.spoilerText},
             {QStringLiteral("updated"), d.updatedAt.toLocalTime()},
+            {QStringLiteral("updatedText"),
+             QLocale().toString(d.updatedAt.toLocalTime(), QLocale::ShortFormat)},
             {QStringLiteral("queued"), d.queuedForSend},
             {QStringLiteral("replyTo"), d.extra.value(u"replyToHandle").toString()},
             {QStringLiteral("parts"), 1 + d.extra.value(u"threadParts").toArray().size()},
@@ -779,7 +800,9 @@ QVariantList ComposerController::languages()
               [](const Entry& a, const Entry& b) { return a.name.localeAwareCompare(b.name) < 0; });
     QVariantList out;
     for (const Entry& e : entries) {
-        const bool sameName = e.native.isEmpty() || e.native.compare(e.name, Qt::CaseInsensitive) == 0;
+        // "American English" says no more than "English" does.
+        const bool sameName = e.native.isEmpty() || e.native.contains(e.name, Qt::CaseInsensitive)
+                           || e.name.contains(e.native, Qt::CaseInsensitive);
         out.append(QVariantMap{
             {QStringLiteral("code"), e.code},
             {QStringLiteral("name"), sameName ? e.name : QStringLiteral("%1 — %2").arg(e.name, e.native)}});
@@ -809,6 +832,10 @@ void ComposerController::refreshScheduled()
                         {QStringLiteral("when"),
                          QDateTime::fromString(s.value(u"scheduled_at").toString(), Qt::ISODate)
                              .toLocalTime()},
+                        {QStringLiteral("whenText"),
+                         QLocale().toString(QDateTime::fromString(s.value(u"scheduled_at").toString(),
+                                                                  Qt::ISODate).toLocalTime(),
+                                            QLocale::ShortFormat)},
                         {QStringLiteral("text"), params.value(u"text").toString()},
                         {QStringLiteral("mediaCount"),
                          static_cast<int>(s.value(u"media_attachments").toArray().size())},

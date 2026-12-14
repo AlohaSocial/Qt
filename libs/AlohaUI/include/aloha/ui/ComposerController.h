@@ -191,6 +191,8 @@ public:
 
     /// The session hands over the drafts store and whose drafts to keep.
     void setDrafts(store::DraftRepository*, const QString& accountId);
+    /// G82 — what a new post starts as.
+    void setDefaults(const QString& visibility, const QString& language, bool sensitive);
 
     /// G45 — open the composer on one's own post: its source text, its
     /// media with their descriptions, its poll. Posting PUTs it.
@@ -337,6 +339,9 @@ private:
     bool scheduledLoading_ = false;
     bool sendingOutbox_ = false;
     QTimer autosave_;
+    QString defaultVisibility_ = QStringLiteral("public");
+    QString defaultLanguage_;
+    bool defaultSensitive_ = false;
 };
 
 }  // namespace aloha::ui

@@ -244,6 +244,12 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
 
     // G16 — Show boosts / Show replies apply at once; G83 changes which
     // View menu items do anything.
+    connect(settings_, &SettingsController::postingChanged, this, [this] {
+        if (composer_ != nullptr) {
+            composer_->setDefaults(settings_->defaultVisibility(), settings_->defaultLanguage(),
+                                   settings_->defaultSensitive());
+        }
+    });
     connect(settings_, &SettingsController::feedsChanged, this, [this] {
         loadFromCache();
         Q_EMIT actionsChanged();
@@ -406,6 +412,23 @@ void SessionController::rewireForAccount()
         composer_->setLimits(capabilities_.limits);
         composer_->setSignedIn(signedIn());
         composer_->setDrafts(drafts_.get(), signedIn() ? accountId_ : QString());
+        composer_->setDefaults(settings_->defaultVisibility(), settings_->defaultLanguage(),
+                               settings_->defaultSensitive());
+        // G82 — the server's posting preferences, where the person has not
+        // chosen their own here.
+        if (signedIn() && client_ != nullptr) {
+            client_->send(network::Endpoint::instance::preferences())
+                .then(this, [this](const network::Result<network::Response>& r) {
+                    if (!r) {
+                        return;
+                    }
+                    const QJsonObject p = r->object();
+                    settings_->adoptServerPreferences(
+                        p.value(u"posting:default:visibility").toString(),
+                        p.value(u"posting:default:language").toString(),
+                        p.value(u"posting:default:sensitive").toBool());
+                });
+        }
         if (signedIn() && !offline_) {
             composer_->sendOutbox();
         }

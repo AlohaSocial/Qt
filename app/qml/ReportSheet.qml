@@ -123,6 +123,7 @@ Dialog {
             Layout.fillWidth: true
             Layout.preferredHeight: 90
             TextArea {
+                verticalAlignment: TextEdit.AlignTop
                 id: commentField
                 text: root.moderation.reportComment
                 onTextChanged: root.moderation.reportComment = text

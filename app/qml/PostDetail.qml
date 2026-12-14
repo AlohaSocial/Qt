@@ -141,6 +141,7 @@ ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: 1
                 TextArea {
+                    verticalAlignment: TextEdit.AlignTop
                     id: field
                     wrapMode: TextEdit.Wrap
                     placeholderText: qsTr("Write a reply…")

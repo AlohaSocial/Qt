@@ -104,7 +104,8 @@ class ProfileController : public QObject {
 
 public:
     /// G61 — every tab there is; `tabs` lists the ones this profile has.
-    enum Tab { Posts = 0, Photos = 1, Videos = 2, Tagged = 3, Saved = 4 };
+    /// Drafts (G57) is local: drafts, the outbox and scheduled posts.
+    enum Tab { Posts = 0, Photos = 1, Videos = 2, Tagged = 3, Saved = 4, Drafts = 5 };
     Q_ENUM(Tab)
 
     explicit ProfileController(QObject* parent = nullptr);

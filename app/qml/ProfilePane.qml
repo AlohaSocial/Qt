@@ -555,6 +555,16 @@ Item {
                             ToolTip.text: qsTr("Shows or hides the posts this account boosted.")
                         }
                     }
+                    // G57 — your drafts, what waits to be sent, and what is
+                    // scheduled.
+                    DraftsList {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 420
+                        Layout.leftMargin: Theme.s3
+                        Layout.rightMargin: Theme.s3
+                        Layout.topMargin: Theme.s2
+                        visible: root.profile.tab === 5
+                    }
                     // Saved: favourites or bookmarks.
                     RowLayout {
                         Layout.alignment: Qt.AlignHCenter
@@ -725,6 +735,7 @@ Item {
             width: noteDialog.availableWidth
             spacing: Theme.s2
             TextArea {
+                verticalAlignment: TextEdit.AlignTop
                 id: noteField
                 Layout.fillWidth: true
                 Layout.preferredHeight: 96

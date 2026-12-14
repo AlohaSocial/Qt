@@ -75,6 +75,13 @@
 <context>
     <name>aloha::ui::SessionController</name>
     <message numerus="yes">
+        <source>%n waiting post(s) sent.</source>
+        <translation>
+            <numerusform>%n waiting post sent.</numerusform>
+            <numerusform>%n waiting posts sent.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <source>%n post(s)</source>
         <extracomment>The status line after a refresh.</extracomment>
         <translation>
@@ -211,6 +218,50 @@
         <translation>
             <numerusform>Followed by %1 and %n other you follow</numerusform>
             <numerusform>Followed by %1 and %n others you follow</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>aloha::ui::ComposerController</name>
+    <message numerus="yes">
+        <source>%n attachment(s)</source>
+        <translation>
+            <numerusform>%n attachment</numerusform>
+            <numerusform>%n attachments</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Part %1 is %n character(s) over the limit.</source>
+        <translation>
+            <numerusform>Part %1 is %n character over the limit.</numerusform>
+            <numerusform>Part %1 is %n characters over the limit.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>DraftsList</name>
+    <message numerus="yes">
+        <source>%n post(s) will be sent when you&apos;re back online.</source>
+        <translation>
+            <numerusform>%n post will be sent when you&apos;re back online.</numerusform>
+            <numerusform>%n posts will be sent when you&apos;re back online.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Thread of %n</source>
+        <translation>
+            <numerusform>Thread of %n</numerusform>
+            <numerusform>Thread of %n</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>ComposerWindow</name>
+    <message numerus="yes">
+        <source>With %n attachment(s)</source>
+        <translation>
+            <numerusform>With %n attachment</numerusform>
+            <numerusform>With %n attachments</numerusform>
         </translation>
     </message>
 </context>

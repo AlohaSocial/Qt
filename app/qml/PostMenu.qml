@@ -45,7 +45,7 @@ Menu {
         if (!root.translated) drop.push(originalItem)
         if (!root.edited) drop.push(historyItem)
         if (!root.app.signedIn) drop.push(muteConversationItem)
-        if (!root.own) drop.push(ownSeparator, pinItem, deleteItem)
+        if (!root.own) drop.push(ownSeparator, editItem, redraftItem, pinItem, deleteItem)
         if (!root.app.signedIn || root.own) drop.push(muteAuthorItem, blockAuthorItem)
         // A separator with nothing under it before the next one goes too.
         const conversation = [translateItem, originalItem, historyItem, muteConversationItem]
@@ -144,6 +144,17 @@ Menu {
 
     // ---- Your post ------------------------------------------------------
     MenuSeparator { id: ownSeparator }
+    // G45 — change what it says, or take it down and write it again.
+    MenuItem {
+        id: editItem
+        text: qsTr("Edit")
+        onTriggered: root.app.editStatus(root.statusId)
+    }
+    MenuItem {
+        id: redraftItem
+        text: qsTr("Delete & redraft…")
+        onTriggered: root.app.requestRedraft(root.statusId)
+    }
     MenuItem {
         id: pinItem
         text: root.pinned ? qsTr("Unpin from profile") : qsTr("Pin to profile")

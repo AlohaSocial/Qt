@@ -155,6 +155,7 @@ QVariantList ProfileController::tabs() const
     }
     if (isSelf()) {
         out.append(tab(Saved, QStringLiteral("saved"), tr("Saved")));
+        out.append(tab(Drafts, QStringLiteral("drafts"), tr("Drafts")));
     }
     return out;
 }
@@ -466,7 +467,7 @@ QString ProfileController::cacheKey() const
 
 void ProfileController::setTab(int tab)
 {
-    const int clamped = std::clamp(tab, static_cast<int>(Posts), static_cast<int>(Saved));
+    const int clamped = std::clamp(tab, static_cast<int>(Posts), static_cast<int>(Drafts));
     if (tab_ == clamped) {
         return;
     }
@@ -476,7 +477,11 @@ void ProfileController::setTab(int tab)
     nextCursor_.clear();
     timeline_.setStatuses({});
     Q_EMIT tabChanged();
-    fetchStatuses(true);
+    // The Drafts tab is drawn from this computer and the scheduled list,
+    // not from a timeline.
+    if (tab_ != Drafts) {
+        fetchStatuses(true);
+    }
 }
 
 void ProfileController::setShowBoosts(bool show)
@@ -533,6 +538,9 @@ void ProfileController::setSavedKind(const QString& kind)
 
 void ProfileController::fetchStatuses(bool atHead)
 {
+    if (tab_ == Drafts) {
+        return;
+    }
     if (client_ == nullptr || account_.id.isEmpty() || fetching_) {
         return;
     }

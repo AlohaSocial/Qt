@@ -71,7 +71,9 @@ set(ALOHA_QML
     HeaderBarArea.qml
     WindowFrame.qml
     PrimaryMenuButton.qml
-    Icon.qml)
+    Icon.qml
+    DateTimePicker.qml
+    DraftsList.qml)
 
 foreach(f IN LISTS ALOHA_QML)
     set_source_files_properties(qml/${f} PROPERTIES QT_RESOURCE_ALIAS ${f})

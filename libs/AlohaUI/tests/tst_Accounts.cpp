@@ -624,8 +624,17 @@ private slots:
         ProfileController* profile = session_->profile();
         QVERIFY(session_->performAction(QStringLiteral("account.profile")));
         QTRY_VERIFY(profile->isSelf());
-        QCOMPARE(profile->tabs().last().toMap().value(QStringLiteral("key")).toString(),
+        // Saved and Drafts (G57) are the reader's own, after the web app's tabs.
+        const QVariantList tabs = profile->tabs();
+        QCOMPARE(tabs.at(tabs.size() - 2).toMap().value(QStringLiteral("key")).toString(),
                  QStringLiteral("saved"));
+        QCOMPARE(tabs.last().toMap().value(QStringLiteral("key")).toString(),
+                 QStringLiteral("drafts"));
+        // The Drafts tab reads no timeline.
+        server_->clearLog();
+        profile->setTab(ProfileController::Drafts);
+        QTest::qWait(50);
+        QCOMPARE(server_->requests().size(), 0);
         server_->clearLog();
         profile->setTab(ProfileController::Saved);
         QTRY_COMPARE(requests("GET", QStringLiteral("/api/v1/favourites")).size(), 1);

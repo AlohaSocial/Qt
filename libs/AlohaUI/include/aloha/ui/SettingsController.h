@@ -50,6 +50,18 @@ class SettingsController : public QObject {
                    WRITE setAlwaysShowSensitiveMedia NOTIFY readingChanged)
     Q_PROPERTY(bool autoplayVideo READ autoplayVideo WRITE setAutoplayVideo
                    NOTIFY readingChanged)
+    // G82 — posting defaults, per account.
+    Q_PROPERTY(QString defaultVisibility READ defaultVisibility WRITE setDefaultVisibility
+                   NOTIFY postingChanged)
+    Q_PROPERTY(QString defaultLanguage READ defaultLanguage WRITE setDefaultLanguage
+                   NOTIFY postingChanged)
+    Q_PROPERTY(bool defaultSensitive READ defaultSensitive WRITE setDefaultSensitive
+                   NOTIFY postingChanged)
+    Q_PROPERTY(bool warnMissingDescriptions READ warnMissingDescriptions
+                   WRITE setWarnMissingDescriptions NOTIFY postingChanged)
+    Q_PROPERTY(bool askBeforePosting READ askBeforePosting WRITE setAskBeforePosting
+                   NOTIFY postingChanged)
+    Q_PROPERTY(bool startMuted READ startMuted WRITE setStartMuted NOTIFY readingChanged)
     Q_PROPERTY(bool confirmBeforeBoosting READ confirmBeforeBoosting
                    WRITE setConfirmBeforeBoosting NOTIFY readingChanged)
 
@@ -131,6 +143,21 @@ public:
     [[nodiscard]] bool autoplayVideo() const { return autoplay_; }
     void setAutoplayVideo(bool);
     [[nodiscard]] bool confirmBeforeBoosting() const { return confirmBoost_; }
+    [[nodiscard]] QString defaultVisibility() const { return defaultVisibility_; }
+    void setDefaultVisibility(const QString&);
+    [[nodiscard]] QString defaultLanguage() const { return defaultLanguage_; }
+    void setDefaultLanguage(const QString&);
+    [[nodiscard]] bool defaultSensitive() const { return defaultSensitive_; }
+    void setDefaultSensitive(bool);
+    [[nodiscard]] bool warnMissingDescriptions() const { return warnMissingAlt_; }
+    void setWarnMissingDescriptions(bool);
+    [[nodiscard]] bool askBeforePosting() const { return askBeforePosting_; }
+    void setAskBeforePosting(bool);
+    [[nodiscard]] bool startMuted() const { return startMuted_; }
+    void setStartMuted(bool);
+    /// G82 — the server's own posting preferences (GET /api/v1/preferences)
+    /// are the defaults until the person chooses here.
+    void adoptServerPreferences(const QString& visibility, const QString& language, bool sensitive);
     void setConfirmBeforeBoosting(bool);
 
     [[nodiscard]] bool showBoosts() const { return showBoosts_; }
@@ -188,6 +215,7 @@ public:
     Q_INVOKABLE [[nodiscard]] static QList<int> pollIntervalChoices();
 
 Q_SIGNALS:
+    void postingChanged();
     void appearanceChanged();
     void readingChanged();
     void syncChanged();
@@ -211,6 +239,12 @@ private:
     Qt::ColorScheme systemScheme_ = Qt::ColorScheme::Unknown;
     bool dark_ = false;
     bool systemColours_ = true;
+    QString defaultVisibility_ = QStringLiteral("public");
+    QString defaultLanguage_;
+    bool defaultSensitive_ = false;
+    bool warnMissingAlt_ = true;
+    bool askBeforePosting_ = false;
+    bool startMuted_ = true;
     /// Set while this class overrides the style hints' scheme, so the
     /// change it causes is not mistaken for the desktop's.
     bool applyingScheme_ = false;

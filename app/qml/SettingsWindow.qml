@@ -53,6 +53,7 @@ Window {
             TabButton { text: qsTr("Accounts") }
             TabButton { text: qsTr("Appearance") }
             TabButton { text: qsTr("Reading") }
+            TabButton { text: qsTr("Posting") }
             TabButton { text: qsTr("Feeds") }
             TabButton { text: qsTr("Sync") }
             TabButton { text: qsTr("Notifications") }
@@ -312,6 +313,67 @@ Window {
                                        + "the provider your administrator "
                                        + "chose. See Privacy.")
                         }
+                    }
+                }
+            }
+
+            // -- Posting. G82 — per account; the server's own preferences
+            // are the defaults until something is chosen here.
+            SettingsPage {
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.s2
+
+                    SettingsLabel { text: qsTr("Who sees new posts") }
+                    ComboBox {
+                        Layout.preferredWidth: 220
+                        model: [qsTr("Public"), qsTr("Unlisted"), qsTr("Followers"),
+                                qsTr("Direct message")]
+                        property var codes: ["public", "unlisted", "private", "direct"]
+                        currentIndex: codes.indexOf(root.prefs.defaultVisibility)
+                        onActivated: (i) => root.prefs.defaultVisibility = codes[i]
+                        Accessible.name: qsTr("Who sees new posts")
+                    }
+                    SettingsLabel { text: qsTr("New posts are written in") }
+                    ComboBox {
+                        Layout.preferredWidth: 280
+                        model: composer.languages
+                        textRole: "name"
+                        valueRole: "code"
+                        currentIndex: indexOfValue(root.prefs.defaultLanguage)
+                        onActivated: root.prefs.defaultLanguage = currentValue
+                        Accessible.name: qsTr("New posts are written in")
+                    }
+                    CheckBox {
+                        Layout.fillWidth: true
+                        text: qsTr("Mark media as sensitive by default")
+                        checked: root.prefs.defaultSensitive
+                        onToggled: root.prefs.defaultSensitive = checked
+                    }
+                    SettingsSeparator {}
+                    CheckBox {
+                        Layout.fillWidth: true
+                        text: qsTr("Warn about missing descriptions")
+                        checked: root.prefs.warnMissingDescriptions
+                        onToggled: root.prefs.warnMissingDescriptions = checked
+                    }
+                    SettingsHint {
+                        text: qsTr("Before posting media without a description, ask whether to "
+                                   + "add one. Descriptions are how people using a screen reader "
+                                   + "know what a picture shows.")
+                    }
+                    CheckBox {
+                        Layout.fillWidth: true
+                        text: qsTr("Ask before posting")
+                        checked: root.prefs.askBeforePosting
+                        onToggled: root.prefs.askBeforePosting = checked
+                    }
+                    SettingsSeparator {}
+                    CheckBox {
+                        Layout.fillWidth: true
+                        text: qsTr("Start videos muted")
+                        checked: root.prefs.startMuted
+                        onToggled: root.prefs.startMuted = checked
                     }
                 }
             }
