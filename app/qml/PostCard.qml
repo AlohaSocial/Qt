@@ -22,7 +22,7 @@ Rectangle {
         RowLayout {
             spacing: Theme.s2
             Rectangle {
-                width: 40; height: 40; radius: 20
+                Layout.preferredWidth: 40; Layout.preferredHeight: 40; radius: 20
                 color: Theme.accentMuted
                 clip: true
                 Text {

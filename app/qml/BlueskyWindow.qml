@@ -72,7 +72,7 @@ ApplicationWindow {
         Layout.fillWidth: true
         spacing: Theme.s2
         Rectangle {
-            width: 32; height: 32; radius: 8; color: Theme.accentMuted; clip: true
+            Layout.preferredWidth: 32; Layout.preferredHeight: 32; radius: 8; color: Theme.accentMuted; clip: true
             RemoteImage { anchors.fill: parent; visible: (feedRow.feed.avatar || "").length > 0; source: feedRow.feed.avatar || "" }
         }
         ColumnLayout {
@@ -208,7 +208,7 @@ ApplicationWindow {
                         required property var modelData
                         Layout.fillWidth: true
                         Rectangle {
-                            width: 32; height: 32; radius: 16; color: Theme.accentMuted; clip: true
+                            Layout.preferredWidth: 32; Layout.preferredHeight: 32; radius: 16; color: Theme.accentMuted; clip: true
                             RemoteImage { anchors.fill: parent; source: person.modelData.avatar || "" }
                         }
                         ColumnLayout {
