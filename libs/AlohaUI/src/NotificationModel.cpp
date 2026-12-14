@@ -72,6 +72,11 @@ QString notificationSummary(const models::Notification& n)
     case models::NotificationKind::FollowRequest:
         return QObject::tr("%1 asked to follow you").arg(subject);
     case models::NotificationKind::Mention:
+        // A direct message arrives as a mention of a direct post; the web
+        // app names it for what it is.
+        if (n.status && n.status->visibility == models::Visibility::Direct) {
+            return QObject::tr("%1 sent you a private message").arg(subject);
+        }
         return QObject::tr("%1 mentioned you").arg(subject);
     case models::NotificationKind::Poll:
         return QObject::tr("A poll you took part in has ended");

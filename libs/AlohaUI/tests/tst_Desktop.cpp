@@ -421,6 +421,11 @@ private slots:
         QCOMPARE(p.threadId, QStringLiteral("s13"));
         QVERIFY(p.urgent);
 
+        models::Notification direct = mention;
+        direct.status->visibility = models::Visibility::Direct;
+        QCOMPARE(DesktopNotifier::present(direct, {}).title,
+                 QStringLiteral("bob sent you a private message"));
+
         // A content warning stands in for what it covers.
         mention.status->spoilerText = QStringLiteral("Spoilers");
         QCOMPARE(DesktopNotifier::present(mention, {}).body, QStringLiteral("Spoilers"));
