@@ -103,8 +103,11 @@ void OAuthFlow::registerClient(const QUrl& apiBase, const QString& host)
     // 03 §4 step 2 — the app row is cached per instance host and reused for
     // every subsequent account there. Nextcloud Social stores authorisations
     // in a table of their own, so one registered app holds many tokens.
+    // G94 — an app registered with the admin scopes is a registration of
+    // its own: a server refuses scopes its app row was not registered with.
+    const QString cacheKey = scopes_ == QLatin1String(kScopes) ? host : host + QStringLiteral("#moderation");
     const auto cached = credentials.retrieve(
-        QString::fromLatin1(platform::CredentialStore::kClientService), host);
+        QString::fromLatin1(platform::CredentialStore::kClientService), cacheKey);
     if (cached) {
         registration_ = ClientRegistration::fromJson(
             QJsonDocument::fromJson(cached->toUtf8()).object());
@@ -128,15 +131,15 @@ void OAuthFlow::registerClient(const QUrl& apiBase, const QString& host)
 
     client_->send(Endpoint::oauth::registerApp(
                       QString::fromLatin1(kClientName), uris,
-                      QString::fromLatin1(kScopes), QString::fromLatin1(kWebsite)))
-        .then(this, [this, &credentials, host](const Result<Response>& r) {
+                      scopes_, QString::fromLatin1(kWebsite)))
+        .then(this, [this, &credentials, host = cacheKey](const Result<Response>& r) {
             if (!r) {
                 // 03 §4 — a 422 is the signal to retry with a single URI, for
                 // a server that rejects the newline-separated list.
                 if (r.error().httpStatus == 422) {
                     client_->send(Endpoint::oauth::registerApp(
                                       QString::fromLatin1(kClientName),
-                                      {redirectUri_}, QString::fromLatin1(kScopes),
+                                      {redirectUri_}, scopes_,
                                       QString::fromLatin1(kWebsite)))
                         .then(this, [this, &credentials, host](const Result<Response>& retry) {
                             if (!retry) {
@@ -200,7 +203,7 @@ void OAuthFlow::authorise()
     query.addQueryItem(QStringLiteral("response_type"), QStringLiteral("code"));
     query.addQueryItem(QStringLiteral("client_id"), registration_.clientId);
     query.addQueryItem(QStringLiteral("redirect_uri"), redirectUri_);
-    query.addQueryItem(QStringLiteral("scope"), QString::fromLatin1(kScopes));
+    query.addQueryItem(QStringLiteral("scope"), scopes_);
     query.addQueryItem(QStringLiteral("state"), state_);
     query.addQueryItem(QStringLiteral("code_challenge"), pkce_.challenge);
     query.addQueryItem(QStringLiteral("code_challenge_method"), pkce_.method);

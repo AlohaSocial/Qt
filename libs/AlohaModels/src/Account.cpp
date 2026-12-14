@@ -67,6 +67,11 @@ Decoded<Account> Account::fromJson(const QJsonObject& o)
 
     a.locked       = readBool(o[u"locked"]);
     a.bot          = readBool(o[u"bot"]);
+    {
+        const QJsonValue permissions = o[u"role"].toObject().value(u"permissions");
+        a.rolePermissions = permissions.isString() ? permissions.toString().toLongLong()
+                                                   : static_cast<qint64>(permissions.toDouble());
+    }
     a.discoverable = readBool(o[u"discoverable"]);
     a.group        = readBool(o[u"group"]);
     a.suspended    = readBool(o[u"suspended"]);

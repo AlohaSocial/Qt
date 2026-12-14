@@ -104,6 +104,8 @@ public:
 
     /// Starts over for "first" or "add".
     Q_INVOKABLE void begin(const QString& purpose);
+    /// G94 — the next authorisation also asks for the admin API.
+    void askForModeration(bool on);
     /// A server already known — an expired account's ("again", with its
     /// handle) or the one a guest is reading — straight to its approval
     /// page. Its own API base first: a manual one from Advanced would not

@@ -42,6 +42,10 @@ class OAuthFlow : public QObject {
 public:
     static constexpr auto kClientName = "Aloha Social";
     static constexpr auto kScopes     = "read write follow push";
+    /// G94 — the same and the admin API, asked for only by "Allow moderation".
+    static constexpr auto kModerationScopes = "read write follow push admin:read admin:write";
+    void setScopes(const QString& scopes) { scopes_ = scopes; }
+    [[nodiscard]] QString scopes() const { return scopes_; }
     static constexpr auto kWebsite    = "https://github.com/nextcloud/aloha-social";
 
     explicit OAuthFlow(ApiClient* client, QObject* parent = nullptr);
@@ -77,6 +81,7 @@ private:
     QString state_;
     QString redirectUri_;
     bool running_ = false;
+    QString scopes_ = QString::fromLatin1(kScopes);
 };
 
 }  // namespace aloha::network

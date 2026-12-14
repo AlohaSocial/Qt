@@ -130,6 +130,9 @@ class SessionController : public QObject {
     Q_PROPERTY(bool reactionsAvailable READ reactionsAvailable NOTIFY stateChanged)
     /// G77 — the server keeps collections of posts.
     Q_PROPERTY(bool collectionsAvailable READ collectionsAvailable NOTIFY stateChanged)
+    /// G94 — the account may moderate (its role: administrator, manage
+    /// reports or manage users).
+    Q_PROPERTY(bool canModerate READ canModerate NOTIFY stateChanged)
     Q_PROPERTY(QString selfAccountId READ selfAccountId NOTIFY stateChanged)
     /// 03 §5 — the server refused this account's token. The account, its
     /// row and its cache are kept; the shell shows a banner offering to sign
@@ -425,6 +428,10 @@ public:
     [[nodiscard]] bool collectionsAvailable() const { return signedIn() && capabilities_.collections; }
     Q_INVOKABLE void showCollections() { Q_EMIT collectionsRequested(); }
     Q_INVOKABLE void showBluesky() { Q_EMIT blueskyRequested(); }
+    [[nodiscard]] bool canModerate() const { return signedIn() && (rolePermissions_ & (0x1 | 0x10 | 0x400)) != 0; }
+    Q_INVOKABLE void showModeration() { Q_EMIT moderationRequested(); }
+    /// G94 — signs in again asking for admin:read and admin:write as well.
+    Q_INVOKABLE void allowModeration();
     Q_INVOKABLE void addToCollection(const QString& statusId) { Q_EMIT collectionPickerRequested(statusId); }
     /// G34 — adds the reaction, or takes it back if it is the reader's.
     Q_INVOKABLE void toggleReaction(const QString& statusId, const QString& name);
@@ -598,6 +605,7 @@ public:
     void loadFromCache();
 
 Q_SIGNALS:
+    void moderationRequested();
     void blueskyRequested();
     void collectionsRequested();
     void collectionPickerRequested(const QString& statusId);
@@ -752,6 +760,8 @@ private:
     design::DesignTokens* tokens_ = nullptr;
     SettingsController* settings_ = nullptr;
     bool syncingCounts_ = false;
+    qint64 rolePermissions_ = 0;
+    void refreshRole();
     void pullCountsPreference();
     BreakReminderClock* breakReminder_ = nullptr;
     BreakReminderPreference* breakReminderPreference_ = nullptr;

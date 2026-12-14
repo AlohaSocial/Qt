@@ -443,6 +443,7 @@ void SessionController::rewireForAccount()
     profile_.setCapabilities(capabilities_, signedIn());
     profile_.setHomeHost(account_.instanceHost);
     pullCountsPreference();
+    refreshRole();
     profile_.close();
     profileEditor_.close();
     timelineError_.clear();
@@ -2342,6 +2343,36 @@ void SessionController::detachQuote(const QString& ownStatusId, const QString& q
             }
             Q_EMIT toast(tr("Your post was removed from the quote"));
         });
+}
+
+void SessionController::refreshRole()
+{
+    rolePermissions_ = 0;
+    if (!signedIn()) {
+        return;
+    }
+    const QString accountId = account_.id;
+    client_->account(network::Endpoint::accounts::verifyCredentials())
+        .then(this, [this, accountId](const network::Result<models::Account>& r) {
+            if (r && account_.id == accountId) {
+                rolePermissions_ = r->rolePermissions;
+                Q_EMIT stateChanged();
+            }
+        });
+}
+
+void SessionController::allowModeration()
+{
+    if (!signedIn() || !accounts_) {
+        return;
+    }
+    const auto stored = accounts_->byId(account_.id);
+    if (!stored) {
+        return;
+    }
+    signInFlow_->beginAt(QStringLiteral("again"), u'@' + stored->handle, stored->apiBase);
+    signInFlow_->askForModeration(true);
+    Q_EMIT signInRequested();
 }
 
 void SessionController::pullCountsPreference()

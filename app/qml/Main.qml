@@ -346,6 +346,13 @@ ApplicationWindow {
         onOpenCollection: (id, title) => { window.bringForward(); window.app.openFeed("api/v1/collections/" + id + "/items", title) }
     }
     CollectionPicker { id: collectionPicker }
+    // G94 — the moderator's desk.
+    ModerationWindow {
+        id: moderationWindow
+        visible: false
+        onOpenStatus: (id) => { window.bringForward(); window.app.openThread(id) }
+        onOpenProfile: (id) => { window.bringForward(); window.app.openProfile(id) }
+    }
     // G89 — the Bluesky bridge.
     BlueskyWindow {
         id: blueskyWindow
@@ -479,6 +486,7 @@ ApplicationWindow {
         function onReaderRequested() { reader.openThread() }
         function onCollectionsRequested() { collectionsWindow.open() }
         function onBlueskyRequested() { blueskyWindow.open() }
+        function onModerationRequested() { moderationWindow.open() }
         function onCollectionPickerRequested(id) { collectionPicker.openFor(id) }
         // G09 — a thread in a window of its own.
         function onThreadWindowRequested(id) {

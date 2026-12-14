@@ -437,6 +437,12 @@ Rectangle {
             onTriggered: root.yearRequested()
         }
         MenuItem {
+            visible: root.app.canModerate
+            height: visible ? implicitHeight : 0
+            text: qsTr("Moderation")
+            onTriggered: root.app.showModeration()
+        }
+        MenuItem {
             visible: root.app.signedIn && root.app.isNextcloud()
             height: visible ? implicitHeight : 0
             text: qsTr("Bluesky")

@@ -45,6 +45,9 @@ struct Account {
 
     bool locked       = false;
     bool bot          = false;
+    /// G94 — `role.permissions` of the signed-in account (verify_credentials
+    /// only): Mastodon's bitmask, sent as a string. 0 elsewhere.
+    qint64 rolePermissions = 0;
     bool discoverable = false;
     bool group        = false;
     bool suspended    = false;

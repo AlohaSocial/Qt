@@ -701,6 +701,20 @@ MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& q
         return {200, QJsonDocument(rules).toJson(QJsonDocument::Compact)};
     }
 
+    // G94 — the admin API, for a moderator.
+    if (path == QLatin1String("/api/v1/admin/reports")) {
+        QJsonObject reporter{{QStringLiteral("id"), QStringLiteral("5")}, {QStringLiteral("username"), QStringLiteral("bob")},
+                             {QStringLiteral("account"), account(QStringLiteral("5"), QStringLiteral("bob"), QStringLiteral("bob@cloud.example"))}};
+        QJsonObject target{{QStringLiteral("id"), QStringLiteral("9")}, {QStringLiteral("username"), QStringLiteral("spammer")},
+                           {QStringLiteral("account"), account(QStringLiteral("9"), QStringLiteral("spammer"), QStringLiteral("spammer@spam.example"))}};
+        QJsonArray reports{QJsonObject{{QStringLiteral("id"), QStringLiteral("1")}, {QStringLiteral("category"), QStringLiteral("spam")},
+                                       {QStringLiteral("comment"), QStringLiteral("Selling things in every reply.")},
+                                       {QStringLiteral("action_taken"), false}, {QStringLiteral("account"), reporter},
+                                       {QStringLiteral("target_account"), target}, {QStringLiteral("assigned_account"), QJsonValue()},
+                                       {QStringLiteral("statuses"), QJsonArray{}}, {QStringLiteral("rules"), QJsonArray{}}}};
+        return {200, QJsonDocument(reports).toJson(QJsonDocument::Compact)};
+    }
+
     // G89 — the Bluesky bridge (not a probed capability).
     if (path == QLatin1String("/api/v1/social/bluesky/identity")) {
         return {200, toJson(QJsonObject{{QStringLiteral("handle"), QStringLiteral("alice.cloud.example")},

@@ -2343,6 +2343,129 @@
     </message>
 </context>
 <context>
+    <name>ModerationWindow</name>
+    <message>
+        <source>Moderation</source>
+        <translation>Moderation</translation>
+    </message>
+    <message>
+        <source>Moderating needs one more permission</source>
+        <translation>Moderieren braucht noch eine Berechtigung</translation>
+    </message>
+    <message>
+        <source>Your sign-in can read and post, not moderate. Allow moderation signs you in again, asking your server for its moderation tools as well.</source>
+        <translation>Deine Anmeldung kann lesen und posten, aber nicht moderieren. „Moderation erlauben“ meldet dich erneut an und bittet deinen Server zusätzlich um seine Moderationswerkzeuge.</translation>
+    </message>
+    <message>
+        <source>Allow Moderation…</source>
+        <translation>Moderation erlauben …</translation>
+    </message>
+    <message>
+        <source>Reports</source>
+        <translation>Meldungen</translation>
+    </message>
+    <message>
+        <source>Accounts</source>
+        <translation>Konten</translation>
+    </message>
+    <message>
+        <source>Show handled reports</source>
+        <translation>Erledigte Meldungen anzeigen</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Aktualisieren</translation>
+    </message>
+    <message>
+        <source>No reports waiting.</source>
+        <translation>Keine offenen Meldungen.</translation>
+    </message>
+    <message>
+        <source>%1 about %2</source>
+        <translation>%1 über %2</translation>
+    </message>
+    <message>
+        <source>Spam</source>
+        <translation>Spam</translation>
+    </message>
+    <message>
+        <source>Illegal</source>
+        <translation>Illegal</translation>
+    </message>
+    <message>
+        <source>Breaks a rule</source>
+        <translation>Verstößt gegen eine Regel</translation>
+    </message>
+    <message>
+        <source>Other</source>
+        <translation>Anderes</translation>
+    </message>
+    <message>
+        <source>Rules: %1</source>
+        <translation>Regeln: %1</translation>
+    </message>
+    <message>
+        <source>Post %1</source>
+        <translation>Beitrag %1</translation>
+    </message>
+    <message>
+        <source>Their profile</source>
+        <translation>Profil ansehen</translation>
+    </message>
+    <message>
+        <source>Taken by %1</source>
+        <translation>Übernommen von %1</translation>
+    </message>
+    <message>
+        <source>Take this one</source>
+        <translation>Übernehmen</translation>
+    </message>
+    <message>
+        <source>Mark handled, no action</source>
+        <translation>Als erledigt markieren, ohne Maßnahme</translation>
+    </message>
+    <message>
+        <source>Reopen</source>
+        <translation>Wieder öffnen</translation>
+    </message>
+    <message>
+        <source>Limit</source>
+        <translation>Einschränken</translation>
+    </message>
+    <message>
+        <source>Suspend</source>
+        <translation>Sperren</translation>
+    </message>
+    <message>
+        <source>Find an account</source>
+        <translation>Konto suchen</translation>
+    </message>
+    <message>
+        <source>Suspended</source>
+        <translation>Gesperrt</translation>
+    </message>
+    <message>
+        <source>Limited</source>
+        <translation>Eingeschränkt</translation>
+    </message>
+    <message>
+        <source>Unlimit</source>
+        <translation>Einschränkung aufheben</translation>
+    </message>
+    <message>
+        <source>Unsuspend</source>
+        <translation>Sperre aufheben</translation>
+    </message>
+    <message>
+        <source>Suspend %1?</source>
+        <translation>%1 sperren?</translation>
+    </message>
+    <message>
+        <source>Their posts and profile stop being shown, here and to the servers that follow them.</source>
+        <translation>Ihre Beiträge und ihr Profil werden nicht mehr angezeigt, hier und auf den Servern, die ihnen folgen.</translation>
+    </message>
+</context>
+<context>
     <name>NextcloudExtras</name>
     <message>
         <source>Statistics</source>
@@ -4814,6 +4937,10 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     <message>
         <source>Your year</source>
         <translation>Dein Jahr</translation>
+    </message>
+    <message>
+        <source>Moderation</source>
+        <translation>Moderation</translation>
     </message>
     <message>
         <source>Bluesky</source>

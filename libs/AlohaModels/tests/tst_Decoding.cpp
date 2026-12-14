@@ -88,6 +88,19 @@ private slots:
         QCOMPARE(a->username, QStringLiteral("alice"));
     }
 
+    void roleParmissionsReadAsStringOrNumber()
+    {
+        // G94 — Mastodon and Nextcloud Social send the bitmask as a string.
+        const auto text = Account::fromJson(obj(
+            R"({"id":"1","username":"a","acct":"a","role":{"permissions":"1048575"}})"));
+        QVERIFY(text.has_value());
+        QCOMPARE(text->rolePermissions, 1048575);
+        const auto number = Account::fromJson(obj(R"({"id":"1","username":"a","acct":"a","role":{"permissions":16}})"));
+        QCOMPARE(number->rolePermissions, 16);
+        const auto none = Account::fromJson(obj(R"({"id":"1","username":"a","acct":"a"})"));
+        QCOMPARE(none->rolePermissions, 0);
+    }
+
     void accountWithoutIdFails()
     {
         const auto a = Account::fromJson(obj(R"({"username":"alice"})"));

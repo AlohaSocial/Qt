@@ -133,6 +133,7 @@ set(ALOHA_QML
     MediaEditor.qml
     PinnedFeedsEditor.qml
     BlueskyWindow.qml
+    ModerationWindow.qml
     DiscoverPane.qml
     ListKeys.js
     MiniPlayer.qml

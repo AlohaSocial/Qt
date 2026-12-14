@@ -132,9 +132,18 @@ void SignInController::fail(const QString& message, const QStringList& attempted
     setPhase(Phase::Failed);
 }
 
+void SignInController::askForModeration(bool on)
+{
+    if (oauth_ != nullptr) {
+        oauth_->setScopes(QString::fromLatin1(on ? network::OAuthFlow::kModerationScopes
+                                                 : network::OAuthFlow::kScopes));
+    }
+}
+
 void SignInController::begin(const QString& purpose)
 {
     reset();
+    askForModeration(false);
     purpose_ = purpose == QLatin1String("add") ? purpose : QStringLiteral("first");
     againHandle_.clear();
     Q_EMIT changed();
@@ -144,6 +153,7 @@ void SignInController::beginAt(const QString& purpose, const QString& handle,
                                const QUrl& apiBase)
 {
     reset();
+    askForModeration(false);
     purpose_ = purpose;
     againHandle_ = handle;
     typed_ = apiBase.host();
