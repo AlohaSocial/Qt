@@ -5,6 +5,8 @@
 #include "aloha/models/ContentClassifier.h"
 
 #include <QLocale>
+#include <QRegularExpression>
+#include <QSet>
 #include <QVariantMap>
 
 namespace aloha::ui {
@@ -32,6 +34,22 @@ QString relativeTime(const QDateTime& when, const QDateTime& now)
     }
     // Past a week the absolute date is more useful than "63d".
     return QLocale::system().toString(when.date(), QLocale::ShortFormat);
+}
+
+QString absoluteTime(const QDateTime& when)
+{
+    if (!when.isValid()) {
+        return {};
+    }
+    const QLocale locale = QLocale::system();
+    // The long date without its weekday, then the short time: "14 December
+    // 2026, 13:05" rather than a format with seconds and a time zone.
+    static const QRegularExpression weekday(QStringLiteral("d{4}[,.]?\\s*"));
+    QString format = locale.dateFormat(QLocale::LongFormat);
+    format.remove(weekday);
+    const QDateTime local = when.toLocalTime();
+    return QObject::tr("%1, %2").arg(locale.toString(local.date(), format.trimmed()),
+                                     locale.toString(local.time(), QLocale::ShortFormat));
 }
 
 QString compactCount(int n)
@@ -94,8 +112,77 @@ QHash<int, QByteArray> TimelineModel::roleNames() const
         {LanguageRole,          "language"},
         {PollRole,              "poll"},
         {TranslationAttributionRole, "translationAttribution"},
+        {AuthorNameStyledRole,  "authorNameStyled"},
+        {AuthorBotRole,         "authorBot"},
+        {VisibilityRole,        "visibility"},
+        {EditedRole,            "edited"},
+        {EditedAtTextRole,      "editedAtText"},
+        {CreatedAtTextRole,     "createdAtText"},
+        {PinnedRole,            "pinned"},
+        {MutedRole,             "muted"},
+        {ContextKindRole,       "contextKind"},
+        {ContextTextRole,       "contextText"},
+        {CardRole,              "card"},
+        {QuoteRole,             "quote"},
+        {ApplicationRole,       "application"},
+        {ApplicationUrlRole,    "applicationUrl"},
+        {LinksRole,             "links"},
     };
 }
+
+namespace {
+
+/// The address a link card or a link in the body is shown under: the host
+/// without "www.".
+QString displayHost(const QUrl& url)
+{
+    QString host = url.host();
+    if (host.startsWith(QLatin1String("www."))) {
+        host = host.mid(4);
+    }
+    return host;
+}
+
+/// "news.example/2026/a-long-headline…" — what a link is called in the
+/// Links in This Post menu.
+QString linkTitle(const QUrl& url)
+{
+    QString path = url.path();
+    while (path.endsWith(u'/')) {
+        path.chop(1);
+    }
+    QString title = displayHost(url) + path;
+    constexpr int kMax = 48;
+    if (title.size() > kMax) {
+        title = title.left(kMax - 1) + QChar(0x2026);
+    }
+    return title;
+}
+
+/// The words the web app uses for a quote it cannot show.
+QString quoteNotice(const QString& state)
+{
+    if (state == QLatin1String("pending")) {
+        return QObject::tr("This quote is waiting for the quoted author to approve it.");
+    }
+    if (state == QLatin1String("rejected")) {
+        return QObject::tr("The author of the quoted post did not allow this quote.");
+    }
+    if (state == QLatin1String("revoked")) {
+        return QObject::tr("The author of the quoted post withdrew their permission "
+                           "for this quote.");
+    }
+    return QObject::tr("The quoted post is not available.");
+}
+
+bool quoteStateBlocksFetch(const QString& state)
+{
+    return state == QLatin1String("pending") || state == QLatin1String("rejected")
+        || state == QLatin1String("revoked") || state == QLatin1String("deleted")
+        || state == QLatin1String("unauthorized");
+}
+
+}  // namespace
 
 const models::Status& TimelineModel::displayed(const Row& row) const
 {
@@ -237,6 +324,147 @@ QVariant TimelineModel::data(const QModelIndex& index, int role) const
             models::ContentClassifier::classify(row.status).kind);
     case SensitiveRole:      return s.sensitive;
     case IsGapMarkerRole:    return false;
+    case AuthorNameStyledRole: return row.authorStyled;
+    case AuthorBotRole:      return s.account.bot;
+    case VisibilityRole:     return s.visibilityRaw;
+    case EditedRole:         return s.editedAt.has_value();
+    case EditedAtTextRole:
+        return s.editedAt ? tr("Edited %1").arg(absoluteTime(*s.editedAt)) : QString();
+    case CreatedAtTextRole:  return absoluteTime(s.createdAt.value_or(QDateTime()));
+    case PinnedRole:         return s.pinned;
+    case MutedRole:          return s.muted;
+    case ContextKindRole:
+    case ContextTextRole: {
+        // 05 §4 — one context line, never two: a boost says who boosted, a
+        // pinned post says so, and a reply says whom it answers.
+        QString kind;
+        QString text;
+        if (row.status.isBoost()) {
+            kind = QStringLiteral("boost");
+            text = tr("Boosted by %1").arg(row.status.account.bestName());
+        } else if (s.pinned) {
+            kind = QStringLiteral("pinned");
+            text = tr("Pinned");
+        } else if (s.inReplyToAccountId || s.inReplyToId) {
+            kind = QStringLiteral("reply");
+            const QString to = s.inReplyToAccountId.value_or(QString());
+            if (!to.isEmpty() && to == s.account.id) {
+                // A self-reply omits the self-mention; it continues a thread.
+                text = tr("Continued thread");
+            } else {
+                text = tr("Replying");
+                for (const models::Mention& m : s.mentions) {
+                    if (!to.isEmpty() && m.id == to) {
+                        text = tr("Replying to @%1").arg(m.acct);
+                        break;
+                    }
+                }
+            }
+        }
+        return role == ContextKindRole ? kind : text;
+    }
+    case CardRole: {
+        // A card stands in for media the post does not have; next to a
+        // photograph it is one picture too many.
+        if (!s.card || !s.attachments.isEmpty() || !s.card->url.isValid()
+            || s.card->title.trimmed().isEmpty()) {
+            return {};
+        }
+        const models::Card& card = *s.card;
+        const double aspect = card.width > 0 && card.height > 0
+                                  ? static_cast<double>(card.width) / card.height
+                                  : 1.91;
+        return QVariantMap{
+            {QStringLiteral("url"), card.url.toString()},
+            {QStringLiteral("title"), card.title.trimmed()},
+            {QStringLiteral("description"), card.description.trimmed()},
+            {QStringLiteral("host"), card.providerName.isEmpty() ? displayHost(card.url)
+                                                                 : card.providerName},
+            {QStringLiteral("image"), card.image ? card.image->toString() : QString()},
+            {QStringLiteral("blurHash"), card.blurhash},
+            {QStringLiteral("aspect"), std::clamp(aspect, 1.0, 2.4)},
+        };
+    }
+    case QuoteRole: {
+        const models::Status* quoted =
+            s.quote ? s.quote.get() : row.fetchedQuote.get();
+        if (quoted != nullptr) {
+            QString mediaUrl;
+            QString mediaBlurHash;
+            for (const models::MediaAttachment& a : quoted->attachments) {
+                if (!a.isVisual()) {
+                    continue;
+                }
+                mediaUrl = a.kind == models::AttachmentKind::Image
+                               ? a.url.toString()
+                               : (a.previewUrl ? a.previewUrl->toString() : QString());
+                mediaBlurHash = a.blurhash;
+                break;
+            }
+            return QVariantMap{
+                {QStringLiteral("state"), QStringLiteral("shown")},
+                {QStringLiteral("statusId"), quoted->id},
+                {QStringLiteral("authorName"), quoted->account.bestName()},
+                {QStringLiteral("handle"), u'@' + quoted->account.acct},
+                {QStringLiteral("avatarUrl"),
+                 quoted->account.avatar ? quoted->account.avatar->toString() : QString()},
+                {QStringLiteral("avatarInitials"), avatarInitials(quoted->account)},
+                {QStringLiteral("avatarHue"), avatarHue(quoted->account)},
+                {QStringLiteral("timeAgo"),
+                 relativeTime(quoted->createdAt.value_or(QDateTime()),
+                              QDateTime::currentDateTimeUtc())},
+                {QStringLiteral("contentStyled"), row.quoteRich.styled},
+                {QStringLiteral("spoilerText"), quoted->spoilerText},
+                {QStringLiteral("hasContentWarning"), quoted->hasContentWarning()},
+                {QStringLiteral("mediaUrl"), mediaUrl},
+                {QStringLiteral("mediaBlurHash"), mediaBlurHash},
+                {QStringLiteral("sensitive"), quoted->sensitive},
+                {QStringLiteral("notice"), QString()},
+            };
+        }
+        const bool hasId = s.quoteOfId.has_value() && !s.quoteOfId->isEmpty();
+        if (!hasId && s.quoteState.isEmpty()) {
+            return {};
+        }
+        if (s.quoteState == QLatin1String("accepted") && !hasId) {
+            return {};
+        }
+        if (hasId && !row.quoteFailed && !quoteStateBlocksFetch(s.quoteState)) {
+            return QVariantMap{{QStringLiteral("state"), QStringLiteral("loading")},
+                               {QStringLiteral("statusId"), *s.quoteOfId},
+                               {QStringLiteral("notice"), QString()}};
+        }
+        return QVariantMap{{QStringLiteral("state"), QStringLiteral("notice")},
+                           {QStringLiteral("statusId"), s.quoteOfId.value_or(QString())},
+                           {QStringLiteral("notice"), quoteNotice(s.quoteState)}};
+    }
+    case ApplicationRole:
+        return s.application ? tr("via %1").arg(s.application->name) : QString();
+    case ApplicationUrlRole:
+        return s.application && s.application->website
+                   ? s.application->website->toString()
+                   : QString();
+    case LinksRole: {
+        QVariantList out;
+        QSet<QString> seen;
+        for (const html::LinkTarget& link : row.rich.links) {
+            if (link.kind != html::LinkKind::Url || !link.url.isValid()) {
+                continue;
+            }
+            const QString scheme = link.url.scheme();
+            if (scheme != QLatin1String("https") && scheme != QLatin1String("http")) {
+                continue;
+            }
+            const QString address = link.url.toString();
+            if (seen.contains(address)) {
+                continue;
+            }
+            seen.insert(address);
+            out.append(QVariantMap{{QStringLiteral("url"), address},
+                                   {QStringLiteral("title"), linkTitle(link.url)}});
+        }
+        return out;
+    }
     default:                 return {};
     }
 }
@@ -247,6 +475,48 @@ void TimelineModel::rebuild(Row& row) const
     row.rich     = html::Parser::parseStatus(s);
     row.initials = avatarInitials(s.account);
     row.hue      = avatarHue(s.account);
+    // The display name goes through the parser as text, so a name carrying
+    // :custom_emoji: shows the picture and a name carrying markup does not.
+    html::Parser::Context nameContext;
+    nameContext.emojis = s.account.emojis;
+    row.authorStyled = html::Parser::parse(s.account.bestName().toHtmlEscaped(),
+                                           nameContext).styled;
+    const models::Status* quoted = s.quote ? s.quote.get() : row.fetchedQuote.get();
+    row.quoteRich = quoted != nullptr ? html::Parser::parseStatus(*quoted)
+                                      : html::RichText{};
+}
+
+TimelineModel::Row TimelineModel::makeRow(const models::Status& status) const
+{
+    Row row;
+    row.status = status;
+    rebuild(row);
+    return row;
+}
+
+void TimelineModel::insertStatuses(int position, const QList<models::Status>& statuses)
+{
+    if (statuses.isEmpty()) {
+        return;
+    }
+    position = std::clamp(position, 0, static_cast<int>(rows_.size()));
+    beginInsertRows({}, position, position + static_cast<int>(statuses.size()) - 1);
+    for (qsizetype i = 0; i < statuses.size(); ++i) {
+        rows_.insert(position + i, makeRow(statuses.at(i)));
+    }
+    endInsertRows();
+    Q_EMIT countChanged();
+}
+
+void TimelineModel::removeRowAt(int row)
+{
+    if (row < 0 || row >= rows_.size()) {
+        return;
+    }
+    beginRemoveRows({}, row, row);
+    aboutToRemoveRow(row);
+    rows_.removeAt(row);
+    endRemoveRows();
 }
 
 void TimelineModel::setStatuses(QList<models::Status> statuses)
@@ -532,6 +802,115 @@ void TimelineModel::setPoll(const models::Poll& poll)
         const QModelIndex idx = index(static_cast<int>(i));
         Q_EMIT dataChanged(idx, idx, {PollRole});
     }
+}
+
+bool TimelineModel::modifyStatus(const QString& statusId,
+                                 const std::function<void(models::Status&)>& change)
+{
+    if (statusId.isEmpty()) {
+        return false;
+    }
+    bool found = false;
+    for (qsizetype i = 0; i < rows_.size(); ++i) {
+        if (rows_.at(i).status.displayed().id != statusId) {
+            continue;
+        }
+        found = true;
+        change(mutableDisplayed(rows_[i].status));
+        rebuild(rows_[i]);
+        const QModelIndex idx = index(static_cast<int>(i));
+        Q_EMIT dataChanged(idx, idx);
+    }
+    return found;
+}
+
+bool TimelineModel::replaceStatus(const models::Status& fresh)
+{
+    const models::Status& shown = fresh.displayed();
+    return modifyStatus(shown.id, [&shown](models::Status& s) {
+        const bool sameQuote = s.quoteOfId == shown.quoteOfId;
+        auto keptQuote = s.quote;
+        s = shown;
+        if (!s.quote && sameQuote) {
+            s.quote = keptQuote;
+        }
+    });
+}
+
+int TimelineModel::removeStatus(const QString& statusId)
+{
+    if (statusId.isEmpty()) {
+        return 0;
+    }
+    int removed = 0;
+    for (qsizetype i = rows_.size() - 1; i >= 0; --i) {
+        const models::Status& s = rows_.at(i).status;
+        if (s.id == statusId || s.displayed().id == statusId) {
+            removeRowAt(static_cast<int>(i));
+            ++removed;
+        }
+    }
+    if (removed > 0) {
+        Q_EMIT countChanged();
+    }
+    return removed;
+}
+
+int TimelineModel::removeAuthor(const QString& accountId)
+{
+    if (accountId.isEmpty()) {
+        return 0;
+    }
+    int removed = 0;
+    for (qsizetype i = rows_.size() - 1; i >= 0; --i) {
+        const models::Status& s = rows_.at(i).status;
+        if (s.account.id == accountId || s.displayed().account.id == accountId) {
+            removeRowAt(static_cast<int>(i));
+            ++removed;
+        }
+    }
+    if (removed > 0) {
+        Q_EMIT countChanged();
+    }
+    return removed;
+}
+
+void TimelineModel::setQuote(const QString& quotedId,
+                             const std::optional<models::Status>& quoted)
+{
+    if (quotedId.isEmpty()) {
+        return;
+    }
+    const auto shared = quoted ? std::make_shared<const models::Status>(*quoted)
+                               : std::shared_ptr<const models::Status>{};
+    for (qsizetype i = 0; i < rows_.size(); ++i) {
+        Row& row = rows_[i];
+        const models::Status& s = row.status.displayed();
+        if (s.quote || s.quoteOfId.value_or(QString()) != quotedId) {
+            continue;
+        }
+        row.fetchedQuote = shared;
+        row.quoteFailed = !shared;
+        row.quoteRich = shared ? html::Parser::parseStatus(*shared) : html::RichText{};
+        const QModelIndex idx = index(static_cast<int>(i));
+        Q_EMIT dataChanged(idx, idx, {QuoteRole});
+    }
+}
+
+QString TimelineModel::pendingQuoteId(const QString& statusId) const
+{
+    for (const Row& row : rows_) {
+        const models::Status& s = row.status.displayed();
+        if (s.id != statusId) {
+            continue;
+        }
+        if (s.quote || row.fetchedQuote || row.quoteFailed || !s.quoteOfId
+            || quoteStateBlocksFetch(s.quoteState)) {
+            return {};
+        }
+        return *s.quoteOfId;
+    }
+    return {};
 }
 
 QVariantMap TimelineModel::linkTarget(const QString& statusId, const QString& href) const

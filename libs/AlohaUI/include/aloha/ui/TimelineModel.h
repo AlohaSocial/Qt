@@ -15,6 +15,8 @@
 
 #include <QAbstractListModel>
 
+#include <functional>
+#include <memory>
 #include <optional>
 
 namespace aloha::ui {
@@ -65,6 +67,41 @@ public:
         /// 10 §4 — set while a translation is showing, so the row can draw
         /// the attribution line and the undo.
         TranslationAttributionRole,
+
+        // ---- G32: rich rendering. -----------------------------------------
+        /// The display name as StyledText, with the account's custom emoji.
+        AuthorNameStyledRole,
+        /// "Automated account" — a small badge beside the name.
+        AuthorBotRole,
+        /// public | unlisted | private | direct, as the server spelled it.
+        VisibilityRole,
+        /// The edited mark; a click opens the edit history (G37).
+        EditedRole,
+        /// "Edited <date>", absolute, for the thread footer.
+        EditedAtTextRole,
+        /// The moment of posting in full, for the thread footer.
+        CreatedAtTextRole,
+        PinnedRole,
+        /// The conversation is muted: the menu says Unmute.
+        MutedRole,
+        /// 05 §4 — one context line: boost, else pinned, else reply.
+        /// "boost" | "pinned" | "reply" | "" and its words.
+        ContextKindRole,
+        ContextTextRole,
+        /// The link card as {url, title, description, host, image, blurHash,
+        /// aspect}; absent when the post has media or no card.
+        CardRole,
+        /// The quoted post as a map the row draws without knowing the model:
+        /// {state, statusId, authorName, handle, avatarUrl, avatarInitials,
+        /// avatarHue, timeAgo, contentStyled, spoilerText, hasContentWarning,
+        /// mediaUrl, mediaBlurHash, sensitive, notice}. state is "shown",
+        /// "loading" (the row asks the session for it) or "notice".
+        QuoteRole,
+        /// "via <name>" and where it links, for the thread footer.
+        ApplicationRole,
+        ApplicationUrlRole,
+        /// "Links in This Post": every web link in the body, [{url, title}].
+        LinksRole,
     };
 
     explicit TimelineModel(QObject* parent = nullptr);
@@ -106,6 +143,28 @@ public:
     /// Replaces the poll on every row showing a post that carries it.
     void setPoll(const models::Poll&);
 
+    /// Applies a change to every row showing `statusId` (a boost counts as
+    /// showing the post it boosts) and redraws them. Returns whether any row
+    /// holds it. For a mute, a pin or a fresher card — 08 §8 rule 5.
+    bool modifyStatus(const QString& statusId,
+                      const std::function<void(models::Status&)>& change);
+    /// Replaces the post wherever it shows, keeping a boost's wrapper and a
+    /// quote fetched for it earlier.
+    bool replaceStatus(const models::Status&);
+    /// 08 §8 rule 3 — a deleted post leaves every list, with the boosts of
+    /// it. Returns the rows removed.
+    int removeStatus(const QString& statusId);
+    /// 11 §1 — after a block or a mute: the account's posts and the boosts
+    /// it made leave the list at once.
+    int removeAuthor(const QString& accountId);
+    /// G32 — a quoted post fetched because the row had only its id. Fills
+    /// every row quoting it; `std::nullopt` marks the fetch as failed so the
+    /// row stops asking and says the post is not available.
+    void setQuote(const QString& quotedId, const std::optional<models::Status>& quoted);
+    /// The quoted post's id, where the row has only that and has not asked
+    /// yet; empty otherwise.
+    [[nodiscard]] QString pendingQuoteId(const QString& statusId) const;
+
     Q_INVOKABLE [[nodiscard]] QString statusIdAt(int row) const;
     /// The attachment set for a row, in the shape 06 §8's viewer takes.
     Q_INVOKABLE [[nodiscard]] QVariantList attachmentsAt(int row) const;
@@ -134,27 +193,42 @@ public:
 Q_SIGNALS:
     void countChanged();
 
-private:
+protected:
     struct Row {
         models::Status status;
         html::RichText rich;
         QString initials;
         int     hue = 0;
+        QString authorStyled;
         /// 10 §4 — the translated body and its attribution, held alongside
         /// the original rather than overwriting it. Never persisted: a
         /// translation is not the post.
         QString translatedStyled;
         QString translationAttribution;
+        /// G32 — the quoted post when the payload carried only its id and
+        /// the session fetched it; and its parsed body either way.
+        std::shared_ptr<const models::Status> fetchedQuote;
+        html::RichText quoteRich;
+        bool quoteFailed = false;
     };
 
     [[nodiscard]] const models::Status& displayed(const Row&) const;
     void rebuild(Row&) const;
+    [[nodiscard]] Row makeRow(const models::Status&) const;
+    /// Inserts without a reset, for the thread's "Show N more replies".
+    void insertStatuses(int position, const QList<models::Status>&);
+    /// Called before a row leaves, so a subclass keeps its own per-row data
+    /// in step.
+    virtual void aboutToRemoveRow(int) {}
+    void removeRowAt(int row);
 
     QList<Row> rows_;
 };
 
 /// Relative time, the one place it is formatted. Exposed for tests.
 [[nodiscard]] QString relativeTime(const QDateTime& when, const QDateTime& now);
+/// The full local date and time, for the thread footer and edit history.
+[[nodiscard]] QString absoluteTime(const QDateTime& when);
 /// 05 §4 — counts are hidden when zero, and compact above a thousand.
 [[nodiscard]] QString compactCount(int n);
 

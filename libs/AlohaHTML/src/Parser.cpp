@@ -472,11 +472,18 @@ RichText Parser::parse(const QString& html, const Context& context)
             b.emojis.insert(shortcode, url);
 
             replacedStyled += QStringView{b.styled}.sliced(last, m.capturedStart() - last);
-            // The provider is keyed by shortcode; AlohaMedia resolves it
-            // against the emoji table this RichText carries.
-            replacedStyled += QStringLiteral(
-                                  R"(<img src="image://aloha-emoji/%1" height="16" width="16">)")
-                                  .arg(QString::fromUtf8(shortcode.toUtf8().toPercentEncoding()));
+            // The emoji's own address: Text fetches StyledText images through
+            // the engine's network access manager and caches them. A
+            // shortcode alone would not do as a key — :blobcat: on one server
+            // is not :blobcat: on another. An emoji without a usable address
+            // stays as its shortcode.
+            if (!url.isValid() || url.scheme().isEmpty()) {
+                replacedStyled += m.captured(0);
+            } else {
+                replacedStyled += QStringLiteral(
+                                      R"(<img src="%1" height="18" width="18">)")
+                                      .arg(url.toString(QUrl::FullyEncoded).toHtmlEscaped());
+            }
             last = m.capturedEnd();
         }
         if (last > 0) {

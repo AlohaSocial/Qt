@@ -323,7 +323,9 @@ private slots:
         ctx.emojis = {emoji(QStringLiteral("blobcat"),
                             QStringLiteral("https://e.example/blobcat.png"), {})};
         const RichText r = Parser::parse(QStringLiteral("<p>hi :blobcat: there</p>"), ctx);
-        QVERIFY(r.styled.contains(QLatin1String("image://aloha-emoji/blobcat")));
+        QVERIFY(r.styled.contains(
+            QLatin1String("<img src=\"https:/" "/e.example/blobcat.png\"")));
+        QVERIFY(!r.styled.contains(QLatin1String(":blobcat:")));
         QCOMPARE(r.emojis.size(), 1);
         QCOMPARE(r.emojis.value(QStringLiteral("blobcat")).toString(),
                  QStringLiteral("https://e.example/blobcat.png"));
@@ -354,7 +356,7 @@ private slots:
         ctx.emojis = {emoji(QStringLiteral("x"), QStringLiteral("https://e.example/x.png"), {})};
         const RichText r = Parser::parse(QStringLiteral(
             "<p><a href=\"https://e.example\">:x:</a></p>"), ctx);
-        QVERIFY(r.styled.contains(QLatin1String("image://aloha-emoji/x")));
+        QVERIFY(r.styled.contains(QLatin1String("e.example/x.png")));
         QVERIFY(r.styled.contains(QLatin1String(R"(<a href="aloha:0">)")));
     }
 

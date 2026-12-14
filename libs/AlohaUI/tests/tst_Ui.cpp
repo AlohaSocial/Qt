@@ -178,6 +178,208 @@ private slots:
                  QStringLiteral("a b"));
     }
 
+    // ---- Rich rendering: G32 --------------------------------------------
+
+    void theContextLineIsBoostThenPinnedThenReply()
+    {
+        Status reply = makeStatus(QStringLiteral("r"), QStringLiteral("alice"),
+                                  QStringLiteral("p"));
+        reply.inReplyToAccountId = QStringLiteral("bob");
+        Mention bob;
+        bob.id = QStringLiteral("bob");
+        bob.acct = QStringLiteral("bob@b.example");
+        reply.mentions = {bob};
+        Status self = makeStatus(QStringLiteral("s"), QStringLiteral("alice"),
+                                 QStringLiteral("p"));
+        self.inReplyToAccountId = QStringLiteral("alice");
+        Status pinned = makeStatus(QStringLiteral("pin"));
+        pinned.pinned = true;
+        pinned.inReplyToId = QStringLiteral("x");
+        Status boost = makeStatus(QStringLiteral("b"), QStringLiteral("carol"));
+        boost.reblog = std::make_shared<const Status>(pinned);
+
+        TimelineModel model;
+        model.setStatuses({reply, self, pinned, boost, makeStatus(QStringLiteral("plain"))});
+        const auto text = [&](int row) {
+            return model.data(model.index(row), TimelineModel::ContextTextRole).toString();
+        };
+        QCOMPARE(text(0), QStringLiteral("Replying to @bob@b.example"));
+        QCOMPARE(text(1), QStringLiteral("Continued thread"));
+        QCOMPARE(text(2), QStringLiteral("Pinned"));
+        QCOMPARE(text(3), QStringLiteral("Boosted by carol"));
+        QCOMPARE(model.data(model.index(3), TimelineModel::ContextKindRole).toString(),
+                 QStringLiteral("boost"));
+        QVERIFY(text(4).isEmpty());
+    }
+
+    void aLinkCardShowsOnlyWithoutMedia()
+    {
+        Status s = makeStatus(QStringLiteral("1"));
+        Card card;
+        card.url = QUrl(QStringLiteral("https://www.news.example/a"));
+        card.title = QStringLiteral("Headline");
+        s.card = card;
+        Status withMedia = s;
+        withMedia.id = QStringLiteral("2");
+        MediaAttachment photo;
+        photo.id = QStringLiteral("m");
+        photo.kind = AttachmentKind::Image;
+        photo.url = QUrl(QStringLiteral("https://e.example/p.jpg"));
+        withMedia.attachments = {photo};
+
+        TimelineModel model;
+        model.setStatuses({s, withMedia});
+        const QVariantMap shown =
+            model.data(model.index(0), TimelineModel::CardRole).toMap();
+        QCOMPARE(shown.value(QStringLiteral("title")).toString(), QStringLiteral("Headline"));
+        QCOMPARE(shown.value(QStringLiteral("host")).toString(), QStringLiteral("news.example"));
+        QVERIFY(!model.data(model.index(1), TimelineModel::CardRole).isValid());
+    }
+
+    void aQuoteIsShownFetchedOrExplained()
+    {
+        Status embedded = makeStatus(QStringLiteral("1"));
+        embedded.quote = std::make_shared<const Status>(
+            makeStatus(QStringLiteral("q1"), QStringLiteral("carol")));
+        embedded.quoteOfId = QStringLiteral("q1");
+        Status idOnly = makeStatus(QStringLiteral("2"));
+        idOnly.quoteOfId = QStringLiteral("q2");
+        Status pending = makeStatus(QStringLiteral("3"));
+        pending.quoteOfId = QStringLiteral("q3");
+        pending.quoteState = QStringLiteral("pending");
+
+        TimelineModel model;
+        model.setStatuses({embedded, idOnly, pending, makeStatus(QStringLiteral("4"))});
+        const auto quote = [&](int row) {
+            return model.data(model.index(row), TimelineModel::QuoteRole).toMap();
+        };
+        QCOMPARE(quote(0).value(QStringLiteral("state")).toString(), QStringLiteral("shown"));
+        QCOMPARE(quote(0).value(QStringLiteral("authorName")).toString(), QStringLiteral("carol"));
+        QVERIFY(quote(0).value(QStringLiteral("contentStyled")).toString().contains(
+            QLatin1String("Body of q1")));
+        QCOMPARE(quote(1).value(QStringLiteral("state")).toString(), QStringLiteral("loading"));
+        QCOMPARE(model.pendingQuoteId(QStringLiteral("2")), QStringLiteral("q2"));
+        QCOMPARE(quote(2).value(QStringLiteral("state")).toString(), QStringLiteral("notice"));
+        QVERIFY(quote(2).value(QStringLiteral("notice")).toString().contains(
+            QLatin1String("waiting")));
+        QVERIFY(model.pendingQuoteId(QStringLiteral("3")).isEmpty());
+        QVERIFY(!model.data(model.index(3), TimelineModel::QuoteRole).isValid());
+
+        // The fetched post fills the row; a failed fetch stops the asking.
+        model.setQuote(QStringLiteral("q2"), makeStatus(QStringLiteral("q2"), QStringLiteral("dan")));
+        QCOMPARE(quote(1).value(QStringLiteral("authorName")).toString(), QStringLiteral("dan"));
+        QVERIFY(model.pendingQuoteId(QStringLiteral("2")).isEmpty());
+
+        TimelineModel failing;
+        failing.setStatuses({idOnly});
+        failing.setQuote(QStringLiteral("q2"), std::nullopt);
+        QCOMPARE(failing.data(failing.index(0), TimelineModel::QuoteRole).toMap()
+                     .value(QStringLiteral("notice")).toString(),
+                 QStringLiteral("The quoted post is not available."));
+        QVERIFY(failing.pendingQuoteId(QStringLiteral("2")).isEmpty());
+    }
+
+    void linksInThePostAreTheWebLinksOnce()
+    {
+        Status s = makeStatus(QStringLiteral("1"));
+        s.content = QStringLiteral(
+            "<p><a href=\"https://www.news.example/2026/story/\">news</a> and "
+            "<a href=\"https://news.example/2026/story/\">again</a> "
+            "<a href=\"https://news.example/2026/story/\">again</a> "
+            "<a href=\"https://e.example/tags/qt\" class=\"mention hashtag\">#qt</a></p>");
+        TimelineModel model;
+        model.setStatuses({s});
+        const QVariantList links =
+            model.data(model.index(0), TimelineModel::LinksRole).toList();
+        QCOMPARE(links.size(), 2);
+        QCOMPARE(links.at(0).toMap().value(QStringLiteral("title")).toString(),
+                 QStringLiteral("news.example/2026/story"));
+    }
+
+    void theNameCarriesItsCustomEmojiAndNoMarkup()
+    {
+        Status s = makeStatus(QStringLiteral("1"));
+        s.account.displayName = QStringLiteral("Al <b>ice</b> :blob:");
+        CustomEmoji blob;
+        blob.shortcode = QStringLiteral("blob");
+        blob.url = QUrl(QStringLiteral("https://e.example/blob.png"));
+        blob.staticUrl = blob.url;
+        s.account.emojis = {blob};
+        TimelineModel model;
+        model.setStatuses({s});
+        const QString name =
+            model.data(model.index(0), TimelineModel::AuthorNameStyledRole).toString();
+        QVERIFY(name.contains(QLatin1String("e.example/blob.png")));
+        QVERIFY(!name.contains(QLatin1String("<b>")));
+    }
+
+    void footerFactsAreFormattedInTheModel()
+    {
+        Status s = makeStatus(QStringLiteral("1"));
+        s.editedAt = QDateTime(QDate(2026, 12, 1), QTime(9, 30), QTimeZone::UTC);
+        s.application = StatusApplication{QStringLiteral("Aloha Social"),
+                                          QUrl(QStringLiteral("https://aloha.example"))};
+        TimelineModel model;
+        model.setStatuses({s, makeStatus(QStringLiteral("2"))});
+        QVERIFY(model.data(model.index(0), TimelineModel::EditedRole).toBool());
+        QVERIFY(model.data(model.index(0), TimelineModel::EditedAtTextRole).toString()
+                    .startsWith(QLatin1String("Edited ")));
+        QVERIFY(model.data(model.index(0), TimelineModel::EditedAtTextRole).toString()
+                    .contains(QLatin1String("2026")));
+        QCOMPARE(model.data(model.index(0), TimelineModel::ApplicationRole).toString(),
+                 QStringLiteral("via Aloha Social"));
+        QVERIFY(!model.data(model.index(1), TimelineModel::EditedRole).toBool());
+        QVERIFY(model.data(model.index(1), TimelineModel::ApplicationRole).toString().isEmpty());
+    }
+
+    void aDeletedPostLeavesWithItsBoosts()
+    {
+        Status original = makeStatus(QStringLiteral("1"), QStringLiteral("bob"));
+        Status boost = makeStatus(QStringLiteral("2"), QStringLiteral("carol"));
+        boost.reblog = std::make_shared<const Status>(original);
+        TimelineModel model;
+        model.setStatuses({boost, makeStatus(QStringLiteral("3")), original});
+        QSignalSpy removed(&model, &QAbstractItemModel::rowsRemoved);
+        QCOMPARE(model.removeStatus(QStringLiteral("1")), 2);
+        QCOMPARE(model.rowCount(), 1);
+        QCOMPARE(removed.count(), 2);   // removed in place, not reset
+        QCOMPARE(model.statusIdAt(0), QStringLiteral("3"));
+    }
+
+    void blockingRemovesTheAuthorAndTheirBoosts()
+    {
+        Status theirs = makeStatus(QStringLiteral("1"), QStringLiteral("eve"));
+        Status boostByThem = makeStatus(QStringLiteral("2"), QStringLiteral("eve"));
+        boostByThem.reblog = std::make_shared<const Status>(makeStatus(QStringLiteral("9")));
+        Status boostOfThem = makeStatus(QStringLiteral("3"), QStringLiteral("carol"));
+        boostOfThem.reblog = std::make_shared<const Status>(theirs);
+        TimelineModel model;
+        model.setStatuses({theirs, boostByThem, boostOfThem, makeStatus(QStringLiteral("4"))});
+        QCOMPARE(model.removeAuthor(QStringLiteral("eve")), 3);
+        QCOMPARE(model.rowCount(), 1);
+    }
+
+    void aFresherCopyReplacesThePostAndKeepsTheBoost()
+    {
+        Status original = makeStatus(QStringLiteral("1"), QStringLiteral("bob"));
+        Status boost = makeStatus(QStringLiteral("2"), QStringLiteral("carol"));
+        boost.reblog = std::make_shared<const Status>(original);
+        TimelineModel model;
+        model.setStatuses({boost});
+        Status fresh = original;
+        fresh.muted = true;
+        fresh.content = QStringLiteral("<p>edited</p>");
+        QVERIFY(model.replaceStatus(fresh));
+        QVERIFY(model.data(model.index(0), TimelineModel::MutedRole).toBool());
+        QCOMPARE(model.data(model.index(0), TimelineModel::ContentPlainRole).toString(),
+                 QStringLiteral("edited"));
+        QCOMPARE(model.data(model.index(0), TimelineModel::BoostedByRole).toString(),
+                 QStringLiteral("carol"));
+        QVERIFY(model.modifyStatus(QStringLiteral("1"), [](Status& st) { st.pinned = true; }));
+        QVERIFY(model.data(model.index(0), TimelineModel::PinnedRole).toBool());
+        QVERIFY(!model.modifyStatus(QStringLiteral("nope"), [](Status&) {}));
+    }
+
     // ---- ThreadModel: 05 §5 ---------------------------------------------
 
     void threadOrdersAncestorsFocusedThenDescendants()
