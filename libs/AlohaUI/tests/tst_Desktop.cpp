@@ -847,6 +847,21 @@ private slots:
         QVERIFY(!again.contains(QStringLiteral("AlohaSocial")));
     }
 
+    void aBareExecutableIsToldWhyOnMacOS()
+    {
+        // This test binary is not an .app: on macOS neither factory may touch
+        // UNUserNotificationCenter or SMAppService, and both say why.
+        if (platform::TrayService::style() != QLatin1String("menuBar")) {
+            QSKIP("macOS only");
+        }
+        const auto notifications = platform::NotificationService::create(nullptr);
+        QVERIFY(!notifications->available());
+        QVERIFY(notifications->unavailableReason().contains(QStringLiteral("not an installed app")));
+        const auto autostart = platform::AutostartService::create();
+        QVERIFY(!autostart->available());
+        QVERIFY(autostart->unavailableReason().contains(QStringLiteral("not an installed app")));
+    }
+
     void startAtLoginGoesThroughTheService()
     {
         QTemporaryDir config;
