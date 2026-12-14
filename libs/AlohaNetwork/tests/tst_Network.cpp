@@ -587,6 +587,15 @@ private slots:
             Endpoint::stories::carousel(),
             Endpoint::misc::followRequests(),
             Endpoint::misc::mediaStatus(QStringLiteral("1")),
+            Endpoint::accounts::statuses(QStringLiteral("1"), ProfilePostFilter{}),
+            Endpoint::accounts::tagged(QStringLiteral("1")),
+            Endpoint::accounts::familiarFollowers({QStringLiteral("1")}),
+            Endpoint::accounts::endorsements(),
+            Endpoint::accounts::updateCredentials(ProfileUpdate{}),
+            Endpoint::accounts::removeAvatar(),
+            Endpoint::accounts::note(QStringLiteral("1"), QStringLiteral("x")),
+            Endpoint::accounts::endorse(QStringLiteral("1"), true),
+            Endpoint::accounts::removeFromFollowers(QStringLiteral("1")),
         };
         for (const Endpoint& route : routes) {
             QVERIFY2(!route.path.startsWith(u'/'),
@@ -802,6 +811,94 @@ private slots:
             QVERIFY2(!url.contains(QStringLiteral("__idempotency")),
                      "the idempotency marker must be stripped from the URL");
         }
+    }
+    // ---- Batch 5: profiles (G58, G59, G61) --------------------------------
+
+    void profileTabsAskForTheirOwnSlice()
+    {
+        const auto query = [](const Endpoint& e) { return e.query; };
+        ProfilePostFilter posts;
+        posts.excludeReblogs = true;
+        posts.tagged = QStringLiteral("cats");
+        QUrlQuery q = query(Endpoint::accounts::statuses(QStringLiteral("7"), posts));
+        QCOMPARE(q.queryItemValue(QStringLiteral("exclude_replies")), QStringLiteral("true"));
+        QCOMPARE(q.queryItemValue(QStringLiteral("exclude_reblogs")), QStringLiteral("true"));
+        QCOMPARE(q.queryItemValue(QStringLiteral("tagged")), QStringLiteral("cats"));
+        QVERIFY(!q.hasQueryItem(QStringLiteral("only_media")));
+
+        ProfilePostFilter videos;
+        videos.mediaType = QStringLiteral("video");
+        q = query(Endpoint::accounts::statuses(QStringLiteral("7"), videos));
+        QCOMPARE(q.queryItemValue(QStringLiteral("only_media")), QStringLiteral("true"));
+        QCOMPARE(q.queryItemValue(QStringLiteral("media_type")), QStringLiteral("video"));
+
+        ProfilePostFilter pinned;
+        pinned.pinned = true;
+        q = query(Endpoint::accounts::statuses(QStringLiteral("7"), pinned));
+        QCOMPARE(q.queryItemValue(QStringLiteral("pinned")), QStringLiteral("true"));
+        // A pinned reply is still pinned.
+        QVERIFY(!q.hasQueryItem(QStringLiteral("exclude_replies")));
+
+        QCOMPARE(Endpoint::accounts::tagged(QStringLiteral("7")).path,
+                 QStringLiteral("api/v1.1/accounts/7/tagged"));
+        const Endpoint familiar = Endpoint::accounts::familiarFollowers({QStringLiteral("7")});
+        QCOMPARE(familiar.path, QStringLiteral("api/v1/accounts/familiar_followers"));
+        QCOMPARE(familiar.query.allQueryItemValues(QStringLiteral("id[]")),
+                 QStringList{QStringLiteral("7")});
+        QCOMPARE(Endpoint::accounts::endorsements().path, QStringLiteral("api/v1/endorsements"));
+        QCOMPARE(Endpoint::accounts::removeAvatar().methodName(), QByteArray("DELETE"));
+        QCOMPARE(Endpoint::accounts::removeHeader().path, QStringLiteral("api/v1/profile/header"));
+    }
+
+    void aProfileSaveIsMultipartWithOnlyWhatChanged()
+    {
+        MockServer server(MockServer::Flavour::NextcloudNoRewrite);
+        ApiClient client;
+        client.setNetworkAccessManager(&server);
+        client.setApiBase(server.expectedApiBase());
+
+        ProfileUpdate update;
+        update.note = QStringLiteral("New bio, with \"quotes\"");
+        update.fields = QList<ProfileUpdate::Field>{{QStringLiteral("Pronouns"),
+                                                     QStringLiteral("she/her")}};
+        update.previousFieldCount = 2;
+        update.locked = true;
+        update.privacy = QStringLiteral("unlisted");
+        update.avatar = ProfileImage{QByteArray("\x89PNG\r\n--not-a-boundary", 21),
+                                     QStringLiteral("avatar.png"), QStringLiteral("image/png")};
+        const Endpoint e = Endpoint::accounts::updateCredentials(update);
+        QCOMPARE(e.methodName(), QByteArray("PATCH"));
+        QVERIFY(e.contentType.startsWith("multipart/form-data; boundary="));
+        const auto r = await(client.send(e));
+        QVERIFY2(r.has_value(), qPrintable(r ? QString() : r.error().toString()));
+
+        const auto parts = server.lastProfileUpdate();
+        QCOMPARE(parts.value(QStringLiteral("note")), QByteArray("New bio, with \"quotes\""));
+        QCOMPARE(parts.value(QStringLiteral("fields_attributes[0][name]")), QByteArray("Pronouns"));
+        QCOMPARE(parts.value(QStringLiteral("fields_attributes[0][value]")), QByteArray("she/her"));
+        // The second field the profile had is dropped by sending it empty.
+        QVERIFY(parts.contains(QStringLiteral("fields_attributes[1][name]")));
+        QCOMPARE(parts.value(QStringLiteral("fields_attributes[1][name]")), QByteArray());
+        QCOMPARE(parts.value(QStringLiteral("locked")), QByteArray("true"));
+        QCOMPARE(parts.value(QStringLiteral("source[privacy]")), QByteArray("unlisted"));
+        QCOMPARE(parts.value(QStringLiteral("avatar")), update.avatar->data);
+        QCOMPARE(parts.value(QStringLiteral("avatar@filename")), QByteArray("avatar.png"));
+        QCOMPARE(parts.value(QStringLiteral("avatar@type")), QByteArray("image/png"));
+        // Nothing that did not change was sent.
+        QVERIFY(!parts.contains(QStringLiteral("display_name")));
+        QVERIFY(!parts.contains(QStringLiteral("bot")));
+        QVERIFY(!parts.contains(QStringLiteral("header")));
+
+        QCOMPARE(server.profile().value(u"locked").toBool(), true);
+        QCOMPARE(server.profile().value(u"source").toObject().value(u"note").toString(),
+                 QStringLiteral("New bio, with \"quotes\""));
+
+        ProfileUpdate empty;
+        QVERIFY(empty.isEmpty());
+        QVERIFY(!update.isEmpty());
+        ProfileUpdate named;
+        named.displayName = QStringLiteral("A");
+        QVERIFY(named.withoutIdentity().isEmpty());
     }
 };
 

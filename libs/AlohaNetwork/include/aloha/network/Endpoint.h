@@ -14,6 +14,8 @@
 #include <QUrl>
 #include <QUrlQuery>
 
+#include <optional>
+
 namespace aloha::network {
 
 /// 06 §2 — the media narrowings are Nextcloud Social's own and are only ever
@@ -22,6 +24,56 @@ struct TimelineNarrowing {
     bool onlyMedia = false;
     bool onlyVideo = false;
     bool onlyNews  = false;
+};
+
+/// G61 — what a profile's list of posts asks for. `exclude_replies`,
+/// `exclude_reblogs`, `only_media`, `pinned` and `tagged` are Mastodon's own;
+/// `media_type` ("image" or "video") is Aloha Social's, and a server that
+/// does not know it reads `only_media` alone.
+struct ProfilePostFilter {
+    bool excludeReplies = true;
+    bool excludeReblogs = false;
+    bool onlyMedia = false;
+    QString mediaType;
+    /// A hashtag, without '#'.
+    QString tagged;
+    bool pinned = false;
+};
+
+/// G58 — a picture for the profile, already stripped of its metadata.
+struct ProfileImage {
+    QByteArray data;
+    QString filename;
+    QString mimeType;
+};
+
+/// G58 — only what changed. Sent as multipart/form-data, one encoding for
+/// every save, because the pictures need it.
+struct ProfileUpdate {
+    struct Field {
+        QString name;
+        QString value;
+    };
+    std::optional<QString> displayName;
+    std::optional<QString> note;
+    std::optional<ProfileImage> avatar;
+    std::optional<ProfileImage> header;
+    std::optional<QList<Field>> fields;
+    /// How many fields the profile had before: rows past the new list are
+    /// sent empty, which is how Mastodon is told to drop them.
+    int previousFieldCount = 0;
+    std::optional<bool> locked;
+    std::optional<bool> discoverable;
+    std::optional<bool> indexable;
+    std::optional<bool> bot;
+    /// "public", "unlisted", "private" or "direct".
+    std::optional<QString> privacy;
+    std::optional<bool> sensitive;
+
+    [[nodiscard]] bool isEmpty() const;
+    /// Everything but the name and the pictures — what is left to send when
+    /// the server says those belong to its identity backend.
+    [[nodiscard]] ProfileUpdate withoutIdentity() const;
 };
 
 struct Endpoint {
@@ -131,6 +183,15 @@ struct Endpoint {
         static Endpoint verifyCredentials();
         static Endpoint fetch(const QString& id);
         static Endpoint statuses(const QString& id, bool onlyMedia, bool excludeReplies);
+        /// G61 — a profile tab's posts.
+        static Endpoint statuses(const QString& id, const ProfilePostFilter&);
+        /// G61 — posts an account is tagged in. Nextcloud Social (Pixelfed's
+        /// route).
+        static Endpoint tagged(const QString& id);
+        /// G59 — the people the reader follows who also follow each account.
+        static Endpoint familiarFollowers(const QStringList& ids);
+        /// G59 — the accounts the reader features on their own profile.
+        static Endpoint endorsements();
         static Endpoint follow(const QString& id, bool showReblogs, bool notify);
         static Endpoint unfollow(const QString& id);
         static Endpoint block(const QString& id, bool on);
@@ -138,7 +199,11 @@ struct Endpoint {
         static Endpoint unmute(const QString& id);
         static Endpoint relationships(const QStringList& ids);
         static Endpoint search(const QString& query, int limit);
-        static Endpoint updateCredentials(const QJsonObject&);
+        /// G58 — multipart/form-data, with or without a picture.
+        static Endpoint updateCredentials(const ProfileUpdate&);
+        /// G58 — the server falls back to the picture it draws itself.
+        static Endpoint removeAvatar();
+        static Endpoint removeHeader();
         static Endpoint note(const QString& id, const QString& text);
         static Endpoint followers(const QString& id);
         static Endpoint following(const QString& id);

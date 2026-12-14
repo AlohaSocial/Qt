@@ -4,6 +4,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QUuid>
 
 namespace aloha::network {
 namespace {
@@ -299,6 +300,42 @@ Endpoint Endpoint::accounts::statuses(const QString& id, bool onlyMedia,
     return e;
 }
 
+Endpoint Endpoint::accounts::statuses(const QString& id, const ProfilePostFilter& filter)
+{
+    Endpoint e = get(QStringLiteral("api/v1/accounts/%1/statuses").arg(id));
+    const QString yes = QStringLiteral("true");
+    e.withQueryIf(filter.pinned, QStringLiteral("pinned"), yes);
+    e.withQueryIf(filter.excludeReplies && !filter.pinned,
+                  QStringLiteral("exclude_replies"), yes);
+    e.withQueryIf(filter.excludeReblogs, QStringLiteral("exclude_reblogs"), yes);
+    e.withQueryIf(filter.onlyMedia || !filter.mediaType.isEmpty(),
+                  QStringLiteral("only_media"), yes);
+    e.withQueryIf(!filter.mediaType.isEmpty(), QStringLiteral("media_type"),
+                  filter.mediaType);
+    e.withQueryIf(!filter.tagged.isEmpty(), QStringLiteral("tagged"), filter.tagged);
+    return e;
+}
+
+Endpoint Endpoint::accounts::tagged(const QString& id)
+{
+    return get(QStringLiteral("api/v1.1/accounts/%1/tagged").arg(id));
+}
+
+Endpoint Endpoint::accounts::familiarFollowers(const QStringList& ids)
+{
+    Endpoint e = get(QStringLiteral("api/v1/accounts/familiar_followers"),
+                     QStringLiteral("read:follows"));
+    for (const QString& id : ids) {
+        e.withQuery(QStringLiteral("id[]"), id);
+    }
+    return e;
+}
+
+Endpoint Endpoint::accounts::endorsements()
+{
+    return get(QStringLiteral("api/v1/endorsements"), QStringLiteral("read:accounts"));
+}
+
 Endpoint Endpoint::accounts::follow(const QString& id, bool showReblogs, bool notify)
 {
     Endpoint e = post(QStringLiteral("api/v1/accounts/%1/follow").arg(id), kFollow);
@@ -362,14 +399,120 @@ Endpoint Endpoint::accounts::search(const QString& query, int limit)
     return e;
 }
 
-Endpoint Endpoint::accounts::updateCredentials(const QJsonObject& payload)
+bool ProfileUpdate::isEmpty() const
+{
+    return !displayName && !note && !avatar && !header && !fields && !locked
+        && !discoverable && !indexable && !bot && !privacy && !sensitive;
+}
+
+ProfileUpdate ProfileUpdate::withoutIdentity() const
+{
+    ProfileUpdate rest = *this;
+    rest.displayName.reset();
+    rest.avatar.reset();
+    rest.header.reset();
+    return rest;
+}
+
+namespace {
+
+/// One part of a multipart/form-data body. A field's name and value are
+/// written as they are: neither may carry the boundary, which is random.
+void appendPart(QByteArray& body, const QByteArray& boundary, const QString& name,
+                const QByteArray& value, const QString& filename = {},
+                const QString& mimeType = {})
+{
+    body += "--" + boundary + "\r\n";
+    body += "Content-Disposition: form-data; name=\"" + name.toUtf8() + '"';
+    if (!filename.isEmpty()) {
+        QString safe = filename;
+        safe.remove(u'"');
+        safe.remove(u'\r');
+        safe.remove(u'\n');
+        body += "; filename=\"" + safe.toUtf8() + '"';
+    }
+    body += "\r\n";
+    if (!mimeType.isEmpty()) {
+        body += "Content-Type: " + mimeType.toUtf8() + "\r\n";
+    }
+    body += "\r\n";
+    body += value;
+    body += "\r\n";
+}
+
+}  // namespace
+
+Endpoint Endpoint::accounts::updateCredentials(const ProfileUpdate& update)
 {
     Endpoint e;
     e.method = Method::Patch;
     e.path   = QStringLiteral("api/v1/accounts/update_credentials");
     e.scope  = kWrite;
-    e.withJsonBody(payload);
+
+    // A boundary no field can contain by chance: 32 random hex digits.
+    const QByteArray boundary =
+        "AlohaBoundary" + QUuid::createUuid().toByteArray(QUuid::Id128);
+    QByteArray body;
+    const auto field = [&](const QString& name, const QString& value) {
+        appendPart(body, boundary, name, value.toUtf8());
+    };
+    if (update.displayName) {
+        field(QStringLiteral("display_name"), *update.displayName);
+    }
+    if (update.note) {
+        field(QStringLiteral("note"), *update.note);
+    }
+    if (update.avatar) {
+        appendPart(body, boundary, QStringLiteral("avatar"), update.avatar->data,
+                   update.avatar->filename, update.avatar->mimeType);
+    }
+    if (update.header) {
+        appendPart(body, boundary, QStringLiteral("header"), update.header->data,
+                   update.header->filename, update.header->mimeType);
+    }
+    if (update.fields) {
+        const qsizetype rows = std::max<qsizetype>(update.fields->size(),
+                                                   update.previousFieldCount);
+        for (qsizetype i = 0; i < rows; ++i) {
+            const bool kept = i < update.fields->size();
+            field(QStringLiteral("fields_attributes[%1][name]").arg(i),
+                  kept ? update.fields->at(i).name : QString());
+            field(QStringLiteral("fields_attributes[%1][value]").arg(i),
+                  kept ? update.fields->at(i).value : QString());
+        }
+    }
+    if (update.locked) {
+        field(QStringLiteral("locked"), boolText(*update.locked));
+    }
+    if (update.discoverable) {
+        field(QStringLiteral("discoverable"), boolText(*update.discoverable));
+    }
+    if (update.indexable) {
+        field(QStringLiteral("indexable"), boolText(*update.indexable));
+    }
+    if (update.bot) {
+        field(QStringLiteral("bot"), boolText(*update.bot));
+    }
+    if (update.privacy) {
+        field(QStringLiteral("source[privacy]"), *update.privacy);
+    }
+    if (update.sensitive) {
+        field(QStringLiteral("source[sensitive]"), boolText(*update.sensitive));
+    }
+    body += "--" + boundary + "--\r\n";
+    e.body = body;
+    e.contentType = "multipart/form-data; boundary=" + boundary;
     return e;
+}
+
+Endpoint Endpoint::accounts::removeAvatar()
+{
+    return del(QStringLiteral("api/v1/profile/avatar"));
+}
+
+Endpoint Endpoint::accounts::removeHeader()
+{
+    return del(QStringLiteral("api/v1/profile/header"));
 }
 
 Endpoint Endpoint::accounts::note(const QString& id, const QString& text)

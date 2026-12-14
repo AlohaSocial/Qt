@@ -238,6 +238,359 @@ std::optional<MockServer::Route> MockServer::wellbeingRoute(QString path,
     return Route{200, toJson(QJsonObject{{QStringLiteral("minutes"), breakReminderMinutes_}})};
 }
 
+// ---- Batch 5: accounts and profiles ---------------------------------------
+
+namespace {
+
+/// The parts of a multipart/form-data body, by name; a file part's filename
+/// and type under "<name>@filename" and "<name>@type". The boundary is read
+/// from the body's first line, as a server reading the stream would.
+QHash<QString, QByteArray> parseMultipart(const QByteArray& body)
+{
+    QHash<QString, QByteArray> parts;
+    const qsizetype eol = body.indexOf("\r\n");
+    if (!body.startsWith("--") || eol < 0) {
+        return parts;
+    }
+    const QByteArray delimiter = "\r\n" + body.first(eol);
+    qsizetype pos = eol + 2;
+    while (pos < body.size()) {
+        const qsizetype headersEnd = body.indexOf("\r\n\r\n", pos);
+        if (headersEnd < 0) {
+            break;
+        }
+        const QByteArray headers = body.mid(pos, headersEnd - pos);
+        const qsizetype next = body.indexOf(delimiter, headersEnd + 4);
+        if (next < 0) {
+            break;
+        }
+        const QByteArray value = body.mid(headersEnd + 4, next - headersEnd - 4);
+        static const QRegularExpression nameRe(QStringLiteral("name=\"([^\"]*)\""));
+        static const QRegularExpression fileRe(QStringLiteral("filename=\"([^\"]*)\""));
+        static const QRegularExpression typeRe(QStringLiteral("Content-Type: ([^\r\n]+)"));
+        const QString text = QString::fromUtf8(headers);
+        const QString name = nameRe.match(text).captured(1);
+        parts.insert(name, value);
+        if (const auto file = fileRe.match(text); file.hasMatch()) {
+            parts.insert(name + QStringLiteral("@filename"), file.captured(1).toUtf8());
+        }
+        if (const auto type = typeRe.match(text); type.hasMatch()) {
+            parts.insert(name + QStringLiteral("@type"), type.captured(1).toUtf8());
+        }
+        pos = next + delimiter.size();
+        if (body.mid(pos, 2) == "--") {
+            break;
+        }
+        pos += 2;   // the line break after the delimiter
+    }
+    return parts;
+}
+
+}  // namespace
+
+QJsonObject MockServer::profile() const
+{
+    if (profile_.isEmpty()) {
+        profile_ = account(QStringLiteral("1"), QStringLiteral("alice"), QStringLiteral("alice"));
+        profile_[u"display_name"] = QStringLiteral("Alice");
+        profile_[u"note"] = QStringLiteral("<p>Hello from Alice</p>");
+        profile_[u"header"] = QStringLiteral("https://cloud.example/h.png");
+        profile_[u"locked"] = false;
+        profile_[u"bot"] = false;
+        profile_[u"discoverable"] = true;
+        profile_[u"indexable"] = false;
+        profile_[u"created_at"] = QStringLiteral("2024-03-01T00:00:00.000Z");
+        profile_[u"fields"] = QJsonArray{QJsonObject{
+            {QStringLiteral("name"), QStringLiteral("Site")},
+            {QStringLiteral("value"),
+             QStringLiteral("<a href=\"https://alice.example\">alice.example</a>")},
+            {QStringLiteral("verified_at"), QStringLiteral("2025-01-01T00:00:00.000Z")}}};
+        profile_[u"source"] = QJsonObject{
+            {QStringLiteral("note"), QStringLiteral("Hello from Alice")},
+            {QStringLiteral("fields"),
+             QJsonArray{QJsonObject{{QStringLiteral("name"), QStringLiteral("Site")},
+                                    {QStringLiteral("value"),
+                                     QStringLiteral("https://alice.example")}}}},
+            {QStringLiteral("privacy"), QStringLiteral("public")},
+            {QStringLiteral("sensitive"), false},
+            {QStringLiteral("language"), QString()}};
+    }
+    return profile_;
+}
+
+QJsonObject& MockServer::relationshipEntry(const QString& id)
+{
+    auto it = relationships_.find(id);
+    if (it == relationships_.end()) {
+        QJsonObject r;
+        r[u"id"] = id;
+        for (const char* key : {"following", "followed_by", "requested", "blocking",
+                                "muting", "muting_notifications", "domain_blocking",
+                                "endorsed", "notifying"}) {
+            r[QString::fromLatin1(key)] = false;
+        }
+        r[u"showing_reblogs"] = true;
+        r[u"note"] = QString();
+        it = relationships_.insert(id, r);
+    }
+    return *it;
+}
+
+QJsonObject MockServer::relationship(const QString& id) const
+{
+    return relationships_.value(id);
+}
+
+void MockServer::setRelationship(const QString& id, const QJsonObject& fields)
+{
+    QJsonObject& r = relationshipEntry(id);
+    for (auto it = fields.begin(); it != fields.end(); ++it) {
+        r.insert(it.key(), it.value());
+    }
+}
+
+std::optional<MockServer::Route> MockServer::accountsRoute(QString path, const QUrlQuery& query,
+                                                           const QByteArray& method,
+                                                           const QByteArray& body)
+{
+    const bool relevant = path.contains(QLatin1String("/api/v1/accounts/"))
+                       || path.contains(QLatin1String("/api/v1.1/accounts/"))
+                       || path.endsWith(QLatin1String("/api/v1/endorsements"))
+                       || path.contains(QLatin1String("/api/v1/profile/"));
+    if (!relevant || !pathIsUnderApiBase(path)) {
+        return std::nullopt;
+    }
+    const auto notFound = Route{404, QByteArrayLiteral(R"({"error":"Not Found"})")};
+    const bool get = method == "GET";
+    const bool post = method == "POST";
+    const QUrlQuery form(QString::fromUtf8(body));
+
+    // ---- The reader's own account ----------------------------------------
+    if (path == QLatin1String("/api/v1/accounts/verify_credentials") && get) {
+        if (caller_.first != QLatin1String("1")) {
+            return Route{200, toJson(account(caller_.first, caller_.second, caller_.second))};
+        }
+        QJsonObject me = profile();
+        if (flavour_ != Flavour::Mastodon43 && !profile_.contains(u"avatar_set")) {
+            // 04 §2 rule 2 — Nextcloud Social can send "" for the avatar.
+            me[u"avatar"] = QStringLiteral("");
+        }
+        return Route{200, toJson(me)};
+    }
+    if (path == QLatin1String("/api/v1/accounts/update_credentials") && method == "PATCH") {
+        lastProfileUpdate_ = parseMultipart(body);
+        const auto& parts = lastProfileUpdate_;
+        if (managedIdentity_
+            && (parts.contains(QStringLiteral("display_name"))
+                || parts.contains(QStringLiteral("avatar"))
+                || parts.contains(QStringLiteral("header")))) {
+            return Route{422, QByteArrayLiteral(
+                                  R"({"error":"Validation failed: managed by the server"})")};
+        }
+        QJsonObject me = profile();
+        QJsonObject source = me.value(u"source").toObject();
+        const auto text = [&parts](const char* key) {
+            return QString::fromUtf8(parts.value(QString::fromLatin1(key)));
+        };
+        if (parts.contains(QStringLiteral("display_name"))) {
+            me[u"display_name"] = text("display_name");
+        }
+        if (parts.contains(QStringLiteral("note"))) {
+            source[u"note"] = text("note");
+            me[u"note"] = QStringLiteral("<p>%1</p>").arg(text("note").toHtmlEscaped());
+        }
+        if (parts.contains(QStringLiteral("avatar"))) {
+            me[u"avatar"] = QStringLiteral("https://cloud.example/new-avatar.png");
+            me[u"avatar_set"] = true;
+        }
+        if (parts.contains(QStringLiteral("header"))) {
+            me[u"header"] = QStringLiteral("https://cloud.example/new-header.png");
+        }
+        if (parts.contains(QStringLiteral("fields_attributes[0][name]"))) {
+            QJsonArray plain;
+            QJsonArray shown;
+            for (int i = 0; parts.contains(QStringLiteral("fields_attributes[%1][name]").arg(i));
+                 ++i) {
+                const QString name = QString::fromUtf8(
+                    parts.value(QStringLiteral("fields_attributes[%1][name]").arg(i)));
+                const QString value = QString::fromUtf8(
+                    parts.value(QStringLiteral("fields_attributes[%1][value]").arg(i)));
+                if (name.isEmpty() && value.isEmpty()) {
+                    continue;   // an empty row drops the field
+                }
+                plain.append(QJsonObject{{QStringLiteral("name"), name},
+                                         {QStringLiteral("value"), value}});
+                shown.append(QJsonObject{{QStringLiteral("name"), name},
+                                         {QStringLiteral("value"), value.toHtmlEscaped()}});
+            }
+            source[u"fields"] = plain;
+            me[u"fields"] = shown;
+        }
+        for (const char* key : {"locked", "discoverable", "indexable", "bot"}) {
+            const QString k = QString::fromLatin1(key);
+            if (parts.contains(k)) {
+                me[k] = parts.value(k) == "true";
+            }
+        }
+        if (parts.contains(QStringLiteral("source[privacy]"))) {
+            source[u"privacy"] = text("source[privacy]");
+        }
+        if (parts.contains(QStringLiteral("source[sensitive]"))) {
+            source[u"sensitive"] = parts.value(QStringLiteral("source[sensitive]")) == "true";
+        }
+        me[u"source"] = source;
+        profile_ = me;
+        return Route{200, toJson(me)};
+    }
+    if ((path == QLatin1String("/api/v1/profile/avatar")
+         || path == QLatin1String("/api/v1/profile/header"))
+        && method == "DELETE") {
+        if (managedIdentity_) {
+            return Route{422, QByteArrayLiteral(R"({"error":"managed by the server"})")};
+        }
+        QJsonObject me = profile();
+        me[path.endsWith(QLatin1String("avatar")) ? u"avatar" : u"header"] = QString();
+        profile_ = me;
+        return Route{200, toJson(me)};
+    }
+    if (path == QLatin1String("/api/v1/endorsements") && get) {
+        QJsonArray people;
+        for (const auto& [id, rel] : relationships_.asKeyValueRange()) {
+            if (rel.value(u"endorsed").toBool()) {
+                people.append(account(id, QStringLiteral("person%1").arg(id),
+                                      QStringLiteral("person%1@other.example").arg(id)));
+            }
+        }
+        return Route{200, toJson(people)};
+    }
+
+    // ---- Relationships -----------------------------------------------------
+    if (path == QLatin1String("/api/v1/accounts/relationships") && get) {
+        QJsonArray out;
+        for (const QString& id : query.allQueryItemValues(QStringLiteral("id[]"))) {
+            out.append(relationshipEntry(id));
+        }
+        return Route{200, toJson(out)};
+    }
+    if (path == QLatin1String("/api/v1/accounts/familiar_followers") && get) {
+        static const QStringList names{QStringLiteral("bob"), QStringLiteral("carol"),
+                                       QStringLiteral("dan"), QStringLiteral("erin"),
+                                       QStringLiteral("frank")};
+        QJsonArray out;
+        for (const QString& id : query.allQueryItemValues(QStringLiteral("id[]"))) {
+            QJsonArray people;
+            for (int i = 0; i < familiarFollowers_; ++i) {
+                const QString name = names.value(i % names.size());
+                people.append(account(QString::number(2 + i), name,
+                                      name + QStringLiteral("@other.example")));
+            }
+            out.append(QJsonObject{{QStringLiteral("id"), id},
+                                   {QStringLiteral("accounts"), people}});
+        }
+        return Route{200, toJson(out)};
+    }
+
+    const QString id = path.section(u'/', 4, 4);
+    const QString action = path.section(u'/', 5, 5);
+    if (path.startsWith(QLatin1String("/api/v1/accounts/")) && post && !action.isEmpty()) {
+        if (failStatusActions_) {
+            return Route{500, QByteArrayLiteral(R"({"error":"Something went wrong"})")};
+        }
+        QJsonObject& r = relationshipEntry(id);
+        if (action == QLatin1String("follow")) {
+            if (lockedAccounts_.contains(id) && !r.value(u"following").toBool()) {
+                r[u"requested"] = true;
+            } else {
+                r[u"following"] = true;
+            }
+            if (form.hasQueryItem(QStringLiteral("reblogs"))) {
+                r[u"showing_reblogs"] =
+                    form.queryItemValue(QStringLiteral("reblogs")) == QLatin1String("true");
+            }
+            if (form.hasQueryItem(QStringLiteral("notify"))) {
+                r[u"notifying"] =
+                    form.queryItemValue(QStringLiteral("notify")) == QLatin1String("true");
+            }
+        } else if (action == QLatin1String("unfollow")) {
+            r[u"following"] = false;
+            r[u"requested"] = false;
+            r[u"notifying"] = false;
+        } else if (action == QLatin1String("block")) {
+            r[u"blocking"] = true;
+            r[u"following"] = false;
+            r[u"followed_by"] = false;
+        } else if (action == QLatin1String("unblock")) {
+            r[u"blocking"] = false;
+        } else if (action == QLatin1String("mute")) {
+            r[u"muting"] = true;
+            r[u"muting_notifications"] =
+                form.queryItemValue(QStringLiteral("notifications")) != QLatin1String("false");
+        } else if (action == QLatin1String("unmute")) {
+            r[u"muting"] = false;
+            r[u"muting_notifications"] = false;
+        } else if (action == QLatin1String("note")) {
+            r[u"note"] = form.queryItemValue(QStringLiteral("comment"), QUrl::FullyDecoded);
+        } else if (action == QLatin1String("pin")) {
+            r[u"endorsed"] = true;
+        } else if (action == QLatin1String("unpin")) {
+            r[u"endorsed"] = false;
+        } else if (action == QLatin1String("remove_from_followers")) {
+            r[u"followed_by"] = false;
+        } else {
+            return notFound;
+        }
+        return Route{200, toJson(r)};
+    }
+
+    // ---- What a profile shows ---------------------------------------------
+    if (path.startsWith(QLatin1String("/api/v1.1/accounts/")) && action == QLatin1String("tagged")
+        && get) {
+        return Route{200, timelinePage(query, 600)};
+    }
+    if (path.startsWith(QLatin1String("/api/v1/accounts/")) && get) {
+        if (action == QLatin1String("statuses")) {
+            if (query.queryItemValue(QStringLiteral("pinned")) == QLatin1String("true")) {
+                QJsonArray pinned;
+                const bool numericIds = flavour_ != Flavour::Mastodon43;
+                for (int n : {450, 451}) {
+                    QJsonObject s = status(n, numericIds, false);
+                    s[u"pinned"] = true;
+                    pinned.append(s);
+                }
+                return Route{200, toJson(pinned)};
+            }
+            return Route{200, timelinePage(query, 400)};
+        }
+        if (action == QLatin1String("featured_tags")) {
+            QJsonArray tags;
+            int n = 0;
+            for (const QString& tag : std::as_const(featuredTags_)) {
+                tags.append(QJsonObject{
+                    {QStringLiteral("id"), QString::number(++n)},
+                    {QStringLiteral("name"), tag},
+                    {QStringLiteral("url"),
+                     QStringLiteral("https://cloud.example/tags/%1").arg(tag)},
+                    {QStringLiteral("statuses_count"), 3}});
+            }
+            return Route{200, toJson(tags)};
+        }
+        if (action.isEmpty() && !id.isEmpty()) {
+            if (id == QLatin1String("1")) {
+                return Route{200, toJson(profile())};
+            }
+            QJsonObject a = account(id, QStringLiteral("person%1").arg(id),
+                                    QStringLiteral("person%1@other.example").arg(id));
+            a[u"locked"] = lockedAccounts_.contains(id);
+            if (id == movedAccount_) {
+                a[u"moved"] = account(QStringLiteral("77"), QStringLiteral("newhome"),
+                                      QStringLiteral("newhome@new.example"));
+            }
+            return Route{200, toJson(a)};
+        }
+    }
+    return std::nullopt;
+}
+
 MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& query,
                                       Operation op, const QByteArray& body) const
 {
@@ -1055,6 +1408,14 @@ QNetworkReply* MockServer::createRequest(Operation op, const QNetworkRequest& re
                              "application/json", this);
     }
 
+    caller_ = tokenAccounts_.value(logged.authorization.sliced(
+                                       std::min<qsizetype>(7, logged.authorization.size())),
+                                   {QStringLiteral("1"), QStringLiteral("alice")});
+    if (const auto accounts = accountsRoute(url.path(), QUrlQuery(url), logged.method,
+                                            logged.body)) {
+        return new MockReply(op, request, accounts->status, accounts->body, accounts->link,
+                             accounts->contentType, this);
+    }
     if (const auto wellbeing = wellbeingRoute(url.path(), logged.method, logged.body)) {
         return new MockReply(op, request, wellbeing->status, wellbeing->body,
                              wellbeing->link, wellbeing->contentType, this);

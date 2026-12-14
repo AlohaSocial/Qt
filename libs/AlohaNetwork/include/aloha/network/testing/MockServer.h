@@ -8,6 +8,7 @@
 
 #include <QDateTime>
 #include <QHash>
+#include <QJsonObject>
 #include <QNetworkAccessManager>
 #include <QSet>
 #include <QStringList>
@@ -169,6 +170,41 @@ public:
         return requests_.isEmpty() ? QByteArray{} : requests_.last().body;
     }
 
+    // ---- Batch 5: accounts and profiles. ---------------------------------
+    /// A second (third…) person on this server: requests carrying `token`
+    /// are theirs, and verify_credentials answers with them. Any other
+    /// token is alice, account 1.
+    void setAccountForToken(const QString& token, const QString& id, const QString& username)
+    {
+        tokenAccounts_.insert(token.toUtf8(), {id, username});
+    }
+    /// The reader's own profile as the server holds it now — what
+    /// verify_credentials answers, with `source`, and what update_credentials
+    /// changes.
+    [[nodiscard]] QJsonObject profile() const;
+    /// A server whose identity backend owns the name and the picture
+    /// (LDAP, SAML): update_credentials answers 422 when either is sent.
+    void setManagedIdentity(bool managed) { managedIdentity_ = managed; }
+    /// The parts of the last update_credentials, by name. A file part's
+    /// filename and type are under "<name>@filename" and "<name>@type".
+    [[nodiscard]] QHash<QString, QByteArray> lastProfileUpdate() const
+    {
+        return lastProfileUpdate_;
+    }
+    /// The relationship to account `id` as the server holds it; follow,
+    /// unfollow, note, pin, remove_from_followers, block and mute change it.
+    [[nodiscard]] QJsonObject relationship(const QString& id) const;
+    void setRelationship(const QString& id, const QJsonObject& fields);
+    /// Account `id` is locked: a follow is a request.
+    void setLockedAccount(const QString& id) { lockedAccounts_.insert(id); }
+    /// The hashtags every account features.
+    void setFeaturedTags(const QStringList& tags) { featuredTags_ = tags; }
+    /// How many people the reader follows who follow the account asked
+    /// about (bob, carol, dan, erin, …).
+    void setFamiliarFollowers(int n) { familiarFollowers_ = n; }
+    /// Account `id` has moved to account 77, "newhome".
+    void setMovedAccount(const QString& id) { movedAccount_ = id; }
+
 protected:
     QNetworkReply* createRequest(Operation, const QNetworkRequest&,
                                  QIODevice* outgoing) override;
@@ -216,6 +252,13 @@ private:
     [[nodiscard]] std::optional<Route> wellbeingRoute(QString path, const QByteArray& method,
                                                       const QByteArray& body);
 
+    /// Accounts, relationships and the profile. Not const: writes change
+    /// what the next read answers.
+    [[nodiscard]] std::optional<Route> accountsRoute(QString path, const QUrlQuery&,
+                                                     const QByteArray& method,
+                                                     const QByteArray& body);
+    [[nodiscard]] QJsonObject& relationshipEntry(const QString& id);
+
     Flavour flavour_;
     QString host_ = QStringLiteral("cloud.example");
     QStringList requestLog_;
@@ -244,6 +287,17 @@ private:
     QHash<int, int> groupSizes_;
     mutable QStringList followRequests_;
     bool failFollowRequests_ = false;
+    QHash<QByteArray, std::pair<QString, QString>> tokenAccounts_;
+    /// Who the request being answered is from: id and username.
+    std::pair<QString, QString> caller_{QStringLiteral("1"), QStringLiteral("alice")};
+    mutable QJsonObject profile_;
+    bool managedIdentity_ = false;
+    QHash<QString, QByteArray> lastProfileUpdate_;
+    QHash<QString, QJsonObject> relationships_;
+    QSet<QString> lockedAccounts_;
+    QStringList featuredTags_;
+    int familiarFollowers_ = 0;
+    QString movedAccount_;
 };
 
 }  // namespace aloha::network::testing
