@@ -6115,8 +6115,8 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Für dich</translation>
     </message>
     <message>
-        <source>Posts picked for you from what you read and like. You can tune or reset it in Settings.</source>
-        <translation>Für dich ausgewählte Beiträge, nach dem, was du liest und magst. In den Einstellungen kannst du das anpassen oder zurücksetzen.</translation>
+        <source>Posts ranked for you from the people you follow, what you read and what is popular.</source>
+        <translation>Beiträge, für dich sortiert nach den Personen, denen du folgst, dem, was du liest, und dem, was beliebt ist.</translation>
     </message>
     <message>
         <source>Loading…</source>

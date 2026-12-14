@@ -47,7 +47,9 @@ QVariantList FeedController::sourceChoicesFor(const models::ServerCapabilities& 
         {"federated", tr("Global"),
          tr("Public posts from other servers that reach this one, newest first.")},
         {"interests", tr("For you"),
-         tr("Posts picked for you from what you read and like. You can tune or reset it in Settings.")},
+         // What the server ranks by since it stopped taking hand-made
+         // interests (the Apple app says the same, AlohaSocial/Apple#66).
+         tr("Posts ranked for you from the people you follow, what you read and what is popular.")},
     };
     QVariantList out;
     for (const auto& s : all) {
