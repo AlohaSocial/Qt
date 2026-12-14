@@ -459,6 +459,13 @@ public:
     /// G08 — a launch's arguments (this one's, or a second one's handed
     /// over): compose, open a link or a profile, a hashtag, a mode, Settings.
     void handleLaunch(const QStringList& arguments);
+    /// A link from content (a post, a card, a server's page) leaving the
+    /// app, under html::linkPermission: a web page opens; another app's link
+    /// asks first (externalLinkConfirmationRequested); the app's own scheme,
+    /// file:, javascript: and data: never open.
+    Q_INVOKABLE void openContentLink(const QString& address) { openExternally(QUrl(address)); }
+    /// The reader agreed to open a link another app handles.
+    Q_INVOKABLE void confirmExternalLink(const QString& address);
     /// G84 — {posts, images} in bytes, and both cleared (accounts, drafts
     /// and settings stay).
     Q_INVOKABLE [[nodiscard]] QVariantMap storageUsage() const;
@@ -611,6 +618,7 @@ public:
     void loadFromCache();
 
 Q_SIGNALS:
+    void externalLinkConfirmationRequested(const QString& address);
     void actAsRequested(const QString& statusId);
     void moderationRequested();
     void blueskyRequested();

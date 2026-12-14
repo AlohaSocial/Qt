@@ -81,7 +81,7 @@ ApplicationWindow {
                     font.pointSize: Theme.body * 1.2
                     font.family: root.serif ? Theme.serifFamily : Qt.application.font.family
                     lineHeight: 1.45
-                    onLinkActivated: (href) => Qt.openUrlExternally(href)
+                    onLinkActivated: (href) => session.openContentLink(href)
                     HoverHandler { cursorShape: parent.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor }
                 }
             }

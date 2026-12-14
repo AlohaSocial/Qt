@@ -72,7 +72,7 @@ ApplicationWindow {
         color: Theme.label
         linkColor: Theme.accent
         font.pointSize: Theme.footnote
-        onLinkActivated: (href) => Qt.openUrlExternally(href)
+        onLinkActivated: (href) => session.openContentLink(href)
         HoverHandler { cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor }
     }
     component Collapsible: ColumnLayout {
@@ -133,7 +133,7 @@ ApplicationWindow {
                 linkColor: Theme.accent
                 color: Theme.secondaryLabel
                 font.pointSize: Theme.footnote
-                onLinkActivated: (href) => Qt.openUrlExternally(href)
+                onLinkActivated: (href) => session.openContentLink(href)
             }
             BusyIndicator { visible: root.loading; running: visible }
 

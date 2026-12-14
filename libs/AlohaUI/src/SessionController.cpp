@@ -12,6 +12,7 @@
 
 #include "aloha/design/DesignTokens.h"
 #include "aloha/html/Parser.h"
+#include "aloha/html/LinkSafety.h"
 #include "aloha/models/ComposerText.h"
 #include "aloha/platform/CredentialStore.h"
 #include "aloha/ui/LinkRouter.h"
@@ -3265,7 +3266,27 @@ void SessionController::setExternalUrlOpener(std::function<void(const QUrl&)> op
 
 void SessionController::openExternally(const QUrl& url)
 {
-    if (openExternal_ && url.isValid()) {
+    if (!openExternal_) {
+        return;
+    }
+    switch (html::linkPermission(url)) {
+    case html::LinkPermission::Open:
+        openExternal_(url);
+        return;
+    case html::LinkPermission::Ask:
+        Q_EMIT externalLinkConfirmationRequested(url.toString());
+        return;
+    case html::LinkPermission::Never:
+        Q_EMIT toast(tr("That link can't be opened from here."));
+        return;
+    }
+}
+
+void SessionController::confirmExternalLink(const QString& address)
+{
+    // Asked and agreed: still never one of the kinds that never open.
+    const QUrl url(address);
+    if (openExternal_ && html::linkPermission(url) == html::LinkPermission::Ask) {
         openExternal_(url);
     }
 }

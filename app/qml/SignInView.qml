@@ -174,7 +174,7 @@ Item {
                     textFormat: Text.StyledText
                     linkColor: Theme.accent
                     font.pointSize: Theme.caption
-                    onLinkActivated: (link) => Qt.openUrlExternally(link)
+                    onLinkActivated: (link) => session.openContentLink(link)
                     HoverHandler { cursorShape: Qt.PointingHandCursor }
                 }
             }
@@ -342,7 +342,7 @@ Item {
                         flat: true
                         visible: root.flow !== null && root.flow.createAccountUrl.length > 0
                         text: qsTr("Create an account on this server")
-                        onClicked: Qt.openUrlExternally(root.flow.createAccountUrl)
+                        onClicked: session.openContentLink(root.flow.createAccountUrl)
                     }
                 }
                 Button {

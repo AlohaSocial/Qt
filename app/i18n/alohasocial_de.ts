@@ -1919,6 +1919,14 @@
         <translation>Ein von dir angehefteter Feed</translation>
     </message>
     <message>
+        <source>Open in Another App?</source>
+        <translation>In einer anderen App öffnen?</translation>
+    </message>
+    <message>
+        <source>This link is not a web page. It opens in whichever app handles it.</source>
+        <translation>Dieser Link ist keine Webseite. Er öffnet sich in der App, die dafür zuständig ist.</translation>
+    </message>
+    <message>
         <source>Cancel</source>
         <translation>Abbrechen</translation>
     </message>
@@ -6618,6 +6626,10 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     <message>
         <source>Link copied</source>
         <translation>Link kopiert</translation>
+    </message>
+    <message>
+        <source>That link can&apos;t be opened from here.</source>
+        <translation>Dieser Link kann von hier aus nicht geöffnet werden.</translation>
     </message>
     <message>
         <source>Opening in Aloha Social…</source>

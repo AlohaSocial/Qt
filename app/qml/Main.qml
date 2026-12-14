@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Dialogs
 import Aloha.Media
 import "ListKeys.js" as ListKeys
 import Qt.labs.qmlmodels
@@ -332,6 +333,17 @@ ApplicationWindow {
 
     ComposerWindow { id: composerWindow; visible: false }
     AboutServer { id: aboutServer }
+    MessageDialog {
+        id: externalLinkDialog
+        property string address: ""
+        title: qsTr("Open in Another App?")
+        text: qsTr("This link is not a web page. It opens in whichever app handles it.")
+        informativeText: externalLinkDialog.address
+        buttons: MessageDialog.Open | MessageDialog.Cancel
+        onButtonClicked: (button) => {
+            if (button === MessageDialog.Open) window.app.confirmExternalLink(externalLinkDialog.address)
+        }
+    }
     Component { id: threadWindowComponent; ThreadWindow {} }
     Component { id: feedWindowComponent; FeedWindow {} }
     Component { id: catchUpComponent; CatchUpWindow {} }
@@ -482,6 +494,11 @@ ApplicationWindow {
         function onComposeRequested() { composerWindow.open() }
         // G08 — a second launch, an alohasocial:// link, a file opened.
         function onRaiseRequested() { window.bringForward() }
+        // 05 §5 — a link another app would open: the whole address first.
+        function onExternalLinkConfirmationRequested(address) {
+            externalLinkDialog.address = address
+            externalLinkDialog.open()
+        }
         function onPeekRequested(id) { peek.peek(id) }
         function onShareImageRequested(id) { shareImage.openFor(id) }
         function onReaderRequested() { reader.openThread() }

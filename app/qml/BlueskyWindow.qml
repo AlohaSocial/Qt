@@ -123,7 +123,7 @@ ApplicationWindow {
                     font.pointSize: Theme.body
                     font.underline: handleHover.hovered
                     HoverHandler { id: handleHover; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: Qt.openUrlExternally(root.identity.url) }
+                    TapHandler { onTapped: session.openContentLink(root.identity.url) }
                 }
                 CheckBox {
                     text: qsTr("Be on Bluesky")

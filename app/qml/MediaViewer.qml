@@ -199,7 +199,7 @@ Item {
         }
         ViewerButton {
             label: qsTr("Open")
-            onTriggered: if (root.current) Qt.openUrlExternally(root.current.url)
+            onTriggered: if (root.current) session.openContentLink(root.current.url)
         }
         // G103 — into the Nextcloud underneath, in Aloha Social/Saved.
         ViewerButton {

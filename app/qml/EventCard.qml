@@ -101,7 +101,7 @@ Rectangle {
                 Action {
                     visible: (root.event.participationUrl || "").length > 0
                     text: qsTr("Take part")
-                    onActivated: Qt.openUrlExternally(root.event.participationUrl)
+                    onActivated: root.app.openContentLink(root.event.participationUrl)
                 }
                 Action {
                     text: qsTr("Add to calendar")
@@ -122,7 +122,7 @@ Rectangle {
                 Action {
                     visible: root.statusUrl.length > 0
                     text: qsTr("Event page")
-                    onActivated: Qt.openUrlExternally(root.statusUrl)
+                    onActivated: root.app.openContentLink(root.statusUrl)
                 }
             }
         }
