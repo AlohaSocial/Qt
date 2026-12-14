@@ -308,3 +308,45 @@ Unchanged from [Apple 07 §8](../../Apple/docs/07-composer.md).
 - **Delete & Redraft** is a distinct action: it fetches `/source`, opens a fresh
   composer prefilled, and deletes the original only after the new one posts
   successfully.
+
+## As built — Batch 6 (G45–G49, G51, G52, G54, G57, G82)
+
+- **Editing and redrafting (G45).** `beginEdit` reads the post and
+  `/statuses/:id/source`; posting PUTs it with `media_ids` and
+  `media_attributes` (the media are re-attached, not uploaded again; their
+  descriptions travel with the edit). Who sees it cannot change. Delete &
+  redraft asks first, deletes with `delete_media=false` as the web app does,
+  and opens the composer with the post's source, media, poll and language.
+- **Suggestions (G46).** The word at the caret (`@…`, `#…`, `:…`) is looked up
+  220 ms after typing stops: `/api/v1/accounts/search`, `/api/v2/search?type=hashtags`,
+  the server's custom emoji. Arrows, Return/Tab and Escape drive the list.
+  An emoji picker offers the server's emoji, then thirty common ones.
+- **Drafts and the outbox (G47).** `DraftRepository` (the `draft` table;
+  schema 2 adds `extra_json`). Autosave 2 s after the last change; closing
+  with something written offers Save draft / Discard / Keep writing; an edit
+  is never a draft. A post that cannot reach the server (a transport error)
+  is queued with its idempotency key and sent when the session is online
+  again or the account is signed in; a refused one becomes an ordinary
+  draft. File → Drafts…, and the own profile's **Drafts** tab (G57).
+- **Scheduled posts (G48).** A month grid and hour/minute picker beside the
+  presets; File → Scheduled Posts… lists them with Change time, Post now
+  (the scheduled one is cancelled first) and Cancel.
+- **Threads (G49).** "Add to thread" adds parts; they post as a chain, each
+  answering the one before with its own idempotency key, numbered `n/m`
+  unless switched off. A failure part-way keeps what was not posted,
+  answering the last part that was. A thread cannot be scheduled.
+- **Small controls (G51, G52).** Content-warning presets (Spoiler, Food,
+  Politics, Mental health, Eye contact, Work); "Mark media as sensitive";
+  "Post it as a card…" renders the text on one of five grounds at 1080 px and
+  attaches it with the text as its description; every ISO 639-1 language by
+  name. Pasting an image or image files attaches them.
+- **Preview and confirmation (G54), defaults (G82).** A preview of the post;
+  "Some media has no description" → Add a description / Post anyway when
+  Settings asks for it; "Ask before posting". Settings → Posting: who sees
+  new posts, their language, sensitive by default, the two warnings, start
+  videos muted — per account, the server's `/api/v1/preferences` until
+  chosen here.
+- **Not built:** the text-card's own fonts and layouts beyond one; language
+  detection; Android's "Unlisted replies to public posts" and "re:" before a
+  reply's warning; held and archived posts in Drafts (Nextcloud, Batch 11);
+  the three-way sensitive-media choice (Reading keeps its switch).
