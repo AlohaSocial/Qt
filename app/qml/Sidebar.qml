@@ -8,6 +8,8 @@ import QtQuick.Layouts
 // then Direct messages and Discover; the account drawer at the bottom.
 Rectangle {
     id: root
+    /// GNOME: the window buttons on the left, if the person has any there.
+    property var leadingButtons: []
     // Transparent where the platform draws a material behind the window.
     color: Theme.sidebarFill
 
@@ -90,13 +92,36 @@ Rectangle {
         visible: !chrome.vibrantSidebar
     }
 
+    // 05 §2 — GNOME: the sidebar's own header bar, part of the title bar:
+    // the app's name, and the window buttons when the person keeps them on
+    // the left.
+    Item {
+        id: sidebarHeader
+        anchors { left: parent.left; right: parent.right; top: parent.top }
+        height: chrome.headerBar ? Theme.headerHeight : 0
+        visible: chrome.headerBar
+        HeaderBarArea { anchors.fill: parent }
+        WindowControls {
+            anchors { left: parent.left; leftMargin: Theme.s3; verticalCenter: parent.verticalCenter }
+            buttons: root.leadingButtons
+        }
+        Text {
+            anchors.centerIn: parent
+            text: qsTr("Aloha Social")
+            color: Theme.label
+            font.pointSize: Theme.body
+            font.bold: true
+        }
+    }
+
     ColumnLayout {
         anchors {
             fill: parent
             margins: Theme.s2
             // 05 §2 — clear the window's own close/minimise/zoom controls,
-            // which float over the content once it runs under the title bar.
-            topMargin: chrome.titleBarInset + Theme.s2
+            // which float over the content once it runs under the title bar,
+            // or the sidebar's header bar where there is one.
+            topMargin: chrome.titleBarInset + sidebarHeader.height + Theme.s2
         }
         spacing: Theme.s3
 
@@ -149,12 +174,25 @@ Rectangle {
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.s1
                     Layout.rightMargin: Theme.s1
-                    implicitHeight: 28
-                    // A rounded translucent fill, as AppKit draws a source
-                    // list selection — 05 §2.
-                    radius: 6
-                    color: modeRow.modeIndex === root.currentMode ? Theme.sidebarSelected
+                    implicitHeight: Theme.sidebarRowHeight
+                    // 05 §2 — the selection as the platform draws it: a
+                    // rounded translucent fill (AppKit, GTK), WinUI's fill
+                    // with an accent pill, Breeze's highlight-framed fill.
+                    radius: Theme.sidebarRowRadius
+                    readonly property bool selected: modeRow.modeIndex === root.currentMode
+                    color: modeRow.selected ? Theme.sidebarSelected
                          : itemHover.hovered ? Theme.sidebarHover : "transparent"
+                    border.width: Theme.breeze && (modeRow.selected || itemHover.hovered) ? 1 : 0
+                    border.color: modeRow.selected ? Theme.sidebarSelectionBorder
+                                                   : Theme.sidebarHoverBorder
+                    Rectangle {
+                        visible: Theme.sidebarAccentBar && modeRow.selected
+                        anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                        width: 3
+                        height: 16
+                        radius: 1.5
+                        color: Theme.accent
+                    }
                     opacity: modeRow.mode.signedIn && !session.signedIn ? 0.45 : 1.0
                     HoverHandler { id: itemHover; cursorShape: Qt.PointingHandCursor }
                     TapHandler {
@@ -173,8 +211,8 @@ Rectangle {
                         spacing: Theme.s2
                         Text {
                             text: modeRow.mode.glyph
-                            color: modeRow.modeIndex === root.currentMode ? Theme.accent
-                                                              : Theme.secondaryLabel
+                            color: modeRow.selected && Theme.sidebarAccentIcon ? Theme.accent
+                                 : Theme.secondaryLabel
                             font.pointSize: Theme.caption
                         }
                         Text {
@@ -184,7 +222,7 @@ Rectangle {
                             font.pointSize: Theme.footnote
                             // AppKit marks a source-list selection with the
                             // fill, not with weight.
-                            font.weight: modeRow.modeIndex === root.currentMode
+                            font.weight: modeRow.selected && Theme.sidebarSelectionBold
                                          ? Font.DemiBold : Font.Normal
                             elide: Text.ElideRight
                         }

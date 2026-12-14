@@ -14,6 +14,8 @@ import QtQuick.Layouts
 // details and a reply field.
 Item {
     id: root
+    /// GNOME: room for the window buttons at the header's end.
+    property int trailingInset: 0
 
     readonly property var thread: threadModel
     readonly property var app: session
@@ -25,16 +27,19 @@ Item {
 
         Rectangle {
             Layout.fillWidth: true
-            implicitHeight: 38
+            implicitHeight: Theme.headerHeight
             color: Theme.background
-            visible: root.thread.count > 0
+            // On GNOME the header is the title bar and is always there.
+            visible: root.thread.count > 0 || chrome.headerBar
+            HeaderBarArea { anchors.fill: parent }
             Rectangle {
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                 height: 1
                 color: Theme.separator
             }
             RowLayout {
-                anchors { fill: parent; leftMargin: Theme.s3; rightMargin: Theme.s3 }
+                anchors { fill: parent; leftMargin: Theme.s3
+                          rightMargin: Theme.s3 + root.trailingInset }
                 Text {
                     Layout.fillWidth: true
                     text: root.thread.loading ? qsTr("Loading thread…")

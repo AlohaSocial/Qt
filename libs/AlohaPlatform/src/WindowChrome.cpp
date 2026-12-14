@@ -15,7 +15,25 @@ public:
 
 }  // namespace
 
-#if !defined(Q_OS_MACOS)
+ChromeMetrics lookMetrics(const QString& look, bool headerBar)
+{
+    ChromeMetrics m;
+    if (look == QLatin1String("fluent")) {
+        m.cornerRadius = 4;
+        m.toolbarHeight = 48;
+    } else if (look == QLatin1String("adwaita")) {
+        m.cornerRadius = 6;
+        m.toolbarHeight = 47;
+        m.headerBar = headerBar;
+        m.contentUnderTitleBar = headerBar;
+    } else if (look == QLatin1String("breeze")) {
+        m.cornerRadius = 5;
+        m.toolbarHeight = 42;
+    }
+    return m;
+}
+
+#if !defined(Q_OS_MACOS) && !defined(Q_OS_WIN) && !defined(Q_OS_LINUX) && !defined(Q_OS_FREEBSD)
 WindowChrome& WindowChrome::instance()
 {
     static NullChrome chrome;

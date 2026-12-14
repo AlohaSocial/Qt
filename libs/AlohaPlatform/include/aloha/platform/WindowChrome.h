@@ -30,9 +30,19 @@ struct ChromeMetrics {
     bool vibrantSidebar = false;
     int  cornerRadius = 6;
     int  toolbarHeight = 44;
+    /// GNOME: there is no system title bar; the app's header bars stand in
+    /// for it (05 §2). The window is frameless and the content must offer
+    /// moving, resizing and the window buttons itself.
+    bool headerBar = false;
     /// "⌘" or "Ctrl".
     QString primaryModifier = QStringLiteral("Ctrl");
 };
+
+/// The metrics a look's chrome has wherever it is drawn: 48 px command
+/// bars and 4 px corners for Fluent, 47 px header bars for Adwaita, 42 px
+/// toolbars for Breeze, the Mac's own otherwise. Shared by the Windows and
+/// Linux chromes and by previews of one look on another platform.
+[[nodiscard]] ChromeMetrics lookMetrics(const QString& look, bool headerBar);
 
 class WindowChrome {
 public:
@@ -43,6 +53,10 @@ public:
     /// in order to blend the title bar into it. Passed in rather than read
     /// off the window, so this layer stays independent of Qt Quick.
     virtual void apply(QWindow*, const QColor& ground) = 0;
+    /// The colour scheme changed while the window is open: Windows' title
+    /// bar is told to follow. A no-op where the system frame follows the
+    /// app's appearance by itself.
+    virtual void setDark(QWindow*, bool) {}
     [[nodiscard]] virtual ChromeMetrics metrics() const = 0;
 
     /// Returns the platform's implementation, or a null one that changes

@@ -9,6 +9,7 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QDir>
+#include <QFontDatabase>
 #include <QLibraryInfo>
 #include <QPalette>
 #include <QQuickStyle>
@@ -88,6 +89,16 @@ int main(int argc, char* argv[])
     if (systemAppearance.hasFont()) {
         QApplication::setFont(systemAppearance.font());
     }
+#ifdef Q_OS_WIN
+    // Windows 11's own apps set text in Segoe UI Variable at WinUI's 14 px
+    // body; Qt's default is the older Segoe UI at 9 pt.
+    if (look.look == QLatin1String("fluent")
+        && QFontDatabase::hasFamily(QStringLiteral("Segoe UI Variable Text"))) {
+        QFont font(QStringLiteral("Segoe UI Variable Text"));
+        font.setPointSizeF(10.5);
+        QApplication::setFont(font);
+    }
+#endif
     QCoreApplication::setOrganizationName(QStringLiteral("Nextcloud"));
     QCoreApplication::setApplicationName(QStringLiteral("Aloha Social"));
     QCoreApplication::setApplicationVersion(QStringLiteral("0.1.0"));

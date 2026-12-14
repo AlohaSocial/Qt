@@ -9,6 +9,8 @@ import QtQuick.Layouts
 // favourite is not.
 Item {
     id: root
+    /// GNOME: room for the window buttons at the header's end.
+    property int trailingInset: 0
 
     readonly property var saved: session.saved
 
@@ -21,8 +23,9 @@ Item {
 
         Rectangle {
             Layout.fillWidth: true
-            implicitHeight: header.implicitHeight + Theme.s3 * 2
+            implicitHeight: Math.max(Theme.headerHeight, header.implicitHeight + Theme.s3 * 2)
             color: Theme.background
+            HeaderBarArea { anchors.fill: parent }
             Rectangle {
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                 height: 1
@@ -35,7 +38,7 @@ Item {
                     right: parent.right
                     verticalCenter: parent.verticalCenter
                     leftMargin: Theme.s3
-                    rightMargin: Theme.s3
+                    rightMargin: Theme.s3 + root.trailingInset
                 }
                 spacing: Theme.s2
 

@@ -38,12 +38,62 @@ QtObject {
                                      : Qt.rgba(c.r, c.g, c.b, a)
     }
 
+    // 05 §2 — the platform's look. Chrome components (the sidebar's
+    // selection, the header bars, the source switcher) read these; the
+    // content layer does not.
+    readonly property string look: chrome.look
+    readonly property bool fluent: look === "fluent"
+    readonly property bool adwaita: look === "adwaita"
+    readonly property bool breeze: look === "breeze"
+
+    /// One height for every column's header, so neighbouring headers line
+    /// up — and on GNOME they are the window's title bar.
+    readonly property int headerHeight: chrome.toolbarHeight
+
+    // The sidebar row, as each platform draws a navigation list: AppKit's
+    // source list, WinUI's NavigationView, GTK's .navigation-sidebar,
+    // Breeze's item view.
+    readonly property int sidebarRowHeight: fluent ? 36 : adwaita ? 36 : breeze ? 32 : 28
+    readonly property int sidebarRowRadius: fluent ? 4 : breeze ? 3 : 6
+    /// WinUI marks the selected item with a short accent pill at its start.
+    readonly property bool sidebarAccentBar: fluent
+    /// AppKit marks the selection with weight as well as fill; the others
+    /// with fill alone.
+    readonly property bool sidebarSelectionBold: !fluent && !adwaita && !breeze
+    /// The selected item's icon: the accent on macOS, the text colour
+    /// elsewhere.
+    readonly property bool sidebarAccentIcon: !fluent && !adwaita && !breeze
+
     readonly property color sidebarSelected:
-        dark ? translucent(Qt.rgba(1, 1, 1, 1), 0.11)
+        breeze  ? Qt.rgba(accent.r, accent.g, accent.b, dark ? 0.32 : 0.22)
+      : fluent  ? (dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(0, 0, 0, 0.055))
+      : adwaita ? (dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0, 0, 6 / 255, 0.10))
+      : dark ? translucent(Qt.rgba(1, 1, 1, 1), 0.11)
              : translucent(Qt.rgba(0, 0, 0, 1), 0.07)
     readonly property color sidebarHover:
-        dark ? translucent(Qt.rgba(1, 1, 1, 1), 0.055)
+        breeze  ? Qt.rgba(accent.r, accent.g, accent.b, dark ? 0.16 : 0.10)
+      : fluent  ? (dark ? Qt.rgba(1, 1, 1, 0.045) : Qt.rgba(0, 0, 0, 0.035))
+      : adwaita ? (dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(0, 0, 6 / 255, 0.07))
+      : dark ? translucent(Qt.rgba(1, 1, 1, 1), 0.055)
              : translucent(Qt.rgba(0, 0, 0, 1), 0.035)
+    /// Breeze frames a selected or hovered item in the highlight colour.
+    readonly property color sidebarSelectionBorder:
+        breeze ? Qt.rgba(accent.r, accent.g, accent.b, 0.75) : "transparent"
+    readonly property color sidebarHoverBorder:
+        breeze ? Qt.rgba(accent.r, accent.g, accent.b, 0.45) : "transparent"
+
+    /// A neutral fill for controls the app draws itself, as each platform
+    /// fills a button: libadwaita's alpha(currentColor, .1), WinUI's
+    /// ControlFillColorDefault, Breeze's button colour.
+    readonly property color controlFill:
+        adwaita ? (dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0, 0, 6 / 255, 0.08))
+      : fluent  ? (dark ? Qt.rgba(1, 1, 1, 0.06) : Qt.rgba(1, 1, 1, 0.7))
+      : surfaceRaised
+    readonly property color controlFillHover:
+        adwaita ? (dark ? Qt.rgba(1, 1, 1, 0.15) : Qt.rgba(0, 0, 6 / 255, 0.12))
+      : fluent  ? (dark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0.98, 0.98, 0.98, 0.5))
+      : Qt.darker(surfaceRaised, dark ? 0.85 : 1.05)
+    readonly property int controlRadius: fluent ? 4 : breeze ? 5 : 6
     /// A scrim over the material, so the sidebar stays dark enough for its
     /// text whatever the desktop behind the window happens to be.
     readonly property color sidebarScrim:
@@ -67,10 +117,16 @@ QtObject {
     // 05 §3 — a named scale, as multipliers of a base size, never fixed
     // points in a view. textScale is the app's own control.
     readonly property real textScale: tokens.textScale
-    readonly property real basePt: Math.max(Qt.application.font.pointSize, 13) * textScale
+    // macOS: 13 pt body, 11 pt secondary, which is what AppKit uses for a
+    // source list and a message body — Qt reports 13 there already, and the
+    // floor guards an odd report. Elsewhere the desktop's own interface
+    // size is the body size (Noto Sans 10 pt on Plasma, Adwaita Sans 11 pt on
+    // GNOME; WinUI's 14 px body, 10.5 pt, on Windows), as every native app on it uses.
+    readonly property real basePt: (look === "mac" ? Math.max(Qt.application.font.pointSize, 13)
+                                  : fluent ? Math.max(Qt.application.font.pointSize, 10.5)
+                                  : Math.max(Qt.application.font.pointSize, 8))
+                                   * textScale
 
-    // macOS metrics: 13 pt body, 11 pt secondary, which is what AppKit uses
-    // for a source list and a message body.
     readonly property real caption:     basePt * tokens.captionRatio
     readonly property real footnote:    basePt * tokens.footnoteRatio
     readonly property real body:        basePt * tokens.bodyRatio

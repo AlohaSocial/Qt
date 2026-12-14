@@ -23,7 +23,10 @@ if(APPLE)
 elseif(UNIX)
     # 09 §3 — notifications and the launcher badge go over the session bus.
     find_package(Qt6 REQUIRED COMPONENTS DBus)
-    list(APPEND ALOHA_PLATFORM_SOURCES src/NotificationService_linux.cpp)
+    list(APPEND ALOHA_PLATFORM_SOURCES src/NotificationService_linux.cpp
+        src/WindowChrome_linux.cpp)
+elseif(WIN32)
+    list(APPEND ALOHA_PLATFORM_SOURCES src/WindowChrome_win.cpp)
 endif()
 
 aloha_library(AlohaPlatform
@@ -52,8 +55,8 @@ if(APPLE)
 elseif(UNIX)
     target_link_libraries(AlohaPlatform PRIVATE Qt6::DBus)
 elseif(WIN32)
-    # ITaskbarList3 for the taskbar overlay badge.
-    target_link_libraries(AlohaPlatform PRIVATE ole32 shell32 uuid)
+    # ITaskbarList3 for the taskbar overlay badge; DWM for the title bar.
+    target_link_libraries(AlohaPlatform PRIVATE ole32 shell32 uuid dwmapi)
 endif()
 
 aloha_test(tst_AlohaSystemLook

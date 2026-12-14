@@ -18,10 +18,32 @@ void ChromeBridge::applyTo(QQuickWindow* window)
     if (window == nullptr) {
         return;
     }
-    if (metrics_.vibrantSidebar) {
+    // A header-bar window rounds its own corners, so what lies outside
+    // them must be clear.
+    if (metrics_.vibrantSidebar || look_.headerBar) {
         window->setColor(Qt::transparent);
     }
     platform::WindowChrome::instance().apply(window, window->color());
+}
+
+void ChromeBridge::setLook(const platform::LookChoice& look, platform::SystemAppearance* system)
+{
+    look_ = look;
+    system_ = system;
+    // A look shown away from its own platform (ALOHA_LOOK, previews) wears
+    // that look's metrics, not the host's.
+    if (look_.look != QLatin1String("mac")) {
+        const platform::ChromeMetrics host = metrics_;
+        metrics_ = platform::lookMetrics(look_.look, look_.headerBar);
+        metrics_.primaryModifier = host.primaryModifier;
+    }
+}
+
+void ChromeBridge::setDark(QQuickWindow* window, bool dark)
+{
+    if (window != nullptr) {
+        platform::WindowChrome::instance().setDark(window, dark);
+    }
 }
 
 QVariantList ChromeBridge::shortcuts() const

@@ -60,11 +60,10 @@ public:
     [[nodiscard]] bool primaryMenu() const { return look_.primaryMenu && !nativeMenuBar_; }
     [[nodiscard]] platform::SystemAppearance* system() const { return system_; }
     /// Set once in main.cpp, before the QML loads.
-    void setLook(const platform::LookChoice& look, platform::SystemAppearance* system)
-    {
-        look_ = look;
-        system_ = system;
-    }
+    void setLook(const platform::LookChoice& look, platform::SystemAppearance* system);
+
+    /// The colour scheme changed: the system frame follows (Windows).
+    Q_INVOKABLE void setDark(QQuickWindow*, bool dark);
 
     /// Applied after the window exists and before it is shown.
     Q_INVOKABLE void applyTo(QQuickWindow*);

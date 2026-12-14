@@ -12,6 +12,8 @@ import QtQuick.Layouts
 // app's tabs. G58 — Edit profile on your own.
 Item {
     id: root
+    /// GNOME: room for the window buttons at the header's end.
+    property int trailingInset: 0
 
     readonly property var app: session
     readonly property var profile: root.app.profile
@@ -53,11 +55,12 @@ Item {
             // Back to wherever this was opened from.
             Rectangle {
                 Layout.fillWidth: true
-                implicitHeight: 40
+                implicitHeight: Theme.headerHeight
                 color: Theme.background
+                HeaderBarArea { anchors.fill: parent }
                 RowLayout {
                     anchors { fill: parent; leftMargin: Theme.s3
-                              rightMargin: Theme.s3 }
+                              rightMargin: Theme.s3 + root.trailingInset }
                     spacing: Theme.s2
                     ToolButton {
                         text: "‹"

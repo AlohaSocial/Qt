@@ -13,9 +13,11 @@ Rectangle {
 
     Layout.leftMargin: Theme.s1
     Layout.rightMargin: Theme.s1
-    implicitHeight: 28
-    radius: 6
+    implicitHeight: Theme.sidebarRowHeight
+    radius: Theme.sidebarRowRadius
     color: hover.hovered ? Theme.sidebarHover : "transparent"
+    border.width: Theme.breeze && hover.hovered ? 1 : 0
+    border.color: Theme.sidebarHoverBorder
 
     Accessible.role: Accessible.Button
     Accessible.name: root.label

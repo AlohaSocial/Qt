@@ -66,7 +66,11 @@ set(ALOHA_QML
     SignInView.qml
     SafetyPledgeDialog.qml
     ProfileMenu.qml
-    EditProfileDialog.qml)
+    EditProfileDialog.qml
+    WindowControls.qml
+    HeaderBarArea.qml
+    WindowFrame.qml
+    PrimaryMenuButton.qml)
 
 foreach(f IN LISTS ALOHA_QML)
     set_source_files_properties(qml/${f} PROPERTIES QT_RESOURCE_ALIAS ${f})
@@ -79,6 +83,13 @@ qt_add_qml_module(alohasocial
     URI Aloha
     VERSION 1.0
     QML_FILES ${ALOHA_QML_PATHS})
+
+# 05 §2 — the rounded corners of a window that draws its own frame (GNOME).
+find_package(Qt6 REQUIRED COMPONENTS ShaderTools)
+qt_add_shaders(alohasocial "alohasocial_shaders"
+    PREFIX "/qt/qml/Aloha"
+    BASE ${CMAKE_CURRENT_SOURCE_DIR}
+    FILES ${CMAKE_CURRENT_SOURCE_DIR}/shaders/roundedcorners.frag)
 
 # 12 §4 — Qt Linguist catalogs, compiled to .qm and embedded. English is the
 # only one, and carries just the plural forms Qt cannot derive from source.

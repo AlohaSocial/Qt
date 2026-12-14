@@ -17,7 +17,10 @@ ApplicationWindow {
     // Shown from main.cpp after the chrome is applied — see below.
     visible: false
     title: qsTr("Aloha Social")
-    color: Theme.background
+    // A vibrant sidebar shows the material through the window; a header-bar
+    // window (GNOME) rounds its own corners. Either way the window itself
+    // must be clear and the columns paint their own grounds.
+    color: chrome.vibrantSidebar || chrome.headerBar ? "transparent" : Theme.background
 
     readonly property bool wide:   width >= 1000
     readonly property bool medium: width >= 700
@@ -39,7 +42,8 @@ ApplicationWindow {
     // Linux from the same table, with the same ids and enabled states.
     menuBar: MenuBar {
         id: inWindowMenu
-        visible: !window.actions.native
+        // GNOME has no menu bar: the main menu button carries it (05 §2).
+        visible: !window.actions.native && !chrome.primaryMenu
 
         Component { id: inWindowMenuComponent; Menu {} }
         Component { id: inWindowSeparatorComponent; MenuSeparator {} }
@@ -702,12 +706,48 @@ ApplicationWindow {
         onActivated: window.goBack()
     }
 
+    // 05 §2 — GNOME: the window draws its own frame. Rounded corners clip
+    // the whole content while the window is neither maximised nor full
+    // screen; the frame adds the outline and the resize edges.
+    // Qt's software renderer (a broken GPU driver, some VMs) cannot run the
+    // corner shader and would draw nothing at all; square corners there.
+    readonly property bool roundedCorners: chrome.headerBar && window.visibility === Window.Windowed
+                                           && columns.GraphicsInfo.api !== GraphicsInfo.Software
+    Component {
+        id: cornerMask
+        ShaderEffect {
+            readonly property real radius: windowFrame.radius
+            readonly property size size: Qt.size(width, height)
+            fragmentShader: "shaders/roundedcorners.frag.qsb"
+        }
+    }
+    WindowFrame {
+        id: windowFrame
+        hostWindow: window
+    }
+    // Windows' title bar follows the app's scheme, not just the system's.
+    Connections {
+        target: Theme
+        function onDarkChanged() { chrome.setDark(window, Theme.dark) }
+    }
+    /// The window buttons, on the side the person's button layout puts
+    /// them (GNOME). The header nearest each side carries them.
+    readonly property var leadingButtons: chrome.headerBar && chrome.system
+                                          ? chrome.system.windowButtonsLeft : []
+    readonly property var trailingButtons: chrome.headerBar && chrome.system
+                                           ? chrome.system.windowButtonsRight : []
+    readonly property bool detailShown: detailColumn.visible
+
     RowLayout {
+        id: columns
         anchors.fill: parent
         spacing: 0
+        layer.enabled: window.roundedCorners
+        layer.effect: cornerMask
 
         Sidebar {
             id: sidebar
+            leadingButtons: window.leadingButtons
             Layout.preferredWidth: 216
             Layout.fillHeight: true
             visible: window.medium && !window.sidebarHidden
@@ -731,17 +771,19 @@ ApplicationWindow {
             anchors.fill: parent
             spacing: 0
 
-            // Toolbar. On macOS this merges into the unified title bar; the
-            // three chromes differ here and nowhere below — 05 §2.
+            // Toolbar. On macOS this merges into the unified title bar; on
+            // GNOME it is a header bar, the title bar itself; the three
+            // chromes differ here and nowhere below — 05 §2.
             Rectangle {
                 Layout.fillWidth: true
-                implicitHeight: chrome.toolbarHeight
+                implicitHeight: Theme.headerHeight
                 color: Theme.background
                 Rectangle {
                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                     height: 1
                     color: Theme.separator
                 }
+                HeaderBarArea { anchors.fill: parent }
                 RowLayout {
                     anchors {
                         fill: parent
@@ -751,6 +793,9 @@ ApplicationWindow {
                         topMargin: chrome.contentUnderTitleBar ? Theme.s2 : 0
                     }
                     spacing: Theme.s3
+                    WindowControls {
+                        buttons: sidebar.visible ? [] : window.leadingButtons
+                    }
                     Text {
                         // The switcher names the source itself.
                         visible: !sourceSwitcher.visible
@@ -775,6 +820,10 @@ ApplicationWindow {
 
                     Button {
                         text: qsTr("New post")
+                        // The window's one primary action, drawn as each
+                        // platform draws one (WinUI's accent button,
+                        // libadwaita's suggested-action).
+                        highlighted: Theme.look !== "mac"
                         enabled: window.app.signedIn
                         onClicked: composerWindow.open()
                         ToolTip.text: qsTr("Sign in to post")
@@ -789,6 +838,12 @@ ApplicationWindow {
                                                 : qsTr("Sample data — not connected")
                         color: Theme.tertiaryLabel
                         font.pointSize: Theme.caption
+                    }
+                    PrimaryMenuButton {
+                        actions: window.actions
+                    }
+                    WindowControls {
+                        buttons: window.detailShown ? [] : window.trailingButtons
                     }
                 }
             }
@@ -1257,6 +1312,7 @@ ApplicationWindow {
         // The detail column: the selected status's thread, a profile, or the
         // media viewer.
         Rectangle {
+            id: detailColumn
             // A thread draws the same rows as a list now (G30), with a reply
             // field; it needs the room a profile has.
             Layout.preferredWidth: 380
@@ -1273,13 +1329,24 @@ ApplicationWindow {
             // 05 §1 — the detail column holds one of three things, the
             // most recently opened on top, because a thread and a profile
             // side by side in 320 px is neither.
+            // GNOME: the rightmost header bar carries the window buttons;
+            // each pane leaves them room.
+            WindowControls {
+                id: detailControls
+                z: 2
+                anchors { right: parent.right; rightMargin: Theme.s3; top: parent.top
+                          topMargin: (Theme.headerHeight - height) / 2 }
+                buttons: window.trailingButtons
+            }
             ThreadPane {
                 anchors.fill: parent
+                trailingInset: detailControls.visible ? detailControls.width + Theme.s2 : 0
                 visible: window.detailTop === "thread" || window.detailTop === ""
                 onMediaRequested: (a, i, who) => mediaViewer.show(a, i, who)
             }
             ProfilePane {
                 anchors.fill: parent
+                trailingInset: detailControls.visible ? detailControls.width + Theme.s2 : 0
                 visible: window.detailTop === "profile"
                 onOpenStatus: (id) => window.app.openThread(id)
                 onOpenMedia: (a, i, who) => mediaViewer.show(a, i, who)
@@ -1297,6 +1364,7 @@ ApplicationWindow {
             }
             SavedFeedPane {
                 anchors.fill: parent
+                trailingInset: detailControls.visible ? detailControls.width + Theme.s2 : 0
                 visible: window.detailTop === "saved"
                 onOpenStatus: (id) => window.app.openThread(id)
                 onOpenMedia: (a, i, who) => mediaViewer.show(a, i, who)
