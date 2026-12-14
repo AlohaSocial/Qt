@@ -198,6 +198,17 @@ Item {
         }
         gesturePolicy: TapHandler.ReleaseWithinBounds
     }
+    // A right-click (Ctrl+click on a Mac) opens the post's menu where it was
+    // clicked — what every desktop's lists do, and Android's long press.
+    TapHandler {
+        acceptedButtons: Qt.RightButton
+        onTapped: root.openMenu(true)
+    }
+    /// The "More actions" menu, at the pointer or under its button.
+    function openMenu(atPointer: bool) {
+        if (root.statusId.length === 0) return
+        overflow.open(atPointer)
+    }
 
     // G02, G109 — the row the keys act on, while its list has the keyboard.
     readonly property bool keyboardCurrent: root.ListView.isCurrentItem && root.ListView.view !== null
@@ -608,7 +619,7 @@ Item {
                         id: moreButton
                         icon: "more"; glyph: "⋯"
                         description: qsTr("More actions")
-                        onTriggered: overflow.open()
+                        onTriggered: overflow.open(false)
                     }
                     Loader {
                         id: overflow
@@ -616,10 +627,11 @@ Item {
                         active: false
                         // Made fresh for each opening, so it always
                         // describes the post this (reused) row shows now.
-                        function open() {
+                        function open(atPointer: bool) {
                             overflow.active = false
                             overflow.active = true
-                            (overflow.item as PostMenu).popup(moreButton, 0, moreButton.height)
+                            if (atPointer) (overflow.item as PostMenu).popup()
+                            else (overflow.item as PostMenu).popup(moreButton, 0, moreButton.height)
                         }
                         sourceComponent: PostMenu {
                             app: root.app

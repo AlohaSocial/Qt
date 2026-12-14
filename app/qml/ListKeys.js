@@ -6,6 +6,12 @@
 
 function handle(view, event, app) {
     const key = event.key
+    // Shift+F10 is the other context-menu key (Windows, GNOME, KDE).
+    if (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier)) {
+        const current = view.currentItem
+        if (current && current.openMenu) { current.openMenu(false); return true }
+        return false
+    }
     if (event.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier)) {
         return false
     }
@@ -36,6 +42,8 @@ function handle(view, event, app) {
     case Qt.Key_B: app.toggleBoost(id); return true
     case Qt.Key_R: app.reply(id); return true
     case Qt.Key_D: app.toggleBookmark(id); return true
+    // The context menu key, as a right-click would.
+    case Qt.Key_Menu: if (item.openMenu) item.openMenu(false); return true
     // G41 — Quick Look.
     case Qt.Key_Space: app.peek(id); return true
     }
