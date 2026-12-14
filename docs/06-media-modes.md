@@ -43,6 +43,13 @@ Client-side filtering rules, unchanged and load-bearing:
 - The mode's empty state says, once, that this server does not support media
   filtering and results may be sparse.
 
+*As built* (Batch 3, G12): each mode has its own source — My Feed (home),
+Local (`/timelines/public?local=true`) or Global (`/timelines/public`) —
+chosen in the mode's toolbar, remembered per account and per mode as Android
+does, and cached under its own key. Shorts has no toolbar and keeps the
+default until G21. A guest gets Local and Global; a source the server switched
+off in Mastodon 4.4's `timelines_access.live_feeds` is not offered.
+
 ## 3. Video mode
 
 For PeerTube-style long-form video.
@@ -329,6 +336,13 @@ Where `capabilities.stories`. Unchanged from
 ## 7. News and Audio modes
 
 Both off by default, enabled in Settings.
+
+*As built* (Batch 3, G23/G83): News is a sidebar row and View → News (Ctrl+5)
+once switched on in Settings → Feeds, which offers it only where
+`onlyNewsFilter` was detected. It reads `only_news=true` from the chosen
+source and draws the ordinary rows, as Android does — the large link-card
+layout below is not built. Audio is listed nowhere (sidebar, View menu,
+Settings → Feeds) until playback exists (G22).
 
 **News** — only where `capabilities.onlyNewsFilter`. A reading-oriented list:
 large link cards from `Status.card` (title, description, provider, image), the

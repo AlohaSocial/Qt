@@ -93,6 +93,12 @@ Per tick, in priority order, with a budget of 3 requests per account:
 The currently-visible timeline is polled instead of Home when it differs. No
 other timeline is polled; they refresh on appear.
 
+*As built:* every tick reads My Feed's head cold (`limit=40`, whatever source
+is chosen — see [04 §3](04-data-model.md)), the first page of notifications
+(merged over what is loaded, so older pages stay; nothing redraws when nothing
+changed) and the unread count. There is no request budget and no "only when
+visible" rule yet.
+
 ### Backoff and etiquette
 
 Unchanged from [Apple 08 §3](../../Apple/docs/08-notifications-sync.md), and it
@@ -237,6 +243,27 @@ Unchanged from [Apple 08 §7](../../Apple/docs/08-notifications-sync.md).
   are each other's second device.
 - The marker drives the "N new posts" pill, the sidebar's unread dot, and the
   badge.
+
+*As built* (Batch 3, G15/G68; `SessionController`):
+- Read at sign-in and on launch: the cache's copy first, then the server's,
+  the newer winning. Not yet re-read on window focus.
+- **Home:** the list reports the post at the top of the view a second after
+  scrolling stops (`markReadUpTo`); the marker follows it forward only and is
+  sent 3–10 s later (never more than once per 10 s), and at once when the app
+  goes to the background (`flushMarkers`). It places **"You're caught up"**
+  above the post it stood on when the visit began; that line stays put for
+  the visit. The pill is driven by held posts, not by the marker. Restoring
+  the scroll position from it is not built (G10).
+- **Notifications:** opening Activities (the unfiltered list) moves the
+  server's marker to the newest notification, which clears the badge; rows
+  newer than the marker as it was stay tinted ("New" to a screen reader), with
+  "You're caught up" under the last of them, until **Mark all as read** or the
+  next visit. A filtered list never moves the marker.
+- A server that answers 404/405/501 to markers keeps them on this computer only
+  and is not asked again for that session. One without `unread_count` gets
+  Apple's fallback: the badge counts the loaded rows above the marker.
+- Nothing moves the notifications marker until the server's has been read, so a
+  phone's newer marker is never overwritten unseen.
 
 ## 8. Sync correctness rules
 

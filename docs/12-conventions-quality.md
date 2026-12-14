@@ -161,6 +161,13 @@ with 422. It serves a small thread tree (post 7) and a branch long enough to
 fold (post 70), posting, link cards, edit history, who liked and boosted,
 pin / mute / delete, blocking and muting, and a poll read again.
 
+Batch 3 added: a timeline that pages like a real one (`setTimeline` /
+`addToTimeline`, honouring `max_id`, `since_id` and `min_id`, with boosts and
+three kinds of reply), no network at all (`setOffline`), `timelines_access`,
+markers (stored, or 404), notifications paged by id (v1 and v2, with an
+unread count that follows the marker, or 404) and announcements (served,
+dismissed, reacted to, or 404). `tst_AlohaTimeline` drives all of it.
+
 Every configuration must produce a working app in the integration tests.
 **The no-rewrite configuration is still the most important test in the suite.**
 

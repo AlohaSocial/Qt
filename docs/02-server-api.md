@@ -100,6 +100,20 @@ refresh and after five consecutive socket failures.
 This catches the common self-hosted misconfiguration where a server advertises a
 streaming URL that its own reverse proxy will not upgrade.
 
+### Read from the instance, Batch 3
+
+`configuration.timelines_access.live_feeds.{local,remote}` (Mastodon 4.4:
+`public`, `authenticated`, `disabled`) becomes `localFeedAccess` /
+`remoteFeedAccess`, refreshed on launch with the break reminder's limit. Absent
+— every older Mastodon and Nextcloud Social — means public. Local or Global is
+offered unless switched off, or kept to members and nobody is signed in
+(`ServerCapabilities::feedSourceAvailable`). Android reads the same field.
+
+Routes that may be missing are not probed up front; their first 404 is the
+answer: markers (kept locally, not asked again), `notifications/unread_count`
+(the badge counts rows above the marker), announcements (none shown),
+`/api/v2/notifications` (v1, as before).
+
 ## 4. Pagination
 
 Unchanged from [Apple 02 §5](../../Apple/docs/02-server-api.md), and the rules
@@ -169,6 +183,10 @@ Two notes for this implementation:
    structs, and the inventory in Apple 02 §7 is the checklist the declarations
    are reviewed against. A route reachable only by string concatenation at a call
    site is a defect.
+
+3. *Batch 3 added* `Endpoint::announcements` (list, dismiss, add and remove a
+   reaction, the emoji percent-encoded into the path) and started calling
+   `misc::markers` / `misc::setMarkers` and `timelines::pub(true)`.
 
 2. **`Endpoint::statusExtras::dislike` exists and is never called**, exactly as
    on Apple. A federated PeerTube video carries `dislikes_count`; the server

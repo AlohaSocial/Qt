@@ -24,6 +24,13 @@ counterpart here and is not built.
 - **Content**: the selected timeline.
 - **Detail**: the selected status's thread, a profile, or the media viewer.
 
+*As built* (Batch 3, G83/G23): the sidebar lists My Feed, Activities, Photos,
+Videos, Shorts, News, Search, Direct messages and Lists. The feeds among them
+(My Feed, Photos, Videos, Shorts, and News where the server can pick it out)
+are chosen per account in Settings → Feeds; the last one cannot be switched
+off, and switching off the one on screen moves to the first left. Audio is not
+listed until it plays (G22). Mode ids stay fixed (News is 9) for `--mode`.
+
 **Windows are first-class on all three platforms.** `Ctrl/⌘N` opens a new window
 on the current route, `Ctrl/⌘⇧N` a new composer window. Each window has its own
 navigation stacks, its own active account, and its own restored geometry. The
@@ -332,6 +339,30 @@ drawn inline on a row at Comfortable density and above.
 - **Remember position across launches** per timeline, restored only if the
   cached entry is still present.
 
+*As built* (Batch 3, G12/G14/G16):
+- My Feed's toolbar carries a small segmented **My Feed · Local · Global**
+  (the web app's names; each segment's tooltip is its "About this feed"
+  sentence). It replaces the title while there is a choice; a guest sees Local
+  and Global; an expired sign-in sees none. The choice is remembered per
+  account and each source has its own cache.
+- A refresh no longer resets the list. Rows arriving while the top row is in
+  view are shown; arriving further down they wait behind **"N new posts"**
+  (an accent pill over the list; pressing it lets them in and scrolls to the
+  top). Settings → Feeds → "Hold new posts behind a button" off lets them in
+  above the reader, who stays where they are.
+- A gap draws as **"Load the posts in between"** ("Loading…" while it loads).
+- The empty state says "Nothing here yet" with "Follow people and their posts
+  show up here." and, on My Feed where Local exists, **"See what's happening
+  on this server"**, which switches to Local (Android's).
+- Show boosts / Show replies (Settings → Feeds → My Feed) apply to all three
+  sources at once. Replies off keeps a thread by its author and replies to the
+  reader, as Mastodon's column setting does (Apple hides every reply).
+- Older pages beyond the first 200 rows now show: the list grows with what
+  arrives instead of reading a fixed 200 from the cache.
+- Not built: restoring the position across launches (G10), the 60-second rule
+  for refresh on appear, paging from the `Link` header (Home pages from the
+  oldest cached id), filling a gap from below.
+
 ### Keyboard
 
 The web app's keys, with the web app's guard: they fire only while the list has
@@ -425,6 +456,14 @@ and **markers never move backwards**; the policy screen with its five decisions
 and the footnote that on Nextcloud Social **`drop` behaves as `filter`**; the
 requests inbox with per-sender Accept/Dismiss and bulk actions.
 
+*As built* (Batch 3, G68/G15): the list pages older with `max_id` ten rows
+before the end ("Loading older activities"), below the oldest row's id (v1) or
+its `page_min_id` (v2); a poll adds what is new without dropping older pages.
+"Mark all as read" and "Refresh" sit beside the filter chips (Mark all as read
+only on All). Rows newer than the read marker are tinted and bold, with "You're
+caught up" under the last; see [08 §7](08-notifications-sync.md). The filter
+chips' labels are still untranslated literals.
+
 What the desktop adds: the notifications list is also the **tray popover's**
 content ([09 §4](09-platforms-integrations.md)), rendered from the same model,
 so there is one notification surface and not two that can disagree.
@@ -490,7 +529,7 @@ shown and dead. The table keeps it, marked with the gap that brings it back.
 |---|---|---|
 | **File** | New Post · Open Link… · Close Window · Quit | New Window (G09) · Drafts… (G47) |
 | **Edit** | Undo · Redo · Cut · Copy · Paste · Select All (sent to the focused text field) · Find… · Settings… | |
-| **View** | My Feed · Photos · Videos · Shorts · Audio (`Ctrl/⌘1`–`6`) · Activities (`Ctrl/⌘0`) · Refresh (the list on screen) · Toggle Sidebar · Back (`Ctrl/⌘[`) | News (G23) |
+| **View** | My Feed · Photos · Videos · Shorts · News (`Ctrl/⌘1`–`5`; each enabled while its feed is in the sidebar) · Activities (`Ctrl/⌘0`) · Refresh (the list on screen) · Toggle Sidebar · Back (`Ctrl/⌘[`) | Audio (G22) |
 | **Post** | Reply · Boost · Like · Bookmark · Translate · Copy Link · Copy Text · Open in Browser · Delete Post… (own posts; asks first) · Report Post… — on the post open in the thread pane | Open (G02) |
 | **Account** | My Profile · Sign Out… (asks first) | Follow Requests (G64) · Add Account… (G04) |
 | **Window** | Minimise · Zoom | |
@@ -536,6 +575,13 @@ platform-specific deltas marked:
 - **Modes** — which modes appear and in what order.
 - **Timeline** — default timeline on launch, restore position, show boosts, show
   replies, quick actions, middle-click action, "N new posts" pill.
+
+  *As built* (Batch 3): one **Feeds** tab, per account — the feeds (My Feed,
+  Photos, Videos, Shorts, and News where offered; no reordering), with Apple's
+  footer "Each feed is its own screen. Only what this server can source is
+  offered.", then **My Feed**: Show boosts, Show replies, and Android's "Hold
+  new posts behind a button". Default timeline on launch, restore position and
+  the rest are not built.
 - **Media** — autoplay video (on by default, every network), loop shorts, start
   muted, sensitive-media policy, image cache ceiling, **hardware decoding**
   (auto / on / off, because a bad driver is a real thing on Linux and Windows).
@@ -589,6 +635,14 @@ three non-default states and each is designed, not a spinner:
   alone. A 422's message is shown verbatim after a lead-in.
 - **Offline** — cached content plus a persistent inline strip, not a blocking
   overlay. Actions taken offline queue and say so.
+
+*As built* (Batch 3, G14): when a My Feed refresh gets no reply at all, a quiet
+strip under the toolbar says **"Offline — showing what's cached"** until the
+next refresh or gap load succeeds; a refusal (a 4xx/5xx) is said in the status
+line instead. The expired sign-in banner (Batch 1) takes precedence. Announcements
+(G17) sit above My Feed (source My Feed only) as a card — "Announcement(s)",
+each with "Got it" (dismissed on the server), "Show read" / "Hide read", and
+reactions with Apple's five to add; a server without the route shows none.
 
 One desktop addition: **disconnected** is distinct from offline. When the
 machine has a network but the streaming socket has dropped and polling has taken

@@ -296,6 +296,15 @@ driving a view, anywhere.** A model that recomputes its whole contents is the
 Qt equivalent of the `ForEach`-over-a-recomputed-array that the Apple document
 forbids, and it produces the same dropped frames.
 
+*As built* (Batch 3): a list that refreshes from the cache — My Feed and the
+media modes — goes through `TimelineModel::setEntries`, which tells the view
+what was inserted, removed or changed instead of resetting, so a refresh keeps
+the reader's place (`ListView` holds the rows in view when rows arrive above
+them). `setStatuses` still resets, for a list that is replaced wholesale. The
+session also owns `AnnouncementsModel` (G17); `FeedController` owns a mode's
+source (G12); `SettingsController` holds the per-account feed choices (G83)
+and Show boosts / Show replies / Hold new posts (G16, G14).
+
 ## 4. State, threads and observability
 
 Swift's actors and `@Observable` map onto Qt as follows, and the mapping is

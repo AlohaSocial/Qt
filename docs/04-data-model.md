@@ -211,6 +211,26 @@ activating it pages `max_id`/`min_id` inward until the gap closes.
 > **Never silently join two disjoint ranges.** That produces a timeline with
 > invisible holes, which is the single most common bug in clients of this kind.
 
+*As built* (Batch 3, G14; `TimelineRepository`):
+- **Disjoint means "shares no post".** `merge()` checks the page against the
+  cached entries before writing; a full head page with no post in common gets
+  the marker. Ids are not compared — `"100"` sorts before `"99"` as text, and
+  rule 4 forbids parsing them. A head asked for with `min_id` = the newest
+  cached post (the media modes still do) passes `anchored` and never gets one.
+- My Feed reads its head **cold** (no anchor, `limit=40`), as Apple does, so a
+  long absence shows the newest posts at once with a gap below them rather than
+  catching up oldest-first one page per poll.
+- `entries()` returns the timeline with its gap rows; `TimelineModel` draws a
+  gap as "Load the posts in between". `fillGap()` writes the page asked for
+  with `max_id` = the post above and `since_id` = the post below into the hole
+  (the entries above move up to make room). A short page, or one that reaches
+  a post already cached, closes the gap; otherwise the marker moves down under
+  the page. Filling from below (Apple's catch-up) is not built.
+- `MergeResult::insertedIds` lists what was new, for the new-posts pill.
+- The `marker` table now holds the last known home and notifications read
+  markers (`marker()` / `setMarker()`), so the caught-up line can be drawn
+  before the server answers, and kept on a server without markers.
+
 ### Change notification
 
 SwiftData gave the Apple app `@Query`. Here, repositories emit a typed signal
