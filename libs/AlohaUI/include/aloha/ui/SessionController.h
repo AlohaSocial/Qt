@@ -424,6 +424,7 @@ public:
     [[nodiscard]] bool reactionsAvailable() const { return signedIn() && capabilities_.emojiReactions; }
     [[nodiscard]] bool collectionsAvailable() const { return signedIn() && capabilities_.collections; }
     Q_INVOKABLE void showCollections() { Q_EMIT collectionsRequested(); }
+    Q_INVOKABLE void showBluesky() { Q_EMIT blueskyRequested(); }
     Q_INVOKABLE void addToCollection(const QString& statusId) { Q_EMIT collectionPickerRequested(statusId); }
     /// G34 — adds the reaction, or takes it back if it is the reader's.
     Q_INVOKABLE void toggleReaction(const QString& statusId, const QString& name);
@@ -597,6 +598,7 @@ public:
     void loadFromCache();
 
 Q_SIGNALS:
+    void blueskyRequested();
     void collectionsRequested();
     void collectionPickerRequested(const QString& statusId);
     void threadWindowRequested(const QString& statusId);

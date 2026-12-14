@@ -346,6 +346,13 @@ ApplicationWindow {
         onOpenCollection: (id, title) => { window.bringForward(); window.app.openFeed("api/v1/collections/" + id + "/items", title) }
     }
     CollectionPicker { id: collectionPicker }
+    // G89 — the Bluesky bridge.
+    BlueskyWindow {
+        id: blueskyWindow
+        visible: false
+        onOpenFeed: (path, title) => { window.bringForward(); window.app.openFeed(path, title) }
+        onOpenProfile: (id) => { window.bringForward(); window.app.openProfile(id) }
+    }
     function openFeedWindow(mini) {
         const w = feedWindowComponent.createObject(null, { mini: mini })
         if (w) w.mediaRequested.connect((a, i, who) => { window.bringForward(); mediaViewer.show(a, i, who) })
@@ -471,6 +478,7 @@ ApplicationWindow {
         function onShareImageRequested(id) { shareImage.openFor(id) }
         function onReaderRequested() { reader.openThread() }
         function onCollectionsRequested() { collectionsWindow.open() }
+        function onBlueskyRequested() { blueskyWindow.open() }
         function onCollectionPickerRequested(id) { collectionPicker.openFor(id) }
         // G09 — a thread in a window of its own.
         function onThreadWindowRequested(id) {

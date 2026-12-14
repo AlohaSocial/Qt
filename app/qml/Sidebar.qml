@@ -437,6 +437,12 @@ Rectangle {
             onTriggered: root.yearRequested()
         }
         MenuItem {
+            visible: root.app.signedIn && root.app.isNextcloud()
+            height: visible ? implicitHeight : 0
+            text: qsTr("Bluesky")
+            onTriggered: root.app.showBluesky()
+        }
+        MenuItem {
             visible: root.app.collectionsAvailable
             height: visible ? implicitHeight : 0
             text: qsTr("Collections")

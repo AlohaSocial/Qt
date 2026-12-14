@@ -132,6 +132,7 @@ set(ALOHA_QML
     CollectionPicker.qml
     MediaEditor.qml
     PinnedFeedsEditor.qml
+    BlueskyWindow.qml
     DiscoverPane.qml
     ListKeys.js
     MiniPlayer.qml

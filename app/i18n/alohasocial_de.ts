@@ -436,6 +436,101 @@
     </message>
 </context>
 <context>
+    <name>BlueskyWindow</name>
+    <message>
+        <source>Bluesky</source>
+        <translation>Bluesky</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Öffnen</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Entfernen</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Hinzufügen</translation>
+    </message>
+    <message>
+        <source>Bluesky is not switched on for this server.</source>
+        <translation>Bluesky ist für diesen Server nicht eingeschaltet.</translation>
+    </message>
+    <message>
+        <source>Your Bluesky account</source>
+        <translation>Dein Bluesky-Konto</translation>
+    </message>
+    <message>
+        <source>Be on Bluesky</source>
+        <translation>Auf Bluesky sein</translation>
+    </message>
+    <message>
+        <source>Off, your account there is switched off and every Bluesky app is signed out of it. Your handle stays yours.</source>
+        <translation>Aus: Dein Konto dort ist ausgeschaltet, und jede Bluesky-App wird davon abgemeldet. Dein Handle bleibt deins.</translation>
+    </message>
+    <message>
+        <source>Publish my blocks</source>
+        <translation>Meine Blockierungen veröffentlichen</translation>
+    </message>
+    <message>
+        <source>On Bluesky a block is public. On, the Bluesky accounts you block are blocked there too.</source>
+        <translation>Auf Bluesky ist eine Blockierung öffentlich. An: Die Bluesky-Konten, die du blockierst, werden auch dort blockiert.</translation>
+    </message>
+    <message>
+        <source>Your own domain, e.g. you.example.com</source>
+        <translation>Deine eigene Domain, z. B. du.example.com</translation>
+    </message>
+    <message>
+        <source>Use as handle</source>
+        <translation>Als Handle verwenden</translation>
+    </message>
+    <message>
+        <source>Back to %1</source>
+        <translation>Zurück zu %1</translation>
+    </message>
+    <message>
+        <source>Your domain no longer points to this account. Check its DNS record.</source>
+        <translation>Deine Domain zeigt nicht mehr auf dieses Konto. Prüfe ihren DNS-Eintrag.</translation>
+    </message>
+    <message>
+        <source>Follow who a Bluesky account follows</source>
+        <translation>Denen folgen, denen ein Bluesky-Konto folgt</translation>
+    </message>
+    <message>
+        <source>someone.bsky.social</source>
+        <translation>jemand.bsky.social</translation>
+    </message>
+    <message>
+        <source>Follow them</source>
+        <translation>Ihnen folgen</translation>
+    </message>
+    <message>
+        <source>Following them is under way. It can take a while.</source>
+        <translation>Das Folgen läuft. Es kann eine Weile dauern.</translation>
+    </message>
+    <message>
+        <source>Your Bluesky feeds</source>
+        <translation>Deine Bluesky-Feeds</translation>
+    </message>
+    <message>
+        <source>Suggested feeds</source>
+        <translation>Vorgeschlagene Feeds</translation>
+    </message>
+    <message>
+        <source>Trending on Bluesky</source>
+        <translation>Im Trend auf Bluesky</translation>
+    </message>
+    <message>
+        <source>Suggested on Bluesky</source>
+        <translation>Auf Bluesky vorgeschlagen</translation>
+    </message>
+    <message>
+        <source>Profile</source>
+        <translation>Profil</translation>
+    </message>
+</context>
+<context>
     <name>BreakReminder</name>
     <message>
         <source>Time for a break?</source>
@@ -4719,6 +4814,10 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     <message>
         <source>Your year</source>
         <translation>Dein Jahr</translation>
+    </message>
+    <message>
+        <source>Bluesky</source>
+        <translation>Bluesky</translation>
     </message>
     <message>
         <source>Collections</source>
