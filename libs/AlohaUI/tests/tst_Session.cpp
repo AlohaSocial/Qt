@@ -1441,6 +1441,22 @@ private slots:
         QVERIFY(!nc->connected());
     }
 
+    void assistantTaskTypesAndTonesAreRead()
+    {
+        // G97 — GET /ocs/v2.php/taskprocessing/tasktypes, ocs.data.
+        const QJsonObject data = QJsonDocument::fromJson(R"({"types":{
+            "core:text2text:summary":{"name":"Summarize"},
+            "core:text2text:changetone":{"name":"Change tone","inputShapeEnumValues":{"tone":[
+                {"name":"Friendlier","value":"friendly"},{"name":"More formal","value":"formal"}]}}}})").object();
+        QStringList types;
+        QVariantList tones;
+        NextcloudConnection::parseTaskTypes(data, &types, &tones);
+        QCOMPARE(types, (QStringList{QStringLiteral("core:text2text:changetone"),
+                                     QStringLiteral("core:text2text:summary")}));
+        QCOMPARE(tones.size(), 2);
+        QCOMPARE(tones.at(1).toMap().value(QStringLiteral("value")).toString(), QStringLiteral("formal"));
+    }
+
     void davListingsAreParsed()
     {
         const QByteArray xml = R"(<?xml version="1.0"?>

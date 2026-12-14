@@ -514,6 +514,16 @@ ApplicationWindow {
                     }
                     // G53, G56 — Nextcloud Social and the Nextcloud underneath.
                     MenuSeparator { visible: session.isNextcloud() }
+                    // G97 — the Nextcloud Assistant, when switched on and offered.
+                    MenuItem {
+                        visible: ["core:text2text:proofread", "core:text2text:reformulation",
+                                  "core:text2text:simplification", "core:text2text:changetone"]
+                                 .some(t => session.nextcloud.assistantCan(t))
+                        height: visible ? implicitHeight : 0
+                        text: qsTr("Rewrite…")
+                        enabled: composer.body.trim().length > 0
+                        onTriggered: rewriteSheet.openWith(composer.body)
+                    }
                     MenuItem {
                         visible: session.nextcloud.connected
                         height: visible ? implicitHeight : 0
@@ -1032,5 +1042,10 @@ ApplicationWindow {
                 attachmentProblem.text = ""
             }
         }
+    }
+
+    RewriteSheet {
+        id: rewriteSheet
+        onAccepted: (text) => composer.body = text
     }
 }

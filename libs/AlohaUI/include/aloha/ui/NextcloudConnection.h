@@ -29,6 +29,13 @@ class NextcloudConnection : public QObject {
     Q_PROPERTY(QVariantList listing READ listing NOTIFY listingChanged)
     Q_PROPERTY(QString listingPath READ listingPath NOTIFY listingChanged)
     Q_PROPERTY(bool syncDrafts READ syncDrafts WRITE setSyncDrafts NOTIFY changed)
+    /// G97–G99 — the Nextcloud Assistant (TaskProcessing), asked only when
+    /// the person presses Rewrite, Describe or Summarize. Off until switched
+    /// on in Settings → Nextcloud.
+    Q_PROPERTY(bool assistantEnabled READ assistantEnabled WRITE setAssistantEnabled NOTIFY changed)
+    Q_PROPERTY(QStringList assistantTasks READ assistantTasks NOTIFY assistantChanged)
+    /// [{name, value}] for core:text2text:changetone, as the provider offers.
+    Q_PROPERTY(QVariantList toneChoices READ toneChoices NOTIFY assistantChanged)
 
 public:
     explicit NextcloudConnection(QNetworkAccessManager* nam, QObject* parent = nullptr);
@@ -64,6 +71,24 @@ public:
     /// G104 — pushes every draft and pulls newer ones.
     Q_INVOKABLE void syncDraftsNow();
 
+    [[nodiscard]] bool assistantEnabled() const { return assistantEnabled_; }
+    void setAssistantEnabled(bool on);
+    [[nodiscard]] QStringList assistantTasks() const { return assistantTasks_; }
+    [[nodiscard]] QVariantList toneChoices() const { return toneChoices_; }
+    /// Whether a task type can be asked for now (connected, on, offered).
+    Q_INVOKABLE [[nodiscard]] bool assistantCan(const QString& type) const;
+    /// A text task ("core:text2text:proofread", …): `input` plus any extra
+    /// inputs (`tone`). Returns a request number; assistantFinished answers.
+    Q_INVOKABLE int runAssistant(const QString& type, const QString& input,
+                                 const QVariantMap& extra = {});
+    /// G98 — a description of a local picture: it is uploaded to
+    /// Aloha Social/Assistant, asked about with core:analyze-images, and
+    /// deleted again.
+    Q_INVOKABLE int describeImage(const QUrl& localFile);
+    Q_INVOKABLE void refreshAssistant();
+    /// Pure: the task types and the tone choices out of /tasktypes.
+    static void parseTaskTypes(const QJsonObject& data, QStringList* types, QVariantList* tones);
+
     /// Pure: a WebDAV PROPFIND multistatus as listing rows, the folder itself
     /// left out. Exposed for tests.
     [[nodiscard]] static QVariantList parseListing(const QByteArray& xml, const QString& davRoot,
@@ -74,6 +99,8 @@ Q_SIGNALS:
     void listingChanged();
     void talkRoomCreated(const QString& link);
     void message(const QString& text);
+    void assistantChanged();
+    void assistantFinished(int request, bool ok, const QString& text, const QString& error);
 
 private:
     QNetworkRequest request(const QString& davPath) const;
@@ -100,6 +127,15 @@ private:
     bool syncDrafts_ = false;
     store::DraftRepository* drafts_ = nullptr;
     QTimer draftPush_;
+    [[nodiscard]] QNetworkRequest ocsRequest(const QString& path) const;
+    void schedule(int request, const QString& type, const QJsonObject& input,
+                  std::function<void()> cleanup = {});
+    void pollTask(int request, qint64 taskId, int triesLeft, std::function<void()> cleanup);
+    bool assistantEnabled_ = false;
+    QStringList assistantTasks_;
+    QVariantList toneChoices_;
+    QString assistantFor_;
+    int nextRequest_ = 1;
 };
 
 }  // namespace aloha::ui

@@ -2529,6 +2529,22 @@ QVariantMap SessionController::threadArticle()
             {QStringLiteral("paragraphs"), paragraphs}};
 }
 
+QString SessionController::threadPlainText()
+{
+    QStringList lines;
+    if (thread_ == nullptr) {
+        return {};
+    }
+    for (int row = 0; row < thread_->rowCount(); ++row) {
+        const auto status = findStatus(thread_->statusIdAt(row));
+        if (status) {
+            lines << status->account.bestName() + QStringLiteral(": ")
+                         + html::Parser::parseStatus(*status).plain.simplified();
+        }
+    }
+    return lines.join(u'\n');
+}
+
 int SessionController::translateThread()
 {
     if (thread_ == nullptr || !translationAvailable()) {

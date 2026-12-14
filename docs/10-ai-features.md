@@ -118,8 +118,18 @@ The app's privacy screen states, in these terms:
 >
 > The one exception is Translate. When you press it, that post's text goes to
 > your own server's translation provider — the one your server's administrator
-> chose — and nowhere else. Nothing else you write is ever sent anywhere except
-> to the server you posted it to.
+> chose — and nowhere else.
+>
+> If you connect your Nextcloud and switch on its Assistant, Rewrite, Describe
+> and Summarize do the same: when you press one, that text or picture goes to
+> your own Nextcloud's Assistant — the AI provider its administrator chose —
+> and nowhere else. Nothing else you write is ever sent anywhere except to the
+> server you posted it to.
+
+The Assistant paragraph was added in Batch 13 (G97–G99), at the owner's
+decision that the server-side Nextcloud Assistant is in scope while on-device
+models stay out: it runs on the person's own Nextcloud, is off until switched
+on in Settings → Nextcloud, and is asked only per press, like Translate.
 
 This claim is load-bearing and must stay true. **Any change that would make it
 false requires this statement to change first**, in this document, in the same
@@ -135,9 +145,9 @@ the two clients should be able to see it.
 |---|---|---|
 | Translate (server) | yes | **yes** |
 | Translate (on-device fallback) | yes | no — a 503 stops there |
-| Proofread / Shorten / Rephrase / tone shifts | yes | no |
-| **Alt text generation** | yes | **no** — the one that hurts |
-| Summarise a thread or a long status | yes | no |
+| Proofread / Shorten / Rephrase / tone shifts | yes | through the Nextcloud Assistant (Rewrite), when connected and switched on |
+| **Alt text generation** | yes | through the Nextcloud Assistant (Describe, `core:analyze-images`), marked as a draft to check |
+| Summarise a thread or a long status | yes | through the Nextcloud Assistant (Summarize a thread) |
 
 The alt-text gap has a partial mitigation that costs nothing and is specified in
 [07 §4](07-composer.md): the pre-post warning when an attachment has no

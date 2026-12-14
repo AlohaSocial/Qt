@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: MIT
 #include "aloha/ui/NextcloudConnection.h"
+#include <QTimer>
+#include <QFile>
+#include <QLocale>
+#include <QJsonArray>
+#include <QUuid>
 
 #include "aloha/platform/CredentialStore.h"
 
@@ -38,6 +43,18 @@ NextcloudConnection::NextcloudConnection(QNetworkAccessManager* nam, QObject* pa
     draftPush_.setSingleShot(true);
     draftPush_.setInterval(3000);
     connect(&draftPush_, &QTimer::timeout, this, &NextcloudConnection::syncDraftsNow);
+    assistantEnabled_ = QSettings().value(QStringLiteral("nextcloud/assistant"), false).toBool();
+    // The Assistant's task types are read once per connected account.
+    connect(this, &NextcloudConnection::changed, this, [this] {
+        if (connected() && assistantEnabled_ && assistantFor_ != user_ + u'@' + server_.toString()) {
+            refreshAssistant();
+        } else if (!connected() && !assistantTasks_.isEmpty()) {
+            assistantTasks_.clear();
+            toneChoices_.clear();
+            assistantFor_.clear();
+            Q_EMIT assistantChanged();
+        }
+    });
 }
 
 void NextcloudConnection::setAccount(const QString& accountId, const QUrl& suggestedServer,
@@ -348,6 +365,194 @@ void NextcloudConnection::saveToFiles(const QUrl& url)
 }
 
 // -- Talk ---------------------------------------------------------------------
+
+// -- Assistant (G97–G99) ------------------------------------------------------
+
+QNetworkRequest NextcloudConnection::ocsRequest(const QString& path) const
+{
+    QNetworkRequest req(server_.resolved(QUrl(path)));
+    req.setRawHeader("Authorization", "Basic " + (user_ + u':' + appPassword_).toUtf8().toBase64());
+    req.setRawHeader("OCS-APIRequest", "true");
+    req.setRawHeader("Accept", "application/json");
+    req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
+    return req;
+}
+
+void NextcloudConnection::setAssistantEnabled(bool on)
+{
+    if (on == assistantEnabled_) {
+        return;
+    }
+    assistantEnabled_ = on;
+    QSettings().setValue(QStringLiteral("nextcloud/assistant"), on);
+    if (on) {
+        refreshAssistant();
+    }
+    Q_EMIT changed();
+}
+
+bool NextcloudConnection::assistantCan(const QString& type) const
+{
+    return connected() && assistantEnabled_ && assistantTasks_.contains(type);
+}
+
+void NextcloudConnection::parseTaskTypes(const QJsonObject& data, QStringList* types, QVariantList* tones)
+{
+    const QJsonObject all = data.value(u"types").toObject();
+    for (auto it = all.begin(); it != all.end(); ++it) {
+        types->append(it.key());
+        if (it.key() == QLatin1String("core:text2text:changetone")) {
+            const QJsonArray values = it.value().toObject().value(u"inputShapeEnumValues").toObject()
+                                          .value(u"tone").toArray();
+            for (const QJsonValue& v : values) {
+                tones->append(QVariantMap{{QStringLiteral("name"), v.toObject().value(u"name").toString()},
+                                          {QStringLiteral("value"), v.toObject().value(u"value").toString()}});
+            }
+        }
+    }
+    types->sort();
+}
+
+void NextcloudConnection::refreshAssistant()
+{
+    if (!connected() || !assistantEnabled_) {
+        return;
+    }
+    assistantFor_ = user_ + u'@' + server_.toString();
+    QNetworkReply* reply = nam_->get(ocsRequest(QStringLiteral("ocs/v2.php/taskprocessing/tasktypes")));
+    connect(reply, &QNetworkReply::finished, this, [this, reply] {
+        reply->deleteLater();
+        QStringList types;
+        QVariantList tones;
+        if (reply->error() == QNetworkReply::NoError) {
+            parseTaskTypes(QJsonDocument::fromJson(reply->readAll()).object().value(u"ocs").toObject()
+                               .value(u"data").toObject(), &types, &tones);
+        }
+        assistantTasks_ = types;
+        toneChoices_ = tones;
+        Q_EMIT assistantChanged();
+    });
+}
+
+int NextcloudConnection::runAssistant(const QString& type, const QString& input, const QVariantMap& extra)
+{
+    const int request = nextRequest_++;
+    if (!assistantCan(type)) {
+        QTimer::singleShot(0, this, [this, request] {
+            Q_EMIT assistantFinished(request, false, {}, tr("Your Nextcloud Assistant can't do that."));
+        });
+        return request;
+    }
+    QJsonObject in = QJsonObject::fromVariantMap(extra);
+    in[u"input"] = input;
+    schedule(request, type, in);
+    return request;
+}
+
+int NextcloudConnection::describeImage(const QUrl& localFile)
+{
+    const int request = nextRequest_++;
+    const auto fail = [this, request](const QString& why) {
+        QTimer::singleShot(0, this, [this, request, why] { Q_EMIT assistantFinished(request, false, {}, why); });
+    };
+    if (!assistantCan(QStringLiteral("core:analyze-images"))) {
+        fail(tr("Your Nextcloud Assistant can't describe pictures."));
+        return request;
+    }
+    QFile file(localFile.toLocalFile());
+    if (!file.open(QIODevice::ReadOnly)) {
+        fail(tr("That file cannot be read."));
+        return request;
+    }
+    const QByteArray bytes = file.readAll();
+    const QString name = QStringLiteral("describe-%1.%2")
+                             .arg(QUuid::createUuid().toString(QUuid::WithoutBraces),
+                                  QFileInfo(localFile.toLocalFile()).suffix().toLower());
+    const QString folder = kFolder + QStringLiteral("/Assistant");
+    ensureFolder({kFolder, QStringLiteral("Assistant")}, [this, request, folder, name, bytes] {
+        const QString path = folder + u'/' + name;
+        QNetworkReply* reply = nam_->put(this->request(path), bytes);
+        connect(reply, &QNetworkReply::finished, this, [this, reply, request, path] {
+            reply->deleteLater();
+            const qint64 fileId = QString::fromLatin1(reply->rawHeader("OC-FileId")).left(8).toLongLong();
+            if (reply->error() != QNetworkReply::NoError || fileId <= 0) {
+                Q_EMIT assistantFinished(request, false, {}, tr("Couldn't hand the picture to your Nextcloud."));
+                return;
+            }
+            const QJsonObject in{
+                {QStringLiteral("images"), QJsonArray{fileId}},
+                {QStringLiteral("input"),
+                 QStringLiteral("Describe this picture for someone who cannot see it, in one or two plain "
+                                "sentences, in the language %1. No preamble.")
+                     .arg(QLocale().nativeLanguageName())}};
+            // The copy goes again once the answer is in, whatever it was.
+            schedule(request, QStringLiteral("core:analyze-images"), in, [this, path] {
+                nam_->sendCustomRequest(this->request(path), "DELETE");
+            });
+        });
+    });
+    return request;
+}
+
+void NextcloudConnection::schedule(int request, const QString& type, const QJsonObject& input,
+                                   std::function<void()> cleanup)
+{
+    const QJsonObject body{{QStringLiteral("input"), input},
+                           {QStringLiteral("type"), type},
+                           {QStringLiteral("appId"), QStringLiteral("aloha-social")}};
+    QNetworkReply* reply = nam_->post(ocsRequest(QStringLiteral("ocs/v2.php/taskprocessing/schedule")),
+                                      QJsonDocument(body).toJson(QJsonDocument::Compact));
+    connect(reply, &QNetworkReply::finished, this, [this, reply, request, cleanup] {
+        reply->deleteLater();
+        const QJsonObject ocs = QJsonDocument::fromJson(reply->readAll()).object().value(u"ocs").toObject();
+        const qint64 id = ocs.value(u"data").toObject().value(u"task").toObject().value(u"id").toInteger();
+        if (reply->error() != QNetworkReply::NoError || id <= 0) {
+            if (cleanup) {
+                cleanup();
+            }
+            const QString why = ocs.value(u"data").toObject().value(u"message").toString();
+            Q_EMIT assistantFinished(request, false, {},
+                                     why.isEmpty() ? tr("Your Nextcloud Assistant didn't take the task.") : why);
+            return;
+        }
+        // Two minutes at most: a provider still busy by then is not coming.
+        pollTask(request, id, 60, cleanup);
+    });
+}
+
+void NextcloudConnection::pollTask(int request, qint64 taskId, int triesLeft, std::function<void()> cleanup)
+{
+    QTimer::singleShot(2000, this, [this, request, taskId, triesLeft, cleanup] {
+        QNetworkReply* reply = nam_->get(ocsRequest(QStringLiteral("ocs/v2.php/taskprocessing/task/%1").arg(taskId)));
+        connect(reply, &QNetworkReply::finished, this, [this, reply, request, taskId, triesLeft, cleanup] {
+            reply->deleteLater();
+            const QJsonObject task = QJsonDocument::fromJson(reply->readAll()).object().value(u"ocs").toObject()
+                                         .value(u"data").toObject().value(u"task").toObject();
+            const QString status = task.value(u"status").toString();
+            if (status == QLatin1String("STATUS_SUCCESSFUL")) {
+                if (cleanup) {
+                    cleanup();
+                }
+                Q_EMIT assistantFinished(request, true,
+                                         task.value(u"output").toObject().value(u"output").toString().trimmed(), {});
+                return;
+            }
+            if (status == QLatin1String("STATUS_FAILED") || status == QLatin1String("STATUS_CANCELLED")
+                || triesLeft <= 0) {
+                if (cleanup) {
+                    cleanup();
+                }
+                const QString why = task.value(u"userFacingErrorMessage").toString();
+                Q_EMIT assistantFinished(request, false, {},
+                                         !why.isEmpty() ? why
+                                         : triesLeft <= 0 ? tr("Your Nextcloud Assistant took too long.")
+                                                          : tr("Your Nextcloud Assistant couldn't do it."));
+                return;
+            }
+            pollTask(request, taskId, triesLeft - 1, cleanup);
+        });
+    });
+}
 
 void NextcloudConnection::createTalkRoom(const QString& name)
 {

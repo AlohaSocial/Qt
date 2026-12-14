@@ -76,6 +76,15 @@ Item {
                         else root.app.toast(qsTr("Everything here is in your language already."))
                     }
                 }
+                // G99 — a summary from the Nextcloud Assistant, when asked.
+                HeaderLink {
+                    visible: !root.inWindow && root.thread.count > 2 && !root.thread.loading
+                             && session.nextcloud.assistantCan("core:text2text:summary")
+                    text: summary.pending > 0 ? qsTr("Summarizing…") : qsTr("Summarize")
+                    onActivated: if (summary.pending === 0)
+                        summary.pending = session.nextcloud.runAssistant("core:text2text:summary",
+                                                                         root.app.threadPlainText())
+                }
                 HeaderLink {
                     visible: !root.inWindow && root.thread.count > 1 && !root.thread.loading
                     text: qsTr("Read as article")
@@ -161,6 +170,33 @@ Item {
                                                 : Theme.tertiaryLabel
             font.pointSize: Theme.footnote
             wrapMode: Text.Wrap
+        }
+    }
+
+    Popup {
+        id: summary
+        property int pending: 0
+        property string text: ""
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(460, root.width - Theme.s5)
+        padding: Theme.s4
+        Connections {
+            target: session.nextcloud
+            function onAssistantFinished(request, ok, text, error) {
+                if (request !== summary.pending) return
+                summary.pending = 0
+                if (ok) { summary.text = text; summary.open() }
+                else root.app.toast(error)
+            }
+        }
+        ColumnLayout {
+            width: parent.width
+            spacing: Theme.s2
+            Text { text: qsTr("Summary"); color: Theme.label; font.pointSize: Theme.headline; font.weight: Font.DemiBold }
+            Text { Layout.fillWidth: true; text: summary.text; wrapMode: Text.Wrap; color: Theme.label
+                   font.pointSize: Theme.body; textFormat: Text.PlainText }
+            Text { Layout.fillWidth: true; text: qsTr("Written by your Nextcloud Assistant — it can be wrong.")
+                   color: Theme.secondaryLabel; font.pointSize: Theme.caption; wrapMode: Text.Wrap }
         }
     }
 }

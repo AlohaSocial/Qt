@@ -53,6 +53,23 @@ ColumnLayout {
         checked: root.nc.syncDrafts
         onToggled: root.nc.syncDrafts = checked
     }
+    // G97–G99 — the server's Assistant, never the app's own AI (docs/10).
+    CheckBox {
+        visible: root.nc.connected
+        text: qsTr("Use your Nextcloud Assistant")
+        checked: root.nc.assistantEnabled
+        onToggled: root.nc.assistantEnabled = checked
+    }
+    SettingsHint {
+        visible: root.nc.connected
+        text: !root.nc.assistantEnabled
+              ? qsTr("Offers Rewrite in the composer, Describe for pictures and Summarize for threads. "
+                     + "Only what you press it for goes to your Nextcloud, which uses the AI provider its "
+                     + "administrator chose.")
+              : root.nc.assistantTasks.length === 0
+                ? qsTr("Your Nextcloud has no Assistant tasks set up, so nothing is offered.")
+                : qsTr("Only what you press Rewrite, Describe or Summarize for goes to your Nextcloud.")
+    }
     Button {
         visible: root.nc.connected
         text: qsTr("Disconnect")

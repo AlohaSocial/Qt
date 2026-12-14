@@ -34,6 +34,23 @@ Rectangle {
                 required property string error
                 required property bool isVideo
                 required property string fileName
+                required property string localPath
+                /// G98 — a description asked of the Nextcloud Assistant.
+                property int describing: 0
+                property bool drafted: false
+                Connections {
+                    target: session.nextcloud
+                    function onAssistantFinished(request, ok, text, error) {
+                        if (request !== row.describing) return
+                        row.describing = 0
+                        if (ok && text.length > 0) {
+                            composer.attachments.setDescription(row.index, text)
+                            row.drafted = true
+                        } else {
+                            session.toast(error)
+                        }
+                    }
+                }
 
                 Layout.fillWidth: true
                 spacing: Theme.s2
@@ -120,6 +137,26 @@ Rectangle {
                             border.width: row.description.trim().length === 0
                                           && row.state !== 3 ? 1 : 0
                             border.color: Theme.accent
+                        }
+                    }
+                    // G98 — asked only when pressed; the text is a draft to check.
+                    Text {
+                        Layout.fillWidth: true
+                        visible: row.drafted || (!row.isVideo && row.localPath.length > 0
+                                 && row.description.trim().length === 0
+                                 && session.nextcloud.assistantCan("core:analyze-images"))
+                        text: row.drafted ? qsTr("Drafted by your Nextcloud Assistant — please check it.")
+                              : row.describing > 0 ? qsTr("Your Nextcloud Assistant is looking…")
+                              : qsTr("Describe with your Nextcloud Assistant")
+                        color: row.drafted || row.describing > 0 ? Theme.secondaryLabel : Theme.accent
+                        font.pointSize: Theme.caption
+                        wrapMode: Text.Wrap
+                        Accessible.role: row.drafted ? Accessible.StaticText : Accessible.Link
+                        HoverHandler { cursorShape: !row.drafted && row.describing === 0 ? Qt.PointingHandCursor : Qt.ArrowCursor }
+                        TapHandler {
+                            enabled: !row.drafted && row.describing === 0
+                            onTapped: row.describing = session.nextcloud.describeImage(
+                                          row.localPath.startsWith("file:") ? row.localPath : "file://" + row.localPath)
                         }
                     }
                 }

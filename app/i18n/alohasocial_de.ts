@@ -396,6 +396,18 @@
         <translation>Beschreibung für %1</translation>
     </message>
     <message>
+        <source>Drafted by your Nextcloud Assistant — please check it.</source>
+        <translation>Vom Nextcloud-Assistenten entworfen – bitte prüfen.</translation>
+    </message>
+    <message>
+        <source>Your Nextcloud Assistant is looking…</source>
+        <translation>Dein Nextcloud-Assistent sieht es sich an …</translation>
+    </message>
+    <message>
+        <source>Describe with your Nextcloud Assistant</source>
+        <translation>Mit deinem Nextcloud-Assistenten beschreiben</translation>
+    </message>
+    <message>
         <source>Try this upload again</source>
         <translation>Diesen Upload erneut versuchen</translation>
     </message>
@@ -647,6 +659,10 @@
     <message>
         <source>Post it as a card…</source>
         <translation>Als Karte posten …</translation>
+    </message>
+    <message>
+        <source>Rewrite…</source>
+        <translation>Umschreiben …</translation>
     </message>
     <message>
         <source>Attach from your Nextcloud…</source>
@@ -2078,6 +2094,22 @@
         <translation>Entwürfe über Nextcloud abgleichen</translation>
     </message>
     <message>
+        <source>Use your Nextcloud Assistant</source>
+        <translation>Deinen Nextcloud-Assistenten verwenden</translation>
+    </message>
+    <message>
+        <source>Offers Rewrite in the composer, Describe for pictures and Summarize for threads. Only what you press it for goes to your Nextcloud, which uses the AI provider its administrator chose.</source>
+        <translation>Bietet Umschreiben im Editor, Beschreiben für Bilder und Zusammenfassen für Threads. Nur wofür du es drückst, geht an deine Nextcloud, die den KI-Anbieter nutzt, den ihre Administration gewählt hat.</translation>
+    </message>
+    <message>
+        <source>Your Nextcloud has no Assistant tasks set up, so nothing is offered.</source>
+        <translation>Auf deiner Nextcloud sind keine Assistenten-Aufgaben eingerichtet, daher wird nichts angeboten.</translation>
+    </message>
+    <message>
+        <source>Only what you press Rewrite, Describe or Summarize for goes to your Nextcloud.</source>
+        <translation>Nur wofür du Umschreiben, Beschreiben oder Zusammenfassen drückst, geht an deine Nextcloud.</translation>
+    </message>
+    <message>
         <source>Disconnect</source>
         <translation>Trennen</translation>
     </message>
@@ -3205,6 +3237,41 @@
     <message>
         <source>Also mute them</source>
         <translation>Auch stummschalten</translation>
+    </message>
+</context>
+<context>
+    <name>RewriteSheet</name>
+    <message>
+        <source>Rewrite</source>
+        <translation>Umschreiben</translation>
+    </message>
+    <message>
+        <source>Proofread</source>
+        <translation>Korrekturlesen</translation>
+    </message>
+    <message>
+        <source>Rephrase</source>
+        <translation>Umformulieren</translation>
+    </message>
+    <message>
+        <source>Simplify</source>
+        <translation>Vereinfachen</translation>
+    </message>
+    <message>
+        <source>Suggested text</source>
+        <translation>Vorgeschlagener Text</translation>
+    </message>
+    <message>
+        <source>Written by your Nextcloud Assistant — check it before you post.</source>
+        <translation>Vom Nextcloud-Assistenten geschrieben – prüfe es vor dem Posten.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <source>Use this</source>
+        <translation>Übernehmen</translation>
     </message>
 </context>
 <context>
@@ -4697,6 +4764,14 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Hier ist schon alles in deiner Sprache.</translation>
     </message>
     <message>
+        <source>Summarizing…</source>
+        <translation>Wird zusammengefasst …</translation>
+    </message>
+    <message>
+        <source>Summarize</source>
+        <translation>Zusammenfassen</translation>
+    </message>
+    <message>
         <source>Read as article</source>
         <translation>Als Artikel lesen</translation>
     </message>
@@ -4707,6 +4782,14 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     <message>
         <source>Select a post to see the thread</source>
         <translation>Wähle einen Beitrag, um den Thread zu sehen</translation>
+    </message>
+    <message>
+        <source>Summary</source>
+        <translation>Zusammenfassung</translation>
+    </message>
+    <message>
+        <source>Written by your Nextcloud Assistant — it can be wrong.</source>
+        <translation>Vom Nextcloud-Assistenten geschrieben – es kann falsch sein.</translation>
     </message>
 </context>
 <context>
@@ -5519,6 +5602,34 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Konnte nicht in deiner Nextcloud gespeichert werden</translation>
     </message>
     <message>
+        <source>Your Nextcloud Assistant can&apos;t do that.</source>
+        <translation>Dein Nextcloud-Assistent kann das nicht.</translation>
+    </message>
+    <message>
+        <source>Your Nextcloud Assistant can&apos;t describe pictures.</source>
+        <translation>Dein Nextcloud-Assistent kann keine Bilder beschreiben.</translation>
+    </message>
+    <message>
+        <source>That file cannot be read.</source>
+        <translation>Diese Datei kann nicht gelesen werden.</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t hand the picture to your Nextcloud.</source>
+        <translation>Das Bild konnte nicht an deine Nextcloud übergeben werden.</translation>
+    </message>
+    <message>
+        <source>Your Nextcloud Assistant didn&apos;t take the task.</source>
+        <translation>Dein Nextcloud-Assistent hat die Aufgabe nicht angenommen.</translation>
+    </message>
+    <message>
+        <source>Your Nextcloud Assistant took too long.</source>
+        <translation>Dein Nextcloud-Assistent hat zu lange gebraucht.</translation>
+    </message>
+    <message>
+        <source>Your Nextcloud Assistant couldn&apos;t do it.</source>
+        <translation>Dein Nextcloud-Assistent konnte es nicht.</translation>
+    </message>
+    <message>
         <source>Couldn&apos;t start a call. Is Talk installed on your Nextcloud?</source>
         <translation>Der Anruf konnte nicht gestartet werden. Ist Talk auf deiner Nextcloud installiert?</translation>
     </message>
@@ -6165,10 +6276,14 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     <message>
         <source>Aloha Social has no AI features that run on this computer, and sends nothing to any AI service. Your posts, drafts, images and threads are not sent to Aloha Social, to Nextcloud, to Anthropic, to OpenAI, or to any other company.
 
-The one exception is Translate. When you press it, that post&apos;s text goes to your own server&apos;s translation provider — the one your server&apos;s administrator chose — and nowhere else. Nothing else you write is ever sent anywhere except to the server you posted it to.</source>
+The one exception is Translate. When you press it, that post&apos;s text goes to your own server&apos;s translation provider — the one your server&apos;s administrator chose — and nowhere else.
+
+If you connect your Nextcloud and switch on its Assistant, Rewrite, Describe and Summarize do the same: when you press one, that text or picture goes to your own Nextcloud&apos;s Assistant — the AI provider its administrator chose — and nowhere else. Nothing else you write is ever sent anywhere except to the server you posted it to.</source>
         <translation>Aloha Social hat keine KI-Funktionen, die auf diesem Computer laufen, und sendet nichts an KI-Dienste. Deine Beiträge, Entwürfe, Bilder und Threads werden weder an Aloha Social noch an Nextcloud, Anthropic, OpenAI oder ein anderes Unternehmen gesendet.
 
-Die einzige Ausnahme ist Übersetzen. Wenn du darauf drückst, geht der Text dieses Beitrags an den Übersetzungsanbieter deines eigenen Servers – den, den deine Administration gewählt hat – und nirgendwohin sonst. Nichts anderes, was du schreibst, wird irgendwohin gesendet außer an den Server, auf dem du es gepostet hast.</translation>
+Die einzige Ausnahme ist Übersetzen. Wenn du darauf drückst, geht der Text dieses Beitrags an den Übersetzungsanbieter deines eigenen Servers – den, den deine Administration gewählt hat – und nirgendwohin sonst.
+
+Wenn du deine Nextcloud verbindest und ihren Assistenten einschaltest, gilt dasselbe für Umschreiben, Beschreiben und Zusammenfassen: Wenn du darauf drückst, geht dieser Text oder dieses Bild an den Assistenten deiner eigenen Nextcloud – den KI-Anbieter, den ihre Administration gewählt hat – und nirgendwohin sonst. Nichts anderes, was du schreibst, wird irgendwohin gesendet außer an den Server, auf dem du es gepostet hast.</translation>
     </message>
 </context>
 <context>

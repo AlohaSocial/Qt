@@ -878,6 +878,10 @@ QString SettingsController::privacyStatement() const
         "any other company.\n\n"
         "The one exception is Translate. When you press it, that post's text "
         "goes to your own server's translation provider — the one your server's "
+        "administrator chose — and nowhere else.\n\n"
+        "If you connect your Nextcloud and switch on its Assistant, Rewrite, "
+        "Describe and Summarize do the same: when you press one, that text or "
+        "picture goes to your own Nextcloud's Assistant — the AI provider its "
         "administrator chose — and nowhere else. Nothing else you write is ever "
         "sent anywhere except to the server you posted it to.");
 }

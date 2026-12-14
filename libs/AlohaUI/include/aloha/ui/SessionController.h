@@ -439,6 +439,8 @@ public:
     /// G39 — the open thread's posts by its first author, in order, as one
     /// article: {title, author, handle, minutes, count, paragraphs}.
     Q_INVOKABLE [[nodiscard]] QVariantMap threadArticle();
+    /// G99 — the open thread as "Name: text" lines, for a summary.
+    Q_INVOKABLE [[nodiscard]] QString threadPlainText();
     /// G100 — every post of the open thread in another language, through
     /// the server's translation; and back. Returns how many were asked.
     Q_INVOKABLE int translateThread();

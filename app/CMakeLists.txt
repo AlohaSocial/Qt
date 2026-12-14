@@ -126,6 +126,7 @@ set(ALOHA_QML
     Sounds.qml
     ThreadWindow.qml
     FeedWindow.qml
+    RewriteSheet.qml
     DiscoverPane.qml
     ListKeys.js
     MiniPlayer.qml
