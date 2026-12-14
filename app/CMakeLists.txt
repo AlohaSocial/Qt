@@ -82,7 +82,11 @@ set(ALOHA_QML
     PopOutPlayer.qml
     WatchPane.qml
     StoriesRail.qml
-    StoryPlayer.qml)
+    StoryPlayer.qml
+    NextcloudSettings.qml
+    ComposerNextcloud.qml
+    NextcloudExtras.qml
+    LookingBack.qml)
 
 foreach(f IN LISTS ALOHA_QML)
     set_source_files_properties(qml/${f} PROPERTIES QT_RESOURCE_ALIAS ${f})

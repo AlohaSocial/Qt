@@ -79,6 +79,20 @@ Item {
                     Text { Layout.fillWidth: true; text: root.chat.handles; color: Theme.tertiaryLabel
                            font.pointSize: Theme.caption; elide: Text.ElideRight }
                 }
+                // G71 — a Talk call: a room on the Nextcloud underneath, its
+                // link sent into the conversation, the call opened.
+                Button {
+                    visible: session.nextcloud.connected
+                    text: qsTr("Start a call")
+                    flat: true
+                    onClicked: session.nextcloud.createTalkRoom(root.chat.title)
+                    Connections {
+                        target: session.nextcloud
+                        function onTalkRoomCreated(link) {
+                            if (root.chat.open) root.chat.send(qsTr("Join me in a call: %1").arg(link))
+                        }
+                    }
+                }
                 BusyIndicator { running: root.chat.loading; visible: running
                                 implicitWidth: 18; implicitHeight: 18 }
             }

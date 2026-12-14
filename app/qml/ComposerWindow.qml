@@ -509,6 +509,56 @@ ApplicationWindow {
                         enabled: composer.canAttach && composer.body.trim().length > 0
                         onTriggered: cardDialog.open()
                     }
+                    // G53, G56 — Nextcloud Social and the Nextcloud underneath.
+                    MenuSeparator { visible: session.isNextcloud() }
+                    MenuItem {
+                        visible: session.nextcloud.connected
+                        height: visible ? implicitHeight : 0
+                        text: qsTr("Attach from your Nextcloud…")
+                        enabled: composer.canAttach
+                        onTriggered: ncSheets.openFiles()
+                    }
+                    MenuItem {
+                        visible: session.isNextcloud()
+                        height: visible ? implicitHeight : 0
+                        text: qsTr("Add a GIF…")
+                        enabled: composer.canAttach
+                        onTriggered: ncSheets.openGifs()
+                    }
+                    MenuItem {
+                        visible: session.isNextcloud()
+                        height: visible ? implicitHeight : 0
+                        text: composer.place.name ? qsTr("Place: %1").arg(composer.place.name) : qsTr("Add a place…")
+                        onTriggered: composer.place.name ? (composer.place = {}) : ncSheets.openPlaces()
+                    }
+                    MenuItem {
+                        visible: session.isNextcloud()
+                        height: visible ? implicitHeight : 0
+                        text: qsTr("Made with AI")
+                        checkable: true
+                        checked: composer.aiGenerated
+                        onTriggered: composer.aiGenerated = checked
+                    }
+                    Menu {
+                        id: replyMenu
+                        title: qsTr("Who can reply")
+                        // Nextcloud Social's own rule; elsewhere it would mislead.
+                        Component.onCompleted: if (!session.isNextcloud()) moreMenu.removeMenu(replyMenu)
+                        Repeater {
+                            model: [{ key: "", label: qsTr("Anyone") },
+                                    { key: "followers", label: qsTr("Your followers") },
+                                    { key: "following", label: qsTr("People you follow") },
+                                    { key: "mentioned", label: qsTr("Only people mentioned") },
+                                    { key: "nobody", label: qsTr("No one") }]
+                            delegate: MenuItem {
+                                required property var modelData
+                                text: modelData.label
+                                checkable: true
+                                checked: composer.replyPolicy === modelData.key
+                                onTriggered: composer.replyPolicy = modelData.key
+                            }
+                        }
+                    }
                     // G35 — who may quote this post.
                     Menu {
                         title: qsTr("Who can quote")
@@ -964,6 +1014,8 @@ ApplicationWindow {
         }
         onAccepted: { composer.saveDraft(); composer.reset(); win.closingConfirmed = true; win.close() }
     }
+
+    ComposerNextcloud { id: ncSheets }
 
     Connections {
         target: composer

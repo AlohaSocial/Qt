@@ -671,6 +671,9 @@ ApplicationWindow {
     /// G20 — the video open on the watch page, or null.
     property var watching: null
     PopOutPlayer { id: popOut }
+    // Batch 11 — the Nextcloud Social sheets; menus reach them through the window.
+    NextcloudExtras { id: ncExtras }
+    readonly property alias nextcloudSheets: ncExtras
     property var audioTrack: null
     property var audioQueue: []
     property int audioIndex: -1
@@ -1068,6 +1071,8 @@ ApplicationWindow {
             visible: window.medium && !window.sidebarHidden
             onSearchRequested: sidebar.currentMode = sidebar.searchMode
             onSettingsRequested: settingsWindow.open()
+            onStatisticsRequested: ncExtras.openStatistics()
+            onYearRequested: ncExtras.openYear()
             onFollowRequestsRequested: window.showActivities()
             onSignOutRequested: signOutConfirm.open()
         }
@@ -1440,6 +1445,16 @@ ApplicationWindow {
                 sourceComponent: ListsPane {
                     onOpenList: (id, title) => window.app.saved.showList(id, title)
                 }
+            }
+
+            // G18 — what you posted on this day, and the week in review.
+
+            LookingBack {
+
+                Layout.fillWidth: true
+
+                visible: sidebar.currentMode === 0 && implicitHeight > 0
+
             }
 
             ListView {

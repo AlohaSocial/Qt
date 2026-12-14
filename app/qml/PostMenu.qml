@@ -51,6 +51,10 @@ Menu {
         if (!root.app.signedIn || root.own) drop.push(muteAuthorItem, blockAuthorItem, listAuthorItem)
         if (!root.app.signedIn) drop.push(filterItem, quoteItem)
         if (root.quotedOwnId.length === 0) drop.push(detachItem)
+        const nextcloud = root.app.signedIn && root.app.isNextcloud()
+        if (!nextcloud) drop.push(ncSeparator, calendarItem)
+        if (!nextcloud || !root.own) drop.push(archiveItem, deliveryItem)
+        if (!nextcloud || !root.own) root.removeMenu(replyPolicyMenu)
         // A separator with nothing under it before the next one goes too.
         const conversation = [translateItem, originalItem, historyItem, muteConversationItem]
         if (conversation.every((item) => drop.indexOf(item) >= 0)) {
@@ -182,6 +186,48 @@ Menu {
         id: listAuthorItem
         text: qsTr("Add %1 to a list…").arg(root.authorName)
         onTriggered: root.app.requestListMembership(root.accountId, root.authorName)
+    }
+    // G40, G105 — Nextcloud Social's own, on its servers only.
+    MenuSeparator { id: ncSeparator }
+    MenuItem {
+        id: archiveItem
+        text: qsTr("Archive")
+        onTriggered: {
+            const call = root.app.api("POST", "api/pixelfed/v1/archive/add/" + root.statusId)
+            call.finished.connect((ok) => root.app.toast(ok ? qsTr("Archived: only you can see it now")
+                                                            : qsTr("Couldn't archive the post")))
+        }
+    }
+    MenuItem {
+        id: deliveryItem
+        text: qsTr("Where it went…")
+        onTriggered: ApplicationWindow.window.nextcloudSheets.openDelivery(root.statusId)
+    }
+    Menu {
+        id: replyPolicyMenu
+        title: qsTr("Who can reply")
+        Repeater {
+            model: [{ key: "everyone", label: qsTr("Anyone") },
+                    { key: "followers", label: qsTr("Your followers") },
+                    { key: "following", label: qsTr("People you follow") },
+                    { key: "mentioned", label: qsTr("Only people mentioned") },
+                    { key: "nobody", label: qsTr("No one") }]
+            delegate: MenuItem {
+                required property var modelData
+                text: modelData.label
+                onTriggered: root.app.api("PUT", "api/v1/statuses/" + root.statusId + "/interaction_policy",
+                                          { reply_policy: modelData.key })
+            }
+        }
+    }
+    MenuItem {
+        id: calendarItem
+        text: qsTr("Add to calendar")
+        onTriggered: {
+            const call = root.app.api("POST", "api/v1/statuses/" + root.statusId + "/calendar/import")
+            call.finished.connect((ok) => root.app.toast(ok ? qsTr("Added to your calendar")
+                                                            : qsTr("This post has no event to add")))
+        }
     }
     // G35 — quoting, and who quoted.
     MenuItem {

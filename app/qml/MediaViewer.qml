@@ -201,6 +201,12 @@ Item {
             label: qsTr("Open")
             onTriggered: if (root.current) Qt.openUrlExternally(root.current.url)
         }
+        // G103 — into the Nextcloud underneath, in Aloha Social/Saved.
+        ViewerButton {
+            visible: session.nextcloud.connected
+            label: qsTr("Save to Nextcloud")
+            onTriggered: if (root.current) session.nextcloud.saveToFiles(root.current.url)
+        }
         ViewerButton { icon: "close"; label: "✕"; Accessible.name: qsTr("Close"); onTriggered: root.close() }
     }
 

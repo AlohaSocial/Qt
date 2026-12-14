@@ -18,6 +18,8 @@ Rectangle {
     readonly property bool hasAccount: root.app.signedIn || root.app.sessionExpired
     signal searchRequested()
     signal settingsRequested()
+    signal statisticsRequested()
+    signal yearRequested()
     /// G05 — the account menu's items the shell carries out.
     signal followRequestsRequested()
     signal signOutRequested()
@@ -420,6 +422,19 @@ Rectangle {
             text: qsTr("Your lists")
             enabled: root.app.signedIn
             onTriggered: root.currentMode = root.listsMode
+        }
+        // G62, G63 — Nextcloud Social's own.
+        MenuItem {
+            visible: root.app.signedIn && root.app.isNextcloud()
+            height: visible ? implicitHeight : 0
+            text: qsTr("Statistics")
+            onTriggered: root.statisticsRequested()
+        }
+        MenuItem {
+            visible: root.app.signedIn && root.app.isNextcloud()
+            height: visible ? implicitHeight : 0
+            text: qsTr("Your year")
+            onTriggered: root.yearRequested()
         }
         MenuItem {
             text: qsTr("Settings…")

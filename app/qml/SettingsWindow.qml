@@ -72,6 +72,7 @@ Window {
                     { title: qsTr("Server"), icon: "globe" },
                     { title: qsTr("Filters"), icon: "filter" },
                     { title: qsTr("Safety"), icon: "block" },
+                    { title: qsTr("Nextcloud"), icon: "globe" },
                     { title: qsTr("Privacy"), icon: "lock" }
                 ]
                 keyNavigationEnabled: true
@@ -989,6 +990,11 @@ Window {
                                    + "Social, Ignore works as Filter.")
                     }
                 }
+            }
+
+            // -- Nextcloud. Batch 11. --------------------------------------
+            SettingsPage {
+                NextcloudSettings { Layout.fillWidth: true }
             }
 
             // -- Privacy. 10 §5, verbatim. ----------------------------------

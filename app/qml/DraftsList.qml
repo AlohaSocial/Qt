@@ -20,10 +20,23 @@ ColumnLayout {
         id: tabs
         Layout.fillWidth: true
         currentIndex: root.section === "scheduled" ? 1 : 0
-        onCurrentIndexChanged: root.section = currentIndex === 1 ? "scheduled" : "drafts"
+        onCurrentIndexChanged: root.section = ["drafts", "scheduled", "held", "archived"][currentIndex]
         TabButton { text: qsTr("Drafts") }
         TabButton { text: qsTr("Scheduled posts") }
+        // G57 — Nextcloud Social: posts held for a moderator, and archived ones.
+        TabButton { text: qsTr("Waiting for review"); visible: session.isNextcloud(); width: visible ? implicitWidth : 0 }
+        TabButton { text: qsTr("Archived"); visible: session.isNextcloud(); width: visible ? implicitWidth : 0 }
     }
+    property var held: []
+    property var archived: []
+    function loadNextcloud() {
+        if (!session.isNextcloud()) return
+        const review = session.api("GET", "api/v1/review")
+        review.finished.connect((ok, data) => { if (ok) root.held = Array.isArray(data) ? data : [] })
+        const archive = session.api("GET", "api/pixelfed/v1/archive/list")
+        archive.finished.connect((ok, data) => { if (ok) root.archived = Array.isArray(data) ? data : [] })
+    }
+    onSectionChanged: if (section === "held" || section === "archived") root.loadNextcloud()
 
     Text {
         Layout.fillWidth: true
@@ -34,10 +47,51 @@ ColumnLayout {
         wrapMode: Text.Wrap
     }
 
+    // G57 — held and archived posts: what they say, and the one action each.
     ListView {
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.minimumHeight: 160
+        visible: root.section === "held" || root.section === "archived"
+        clip: true
+        model: root.section === "held" ? root.held : root.section === "archived" ? root.archived : []
+        delegate: RowLayout {
+            required property var modelData
+            width: ListView.view.width
+            Text {
+                Layout.fillWidth: true
+                text: (modelData.content || modelData.text || "").replace(/<[^>]*>/g, "")
+                color: Theme.label
+                font.pointSize: Theme.footnote
+                elide: Text.ElideRight
+                maximumLineCount: 2
+                wrapMode: Text.Wrap
+            }
+            Button {
+                text: root.section === "held" ? qsTr("Withdraw") : qsTr("Put back on profile")
+                flat: true
+                onClicked: {
+                    const call = root.section === "held"
+                        ? session.api("DELETE", "api/v1/review/" + modelData.id)
+                        : session.api("POST", "api/pixelfed/v1/archive/remove/" + modelData.id)
+                    call.finished.connect(() => root.loadNextcloud())
+                }
+            }
+        }
+        Text {
+            anchors.centerIn: parent
+            visible: parent.count === 0
+            text: root.section === "held" ? qsTr("Nothing is waiting for review.") : qsTr("Nothing is archived.")
+            color: Theme.tertiaryLabel
+            font.pointSize: Theme.footnote
+        }
+    }
+
+    ListView {
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        Layout.minimumHeight: 160
+        visible: root.section === "drafts" || root.section === "scheduled"
         clip: true
         spacing: 2
         model: root.section === "drafts" ? composer.drafts : composer.scheduledPosts

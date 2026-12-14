@@ -44,6 +44,15 @@ Rectangle {
                 maximumLineCount: 2
                 elide: Text.ElideRight
             }
+            // G25 — Nextcloud Social: the posts that share this link.
+            Button {
+                visible: session.isNextcloud()
+                text: qsTr("Posts sharing this")
+                flat: true
+                font.pointSize: Theme.caption
+                onClicked: session.openFeed("api/v1/timelines/link?url=" + encodeURIComponent(root.modelData.url),
+                                            root.modelData.title)
+            }
             Text {
                 Layout.fillWidth: true
                 visible: text.length > 0
