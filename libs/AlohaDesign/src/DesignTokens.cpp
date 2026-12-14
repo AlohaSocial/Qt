@@ -19,7 +19,54 @@ void DesignTokens::setDark(bool dark)
         return;
     }
     dark_ = dark;
-    palette_ = Palette::forScheme(dark_);
+    rebuild();
+}
+
+QString DesignTokens::lookName() const
+{
+    switch (look_) {
+    case Look::Aloha:   return QStringLiteral("aloha");
+    case Look::Fluent:  return QStringLiteral("fluent");
+    case Look::Adwaita: return QStringLiteral("adwaita");
+    case Look::Breeze:  return QStringLiteral("breeze");
+    }
+    return QStringLiteral("aloha");
+}
+
+void DesignTokens::setLook(Look look, const SystemColours& system)
+{
+    look_ = look;
+    system_ = system;
+    rebuild();
+}
+
+void DesignTokens::setSystemColours(const SystemColours& system)
+{
+    system_ = system;
+    rebuild();
+}
+
+void DesignTokens::setPlatformLook(Look look, const SystemColours& system)
+{
+    platformLook_ = look;
+    system_ = system;
+    look_ = useSystem_ ? platformLook_ : Look::Aloha;
+    rebuild();
+}
+
+void DesignTokens::setUseSystemColours(bool use)
+{
+    useSystem_ = use;
+    const Look wanted = useSystem_ ? platformLook_ : Look::Aloha;
+    if (wanted != look_) {
+        look_ = wanted;
+        rebuild();
+    }
+}
+
+void DesignTokens::rebuild()
+{
+    palette_ = Palette::forLook(look_, dark_, system_);
     Q_EMIT paletteChanged();
 }
 

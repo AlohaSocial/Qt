@@ -32,12 +32,52 @@ SettingsController::SettingsController(design::DesignTokens* tokens, QObject* pa
 
 void SettingsController::setSystemColourScheme(Qt::ColorScheme scheme)
 {
+    if (applyingScheme_) {
+        return;
+    }
     systemScheme_ = scheme;
     applyColourScheme();
 }
 
+void SettingsController::setSystemColours(bool use)
+{
+    if (systemColours_ == use) {
+        return;
+    }
+    systemColours_ = use;
+    QSettings().setValue(QStringLiteral("appearance/systemColours"), use);
+    if (tokens_ != nullptr) {
+        tokens_->setUseSystemColours(use);
+    }
+    Q_EMIT appearanceChanged();
+}
+
 void SettingsController::applyColourScheme()
 {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+    // The control style (Fluent, KDE's, the app's own) draws light or dark
+    // from the style hints, not from the tokens. A scheme chosen in the app
+    // is pushed there, so a dark app on a light desktop gets dark controls;
+    // "system" hands the decision back to the desktop.
+    if (auto* app = qobject_cast<QGuiApplication*>(QCoreApplication::instance())) {
+        QStyleHints* hints = app->styleHints();
+        const Qt::ColorScheme wanted =
+            colourScheme_ == QLatin1String("dark")    ? Qt::ColorScheme::Dark
+            : colourScheme_ == QLatin1String("light") ? Qt::ColorScheme::Light
+                                                      : Qt::ColorScheme::Unknown;
+        if (wanted != styleOverride_) {
+            applyingScheme_ = true;
+            hints->setColorScheme(wanted);
+            applyingScheme_ = false;
+            // Handing the decision back: what the desktop says now is the
+            // system's scheme, not the override that stood until a moment ago.
+            if (wanted == Qt::ColorScheme::Unknown) {
+                systemScheme_ = hints->colorScheme();
+            }
+            styleOverride_ = wanted;
+        }
+    }
+#endif
     bool dark = false;
     if (colourScheme_ == QLatin1String("dark")) {
         dark = true;
@@ -84,6 +124,10 @@ void SettingsController::load()
     QSettings settings;
     colourScheme_ = settings.value(QStringLiteral("appearance/colourScheme"),
                                    QStringLiteral("system")).toString();
+    systemColours_ = settings.value(QStringLiteral("appearance/systemColours"), true).toBool();
+    if (tokens_ != nullptr) {
+        tokens_->setUseSystemColours(systemColours_);
+    }
     reduceMotion_ = settings.value(QStringLiteral("appearance/reduceMotion"), false)
                         .toBool();
 

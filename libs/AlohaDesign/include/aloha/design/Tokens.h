@@ -17,6 +17,25 @@
 
 namespace aloha::design {
 
+/// 05 §2 — whose colours the app wears. Aloha's own warm palette, or the
+/// platform's: Windows 11 (Fluent), GNOME (libadwaita) or KDE Plasma
+/// (Breeze, read from the person's colour scheme). The content layer's
+/// roles are the same in each; only their values move.
+enum class Look { Aloha, Fluent, Adwaita, Breeze };
+
+/// What the desktop says about its colours, as far as it says anything.
+/// An invalid colour means "not known"; each look has its own defaults.
+struct SystemColours {
+    /// The person's accent colour (Windows, GNOME 47+, KDE, macOS).
+    QColor accent;
+    /// A full colour scheme, where the desktop has one (KDE's kdeglobals
+    /// through the platform theme). Used by the Breeze look only.
+    QColor window;
+    QColor base;
+    QColor text;
+    QColor highlight;
+};
+
 /// One resolved colour scheme. Every role is defined for light and dark, and
 /// 05 §3's meaning-carrying trio — boost green, favourite amber, bookmark
 /// violet — never moves between them by more than legibility requires.
@@ -45,7 +64,19 @@ struct Palette {
     {
         return isDark ? dark() : light();
     }
+    /// The palette a look wears in a scheme. Every text role is brought to
+    /// AA against the background and the surface whatever accent or colour
+    /// scheme the desktop hands in — a yellow accent is darkened for text,
+    /// not refused.
+    [[nodiscard]] static Palette forLook(Look, bool isDark, const SystemColours& = {});
 };
+
+/// `colour` moved in lightness, keeping its hue, until it reaches `target`
+/// contrast against `background` (or as near as black or white gets).
+[[nodiscard]] QColor withContrast(const QColor& colour, const QColor& background,
+                                  double target);
+/// `a` over `b` at `amount` (0 = b, 1 = a), opaque.
+[[nodiscard]] QColor mix(const QColor& a, const QColor& b, double amount);
 
 /// 05 §3 — a named scale, as multipliers of a base size, never fixed points
 /// in a view.

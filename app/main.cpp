@@ -8,6 +8,9 @@
 #include <QCommandLineParser>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QDir>
+#include <QLibraryInfo>
+#include <QPalette>
 #include <QQuickStyle>
 #include <QSurfaceFormat>
 #include <QQuickWindow>
@@ -23,6 +26,7 @@
 #include "aloha/platform/MenuBar.h"
 #include "aloha/platform/NotificationService.h"
 #include "aloha/platform/TrayService.h"
+#include "aloha/platform/SystemLook.h"
 #include "aloha/ui/ChromeBridge.h"
 #include "aloha/ui/DesktopController.h"
 #include "aloha/ui/SampleData.h"
@@ -64,11 +68,26 @@ int main(int argc, char* argv[])
     QQuickWindow::setTextRenderType(QQuickWindow::QtTextRendering);
 
     QApplication app(argc, argv);
-    // 05 §2 — the content layer wears Aloha's own look on all three
-    // platforms, so its controls must be customizable. The native macOS
+    // 05 §2 — the chrome follows local convention. The look is decided once,
+    // before any QML loads: Windows 11's Fluent style, KDE's own style on
+    // Plasma (drawn by the person's Breeze and colour scheme), the app's own
+    // Adwaita-faithful style on GNOME. macOS keeps Basic: the native macOS
     // style refuses customization (and ships a webp busy indicator the
-    // default image plugins cannot read); the chrome adapts separately.
-    QQuickStyle::setStyle(QStringLiteral("Basic"));
+    // default image plugins cannot read); its chrome adapts separately.
+    QStringList importPaths{QLibraryInfo::path(QLibraryInfo::QmlImportsPath),
+                            QCoreApplication::applicationDirPath() + QStringLiteral("/qml")};
+    for (const char* variable : {"QML_IMPORT_PATH", "QML2_IMPORT_PATH"}) {
+        importPaths += qEnvironmentVariable(variable).split(QDir::listSeparator(),
+                                                            Qt::SkipEmptyParts);
+    }
+    const aloha::platform::LookChoice look = aloha::platform::chooseLook(importPaths);
+    QQuickStyle::setStyle(look.quickStyle);
+    aloha::platform::SystemAppearance systemAppearance(look.look);
+    // GNOME's interface font reaches Qt through no platform theme reliably;
+    // the portal said what it is.
+    if (systemAppearance.hasFont()) {
+        QApplication::setFont(systemAppearance.font());
+    }
     QCoreApplication::setOrganizationName(QStringLiteral("Nextcloud"));
     QCoreApplication::setApplicationName(QStringLiteral("Aloha Social"));
     QCoreApplication::setApplicationVersion(QStringLiteral("0.1.0"));
@@ -91,6 +110,29 @@ int main(int argc, char* argv[])
     // role. Theme.qml binds to these rather than holding literals, so the
     // contrast guarantees in 12 §3 are asserted by tst_AlohaDesign.
     aloha::design::DesignTokens tokens;
+    // 05 §2 — the platform's colours, with the person's accent and, on
+    // Plasma, their whole colour scheme.
+    const auto designLook = [&look] {
+        if (look.look == QLatin1String("fluent")) return aloha::design::Look::Fluent;
+        if (look.look == QLatin1String("adwaita")) return aloha::design::Look::Adwaita;
+        if (look.look == QLatin1String("breeze")) return aloha::design::Look::Breeze;
+        return aloha::design::Look::Aloha;
+    }();
+    const auto systemColours = [&systemAppearance, &look] {
+        aloha::design::SystemColours colours;
+        colours.accent = systemAppearance.accent();
+        if (look.look == QLatin1String("breeze")) {
+            const QPalette palette = QGuiApplication::palette();
+            colours.window = palette.color(QPalette::Window);
+            colours.base = palette.color(QPalette::Base);
+            colours.text = palette.color(QPalette::Text);
+            colours.highlight = palette.color(QPalette::Highlight);
+        }
+        return colours;
+    };
+    tokens.setPlatformLook(designLook, systemColours());
+    QObject::connect(&systemAppearance, &aloha::platform::SystemAppearance::changed, &tokens,
+                     [&tokens, systemColours] { tokens.setSystemColours(systemColours()); });
     aloha::ui::SessionController session(&timelineModel, &threadModel, &composer,
                                          &notificationModel, &tokens);
     // 05 §12 — the break reminder counts only while the application is
@@ -136,6 +178,7 @@ int main(int argc, char* argv[])
 
     aloha::ui::ChromeBridge chrome;
     chrome.setNativeMenuBar(menuBar.isNative());
+    chrome.setLook(look, &systemAppearance);
 
     // 13 Phase 0 — MpvPlayer carries QML_ELEMENT but AlohaMedia is a plain
     // static library rather than a QML module, so the type is registered

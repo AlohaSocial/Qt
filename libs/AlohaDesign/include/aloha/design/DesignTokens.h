@@ -16,6 +16,8 @@ class DesignTokens : public QObject {
     Q_OBJECT
 
     Q_PROPERTY(bool dark READ dark WRITE setDark NOTIFY paletteChanged)
+    /// "aloha", "fluent", "adwaita" or "breeze" — whose colours are worn.
+    Q_PROPERTY(QString look READ lookName NOTIFY paletteChanged)
 
     Q_PROPERTY(QColor background READ background NOTIFY paletteChanged)
     Q_PROPERTY(QColor surface READ surface NOTIFY paletteChanged)
@@ -46,6 +48,20 @@ public:
     void setDark(bool);
 
     [[nodiscard]] const Palette& palette() const { return palette_; }
+
+    [[nodiscard]] Look look() const { return look_; }
+    [[nodiscard]] QString lookName() const;
+    /// 05 §2 — the colours the platform's chrome wears, with what the desktop
+    /// reports about its accent and colour scheme.
+    void setLook(Look, const SystemColours& = {});
+    /// The platform's look, worn while system colours are on; Aloha's own
+    /// palette while they are off (Settings → Appearance → Colours).
+    void setPlatformLook(Look, const SystemColours& = {});
+    void setUseSystemColours(bool);
+    [[nodiscard]] bool useSystemColours() const { return useSystem_; }
+    [[nodiscard]] Look platformLook() const { return platformLook_; }
+    void setSystemColours(const SystemColours&);
+    [[nodiscard]] const SystemColours& systemColours() const { return system_; }
 
     [[nodiscard]] QColor background() const { return palette_.background; }
     [[nodiscard]] QColor surface() const { return palette_.surface; }
@@ -81,7 +97,13 @@ Q_SIGNALS:
     void textScaleChanged();
 
 private:
+    void rebuild();
+
     Palette   palette_ = Palette::light();
+    Look      look_ = Look::Aloha;
+    Look      platformLook_ = Look::Aloha;
+    bool      useSystem_ = true;
+    SystemColours system_;
     TypeScale scale_;
     double    textScale_ = 1.0;
     bool      dark_ = false;

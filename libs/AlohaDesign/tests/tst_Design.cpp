@@ -20,6 +20,12 @@ private Q_SLOTS:
     void separatorIsVisible();
     void textScaleIsClamped();
     void tokensFollowTheScheme();
+    void everyLookMeetsAA_data();
+    void everyLookMeetsAA();
+    void accentKeepsItsHue();
+    void breezeReadsTheColourScheme();
+    void meaningColoursStayAloha();
+    void tokensFollowTheLook();
 };
 
 void TestDesign::luminanceAnchors()
@@ -146,6 +152,103 @@ void TestDesign::tokensFollowTheScheme()
     // Idempotent: a redundant set must not churn every binding in the tree.
     tokens.setDark(true);
     QCOMPARE(spy.count(), 1);
+}
+
+void TestDesign::everyLookMeetsAA_data()
+{
+    QTest::addColumn<int>("look");
+    QTest::addColumn<bool>("dark");
+    QTest::addColumn<QColor>("accent");
+    // Accents a desktop can actually hand in: GNOME's yellow and teal,
+    // Windows' default blue, and the two that break naive code.
+    const QList<QColor> accents{QColor(), QColor(QStringLiteral("#3584e4")),
+                                QColor(QStringLiteral("#f6d32d")),
+                                QColor(QStringLiteral("#2190a4")),
+                                QColor(QStringLiteral("#0078d4")),
+                                QColor(Qt::white), QColor(Qt::black)};
+    for (int look = 0; look <= 3; ++look) {
+        for (const bool dark : {false, true}) {
+            for (const QColor& accent : accents) {
+                QTest::addRow("look%d-%s-%s", look, dark ? "dark" : "light",
+                              accent.isValid() ? qPrintable(accent.name()) : "none")
+                    << look << dark << accent;
+            }
+        }
+    }
+}
+
+void TestDesign::everyLookMeetsAA()
+{
+    QFETCH(int, look);
+    QFETCH(bool, dark);
+    QFETCH(QColor, accent);
+    SystemColours system;
+    system.accent = accent;
+    const Palette p = Palette::forLook(static_cast<Look>(look), dark, system);
+    for (const QColor& ground : {p.background, p.surface}) {
+        for (const QColor& text : {p.label, p.secondaryLabel, p.tertiaryLabel, p.accent,
+                                   p.destructive, p.boost, p.favourite, p.bookmark}) {
+            QVERIFY2(contrastRatio(text, ground) >= kContrastBodyAA - 0.01,
+                     qPrintable(QStringLiteral("%1 on %2: %3").arg(text.name(), ground.name())
+                                    .arg(contrastRatio(text, ground))));
+        }
+    }
+    QVERIFY(contrastRatio(p.separator, p.background) >= 1.1);
+    QCOMPARE(p.background.lightness() < 128, dark);
+}
+
+void TestDesign::accentKeepsItsHue()
+{
+    // GNOME's yellow is unreadable as text on white; it is darkened, not
+    // swapped for another colour.
+    SystemColours system;
+    system.accent = QColor(QStringLiteral("#f6d32d"));
+    const Palette p = Palette::forLook(Look::Adwaita, false, system);
+    QVERIFY(contrastRatio(p.accent, p.background) >= kContrastBodyAA);
+    QVERIFY(qAbs(p.accent.hsvHue() - system.accent.hsvHue()) <= 4);
+    // A readable accent is used as given.
+    system.accent = QColor(QStringLiteral("#1c71d8"));
+    QCOMPARE(Palette::forLook(Look::Adwaita, false, system).accent, system.accent);
+}
+
+void TestDesign::breezeReadsTheColourScheme()
+{
+    // A Plasma colour scheme that is neither Breeze nor Breeze Dark.
+    SystemColours system;
+    system.window = QColor(QStringLiteral("#e8e3d8"));
+    system.base = QColor(QStringLiteral("#fffdf6"));
+    system.text = QColor(QStringLiteral("#31363b"));
+    system.highlight = QColor(QStringLiteral("#2a7a3d"));
+    const Palette p = Palette::forLook(Look::Breeze, false, system);
+    QCOMPARE(p.background, system.base);
+    QCOMPARE(p.sidebarFill, system.window);
+    QCOMPARE(p.label, system.text);
+    QCOMPARE(p.accent, system.highlight);
+}
+
+void TestDesign::meaningColoursStayAloha()
+{
+    for (const Look look : {Look::Fluent, Look::Adwaita, Look::Breeze}) {
+        const Palette p = Palette::forLook(look, false);
+        QCOMPARE(p.boost.hsvHue() / 10, Palette::light().boost.hsvHue() / 10);
+        QCOMPARE(p.favourite.hsvHue() / 10, Palette::light().favourite.hsvHue() / 10);
+    }
+}
+
+void TestDesign::tokensFollowTheLook()
+{
+    DesignTokens tokens;
+    QSignalSpy spy(&tokens, &DesignTokens::paletteChanged);
+    SystemColours system;
+    system.accent = QColor(QStringLiteral("#3584e4"));
+    tokens.setLook(Look::Adwaita, system);
+    QCOMPARE(spy.count(), 1);
+    QCOMPARE(tokens.lookName(), QStringLiteral("adwaita"));
+    QCOMPARE(tokens.background(), Palette::forLook(Look::Adwaita, false, system).background);
+    tokens.setDark(true);
+    QCOMPARE(tokens.background(), Palette::forLook(Look::Adwaita, true, system).background);
+    // The default stays Aloha's own palette.
+    QCOMPARE(DesignTokens().palette().background, Palette::light().background);
 }
 
 QTEST_MAIN(TestDesign)

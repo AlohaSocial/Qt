@@ -38,6 +38,10 @@ class SettingsController : public QObject {
     /// while "Follow the system" is chosen. Written through to the design
     /// tokens, which is what every colour in the app reads.
     Q_PROPERTY(bool dark READ dark NOTIFY appearanceChanged)
+    /// 05 §2 — wear the desktop's colours and accent (on by default where the
+    /// platform has a look of its own), or Aloha's own palette.
+    Q_PROPERTY(bool systemColours READ systemColours WRITE setSystemColours
+                   NOTIFY appearanceChanged)
 
     // Reading. 05 §4, 06 §9.
     Q_PROPERTY(bool alwaysExpandContentWarnings READ alwaysExpandContentWarnings
@@ -113,6 +117,8 @@ public:
     [[nodiscard]] QString colourScheme() const { return colourScheme_; }
     void setColourScheme(const QString&);
     [[nodiscard]] bool dark() const { return dark_; }
+    [[nodiscard]] bool systemColours() const { return systemColours_; }
+    void setSystemColours(bool);
     /// The system's scheme, as QStyleHints reports it. Connected to
     /// QStyleHints::colorSchemeChanged, so a system switch while the app is
     /// open is followed; tests call it directly.
@@ -204,6 +210,11 @@ private:
     QString colourScheme_ = QStringLiteral("system");
     Qt::ColorScheme systemScheme_ = Qt::ColorScheme::Unknown;
     bool dark_ = false;
+    bool systemColours_ = true;
+    /// Set while this class overrides the style hints' scheme, so the
+    /// change it causes is not mistaken for the desktop's.
+    bool applyingScheme_ = false;
+    Qt::ColorScheme styleOverride_ = Qt::ColorScheme::Unknown;
     int  pollInterval_ = 90;
     bool reduceMotion_ = false;
     bool expandCWs_ = false;

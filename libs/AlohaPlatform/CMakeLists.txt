@@ -7,6 +7,7 @@ set(ALOHA_PLATFORM_SOURCES
     src/MenuBar.cpp
     src/NotificationService.cpp
     src/ShareService.cpp
+    src/SystemLook.cpp
     src/TrayService.cpp
     src/WindowChrome.cpp)
 
@@ -35,6 +36,7 @@ aloha_library(AlohaPlatform
         include/aloha/platform/MenuBar.h
         include/aloha/platform/NotificationService.h
         include/aloha/platform/ShareService.h
+        include/aloha/platform/SystemLook.h
         include/aloha/platform/TrayService.h
         include/aloha/platform/WindowChrome.h
     LINK Qt6::Core Qt6::Gui Qt6::Widgets)
@@ -53,3 +55,7 @@ elseif(WIN32)
     # ITaskbarList3 for the taskbar overlay badge.
     target_link_libraries(AlohaPlatform PRIVATE ole32 shell32 uuid)
 endif()
+
+aloha_test(tst_AlohaSystemLook
+    SOURCES tests/tst_SystemLook.cpp
+    LINK AlohaPlatform)
