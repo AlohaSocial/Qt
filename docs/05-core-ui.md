@@ -445,6 +445,21 @@ Unchanged from [Apple 05 §5](../../Apple/docs/05-core-ui.md).
   name and avatar**; the UI shows that as "Your server manages your name and
   picture", never as a failure.
 
+*As built* (Batch 5, G58–G61): the tabs are the web app's — Posts (with a
+Boosts switch and a featured-hashtag filter, pinned posts first), Photos and
+Videos (`only_media` with `media_type`), Tagged on Nextcloud Social, and Saved
+on your own profile. The header adds featured hashtags, "Followed by" familiar
+followers, a moved-account notice and "Here since" (the web app's words for the
+join date). The relationship menu (`ProfileMenu.qml`) carries boosts, the bell,
+feature on profile, the private note, remove from followers, block a server,
+and Mute with a duration and "also hide notifications"; a block or mute from a
+profile asks first, like one from a post. Edit profile (`ProfileEditor`) reads
+`verify_credentials`' source, sends only what changed as multipart, re-encodes
+pictures from pixels (no EXIF or GPS) and can remove the picture and banner;
+when the server owns the name and picture the rest still saves. **Not built:**
+Posts & Replies, Collections and Stories tabs; Add to list and Mention from the
+menu wait for G76 and G46.
+
 ## 7. Notifications
 
 Unchanged from [Apple 05 §6](../../Apple/docs/05-core-ui.md): v2 grouped where
@@ -551,7 +566,7 @@ shown and dead. The table keeps it, marked with the gap that brings it back.
 | **Edit** | Undo · Redo · Cut · Copy · Paste · Select All (sent to the focused text field) · Find… · Settings… | |
 | **View** | My Feed · Photos · Videos · Shorts · News (`Ctrl/⌘1`–`5`; each enabled while its feed is in the sidebar) · Activities (`Ctrl/⌘0`) · Refresh (the list on screen) · Toggle Sidebar · Back (`Ctrl/⌘[`) | Audio (G22) |
 | **Post** | Reply · Boost · Like · Bookmark · Translate · Copy Link · Copy Text · Open in Browser · Delete Post… (own posts; asks first) · Report Post… — on the post open in the thread pane | Open (G02) |
-| **Account** | My Profile · Follow Requests (opens Activities, where they wait) · Sign Out… (asks first) | Add Account… (G04) |
+| **Account** | My Profile · Follow Requests (opens Activities, where they wait) · Add Account… · Sign Out… (asks first) | |
 | **Window** | Minimise · Zoom | |
 | **Help** | — (not shown) | Keyboard Shortcuts (G02) · About This Server, Report an Issue (G85) |
 

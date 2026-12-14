@@ -134,7 +134,7 @@ where it went — once, and never again.
   Direct messages, and a "⋯" menu with the pause and Quit (on macOS the icon
   has no right-click menu, because an `NSStatusItem` with a menu never sends
   the click the popover needs). It closes when it loses focus. Not built: the
-  account switcher (one account until G04), uploads in progress.
+  account switcher (several accounts exist since G04, but the popover shows the active one only), uploads in progress.
 - The right-click menu (Windows, Linux): New Post · Open Aloha Social · "3
   unread activities" (opens Activities) · Pause Notifications for an Hour /
   Resume Notifications · Quit Aloha Social.

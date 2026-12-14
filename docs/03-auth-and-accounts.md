@@ -268,6 +268,17 @@ Unchanged from [Apple 03 §6](../../Apple/docs/03-auth-and-accounts.md):
     with "Sign in again". A launch whose token is missing from the credential
     store restores the account in the same state. Signing in again updates
     the same row (matched by handle) and clears the mark.
+- **As built (Batch 5, G04):** `AccountsModel` lists every stored account in
+  order, with the active one ticked, an expired one marked, and
+  `⌃⌘1`–`9` / `Ctrl+Shift+1`–`9`. Switching shows the account from its own
+  token, settings and cache before any request; a page still in flight for the
+  previous account is dropped. Signing out of one account revokes its token on
+  its own server and deletes its token, rows and `accounts/<id>/` settings; the
+  next account shows, or the sign-in screen after the last. The switcher is the
+  account menu under the sidebar's account row, and Settings → Accounts.
+  **Not built:** one active account per *window* (there is one window until
+  G09), and sync for accounts that are not showing — only the visible account
+  polls, so another account's unread count is not known.
 
 ## 7. Per-platform authentication
 
@@ -360,3 +371,13 @@ a window losing focus to a browser is startling when unannounced.
 `registrations` is always false on Nextcloud Social, since an account there is a
 Nextcloud account, so there is no "Create account" button; only a link to the
 instance's own sign-up or information page.
+
+**As built (Batch 5, G06, G95):** `SignInController` has its own client, probe
+and OAuth flow, so adding an account leaves the one showing untouched until the
+new one succeeds. `SignInView` shows in the window when nobody is signed in and
+in a dialog for Add Account…; its states are empty, probing (the candidate in
+small text), found (the card, "Server rules", "Found at …", the sign-up link)
+and failed (what was tried, the server's own words, and Advanced → API
+address). "Look around" reads a found server as a guest. Before the first
+sign-in on a computer, "Before you start" (the safety pledge) is shown once per
+text version. **Not built:** the "Servers you already use" list from §9.

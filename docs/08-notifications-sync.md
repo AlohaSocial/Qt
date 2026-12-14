@@ -235,7 +235,7 @@ Behaviour, following [Apple 08 §5](../../Apple/docs/08-notifications-sync.md):
   a follow, or Activities for a follow request and for the summary.
 - Not built: Reply / Like / Boost actions on the notification, the digest,
   Android's "Get notifications from", the account's handle as a subtitle
-  (one account until G04), following the system's Do Not Disturb, withdrawing
+  (only the showing account polls, so other accounts are not counted), following the system's Do Not Disturb, withdrawing
   a notification once read, and a filtered Activities list still decides only
   from the page it reads.
 - **macOS needs a bundle.** A bare executable (the test binaries, a
