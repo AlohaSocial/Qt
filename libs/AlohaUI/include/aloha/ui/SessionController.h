@@ -29,6 +29,7 @@
 #include "aloha/ui/TimelineModel.h"
 
 #include <QObject>
+#include <QSet>
 #include <QTimer>
 
 #include <functional>
@@ -90,6 +91,8 @@ class SessionController : public QObject {
     Q_PROPERTY(bool sessionExpired READ sessionExpired NOTIFY stateChanged)
     /// 09 §6 — true while an Open Link… address is being looked up.
     Q_PROPERTY(bool openingAddress READ openingAddress NOTIFY openingAddressChanged)
+    /// G30 — the thread's reply field is sending.
+    Q_PROPERTY(bool quickReplySending READ quickReplySending NOTIFY quickReplyChanged)
 
 public:
     enum class State { Idle, Probing, Connected, Failed, SigningIn };
@@ -140,6 +143,7 @@ public:
     [[nodiscard]] QString selfAccountId() const { return account_.serverAccountId; }
     [[nodiscard]] bool sessionExpired() const { return expired_; }
     [[nodiscard]] bool openingAddress() const { return openingAddress_; }
+    [[nodiscard]] bool quickReplySending() const { return quickReplySending_; }
     [[nodiscard]] network::MediaUploader* uploader() { return uploader_; }
 
     /// Runs 03 §2's discovery and then loads a timeline. Unauthenticated, so
@@ -158,6 +162,26 @@ public:
     /// paints before the request returns.
     Q_INVOKABLE void openThread(const QString& statusId);
     Q_INVOKABLE void closeThread();
+
+    // ---- The thread's reply field. G30. ----------------------------------
+    // A reply one sentence long, sent without opening the composer, by the
+    // composer's rules: every account the post names is addressed (not the
+    // reader), the reply is as private as the post, the post's content
+    // warning is carried over, and the server's character limit holds.
+    /// What would be sent for `typed`: the mentions the words do not
+    /// already name, then the words.
+    Q_INVOKABLE [[nodiscard]] QString quickReplyText(const QString& statusId,
+                                                     const QString& typed);
+    /// Characters left, counted as the composer counts them.
+    Q_INVOKABLE [[nodiscard]] int quickReplyRemaining(const QString& statusId,
+                                                      const QString& typed);
+    /// Answers with quickReplySent, or quickReplyFailed with the words kept.
+    Q_INVOKABLE void sendQuickReply(const QString& statusId, const QString& typed);
+    /// The composer, addressed, carrying what was typed.
+    Q_INVOKABLE void expandQuickReply(const QString& statusId, const QString& typed);
+
+    /// G32 — a row that has only its quoted post's id asks for the post.
+    Q_INVOKABLE void loadQuote(const QString& statusId);
 
     // ---- Post actions, by status id. 05 §4. ------------------------------
     // Every list — Home, the modes, a profile, a saved feed, search results,
@@ -235,6 +259,9 @@ Q_SIGNALS:
     void openingAddressChanged();
     /// Something a menu item's enabled state depends on changed.
     void actionsChanged();
+    void quickReplyChanged();
+    void quickReplySent(const QString& statusId);
+    void quickReplyFailed(const QString& message);
 
 private:
     void setState(State, const QString& text);
@@ -266,6 +293,14 @@ private:
                                   bool on);
     void runInteraction(const QString& statusId, TimelineModel::Interaction);
     void openExternally(const QUrl&);
+    /// Fetches the thread's context; `refresh` keeps what is on screen and
+    /// replaces it once the answer is in, for a reload after a reply.
+    void loadThread(const QString& statusId, bool refresh);
+    /// The post as the server has it now, written into every list and the
+    /// cache — fresh counts, the posting app, a later edit.
+    void adoptFreshStatus(const models::Status&);
+    /// Sets the composer up as a reply. `draft` replaces its body when set.
+    bool prepareReply(const QString& statusId, const QString& draft = {});
     /// 03 §5 — a 401 is confirmed with verify_credentials before the
     /// account is marked: a stray 401 from one route is not an expired
     /// sign-in.
@@ -314,6 +349,13 @@ private:
     bool fetching_ = false;
     bool expired_ = false;
     bool openingAddress_ = false;
+    bool quickReplySending_ = false;
+    /// The words and key of the last quick reply sent: a retry of the same
+    /// words reuses the key, so a send whose answer was lost posts once.
+    QString quickReplyAttempt_;
+    QString quickReplyKey_;
+    /// Quoted posts asked for, so a row scrolling back does not ask twice.
+    QSet<QString> quotesRequested_;
     /// Bumped by every link lookup, so a slow answer for an earlier click
     /// is dropped rather than opening something nobody is waiting for.
     int linkLookup_ = 0;

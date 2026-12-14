@@ -57,6 +57,7 @@ public:
         QUrl url;
         QByteArray body;
         QByteArray authorization;
+        QByteArray idempotencyKey;
     };
     [[nodiscard]] QList<LoggedRequest> requests() const { return requests_; }
     /// The requests whose method matches and whose path ends with `suffix`.
@@ -69,6 +70,8 @@ public:
     /// Status actions (favourite, boost, bookmark and their undos) answer
     /// 500, so a test can see an optimistic change being put back.
     void setFailStatusActions(bool fail) { failStatusActions_ = fail; }
+    /// POST /api/v1/statuses answers 422, as a server refusing a post does.
+    void setFailPosting(bool fail) { failPosting_ = fail; }
 
     /// Number of statuses a timeline page returns. Used to exercise the
     /// short-page and gap rules.
@@ -111,7 +114,7 @@ private:
     };
 
     [[nodiscard]] Route resolve(const QString& path, const QUrlQuery&,
-                                Operation) const;
+                                Operation, const QByteArray& body = {}) const;
     [[nodiscard]] bool pathIsUnderApiBase(QString& path) const;
     /// `idOffset` keeps the lists apart: Home's posts are 1…n, a bookmark
     /// page's 201…, a video page's 501…, so a test can tell which list an
@@ -119,6 +122,7 @@ private:
     [[nodiscard]] QByteArray timelinePage(const QUrlQuery&, int idOffset = 0) const;
     [[nodiscard]] Route searchResults(const QUrlQuery&) const;
     [[nodiscard]] Route statusRoute(const QString& path, Operation) const;
+    [[nodiscard]] Route createStatus(const QByteArray& body) const;
     [[nodiscard]] std::optional<int> breakReminderMinutes() const;
 
     Flavour flavour_;
@@ -127,6 +131,7 @@ private:
     QList<LoggedRequest> requests_;
     bool rejectTokens_ = false;
     bool failStatusActions_ = false;
+    bool failPosting_ = false;
     int pageSize_ = 20;
     std::optional<int> breakReminderMinutes_;
     bool breakReminderSet_ = false;

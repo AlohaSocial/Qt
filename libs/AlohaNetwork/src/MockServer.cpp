@@ -7,6 +7,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkReply>
+#include <QTimeZone>
 #include <QTimer>
 #include <QUrlQuery>
 
@@ -193,7 +194,7 @@ std::optional<int> MockServer::breakReminderMinutes() const
 }
 
 MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& query,
-                                      Operation op) const
+                                      Operation op, const QByteArray& body) const
 {
     QString path = rawPath;
 
@@ -335,8 +336,28 @@ MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& q
     }
 
     // ---- Statuses, polls, search -----------------------------------------
+    if (path == QLatin1String("/api/v1/statuses") && op == PostOperation) {
+        return createStatus(body);
+    }
     if (path.startsWith(QLatin1String("/api/v1/statuses/"))) {
         return statusRoute(path, op);
+    }
+    if (path.startsWith(QLatin1String("/api/v1/polls/")) && op == GetOperation
+        && path.count(u'/') == 4) {
+        // A refreshed poll: the count has moved since the timeline was read.
+        QJsonObject poll;
+        poll[u"id"] = path.section(u'/', 4, 4);
+        poll[u"expired"] = false;
+        poll[u"multiple"] = false;
+        poll[u"votes_count"] = 5;
+        poll[u"voters_count"] = 5;
+        poll[u"voted"] = false;
+        poll[u"options"] = QJsonArray{
+            QJsonObject{{QStringLiteral("title"), QStringLiteral("Yes")},
+                        {QStringLiteral("votes_count"), 4}},
+            QJsonObject{{QStringLiteral("title"), QStringLiteral("No")},
+                        {QStringLiteral("votes_count"), 1}}};
+        return {200, toJson(poll)};
     }
     if (path.startsWith(QLatin1String("/api/v1/polls/"))
         && path.endsWith(QLatin1String("/votes")) && op == PostOperation) {
@@ -367,6 +388,17 @@ MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& q
     if (path == QLatin1String("/api/v1/accounts/relationships")) {
         return {200, QByteArrayLiteral("[]")};
     }
+    if (path.startsWith(QLatin1String("/api/v1/accounts/")) && op == PostOperation
+        && (path.endsWith(QLatin1String("/block")) || path.endsWith(QLatin1String("/mute")))) {
+        if (failStatusActions_) {
+            return {500, QByteArrayLiteral(R"({"error":"Something went wrong"})")};
+        }
+        QJsonObject relationship;
+        relationship[u"id"] = path.section(u'/', 4, 4);
+        relationship[u"blocking"] = path.endsWith(QLatin1String("/block"));
+        relationship[u"muting"] = path.endsWith(QLatin1String("/mute"));
+        return {200, toJson(relationship)};
+    }
     if (path.startsWith(QLatin1String("/api/v1/accounts/"))
         && path.endsWith(QLatin1String("/statuses"))) {
         return {200, timelinePage(query, 400)};
@@ -391,13 +423,13 @@ MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& q
         // in Shorts and in Home is never the same post.
         const bool video = query.queryItemValue(QStringLiteral("only_video"))
                            == QLatin1String("true");
-        const QByteArray body = timelinePage(query, video ? 500 : 0);
+        const QByteArray page = timelinePage(query, video ? 500 : 0);
         QByteArray link;
         if (pageSize_ >= 20) {
             link = QByteArrayLiteral("<https://") + host_.toUtf8()
                  + QByteArrayLiteral("/api/v1/timelines/home?max_id=1>; rel=\"next\"");
         }
-        return {200, body, link};
+        return {200, page, link};
     }
 
     if (path == QLatin1String("/api/v2/notifications")
@@ -422,11 +454,99 @@ MockServer::Route MockServer::statusRoute(const QString& path, Operation op) con
     QJsonObject s = status(ok ? n : 1, numericIds, false);
     s[u"id"] = id;
 
+    // A single fetch is the post as the server has it now: it names the app
+    // it was written with, and post 12 carries a link whose card is a route
+    // of its own.
+    s[u"application"] = QJsonObject{
+        {QStringLiteral("name"), QStringLiteral("Aloha Social")},
+        {QStringLiteral("website"), QStringLiteral("https://cloud.example/apps/social")}};
+    if (n == 12) {
+        s[u"content"] = QStringLiteral(
+            "<p>Read <a href=\"https://news.example/story\">this</a></p>");
+    }
+
     if (action.isEmpty() && op == GetOperation) {
         return {200, toJson(s)};
     }
+    if (action.isEmpty() && op == DeleteOperation) {
+        if (failStatusActions_) {
+            return {500, QByteArrayLiteral(R"({"error":"Something went wrong"})")};
+        }
+        return {200, toJson(s)};
+    }
     if (action == QLatin1String("context") && op == GetOperation) {
-        return {200, QByteArrayLiteral(R"({"ancestors":[],"descendants":[]})")};
+        // Post 7 has a small tree: 5 above it; 701 and 703 answer it, 702
+        // answers 701. Post 70 has one reply with ten answers of its own,
+        // a branch long enough to fold.
+        const auto reply = [numericIds](int id, int to, const QString& who) {
+            QJsonObject r = status(id, numericIds, false);
+            r[u"id"] = QString::number(id);
+            r[u"in_reply_to_id"] = QString::number(to);
+            r[u"account"] = account(who == QLatin1String("bob") ? QStringLiteral("2")
+                                                                : QStringLiteral("3"),
+                                    who, who + QStringLiteral("@other.example"));
+            return r;
+        };
+        QJsonArray ancestors;
+        QJsonArray descendants;
+        if (n == 7) {
+            QJsonObject parent = status(5, numericIds, false);
+            parent[u"id"] = QStringLiteral("5");
+            ancestors.append(parent);
+            descendants.append(reply(701, 7, QStringLiteral("bob")));
+            descendants.append(reply(702, 701, QStringLiteral("carol")));
+            descendants.append(reply(703, 7, QStringLiteral("carol")));
+        } else if (n == 70) {
+            descendants.append(reply(7001, 70, QStringLiteral("bob")));
+            for (int i = 2; i <= 11; ++i) {
+                descendants.append(reply(7000 + i, 7001, QStringLiteral("carol")));
+            }
+        }
+        QJsonObject context;
+        context[u"ancestors"] = ancestors;
+        context[u"descendants"] = descendants;
+        return {200, toJson(context)};
+    }
+    if (action == QLatin1String("card") && op == GetOperation) {
+        if (n != 12) {
+            return {200, QByteArrayLiteral("{}")};
+        }
+        QJsonObject card;
+        card[u"url"] = QStringLiteral("https://news.example/story");
+        card[u"title"] = QStringLiteral("The story");
+        card[u"description"] = QStringLiteral("What happened");
+        card[u"type"] = QStringLiteral("link");
+        return {200, toJson(card)};
+    }
+    if (action == QLatin1String("history") && op == GetOperation) {
+        // Oldest first, as the server lists them.
+        QJsonArray versions;
+        const QStringList bodies{QStringLiteral("<p>The first words</p>"),
+                                 QStringLiteral("<p>The first better words</p>"),
+                                 QStringLiteral("<p>The better words now</p>")};
+        for (qsizetype i = 0; i < bodies.size(); ++i) {
+            QJsonObject v;
+            v[u"content"] = bodies.at(i);
+            v[u"spoiler_text"] = QString();
+            v[u"sensitive"] = false;
+            v[u"created_at"] = QDateTime(QDate(2026, 12, 1), QTime(10, static_cast<int>(i)),
+                                         QTimeZone::UTC)
+                                   .toString(Qt::ISODateWithMs);
+            v[u"account"] = s[u"account"];
+            v[u"media_attachments"] = QJsonArray{};
+            versions.append(v);
+        }
+        return {200, QJsonDocument(versions).toJson(QJsonDocument::Compact)};
+    }
+    if ((action == QLatin1String("favourited_by") || action == QLatin1String("reblogged_by"))
+        && op == GetOperation) {
+        QJsonArray people{account(QStringLiteral("2"), QStringLiteral("bob"),
+                                  QStringLiteral("bob@other.example"))};
+        if (action == QLatin1String("favourited_by")) {
+            people.append(account(QStringLiteral("3"), QStringLiteral("carol"),
+                                  QStringLiteral("carol@other.example")));
+        }
+        return {200, QJsonDocument(people).toJson(QJsonDocument::Compact)};
     }
     static const QHash<QString, std::pair<QString, bool>> actions{
         {QStringLiteral("favourite"),   {QStringLiteral("favourited"), true}},
@@ -435,6 +555,10 @@ MockServer::Route MockServer::statusRoute(const QString& path, Operation op) con
         {QStringLiteral("unreblog"),    {QStringLiteral("reblogged"), false}},
         {QStringLiteral("bookmark"),    {QStringLiteral("bookmarked"), true}},
         {QStringLiteral("unbookmark"),  {QStringLiteral("bookmarked"), false}},
+        {QStringLiteral("pin"),         {QStringLiteral("pinned"), true}},
+        {QStringLiteral("unpin"),       {QStringLiteral("pinned"), false}},
+        {QStringLiteral("mute"),        {QStringLiteral("muted"), true}},
+        {QStringLiteral("unmute"),      {QStringLiteral("muted"), false}},
     };
     if (op == PostOperation && actions.contains(action)) {
         if (failStatusActions_) {
@@ -445,6 +569,24 @@ MockServer::Route MockServer::statusRoute(const QString& path, Operation op) con
         return {200, toJson(s)};
     }
     return {404, QByteArrayLiteral(R"({"error":"Record not found"})")};
+}
+
+MockServer::Route MockServer::createStatus(const QByteArray& body) const
+{
+    if (failPosting_) {
+        return {422, QByteArrayLiteral(R"({"error":"Validation failed: Text can't be blank"})")};
+    }
+    const QJsonObject payload = QJsonDocument::fromJson(body).object();
+    QJsonObject s = status(9999, flavour_ != Flavour::Mastodon43, false);
+    s[u"id"] = QStringLiteral("9999");
+    s[u"content"] = QStringLiteral("<p>%1</p>")
+                        .arg(payload.value(u"status").toString().toHtmlEscaped());
+    s[u"visibility"] = payload.value(u"visibility").toString(QStringLiteral("public"));
+    s[u"spoiler_text"] = payload.value(u"spoiler_text").toString();
+    if (payload.contains(u"in_reply_to_id")) {
+        s[u"in_reply_to_id"] = payload.value(u"in_reply_to_id");
+    }
+    return {200, toJson(s)};
 }
 
 MockServer::Route MockServer::searchResults(const QUrlQuery& query) const
@@ -526,6 +668,7 @@ QNetworkReply* MockServer::createRequest(Operation op, const QNetworkRequest& re
         logged.body = outgoing->peek(outgoing->bytesAvailable());
     }
     logged.authorization = request.rawHeader("Authorization");
+    logged.idempotencyKey = request.rawHeader("Idempotency-Key");
     requests_.append(logged);
 
     if (rejectTokens_ && !logged.authorization.isEmpty()) {
@@ -542,7 +685,7 @@ QNetworkReply* MockServer::createRequest(Operation op, const QNetworkRequest& re
                              "application/json", this);
     }
 
-    const Route route = resolve(url.path(), QUrlQuery(url), op);
+    const Route route = resolve(url.path(), QUrlQuery(url), op, logged.body);
     return new MockReply(op, request, route.status, route.body, route.link,
                          route.contentType, this);
 }

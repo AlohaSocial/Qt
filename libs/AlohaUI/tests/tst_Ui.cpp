@@ -417,7 +417,7 @@ private slots:
     {
         QList<Status> chain;
         QString parent = QStringLiteral("focus");
-        for (int i = 0; i < 12; ++i) {
+        for (int i = 0; i < 8; ++i) {
             const QString id = QStringLiteral("d%1").arg(i);
             chain.append(makeStatus(id, QStringLiteral("x"), parent));
             parent = id;
@@ -425,11 +425,147 @@ private slots:
         ThreadModel model;
         model.setThread(makeStatus(QStringLiteral("focus")), {}, chain);
 
-        for (int row = 1; row <= 12; ++row) {
-            QVERIFY2(model.data(model.index(row), ThreadModel::DepthRole).toInt()
+        // 05 §5 — six levels show; everything below the reply at the deepest
+        // indent folds behind one "Show 2 more replies".
+        QCOMPARE(model.rowCount(), 7);
+        for (int row = 1; row < model.rowCount(); ++row) {
+            QVERIFY2(model.data(model.index(row), ThreadModel::IndentRole).toInt()
                          <= ThreadModel::kMaxDepth,
                      "indentation must be capped at 5 levels");
         }
+        // A direct reply sits flush; the staircase starts below it.
+        QCOMPARE(model.data(model.index(1), ThreadModel::IndentRole).toInt(), 0);
+        QCOMPARE(model.data(model.index(2), ThreadModel::IndentRole).toInt(), 1);
+        const QVariantList folds = model.data(model.index(6), ThreadModel::FoldsRole).toList();
+        QCOMPARE(folds.size(), 1);
+        QCOMPARE(folds.front().toMap().value(QStringLiteral("count")).toInt(), 2);
+
+        // Opening the fold inserts the replies in place rather than
+        // resetting, so the list does not jump.
+        QSignalSpy resets(&model, &QAbstractItemModel::modelReset);
+        QSignalSpy inserts(&model, &QAbstractItemModel::rowsInserted);
+        model.expandFold(folds.front().toMap().value(QStringLiteral("key")).toString());
+        QCOMPARE(resets.count(), 0);
+        QCOMPARE(inserts.count(), 1);
+        QCOMPARE(model.rowCount(), 9);
+        QVERIFY(model.data(model.index(6), ThreadModel::FoldsRole).toList().isEmpty());
+        QCOMPARE(model.statusIdAt(8), QStringLiteral("d7"));
+        QCOMPARE(model.data(model.index(8), ThreadModel::IndentRole).toInt(),
+                 ThreadModel::kMaxDepth);
+    }
+
+    void aLongChainFoldsAsALongBranch()
+    {
+        QList<Status> chain;
+        QString parent = QStringLiteral("focus");
+        for (int i = 0; i < 12; ++i) {
+            const QString id = QStringLiteral("d%1").arg(i);
+            chain.append(makeStatus(id, QStringLiteral("x"), parent));
+            parent = id;
+        }
+        ThreadModel model;
+        model.setThread(makeStatus(QStringLiteral("focus")), {}, chain);
+        QCOMPARE(model.rowCount(), 5);   // focus, d0 and its first three
+        const QVariantList folds = model.data(model.index(4), ThreadModel::FoldsRole).toList();
+        QCOMPARE(folds.front().toMap().value(QStringLiteral("count")).toInt(), 8);
+        model.expandFold(folds.front().toMap().value(QStringLiteral("key")).toString());
+        // The deep fold inside it is announced once the outer one opens.
+        QCOMPARE(model.rowCount(), 7);
+        QCOMPARE(model.data(model.index(6), ThreadModel::FoldsRole).toList().size(), 1);
+    }
+
+    void aLongBranchShowsItsFirstRepliesAndFoldsTheRest()
+    {
+        QList<Status> replies{makeStatus(QStringLiteral("r"), QStringLiteral("b"),
+                                         QStringLiteral("focus"))};
+        for (int i = 0; i < 10; ++i) {
+            replies.append(makeStatus(QStringLiteral("c%1").arg(i), QStringLiteral("c"),
+                                      QStringLiteral("r")));
+        }
+        replies.append(makeStatus(QStringLiteral("other"), QStringLiteral("d"),
+                                  QStringLiteral("focus")));
+        ThreadModel model;
+        model.setThread(makeStatus(QStringLiteral("focus")), {}, replies);
+
+        // focus, r, c0, c1, c2 — then "Show 7 more replies" — then other.
+        QCOMPARE(model.rowCount(), 6);
+        QCOMPARE(model.statusIdAt(4), QStringLiteral("c2"));
+        const QVariantList folds = model.data(model.index(4), ThreadModel::FoldsRole).toList();
+        QCOMPARE(folds.size(), 1);
+        QCOMPARE(folds.front().toMap().value(QStringLiteral("count")).toInt(), 7);
+        QCOMPARE(model.statusIdAt(5), QStringLiteral("other"));
+
+        model.expandFold(folds.front().toMap().value(QStringLiteral("key")).toString());
+        QCOMPARE(model.rowCount(), 13);
+        QCOMPARE(model.statusIdAt(11), QStringLiteral("c9"));
+        QCOMPARE(model.statusIdAt(12), QStringLiteral("other"));
+    }
+
+    void repliesAreLaidOutUnderWhatTheyAnswer()
+    {
+        // The server may send a branch's replies interleaved; the layout puts
+        // each under its parent, depth first.
+        ThreadModel model;
+        model.setThread(
+            makeStatus(QStringLiteral("focus")), {},
+            {makeStatus(QStringLiteral("a"), QStringLiteral("x"), QStringLiteral("focus")),
+             makeStatus(QStringLiteral("b"), QStringLiteral("x"), QStringLiteral("focus")),
+             makeStatus(QStringLiteral("a1"), QStringLiteral("x"), QStringLiteral("a"))});
+        QCOMPARE(model.statusIdAt(1), QStringLiteral("a"));
+        QCOMPARE(model.statusIdAt(2), QStringLiteral("a1"));
+        QCOMPARE(model.statusIdAt(3), QStringLiteral("b"));
+    }
+
+    void reopeningTheSamePostKeepsItsFoldsOpen()
+    {
+        QList<Status> chain;
+        QString parent = QStringLiteral("focus");
+        for (int i = 0; i < 8; ++i) {
+            const QString id = QStringLiteral("d%1").arg(i);
+            chain.append(makeStatus(id, QStringLiteral("x"), parent));
+            parent = id;
+        }
+        ThreadModel model;
+        model.setThread(makeStatus(QStringLiteral("focus")), {}, chain);
+        QCOMPARE(model.rowCount(), 7);
+        model.expandFold(QStringLiteral("deep-d5"));
+        QCOMPARE(model.rowCount(), 9);
+        model.setThread(makeStatus(QStringLiteral("focus")), {}, chain);   // a reload
+        QCOMPARE(model.rowCount(), 9);
+        model.setThread(makeStatus(QStringLiteral("elsewhere")), {}, {});
+        model.setThread(makeStatus(QStringLiteral("focus")), {}, chain);
+        QCOMPARE(model.rowCount(), 7);
+    }
+
+    void aThreadRowHasEveryTimelineRole()
+    {
+        // G30 — the thread draws with the same row as every list.
+        Status focus = makeStatus(QStringLiteral("focus"));
+        focus.spoilerText = QStringLiteral("cw");
+        focus.sensitive = true;
+        ThreadModel model;
+        model.setThread(focus, {}, {});
+        QVERIFY(model.data(model.index(0), TimelineModel::HasContentWarningRole).toBool());
+        QVERIFY(model.data(model.index(0), TimelineModel::SensitiveRole).toBool());
+        QVERIFY(model.roleNames().values().contains("bookmarked"));
+        QVERIFY(model.roleNames().values().contains("folds"));
+        QVERIFY(model.setInteraction(QStringLiteral("focus"),
+                                     TimelineModel::Interaction::Bookmark, true));
+        QVERIFY(model.focusedStatus()->bookmarked);
+    }
+
+    void removingARowKeepsTheFocusInStep()
+    {
+        ThreadModel model;
+        model.setThread(makeStatus(QStringLiteral("focus")),
+                        {makeStatus(QStringLiteral("a1")), makeStatus(QStringLiteral("a2"))},
+                        {makeStatus(QStringLiteral("d1"), QStringLiteral("b"),
+                                    QStringLiteral("focus"))});
+        QCOMPARE(model.removeStatus(QStringLiteral("a1")), 1);
+        QCOMPARE(model.focusedRow(), 1);
+        QCOMPARE(model.focusedStatusId(), QStringLiteral("focus"));
+        QCOMPARE(model.removeStatus(QStringLiteral("d1")), 1);
+        QCOMPARE(model.rowCount(), 2);
     }
 
     void anOrphanDescendantStillRenders()

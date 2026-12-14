@@ -1,226 +1,372 @@
 // SPDX-License-Identifier: MIT
-#include "aloha/ui/AvatarIdentity.h"
 #include "aloha/ui/ThreadModel.h"
 
 #include <QHash>
 
+#include <algorithm>
+#include <optional>
+
 namespace aloha::ui {
 
-QString relativeTime(const QDateTime&, const QDateTime&);   // TimelineModel.cpp
-QString compactCount(int);
+// ---- ThreadLayout ------------------------------------------------------------
 
-
-ThreadModel::ThreadModel(QObject* parent) : QAbstractListModel(parent) {}
-
-int ThreadModel::rowCount(const QModelIndex& parent) const
+ThreadLayout::ThreadLayout(const QString& focusedId,
+                           const QList<models::Status>& descendants)
 {
-    return parent.isValid() ? 0 : static_cast<int>(rows_.size());
+    const int n = static_cast<int>(descendants.size());
+    if (n == 0) {
+        return;
+    }
+
+    QHash<QString, int> indexById;
+    for (int i = 0; i < n; ++i) {
+        if (!indexById.contains(descendants.at(i).id)) {
+            indexById.insert(descendants.at(i).id, i);
+        }
+    }
+
+    // Children in the order the server sent them. A reply whose parent is
+    // not among the replies — the opened post itself, or one the server left
+    // out — starts a branch of its own at the top.
+    QHash<int, QList<int>> children;
+    QList<int> roots;
+    for (int i = 0; i < n; ++i) {
+        const models::Status& s = descendants.at(i);
+        if (indexById.value(s.id) != i) {
+            continue;   // a duplicate
+        }
+        const QString parent = s.inReplyToId.value_or(QString());
+        const auto found = indexById.constFind(parent);
+        if (!parent.isEmpty() && parent != focusedId && found != indexById.constEnd()
+            && *found != i) {
+            children[*found].append(i);
+        } else {
+            roots.append(i);
+        }
+    }
+
+    // Depth first, iteratively: a reply chain thousands deep must not
+    // overflow the stack. A cycle in what the server sent is broken at the
+    // second visit.
+    QList<bool> visited(n, false);
+    QList<std::pair<int, int>> order;   // (index, depth)
+    QHash<int, int> drawnParent;
+    order.reserve(n);
+    const auto walk = [&](const QList<int>& starts) {
+        struct Frame { int index; int depth; int parent; };
+        QList<Frame> stack;
+        for (auto it = starts.crbegin(); it != starts.crend(); ++it) {
+            stack.append({*it, 1, -1});
+        }
+        while (!stack.isEmpty()) {
+            const Frame f = stack.takeLast();
+            if (visited.at(f.index)) {
+                continue;
+            }
+            visited[f.index] = true;
+            order.append({f.index, f.depth});
+            if (f.parent >= 0) {
+                drawnParent.insert(f.index, f.parent);
+            }
+            const QList<int> kids = children.value(f.index);
+            for (auto it = kids.crbegin(); it != kids.crend(); ++it) {
+                stack.append({*it, f.depth + 1, f.index});
+            }
+        }
+    };
+    walk(roots);
+    // Replies only reachable through a cycle still show, each starting a
+    // branch, rather than vanishing from the conversation.
+    for (int i = 0; i < n; ++i) {
+        if (!visited.at(i) && indexById.value(descendants.at(i).id) == i) {
+            walk({i});
+        }
+    }
+
+    // Subtree sizes, so a fold knows how many it hides. Every reply comes
+    // after its parent in `order`, so walking it backwards adds each subtree
+    // into its parent exactly once.
+    QList<int> subtree(n, 1);
+    for (auto it = order.crbegin(); it != order.crend(); ++it) {
+        const auto parent = drawnParent.constFind(it->first);
+        if (parent != drawnParent.constEnd()) {
+            subtree[*parent] += subtree.at(it->first);
+        }
+    }
+
+    // Folds. A reply at the deepest indent folds away everything below it;
+    // a top-level branch longer than kLongBranch shows its first
+    // kBranchPreview replies and folds the rest. Both hide a contiguous run
+    // of the depth-first order.
+    struct Active { QString key; int end; };
+    QList<Active> active;
+    struct Branch { QString anchor; int position; int size; };
+    std::optional<Branch> branch;
+    int position = 0;
+    for (const auto& [index, depth] : order) {
+        active.removeIf([position](const Active& a) { return a.end <= position; });
+        const models::Status& s = descendants.at(index);
+
+        if (depth == 1) {
+            const int size = subtree.at(index) - 1;
+            branch = size > kLongBranch ? std::optional<Branch>(Branch{s.id, position, size})
+                                        : std::nullopt;
+        }
+        if (branch && position == branch->position + kBranchPreview + 1) {
+            const int hidden = branch->size - kBranchPreview;
+            const QString key = QStringLiteral("branch-") + branch->anchor;
+            folds_.insert(key, hidden);
+            active.append({key, position + hidden});
+        }
+
+        Entry entry;
+        entry.index = index;
+        entry.depth = depth;
+        for (const Active& a : std::as_const(active)) {
+            entry.foldedBy.append(a.key);
+        }
+        entries_.append(entry);
+
+        if (depth - 1 == kMaxIndent && subtree.at(index) > 1) {
+            const int hidden = subtree.at(index) - 1;
+            const QString key = QStringLiteral("deep-") + s.id;
+            folds_.insert(key, hidden);
+            active.append({key, position + 1 + hidden});
+        }
+        ++position;
+    }
 }
+
+QList<ThreadLayout::Item> ThreadLayout::rows(const QSet<QString>& expanded,
+                                             const QSet<int>& removed) const
+{
+    QList<Item> out;
+    out.reserve(entries_.size());
+    QSet<QString> announced;
+    for (const Entry& entry : entries_) {
+        // The outermost closed fold is the one that shows; one inside it is
+        // announced only once that one opens.
+        QString closed;
+        for (const QString& key : entry.foldedBy) {
+            if (!expanded.contains(key)) {
+                closed = key;
+                break;
+            }
+        }
+        if (!closed.isEmpty()) {
+            if (!announced.contains(closed)) {
+                announced.insert(closed);
+                Item fold;
+                fold.fold = true;
+                fold.key = closed;
+                fold.count = folds_.value(closed);
+                out.append(fold);
+            }
+            continue;
+        }
+        if (removed.contains(entry.index)) {
+            continue;
+        }
+        Item reply;
+        reply.index = entry.index;
+        reply.depth = entry.depth;
+        out.append(reply);
+    }
+    return out;
+}
+
+// ---- ThreadModel -------------------------------------------------------------
+
+ThreadModel::ThreadModel(QObject* parent) : TimelineModel(parent) {}
 
 QHash<int, QByteArray> ThreadModel::roleNames() const
 {
-    return {
-        {IdRole, "statusId"},
-        {AuthorNameRole, "authorName"},
-        {HandleRole, "handle"},
-        {AvatarInitialsRole, "avatarInitials"},
-        {AvatarHueRole, "avatarHue"},
-        {AvatarUrlRole, "avatarUrl"},
-        {TimeAgoRole, "timeAgo"},
-        {ContentStyledRole, "contentStyled"},
-        {ContentPlainRole, "contentPlain"},
-        {SpoilerTextRole, "spoilerText"},
-        {HasContentWarningRole, "hasContentWarning"},
-        {DepthRole, "depth"},
-        {IsFocusedRole, "isFocused"},
-        {IsAncestorRole, "isAncestor"},
-        {RepliesCountRole, "repliesCount"},
-        {ReblogsCountRole, "reblogsCount"},
-        {FavouritesCountRole, "favouritesCount"},
-        {FavouritedRole, "favourited"},
-        {RebloggedRole, "reblogged"},
-        {AttachmentCountRole, "attachmentCount"},
-        {AttachmentUrlRole, "attachmentUrl"},
-        {AttachmentBlurHashRole, "attachmentBlurHash"},
-        {AttachmentAspectRole, "attachmentAspect"},
-    };
+    QHash<int, QByteArray> names = TimelineModel::roleNames();
+    names.insert(DepthRole, "depth");
+    names.insert(IndentRole, "indent");
+    names.insert(IsFocusedRole, "isFocused");
+    names.insert(IsAncestorRole, "isAncestor");
+    names.insert(FoldsRole, "folds");
+    return names;
 }
 
 QVariant ThreadModel::data(const QModelIndex& index, int role) const
 {
-    if (index.row() < 0 || index.row() >= rows_.size()) {
+    if (role < DepthRole) {
+        return TimelineModel::data(index, role);
+    }
+    if (index.row() < 0 || index.row() >= meta_.size()) {
         return {};
     }
-    const Row& row = rows_.at(index.row());
-    const models::Status& s = row.status;
-
+    const Meta& m = meta_.at(index.row());
     switch (role) {
-    case IdRole:             return s.id;
-    case AuthorNameRole:     return s.account.bestName();
-    case HandleRole:         return u'@' + s.account.acct;
-    case AvatarInitialsRole: return row.initials;
-    case AvatarHueRole:      return row.hue;
-    case AvatarUrlRole:      return s.account.avatar ? s.account.avatar->toString()
-                                                     : QString{};
-    case TimeAgoRole:
-        return relativeTime(s.createdAt.value_or(QDateTime()),
-                            QDateTime::currentDateTimeUtc());
-    case ContentStyledRole:  return row.rich.styled;
-    case ContentPlainRole:   return row.rich.plain;
-    case SpoilerTextRole:    return s.spoilerText;
-    case HasContentWarningRole: return s.hasContentWarning();
-    case DepthRole:          return row.depth;
-    case IsFocusedRole:      return row.focused;
-    case IsAncestorRole:     return row.ancestor;
-    case RepliesCountRole:   return compactCount(s.repliesCount);
-    case ReblogsCountRole:   return compactCount(s.reblogsCount);
-    case FavouritesCountRole:return compactCount(s.favouritesCount);
-    case FavouritedRole:     return s.favourited;
-    case RebloggedRole:      return s.reblogged;
-    case AttachmentCountRole:return static_cast<int>(s.attachments.size());
-    case AttachmentUrlRole:
-        if (s.attachments.isEmpty()) {
-            return QString{};
-        } else {
-            const auto& a = s.attachments.front();
-            return a.kind == models::AttachmentKind::Image
-                       ? a.url.toString()
-                       : (a.previewUrl ? a.previewUrl->toString() : QString{});
-        }
-    case AttachmentBlurHashRole:
-        return s.attachments.isEmpty() ? QString{} : s.attachments.front().blurhash;
-    case AttachmentAspectRole:
-        return s.attachments.isEmpty()
-                   ? 4.0 / 3.0
-                   : s.attachments.front().original.effectiveAspect().value_or(4.0 / 3.0);
-    default: return {};
+    case DepthRole:      return std::min(m.depth, kMaxDepth);
+    case IndentRole:     return ThreadLayout::indentFor(m.depth);
+    case IsFocusedRole:  return m.focused;
+    case IsAncestorRole: return m.ancestor;
+    case FoldsRole:      return m.folds;
+    default:             return {};
     }
 }
 
-ThreadModel::Row ThreadModel::makeRow(const models::Status& source, int depth,
-                                      bool focused, bool ancestor) const
+void ThreadModel::visibleReplies(QList<int>& entries, QList<int>& depths,
+                                 QHash<int, QVariantList>& foldsAfter) const
 {
-    Row row;
-    row.status   = source.displayed();
-    row.rich     = html::Parser::parseStatus(row.status);
-    row.initials = avatarInitials(row.status.account);
-    row.hue      = static_cast<int>(qHash(row.status.account.acct) % 360u);
-    row.depth    = std::min(depth, kMaxDepth);
-    row.focused  = focused;
-    row.ancestor = ancestor;
-    return row;
+    int last = -1;   // the focused post, until a reply is drawn
+    for (const ThreadLayout::Item& item : layout_.rows(expanded_, removed_)) {
+        if (item.fold) {
+            foldsAfter[last].append(QVariantMap{{QStringLiteral("key"), item.key},
+                                                {QStringLiteral("count"), item.count}});
+            continue;
+        }
+        entries.append(item.index);
+        depths.append(item.depth);
+        last = item.index;
+    }
 }
 
 void ThreadModel::setThread(const models::Status& focused,
                             const QList<models::Status>& ancestors,
                             const QList<models::Status>& descendants)
 {
-    beginResetModel();
-    rows_.clear();
-    rows_.reserve(ancestors.size() + descendants.size() + 1);
+    const QString id = focused.displayed().id;
+    if (id != focusId_) {
+        expanded_.clear();
+    }
+    focusId_ = id;
+    removed_.clear();
+    descendants_ = descendants;
+    layout_ = ThreadLayout(id, descendants_);
 
+    QList<int> entries;
+    QList<int> depths;
+    QHash<int, QVariantList> foldsAfter;
+    visibleReplies(entries, depths, foldsAfter);
+
+    QList<models::Status> list;
+    QList<Meta> meta;
+    list.reserve(ancestors.size() + entries.size() + 1);
     // Ancestors arrive oldest-first and are rendered flat: the chain above a
     // post is a chain, not a tree.
     for (const models::Status& a : ancestors) {
-        rows_.push_back(makeRow(a, 0, false, true));
+        list.append(a);
+        Meta m;
+        m.ancestor = true;
+        meta.append(m);
     }
+    list.append(focused);
+    Meta focus;
+    focus.focused = true;
+    focus.folds = foldsAfter.value(-1);
+    meta.append(focus);
+    for (qsizetype i = 0; i < entries.size(); ++i) {
+        list.append(descendants_.at(entries.at(i)));
+        Meta m;
+        m.entry = entries.at(i);
+        m.depth = depths.at(i);
+        m.folds = foldsAfter.value(entries.at(i));
+        meta.append(m);
+    }
+    meta_ = std::move(meta);
+    focusedRow_ = static_cast<int>(ancestors.size());
+    setStatuses(std::move(list));
+}
 
-    focusedRow_ = static_cast<int>(rows_.size());
-    rows_.push_back(makeRow(focused, 0, true, false));
+void ThreadModel::expandFold(const QString& key)
+{
+    if (key.isEmpty() || expanded_.contains(key)) {
+        return;
+    }
+    expanded_.insert(key);
 
-    // Descendants are a tree. Depth is derived from in_reply_to_id rather
-    // than from arrival order, because the server returns them flat.
-    QHash<QString, int> depthById;
-    depthById.insert(focused.id, 0);
-    for (const models::Status& d : descendants) {
-        int depth = 1;
-        if (d.inReplyToId) {
-            const auto parent = depthById.constFind(*d.inReplyToId);
-            depth = parent == depthById.constEnd() ? 1 : *parent + 1;
+    QList<int> entries;
+    QList<int> depths;
+    QHash<int, QVariantList> foldsAfter;
+    visibleReplies(entries, depths, foldsAfter);
+
+    // What is on screen is a subsequence of the new order: walk both and
+    // insert each run of newly opened replies where it belongs.
+    int row = focusedRow_ + 1;
+    qsizetype j = 0;
+    const auto onScreen = [this, &row](int entry) {
+        return row < meta_.size() && meta_.at(row).entry == entry;
+    };
+    while (j < entries.size()) {
+        if (onScreen(entries.at(j))) {
+            ++row;
+            ++j;
+            continue;
         }
-        depthById.insert(d.id, depth);
-        rows_.push_back(makeRow(d, depth, false, false));
+        const qsizetype start = j;
+        while (j < entries.size() && !onScreen(entries.at(j))) {
+            ++j;
+        }
+        QList<models::Status> run;
+        for (qsizetype k = start; k < j; ++k) {
+            run.append(descendants_.at(entries.at(k)));
+            Meta m;
+            m.entry = entries.at(k);
+            m.depth = depths.at(k);
+            m.folds = foldsAfter.value(entries.at(k));
+            meta_.insert(row + static_cast<int>(k - start), m);
+        }
+        insertStatuses(row, run);
+        row += static_cast<int>(j - start);
     }
 
-    endResetModel();
-    Q_EMIT countChanged();
+    // Every row's folds, now that one has opened.
+    for (int i = 0; i < meta_.size(); ++i) {
+        Meta& m = meta_[i];
+        const QVariantList folds = m.focused ? foldsAfter.value(-1)
+                                 : m.entry >= 0 ? foldsAfter.value(m.entry)
+                                                : QVariantList{};
+        if (folds != m.folds) {
+            m.folds = folds;
+            const QModelIndex idx = index(i);
+            Q_EMIT dataChanged(idx, idx, {FoldsRole});
+        }
+    }
+}
+
+void ThreadModel::aboutToRemoveRow(int row)
+{
+    if (row < 0 || row >= meta_.size()) {
+        return;
+    }
+    if (meta_.at(row).entry >= 0) {
+        // Kept out of any fold opened later, too.
+        removed_.insert(meta_.at(row).entry);
+    }
+    meta_.removeAt(row);
+    if (row < focusedRow_) {
+        --focusedRow_;
+    }
 }
 
 QString ThreadModel::focusedStatusId() const
 {
-    if (focusedRow_ < 0 || focusedRow_ >= rows_.size()) {
+    if (focusedRow_ < 0 || focusedRow_ >= meta_.size() || !meta_.at(focusedRow_).focused) {
         return {};
     }
-    return rows_.at(focusedRow_).status.id;
+    return statusIdAt(focusedRow_);
 }
 
 std::optional<models::Status> ThreadModel::focusedStatus() const
 {
-    if (focusedRow_ < 0 || focusedRow_ >= rows_.size()) {
-        return std::nullopt;
-    }
-    return rows_.at(focusedRow_).status;
-}
-
-std::optional<models::Status> ThreadModel::statusById(const QString& id) const
-{
-    for (const Row& row : rows_) {
-        if (row.status.id == id) {
-            return row.status;
-        }
-    }
-    return std::nullopt;
-}
-
-bool ThreadModel::setInteraction(const QString& statusId,
-                                 TimelineModel::Interaction which, bool on)
-{
-    bool found = false;
-    for (qsizetype i = 0; i < rows_.size(); ++i) {
-        models::Status& s = rows_[i].status;
-        if (s.id != statusId) {
-            continue;
-        }
-        found = true;
-        bool* flag = &s.bookmarked;
-        int* count = nullptr;
-        QList<int> roles;
-        switch (which) {
-        case TimelineModel::Interaction::Favourite:
-            flag = &s.favourited;
-            count = &s.favouritesCount;
-            roles = {FavouritedRole, FavouritesCountRole};
-            break;
-        case TimelineModel::Interaction::Boost:
-            flag = &s.reblogged;
-            count = &s.reblogsCount;
-            roles = {RebloggedRole, ReblogsCountRole};
-            break;
-        case TimelineModel::Interaction::Bookmark:
-            break;
-        }
-        if (*flag == on) {
-            continue;
-        }
-        *flag = on;
-        if (count != nullptr) {
-            *count = std::max(0, *count + (on ? 1 : -1));
-        }
-        if (!roles.isEmpty()) {
-            const QModelIndex idx = index(static_cast<int>(i));
-            Q_EMIT dataChanged(idx, idx, roles);
-        }
-    }
-    return found;
+    const QString id = focusedStatusId();
+    return id.isEmpty() ? std::nullopt : statusById(id);
 }
 
 void ThreadModel::clear()
 {
-    beginResetModel();
-    rows_.clear();
+    meta_.clear();
+    descendants_.clear();
+    layout_ = ThreadLayout();
+    expanded_.clear();
+    removed_.clear();
+    focusId_.clear();
     focusedRow_ = 0;
-    endResetModel();
-    Q_EMIT countChanged();
+    setStatuses({});
 }
 
 void ThreadModel::setLoading(bool value)

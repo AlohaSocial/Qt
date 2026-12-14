@@ -652,6 +652,144 @@ private slots:
                  0);
     }
 
+    // ---- G30: an interactive thread --------------------------------------
+
+    void theThreadShowsTheTreeAndTheFreshPost()
+    {
+        startSignedIn();
+        session_->openThread(QStringLiteral("7"));
+        QTRY_COMPARE(thread_->rowCount(), 5);
+        QCOMPARE(thread_->statusIdAt(0), QStringLiteral("5"));
+        QCOMPARE(thread_->focusedStatusId(), QStringLiteral("7"));
+        QCOMPARE(thread_->statusIdAt(2), QStringLiteral("701"));
+        QCOMPARE(thread_->statusIdAt(3), QStringLiteral("702"));
+        QCOMPARE(thread_->data(thread_->index(3), ThreadModel::IndentRole).toInt(), 1);
+        // The opened post is read again: the cached copy has no "via".
+        QTRY_COMPARE(gets(QStringLiteral("/api/v1/statuses/7")), 1);
+        QTRY_COMPARE(thread_->data(thread_->index(1), TimelineModel::ApplicationRole)
+                         .toString(),
+                     QStringLiteral("via Aloha Social"));
+    }
+
+    void aReplyInTheThreadIsActedOnByItsOwnId()
+    {
+        startSignedIn();
+        session_->openThread(QStringLiteral("7"));
+        QTRY_COMPARE(thread_->rowCount(), 5);
+        session_->toggleFavourite(QStringLiteral("702"));
+        QTRY_COMPARE(posts(QStringLiteral("/statuses/702/favourite")), 1);
+        QVERIFY(thread_->interaction(QStringLiteral("702"),
+                                     TimelineModel::Interaction::Favourite).value_or(false));
+        // Links and the menu reach thread rows too: the post is found there.
+        session_->openInBrowser(QStringLiteral("703"));
+        QCOMPARE(opened_.size(), 1);
+        QCOMPARE(opened_.front().toString(), QStringLiteral("https://cloud.example/@alice/703"));
+    }
+
+    void aLinkOnlyTheServerUnfurledGetsItsCard()
+    {
+        startSignedIn();
+        session_->openThread(QStringLiteral("12"));
+        QTRY_COMPARE(gets(QStringLiteral("/api/v1/statuses/12/card")), 1);
+        QTRY_COMPARE(thread_->data(thread_->index(thread_->focusedRow()),
+                                   TimelineModel::CardRole).toMap()
+                         .value(QStringLiteral("title")).toString(),
+                     QStringLiteral("The story"));
+        // Home shows the same post, and the same card.
+        QTRY_VERIFY(timeline_->data(timeline_->index(timeline_->indexOfStatus(
+                                        QStringLiteral("12"))),
+                                    TimelineModel::CardRole).isValid());
+    }
+
+    void aQuickReplyAddressesEveryoneAndKeepsThePostsPrivacy()
+    {
+        startSignedIn();
+        session_->openThread(QStringLiteral("7"));
+        QTRY_COMPARE(thread_->rowCount(), 5);
+        // 702 is carol's answer to bob; it mentions bob and is followers-only.
+        thread_->modifyStatus(QStringLiteral("702"), [](models::Status& st) {
+            models::Mention bob;
+            bob.id = QStringLiteral("2");
+            bob.acct = QStringLiteral("bob@other.example");
+            models::Mention me;
+            me.id = QStringLiteral("1");
+            me.acct = QStringLiteral("alice");
+            st.mentions = {bob, me};
+            st.visibilityRaw = QStringLiteral("private");
+            st.spoilerText = QStringLiteral("spoilers");
+        });
+        QCOMPARE(session_->quickReplyText(QStringLiteral("702"), QStringLiteral(" Agreed ")),
+                 QStringLiteral("@carol@other.example @bob@other.example Agreed"));
+        QCOMPARE(session_->quickReplyText(QStringLiteral("702"),
+                                          QStringLiteral("@bob@other.example yes")),
+                 QStringLiteral("@carol@other.example @bob@other.example yes"));
+        const int before = session_->quickReplyRemaining(QStringLiteral("702"), {});
+        QCOMPARE(session_->quickReplyRemaining(QStringLiteral("702"), QStringLiteral("abc")),
+                 before - 3);
+
+        QSignalSpy sent(session_.get(), &SessionController::quickReplySent);
+        session_->sendQuickReply(QStringLiteral("702"), QStringLiteral("Agreed"));
+        QTRY_COMPARE(sent.count(), 1);
+        const auto request = server_->requestsTo("POST", QStringLiteral("/api/v1/statuses"));
+        QCOMPARE(request.size(), 1);
+        const QJsonObject body = QJsonDocument::fromJson(request.front().body).object();
+        QCOMPARE(body.value(u"in_reply_to_id").toString(), QStringLiteral("702"));
+        QCOMPARE(body.value(u"visibility").toString(), QStringLiteral("private"));
+        QCOMPARE(body.value(u"spoiler_text").toString(), QStringLiteral("spoilers"));
+        QCOMPARE(body.value(u"status").toString(),
+                 QStringLiteral("@carol@other.example @bob@other.example Agreed"));
+        QVERIFY(!request.front().idempotencyKey.isEmpty());
+        // The thread is read again to show the reply.
+        QTRY_COMPARE(gets(QStringLiteral("/api/v1/statuses/7/context")), 2);
+    }
+
+    void aFailedQuickReplyKeepsItsWordsAndRetriesAsTheSamePost()
+    {
+        startSignedIn();
+        session_->openThread(QStringLiteral("7"));
+        QTRY_COMPARE(thread_->rowCount(), 5);
+        server_->setFailPosting(true);
+        QSignalSpy failed(session_.get(), &SessionController::quickReplyFailed);
+        session_->sendQuickReply(QStringLiteral("7"), QStringLiteral("hello"));
+        QTRY_COMPARE(failed.count(), 1);
+        QVERIFY(failed.front().at(0).toString().contains(QLatin1String("kept")));
+        session_->sendQuickReply(QStringLiteral("7"), QStringLiteral("hello"));
+        QTRY_COMPARE(failed.count(), 2);
+        const auto attempts = server_->requestsTo("POST", QStringLiteral("/api/v1/statuses"));
+        QCOMPARE(attempts.size(), 2);
+        QCOMPARE(attempts.at(0).idempotencyKey, attempts.at(1).idempotencyKey);
+        session_->sendQuickReply(QStringLiteral("7"), QStringLiteral("hello again"));
+        QTRY_COMPARE(failed.count(), 3);
+        QVERIFY(server_->requestsTo("POST", QStringLiteral("/api/v1/statuses")).at(2)
+                    .idempotencyKey != attempts.at(0).idempotencyKey);
+    }
+
+    void expandingAQuickReplyOpensTheComposerWithTheWords()
+    {
+        startSignedIn();
+        session_->openThread(QStringLiteral("7"));
+        QTRY_COMPARE(thread_->rowCount(), 5);
+        QSignalSpy compose(session_.get(), &SessionController::composeRequested);
+        session_->expandQuickReply(QStringLiteral("701"), QStringLiteral("half a thought"));
+        QCOMPARE(compose.count(), 1);
+        QVERIFY(composer_->replying());
+        QCOMPARE(composer_->body(), QStringLiteral("@bob@other.example half a thought"));
+    }
+
+    void aQuotedPostKnownOnlyByIdIsFetchedOnce()
+    {
+        startSignedIn();
+        models::Status quoting = timeline_->statusById(timeline_->statusIdAt(0)).value();
+        quoting.quoteOfId = QStringLiteral("14");
+        timeline_->replaceStatus(quoting);
+        session_->loadQuote(quoting.id);
+        session_->loadQuote(quoting.id);
+        QTRY_COMPARE(timeline_->data(timeline_->index(0), TimelineModel::QuoteRole).toMap()
+                         .value(QStringLiteral("state")).toString(),
+                     QStringLiteral("shown"));
+        QCOMPARE(gets(QStringLiteral("/api/v1/statuses/14")), 1);
+    }
+
     void aGuestIsNeverExpired()
     {
         start();

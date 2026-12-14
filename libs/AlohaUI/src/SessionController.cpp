@@ -3,6 +3,7 @@
 
 #include "aloha/design/DesignTokens.h"
 #include "aloha/html/Parser.h"
+#include "aloha/models/ComposerText.h"
 #include "aloha/platform/CredentialStore.h"
 #include "aloha/ui/LinkRouter.h"
 
@@ -18,6 +19,7 @@
 #include <QVariantMap>
 #include <QSqlQuery>
 #include <QStandardPaths>
+#include <QUuid>
 
 Q_LOGGING_CATEGORY(lcSession, "aloha.ui.session")
 
@@ -706,13 +708,22 @@ void SessionController::openThread(const QString& statusId)
         return;
     }
     openThreadId_ = statusId;
+    loadThread(statusId, false);
+}
+
+void SessionController::loadThread(const QString& statusId, bool refresh)
+{
     // Paint from what is already known before asking the server, so the
-    // thread appears immediately and fills in — 01 §6.
+    // thread appears immediately and fills in — 01 §6. A list on screen has
+    // the freshest copy; the cache has one for Home.
     std::optional<models::Status> focused;
-    if (repo_) {
-        focused = repo_->status(accountId_, statusId);
+    if (refresh) {
+        focused = thread_->focusedStatus();
     }
-    if (focused) {
+    if (!focused) {
+        focused = findStatus(statusId);
+    }
+    if (focused && !refresh) {
         thread_->setThread(*focused, {}, {});
     }
     thread_->setLoading(true);
@@ -737,23 +748,200 @@ void SessionController::openThread(const QString& statusId)
             if (focused) {
                 thread_->setThread(*focused, ancestors, descendants);
                 thread_->setLoading(false);
-                return;
             }
-            // Not cached — fetch the focused status itself before rendering,
+            // G30 — the opened post as the server has it now: the cached copy
+            // carries neither the posting app nor counts newer than the last
+            // refresh. Not cached at all, it is fetched before rendering
             // rather than showing a thread with a hole in the middle.
             client_->status(network::Endpoint::statuses::fetch(statusId))
-                .then(this, [this, statusId, ancestors, descendants](
+                .then(this, [this, statusId, ancestors, descendants, focused](
                                 const network::Result<models::Status>& s) {
                     if (openThreadId_ != statusId) {
                         return;
                     }
                     if (!s) {
-                        thread_->setError(s.error().toString());
+                        if (!focused) {
+                            thread_->setError(s.error().toString());
+                        }
                         return;
                     }
-                    thread_->setThread(*s, ancestors, descendants);
-                    thread_->setLoading(false);
+                    if (focused) {
+                        adoptFreshStatus(*s);
+                    } else {
+                        thread_->setThread(*s, ancestors, descendants);
+                        thread_->setLoading(false);
+                    }
+                    // 05 §5 — Nextcloud Social leaves a link unfurled later
+                    // out of the payload; its card is a route of its own.
+                    const models::Status& shown = s->displayed();
+                    if (!shown.card && shown.attachments.isEmpty()
+                        && shown.content.contains(QLatin1String("href"))) {
+                        const QString id = shown.id;
+                        client_->send(network::Endpoint::statuses::card(id))
+                            .then(this, [this, id](const network::Result<network::Response>& c) {
+                                if (!c) {
+                                    return;
+                                }
+                                auto card = models::Card::fromJson(c->object());
+                                if (!card || !card->url.isValid()) {
+                                    return;
+                                }
+                                for (TimelineModel* m : timelineModels()) {
+                                    m->modifyStatus(id, [&card](models::Status& st) {
+                                        st.card = *card;
+                                    });
+                                }
+                            });
+                    }
                 });
+        });
+}
+
+void SessionController::adoptFreshStatus(const models::Status& fresh)
+{
+    for (TimelineModel* m : timelineModels()) {
+        m->replaceStatus(fresh);
+    }
+    if (repo_ && repo_->status(accountId_, fresh.displayed().id)) {
+        repo_->updateStatus(accountId_, fresh.displayed());
+    }
+}
+
+// ---- The thread's reply field. G30. ----------------------------------------
+
+QString SessionController::quickReplyText(const QString& statusId, const QString& typed)
+{
+    const QString words = typed.trimmed();
+    const auto status = findStatus(statusId);
+    if (!status) {
+        return words;
+    }
+    // Everybody the post names, author first, but never the reader: the
+    // composer's rule, and the web app's.
+    QStringList handles;
+    const auto addressee = [this, &handles, &words](const QString& id, const QString& acct) {
+        if (acct.isEmpty() || (!account_.serverAccountId.isEmpty()
+                               && id == account_.serverAccountId)) {
+            return;
+        }
+        const QString handle = u'@' + acct;
+        if (handles.contains(handle, Qt::CaseInsensitive)
+            || words.contains(handle, Qt::CaseInsensitive)) {
+            return;
+        }
+        handles.append(handle);
+    };
+    addressee(status->account.id, status->account.acct);
+    for (const models::Mention& m : status->mentions) {
+        addressee(m.id, m.acct);
+    }
+    if (handles.isEmpty()) {
+        return words;
+    }
+    return handles.join(u' ') + u' ' + words;
+}
+
+int SessionController::quickReplyRemaining(const QString& statusId, const QString& typed)
+{
+    const auto status = findStatus(statusId);
+    const QString spoiler = status ? status->spoilerText : QString();
+    return capabilities_.limits.maxCharacters
+         - models::ComposerText::characterCount(quickReplyText(statusId, typed), spoiler,
+                                                capabilities_.limits);
+}
+
+void SessionController::sendQuickReply(const QString& statusId, const QString& typed)
+{
+    const auto status = findStatus(statusId);
+    if (!status || quickReplySending_ || typed.trimmed().isEmpty() || !signedIn()) {
+        return;
+    }
+    if (quickReplyRemaining(statusId, typed) < 0) {
+        Q_EMIT quickReplyFailed(tr("Your reply is too long for this server."));
+        return;
+    }
+    const QString text = quickReplyText(statusId, typed);
+    if (text != quickReplyAttempt_ || quickReplyKey_.isEmpty()) {
+        quickReplyAttempt_ = text;
+        quickReplyKey_ = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    }
+    // As private as what it answers: the composer's default is public, so
+    // the post's own visibility decides.
+    static const QStringList known{QStringLiteral("public"), QStringLiteral("unlisted"),
+                                   QStringLiteral("private"), QStringLiteral("direct")};
+    QJsonObject payload;
+    payload[u"status"] = text;
+    payload[u"in_reply_to_id"] = status->id;
+    payload[u"visibility"] = known.contains(status->visibilityRaw) ? status->visibilityRaw
+                                                                   : QStringLiteral("public");
+    if (status->hasContentWarning()) {
+        payload[u"spoiler_text"] = status->spoilerText;
+    }
+    if (status->sensitive) {
+        payload[u"sensitive"] = true;
+    }
+    quickReplySending_ = true;
+    Q_EMIT quickReplyChanged();
+    const QString accountId = account_.id;
+    const QString parentId = status->id;
+    client_->send(Endpoint::statuses::create(payload, quickReplyKey_))
+        .then(this, [this, accountId, parentId](const network::Result<network::Response>& r) {
+            quickReplySending_ = false;
+            Q_EMIT quickReplyChanged();
+            if (account_.id != accountId) {
+                return;
+            }
+            if (!r) {
+                const QString why = r.error().serverMessage.isEmpty() ? r.error().toString()
+                                                                      : r.error().serverMessage;
+                Q_EMIT quickReplyFailed(
+                    tr("Your reply could not be sent. Your text has been kept. %1").arg(why));
+                return;
+            }
+            quickReplyAttempt_.clear();
+            quickReplyKey_.clear();
+            for (TimelineModel* m : timelineModels()) {
+                m->modifyStatus(parentId, [](models::Status& s) { ++s.repliesCount; });
+            }
+            Q_EMIT quickReplySent(parentId);
+            if (!openThreadId_.isEmpty()) {
+                loadThread(openThreadId_, true);
+            }
+        });
+}
+
+void SessionController::expandQuickReply(const QString& statusId, const QString& typed)
+{
+    const QString draft = typed.trimmed().isEmpty() ? QString()
+                                                    : quickReplyText(statusId, typed);
+    if (prepareReply(statusId, draft)) {
+        Q_EMIT composeRequested();
+    }
+}
+
+void SessionController::loadQuote(const QString& statusId)
+{
+    QString quotedId;
+    for (const TimelineModel* m : timelineModels()) {
+        quotedId = m->pendingQuoteId(statusId);
+        if (!quotedId.isEmpty()) {
+            break;
+        }
+    }
+    if (quotedId.isEmpty() || quotesRequested_.contains(quotedId)) {
+        return;
+    }
+    quotesRequested_.insert(quotedId);
+    // A failure leaves the row saying the post is not available, rather
+    // than asking again every time it scrolls by.
+    client_->status(Endpoint::statuses::fetch(quotedId))
+        .then(this, [this, quotedId](const network::Result<models::Status>& r) {
+            quotesRequested_.remove(quotedId);
+            const std::optional<models::Status> quoted =
+                r ? std::optional<models::Status>(r->displayed()) : std::nullopt;
+            for (TimelineModel* m : timelineModels()) {
+                m->setQuote(quotedId, quoted);
+            }
         });
 }
 
@@ -776,6 +964,10 @@ QList<TimelineModel*> SessionController::timelineModels()
     out.append(profile_.timeline());
     out.append(saved_.model());
     out.append(search_.statuses());
+    // G30 — the open thread is a list like any other.
+    if (thread_ != nullptr) {
+        out.append(thread_);
+    }
     return out;
 }
 
@@ -786,11 +978,6 @@ std::optional<models::Status> SessionController::findStatus(const QString& statu
     }
     for (const TimelineModel* m : timelineModels()) {
         if (auto s = m->statusById(statusId)) {
-            return s;
-        }
-    }
-    if (thread_ != nullptr) {
-        if (auto s = thread_->statusById(statusId)) {
             return s;
         }
     }
@@ -823,9 +1010,6 @@ void SessionController::setInteractionEverywhere(const QString& statusId,
 {
     for (TimelineModel* m : timelineModels()) {
         m->setInteraction(statusId, which, on);
-    }
-    if (thread_ != nullptr) {
-        thread_->setInteraction(statusId, which, on);
     }
     if (repo_) {
         const QString column = which == TimelineModel::Interaction::Favourite
@@ -1075,18 +1259,28 @@ void SessionController::refreshNotifications()
 
 void SessionController::reply(const QString& statusId)
 {
+    if (prepareReply(statusId)) {
+        Q_EMIT composeRequested();
+    }
+}
+
+bool SessionController::prepareReply(const QString& statusId, const QString& draft)
+{
     if (composer_ == nullptr) {
-        return;
+        return false;
     }
     const auto status = findStatus(statusId);
     if (!status) {
-        return;
+        return false;
     }
     const QString excerpt = html::Parser::parseStatus(*status).plain.left(140);
     composer_->replyTo(status->id, u'@' + status->account.acct, excerpt,
                        status->visibilityRaw.isEmpty() ? QStringLiteral("public")
                                                        : status->visibilityRaw);
-    Q_EMIT composeRequested();
+    if (!draft.isEmpty()) {
+        composer_->setBody(draft);
+    }
+    return true;
 }
 
 // ---- Routing. 05 §5, 09 §6. -------------------------------------------------
