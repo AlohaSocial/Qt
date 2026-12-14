@@ -8,6 +8,7 @@
 
 #include <QNetworkAccessManager>
 #include <QStringList>
+#include <QUrl>
 
 #include <optional>
 #include <utility>
@@ -47,7 +48,27 @@ public:
     /// Every absolute URL the mock was asked for, in order. Lets a test
     /// assert that no request reached an origin host — 06 §3.
     [[nodiscard]] QStringList requestLog() const { return requestLog_; }
-    void clearLog() { requestLog_.clear(); }
+    void clearLog() { requestLog_.clear(); requests_.clear(); }
+
+    /// One request as the server saw it: what a test asserts on when the
+    /// route alone is not the whole story — a form body, a bearer token.
+    struct LoggedRequest {
+        QByteArray method;
+        QUrl url;
+        QByteArray body;
+        QByteArray authorization;
+    };
+    [[nodiscard]] QList<LoggedRequest> requests() const { return requests_; }
+    /// The requests whose method matches and whose path ends with `suffix`.
+    [[nodiscard]] QList<LoggedRequest> requestsTo(const QByteArray& method,
+                                                  const QString& suffix) const;
+
+    /// Every request that carries a bearer token is refused with 401, as a
+    /// server does once a token has been revoked or has expired — 03 §5.
+    void setRejectTokens(bool reject) { rejectTokens_ = reject; }
+    /// Status actions (favourite, boost, bookmark and their undos) answer
+    /// 500, so a test can see an optimistic change being put back.
+    void setFailStatusActions(bool fail) { failStatusActions_ = fail; }
 
     /// Number of statuses a timeline page returns. Used to exercise the
     /// short-page and gap rules.
@@ -92,12 +113,20 @@ private:
     [[nodiscard]] Route resolve(const QString& path, const QUrlQuery&,
                                 Operation) const;
     [[nodiscard]] bool pathIsUnderApiBase(QString& path) const;
-    [[nodiscard]] QByteArray timelinePage(const QUrlQuery&) const;
+    /// `idOffset` keeps the lists apart: Home's posts are 1…n, a bookmark
+    /// page's 201…, a video page's 501…, so a test can tell which list an
+    /// action came from by the id it reached.
+    [[nodiscard]] QByteArray timelinePage(const QUrlQuery&, int idOffset = 0) const;
+    [[nodiscard]] Route searchResults(const QUrlQuery&) const;
+    [[nodiscard]] Route statusRoute(const QString& path, Operation) const;
     [[nodiscard]] std::optional<int> breakReminderMinutes() const;
 
     Flavour flavour_;
     QString host_ = QStringLiteral("cloud.example");
     QStringList requestLog_;
+    QList<LoggedRequest> requests_;
+    bool rejectTokens_ = false;
+    bool failStatusActions_ = false;
     int pageSize_ = 20;
     std::optional<int> breakReminderMinutes_;
     bool breakReminderSet_ = false;

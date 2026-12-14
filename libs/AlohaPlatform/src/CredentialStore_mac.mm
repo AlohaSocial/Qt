@@ -86,7 +86,7 @@ public:
 
 }  // namespace
 
-CredentialStore& CredentialStore::instance()
+CredentialStore& CredentialStore::platformInstance()
 {
     static MacCredentialStore store;
     return store;

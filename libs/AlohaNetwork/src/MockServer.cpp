@@ -2,6 +2,7 @@
 #include "aloha/network/testing/MockServer.h"
 
 #include <QBuffer>
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -85,6 +86,7 @@ QJsonObject account(const QString& id, const QString& username,
     // 04 §2 rule 2 — Nextcloud Social can send "" here.
     a[u"avatar"] = emptyAvatar ? QStringLiteral("")
                                : QStringLiteral("https://cloud.example/a.png");
+    a[u"url"] = QStringLiteral("https://cloud.example/@%1").arg(username);
     a[u"followers_count"] = 10;
     a[u"following_count"] = 5;
     a[u"statuses_count"] = 42;
@@ -100,6 +102,7 @@ QJsonObject status(int n, bool numericIds, bool video)
         s[u"id"] = QString::number(1000000000000000000LL + n);   // snowflake
     }
     s[u"uri"] = QStringLiteral("https://cloud.example/s/%1").arg(n);
+    s[u"url"] = QStringLiteral("https://cloud.example/@alice/%1").arg(n);
     s[u"created_at"] =
         QDateTime::currentDateTimeUtc().addSecs(-n * 60).toString(Qt::ISODateWithMs);
     s[u"content"] = QStringLiteral("<p>Status number %1</p>").arg(n);
@@ -155,7 +158,7 @@ bool MockServer::pathIsUnderApiBase(QString& path) const
     return true;
 }
 
-QByteArray MockServer::timelinePage(const QUrlQuery& query) const
+QByteArray MockServer::timelinePage(const QUrlQuery& query, int idOffset) const
 {
     const bool numericIds = flavour_ != Flavour::Mastodon43;
     const bool onlyVideo =
@@ -167,7 +170,7 @@ QByteArray MockServer::timelinePage(const QUrlQuery& query) const
 
     QJsonArray page;
     for (int i = 0; i < count; ++i) {
-        QJsonObject s = status(i + 1, numericIds, onlyVideo);
+        QJsonObject s = status(idOffset + i + 1, numericIds, onlyVideo);
         if (flavour_ == Flavour::MalformedEntities && i == 1) {
             // 04 §2 rule 1 — one bad element must not take the page down.
             s.remove(QStringLiteral("id"));
@@ -325,6 +328,55 @@ MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& q
                                     flavour_ != Flavour::Mastodon43))};
     }
 
+    if (path == QLatin1String("/oauth/revoke") && op == PostOperation) {
+        // RFC 7009 — 200 with an empty body, whether or not the token was
+        // still valid.
+        return {200, QByteArrayLiteral("{}")};
+    }
+
+    // ---- Statuses, polls, search -----------------------------------------
+    if (path.startsWith(QLatin1String("/api/v1/statuses/"))) {
+        return statusRoute(path, op);
+    }
+    if (path.startsWith(QLatin1String("/api/v1/polls/"))
+        && path.endsWith(QLatin1String("/votes")) && op == PostOperation) {
+        const QString id = path.section(u'/', 4, 4);
+        QJsonObject poll;
+        poll[u"id"] = id;
+        poll[u"expired"] = false;
+        poll[u"multiple"] = false;
+        poll[u"votes_count"] = 1;
+        poll[u"voted"] = true;
+        poll[u"own_votes"] = QJsonArray{0};
+        poll[u"options"] = QJsonArray{
+            QJsonObject{{QStringLiteral("title"), QStringLiteral("Yes")},
+                        {QStringLiteral("votes_count"), 1}},
+            QJsonObject{{QStringLiteral("title"), QStringLiteral("No")},
+                        {QStringLiteral("votes_count"), 0}}};
+        return {200, toJson(poll)};
+    }
+    if (path == QLatin1String("/api/v2/search")) {
+        return searchResults(query);
+    }
+    if (path == QLatin1String("/api/v1/bookmarks")) {
+        return {200, timelinePage(query, 200)};
+    }
+    if (path == QLatin1String("/api/v1/favourites")) {
+        return {200, timelinePage(query, 300)};
+    }
+    if (path == QLatin1String("/api/v1/accounts/relationships")) {
+        return {200, QByteArrayLiteral("[]")};
+    }
+    if (path.startsWith(QLatin1String("/api/v1/accounts/"))
+        && path.endsWith(QLatin1String("/statuses"))) {
+        return {200, timelinePage(query, 400)};
+    }
+    if (path.startsWith(QLatin1String("/api/v1/accounts/"))
+        && path.count(u'/') == 4) {
+        return {200, toJson(account(path.section(u'/', 4, 4), QStringLiteral("alice"),
+                                    QStringLiteral("alice")))};
+    }
+
     // ---- Timelines --------------------------------------------------------
     if (path.startsWith(QLatin1String("/api/v1/timelines/"))) {
         // 02 §3 — only_video/only_news are Nextcloud Social's own; a server
@@ -335,7 +387,11 @@ MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& q
         if (wantsExtensionFilter && !hasExtensions) {
             return {422, QByteArrayLiteral(R"({"error":"Unknown parameter"})")};
         }
-        const QByteArray body = timelinePage(query);
+        // Video pages are numbered apart from Home's, so the same row index
+        // in Shorts and in Home is never the same post.
+        const bool video = query.queryItemValue(QStringLiteral("only_video"))
+                           == QLatin1String("true");
+        const QByteArray body = timelinePage(query, video ? 500 : 0);
         QByteArray link;
         if (pageSize_ >= 20) {
             link = QByteArrayLiteral("<https://") + host_.toUtf8()
@@ -355,12 +411,128 @@ MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& q
     return {404, QByteArrayLiteral(R"({"error":"Not Found"})")};
 }
 
+MockServer::Route MockServer::statusRoute(const QString& path, Operation op) const
+{
+    // /api/v1/statuses/{id}[/{action}]
+    const QString id = path.section(u'/', 4, 4);
+    const QString action = path.section(u'/', 5, 5);
+    const bool numericIds = flavour_ != Flavour::Mastodon43;
+    bool ok = false;
+    const int n = id.toInt(&ok);
+    QJsonObject s = status(ok ? n : 1, numericIds, false);
+    s[u"id"] = id;
+
+    if (action.isEmpty() && op == GetOperation) {
+        return {200, toJson(s)};
+    }
+    if (action == QLatin1String("context") && op == GetOperation) {
+        return {200, QByteArrayLiteral(R"({"ancestors":[],"descendants":[]})")};
+    }
+    static const QHash<QString, std::pair<QString, bool>> actions{
+        {QStringLiteral("favourite"),   {QStringLiteral("favourited"), true}},
+        {QStringLiteral("unfavourite"), {QStringLiteral("favourited"), false}},
+        {QStringLiteral("reblog"),      {QStringLiteral("reblogged"), true}},
+        {QStringLiteral("unreblog"),    {QStringLiteral("reblogged"), false}},
+        {QStringLiteral("bookmark"),    {QStringLiteral("bookmarked"), true}},
+        {QStringLiteral("unbookmark"),  {QStringLiteral("bookmarked"), false}},
+    };
+    if (op == PostOperation && actions.contains(action)) {
+        if (failStatusActions_) {
+            return {500, QByteArrayLiteral(R"({"error":"Something went wrong"})")};
+        }
+        const auto& [field, value] = actions.value(action);
+        s[field] = value;
+        return {200, toJson(s)};
+    }
+    return {404, QByteArrayLiteral(R"({"error":"Record not found"})")};
+}
+
+MockServer::Route MockServer::searchResults(const QUrlQuery& query) const
+{
+    const QString q = query.queryItemValue(QStringLiteral("q"), QUrl::FullyDecoded);
+    const bool numericIds = flavour_ != Flavour::Mastodon43;
+    QJsonArray accounts;
+    QJsonArray statuses;
+
+    const QUrl asUrl(q);
+    if (asUrl.isValid() && !asUrl.host().isEmpty()) {
+        // 02 §3 — a resolve=true search for a URL answers with the one
+        // object at that address, or nothing. Only `…/@name/<number>` (a
+        // post) and `…/@name` (a profile) are known here; anything else is
+        // "not on the fediverse".
+        const QStringList segments = asUrl.path().split(u'/', Qt::SkipEmptyParts);
+        const bool resolve = query.queryItemValue(QStringLiteral("resolve"))
+                             == QLatin1String("true");
+        if (resolve && !segments.isEmpty() && segments.front().startsWith(u'@')) {
+            bool isNumber = false;
+            const int n = segments.size() == 2 ? segments.at(1).toInt(&isNumber) : 0;
+            if (segments.size() == 2 && isNumber) {
+                QJsonObject s = status(900 + n, numericIds, false);
+                s[u"url"] = q;
+                statuses.append(s);
+            } else if (segments.size() == 1) {
+                QJsonObject a = account(QStringLiteral("77"), segments.front().mid(1),
+                                        segments.front().mid(1) + u'@' + asUrl.host());
+                a[u"url"] = q;
+                accounts.append(a);
+            }
+        }
+    } else if (!q.isEmpty()) {
+        accounts.append(account(QStringLiteral("1"), QStringLiteral("alice"),
+                                QStringLiteral("alice")));
+        for (int i = 1; i <= 3; ++i) {
+            statuses.append(status(800 + i, numericIds, false));
+        }
+    }
+    QJsonObject root;
+    root[u"accounts"] = accounts;
+    root[u"statuses"] = statuses;
+    root[u"hashtags"] = QJsonArray{};
+    return {200, toJson(root)};
+}
+
+QList<MockServer::LoggedRequest> MockServer::requestsTo(const QByteArray& method,
+                                                       const QString& suffix) const
+{
+    QList<LoggedRequest> out;
+    for (const LoggedRequest& r : requests_) {
+        if (r.method == method && r.url.path().endsWith(suffix)) {
+            out.append(r);
+        }
+    }
+    return out;
+}
+
 QNetworkReply* MockServer::createRequest(Operation op, const QNetworkRequest& request,
                                          QIODevice* outgoing)
 {
-    Q_UNUSED(outgoing)
     const QUrl url = request.url();
     requestLog_.append(url.toString());
+
+    LoggedRequest logged;
+    switch (op) {
+    case GetOperation:    logged.method = "GET"; break;
+    case PostOperation:   logged.method = "POST"; break;
+    case PutOperation:    logged.method = "PUT"; break;
+    case DeleteOperation: logged.method = "DELETE"; break;
+    default:
+        logged.method = request.attribute(QNetworkRequest::CustomVerbAttribute)
+                            .toByteArray();
+        break;
+    }
+    logged.url = url;
+    if (outgoing != nullptr && outgoing->isOpen()) {
+        // The body device is the caller's; read it without consuming it.
+        logged.body = outgoing->peek(outgoing->bytesAvailable());
+    }
+    logged.authorization = request.rawHeader("Authorization");
+    requests_.append(logged);
+
+    if (rejectTokens_ && !logged.authorization.isEmpty()) {
+        return new MockReply(op, request, 401,
+                             QByteArrayLiteral(R"({"error":"The access token is invalid"})"),
+                             {}, "application/json", this);
+    }
 
     // A request to any other host is a bug the test should catch, not
     // something the mock quietly serves — 06 §3's origin-host rule.

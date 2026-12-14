@@ -8,6 +8,7 @@
 // through QtKeychain: it is a handful of calls, it keeps the dependency list
 // in 01 §1 shorter, and it is exactly what the platform layer is for.
 
+#include <QHash>
 #include <QString>
 
 #include <optional>
@@ -33,9 +34,35 @@ public:
     [[nodiscard]] virtual QString describe() const = 0;
 
     [[nodiscard]] static CredentialStore& instance();
+    /// Replaces the store instance() returns, or restores the platform one
+    /// with nullptr. For tests: a suite that signs in and out must never
+    /// touch the person's real keychain.
+    static void setOverride(CredentialStore*);
 
+private:
+    /// The OS store: Keychain on macOS, the memory store elsewhere for now.
+    [[nodiscard]] static CredentialStore& platformInstance();
+
+public:
     static constexpr auto kTokenService  = "com.nextcloud.AlohaSocial.token";
     static constexpr auto kClientService = "com.nextcloud.AlohaSocial.client";
+};
+
+/// Session-only store. Nothing reaches disk: the sign-in is held in memory
+/// and is gone on quit, which the UI states plainly rather than pretending
+/// the token was stored. Also what tests install through setOverride().
+class MemoryCredentialStore final : public CredentialStore {
+public:
+    bool store(const QString& service, const QString& key,
+               const QString& secret) override;
+    [[nodiscard]] std::optional<QString> retrieve(const QString& service,
+                                                  const QString& key) override;
+    bool remove(const QString& service, const QString& key) override;
+    [[nodiscard]] bool isSecure() const override { return false; }
+    [[nodiscard]] QString describe() const override;
+
+private:
+    QHash<QString, QString> secrets_;
 };
 
 }  // namespace aloha::platform

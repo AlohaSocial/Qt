@@ -1,50 +1,54 @@
 // SPDX-License-Identifier: MIT
 #include "aloha/platform/CredentialStore.h"
 
-#include <QHash>
 #include <QObject>
 
 namespace aloha::platform {
 namespace {
 
-/// Session-only fallback. Nothing reaches disk: the sign-in is held in memory
-/// and is gone on quit, which the UI states plainly rather than pretending
-/// the token was stored.
-class MemoryCredentialStore final : public CredentialStore {
-public:
-    bool store(const QString& service, const QString& key,
-               const QString& secret) override
-    {
-        secrets_.insert(service + u'\u0000' + key, secret);
-        return true;
-    }
-
-    std::optional<QString> retrieve(const QString& service,
-                                    const QString& key) override
-    {
-        const auto it = secrets_.constFind(service + u'\u0000' + key);
-        return it == secrets_.constEnd() ? std::nullopt : std::optional{*it};
-    }
-
-    bool remove(const QString& service, const QString& key) override
-    {
-        return secrets_.remove(service + u'\u0000' + key) > 0;
-    }
-
-    [[nodiscard]] bool isSecure() const override { return false; }
-    [[nodiscard]] QString describe() const override
-    {
-        return QObject::tr("this session only");
-    }
-
-private:
-    QHash<QString, QString> secrets_;
-};
+CredentialStore* g_override = nullptr;
 
 }  // namespace
 
-#if !defined(Q_OS_MACOS)
+bool MemoryCredentialStore::store(const QString& service, const QString& key,
+                                  const QString& secret)
+{
+    secrets_.insert(service + u'\u0000' + key, secret);
+    return true;
+}
+
+std::optional<QString> MemoryCredentialStore::retrieve(const QString& service,
+                                                       const QString& key)
+{
+    const auto it = secrets_.constFind(service + u'\u0000' + key);
+    return it == secrets_.constEnd() ? std::nullopt : std::optional{*it};
+}
+
+bool MemoryCredentialStore::remove(const QString& service, const QString& key)
+{
+    return secrets_.remove(service + u'\u0000' + key) > 0;
+}
+
+QString MemoryCredentialStore::describe() const
+{
+    return QObject::tr("this session only");
+}
+
+void CredentialStore::setOverride(CredentialStore* store)
+{
+    g_override = store;
+}
+
 CredentialStore& CredentialStore::instance()
+{
+    if (g_override != nullptr) {
+        return *g_override;
+    }
+    return platformInstance();
+}
+
+#if !defined(Q_OS_MACOS)
+CredentialStore& CredentialStore::platformInstance()
 {
     // Windows Credential Manager and libsecret belong here. Until they are
     // written the app runs, and says the sign-in will not survive a restart.
