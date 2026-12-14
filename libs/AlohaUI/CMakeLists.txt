@@ -13,6 +13,7 @@ aloha_library(AlohaUI
         src/StoriesController.cpp
         src/ApiCall.cpp
         src/NextcloudConnection.cpp
+        src/RouteResolver.cpp
         src/StylePalette.cpp
         src/ChromeBridge.cpp
         src/ThreadModel.cpp
@@ -53,6 +54,7 @@ aloha_library(AlohaUI
         include/aloha/ui/StoriesController.h
         include/aloha/ui/ApiCall.h
         include/aloha/ui/NextcloudConnection.h
+        include/aloha/ui/RouteResolver.h
         include/aloha/ui/StylePalette.h
         include/aloha/ui/ChromeBridge.h
         include/aloha/ui/ThreadModel.h
@@ -134,4 +136,8 @@ endif()
 
 aloha_test(tst_AlohaStylePalette
     SOURCES tests/tst_StylePalette.cpp
+    LINK AlohaUI)
+
+aloha_test(tst_AlohaRouteResolver
+    SOURCES tests/tst_RouteResolver.cpp
     LINK AlohaUI)

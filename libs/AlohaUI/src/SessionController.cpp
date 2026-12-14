@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "aloha/ui/SessionController.h"
+#include "aloha/ui/RouteResolver.h"
 #include <QFile>
 #include <QQmlEngine>
 #include "aloha/ui/ApiCall.h"
@@ -2346,6 +2347,40 @@ bool SessionController::saveTextFile(const QUrl& file, const QString& text)
     out.write(text.toUtf8());
     Q_EMIT toast(tr("Saved"));
     return true;
+}
+
+void SessionController::handleLaunch(const QStringList& arguments)
+{
+    Q_EMIT raiseRequested();
+    for (const LaunchAction& a : resolveLaunch(arguments)) {
+        switch (a.kind) {
+        case LaunchAction::Kind::Compose:
+            if (composer_ != nullptr && signedIn()) {
+                if (!a.text.isEmpty()) {
+                    composer_->setBody(a.text);
+                }
+                for (const QString& file : a.files) {
+                    composer_->attachments()->attach(QUrl(file));
+                }
+                Q_EMIT composeRequested();
+            }
+            break;
+        case LaunchAction::Kind::Open:
+            activateLink(a.text, QStringLiteral("url"));
+            break;
+        case LaunchAction::Kind::Tag:
+            openHashtag(a.text);
+            break;
+        case LaunchAction::Kind::Mode:
+            Q_EMIT modeRequested(a.mode);
+            break;
+        case LaunchAction::Kind::Settings:
+            Q_EMIT settingsRequested();
+            break;
+        case LaunchAction::Kind::Show:
+            break;
+        }
+    }
 }
 
 void SessionController::copyLink(const QString& statusId)

@@ -9,6 +9,7 @@ set(ALOHA_PLATFORM_SOURCES
     src/MenuBar.cpp
     src/NotificationService.cpp
     src/ShareService.cpp
+    src/SingleInstance.cpp
     src/SystemLook.cpp
     src/TrayService.cpp
     src/WindowChrome.cpp)
@@ -47,10 +48,11 @@ aloha_library(AlohaPlatform
         include/aloha/platform/MenuBar.h
         include/aloha/platform/NotificationService.h
         include/aloha/platform/ShareService.h
+        include/aloha/platform/SingleInstance.h
         include/aloha/platform/SystemLook.h
         include/aloha/platform/TrayService.h
         include/aloha/platform/WindowChrome.h
-    LINK Qt6::Core Qt6::Gui Qt6::Widgets)
+    LINK Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network)
 
 if(APPLE)
     set_source_files_properties(src/WindowChrome_mac.mm src/CredentialStore_mac.mm

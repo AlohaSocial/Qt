@@ -9,6 +9,11 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QDir>
+#include <QIcon>
+#ifdef Q_OS_WIN
+#include <windows.h>
+#include <shobjidl.h>
+#endif
 #include <QFontDatabase>
 #include <QLibraryInfo>
 #include <QPalette>
@@ -40,10 +45,36 @@ Q_IMPORT_QML_PLUGIN(AlohaStylePlugin)
 #include "aloha/ui/MediaActions.h"
 #include "aloha/ui/NotificationModel.h"
 #include "aloha/ui/SessionController.h"
+#include <QFileOpenEvent>
+#include "aloha/platform/SingleInstance.h"
 #include "aloha/ui/IconProvider.h"
 #include "aloha/ui/StylePalette.h"
 #include "aloha/ui/ThreadModel.h"
 #include "aloha/ui/TimelineModel.h"
+
+namespace {
+
+// G08 — macOS hands links (alohasocial://…) and "Open With" files to the
+// running app as events, not as arguments.
+class FileOpenRouter : public QObject {
+public:
+    explicit FileOpenRouter(aloha::ui::SessionController* session) : session_(session) {}
+    bool eventFilter(QObject* watched, QEvent* event) override
+    {
+        if (event->type() == QEvent::FileOpen) {
+            auto* open = static_cast<QFileOpenEvent*>(event);
+            const QString target = open->url().isLocalFile() ? open->file() : open->url().toString();
+            session_->handleLaunch({QCoreApplication::applicationFilePath(), target});
+            return true;
+        }
+        return QObject::eventFilter(watched, event);
+    }
+
+private:
+    aloha::ui::SessionController* session_;
+};
+
+}  // namespace
 
 int main(int argc, char* argv[])
 {
@@ -109,6 +140,15 @@ int main(int argc, char* argv[])
     QCoreApplication::setOrganizationName(QStringLiteral("Nextcloud"));
     QCoreApplication::setApplicationName(QStringLiteral("Aloha Social"));
     QCoreApplication::setApplicationVersion(QStringLiteral("0.1.0"));
+    // The desktop's name for this app: the Wayland app id, the window icon
+    // and grouping in docks and task bars, the notification's sender.
+    QGuiApplication::setDesktopFileName(QStringLiteral("com.nextcloud.AlohaSocial"));
+    QGuiApplication::setApplicationDisplayName(QStringLiteral("Aloha Social"));
+    QApplication::setWindowIcon(QIcon(QStringLiteral(":/icons/window-256.png")));
+#ifdef Q_OS_WIN
+    // 09 §2 — the AUMID, so the task bar groups windows and toasts as one app.
+    SetCurrentProcessExplicitAppUserModelID(L"com.nextcloud.AlohaSocial");
+#endif
 
     // 12 §4 — the English catalog is installed first and unconditionally, so
     // it is the fallback beneath any other language: it carries the plural
@@ -245,8 +285,30 @@ int main(int argc, char* argv[])
         aloha::platform::AutostartService::backgroundArgument().mid(2),
         QStringLiteral("Start in the tray, without a window (used at login)."));
     parser.addOption(backgroundOption);
+    // G08 — launch routes: `--compose [text]`, `--open <url>`, and any
+    // alohasocial:// link, web link or file given without an option.
+    QCommandLineOption composeOption(QStringLiteral("compose"),
+                                     QStringLiteral("Open the composer (with [text] as positional argument)."));
+    QCommandLineOption openOption(QStringLiteral("open"),
+                                  QStringLiteral("Open <url>: a post, a profile or an alohasocial:// link."),
+                                  QStringLiteral("url"));
+    parser.addOption(composeOption);
+    parser.addOption(openOption);
+    parser.addPositionalArgument(QStringLiteral("links"),
+                                 QStringLiteral("Links or media files to open."), QStringLiteral("[links…]"));
     parser.addHelpOption();
     parser.parse(app.arguments());
+
+    // G08 — one Aloha Social per person: a second launch hands over what it
+    // was asked for and leaves. Tours and the video gate run on their own.
+    const bool tooling = parser.isSet(shotOption) || parser.isSet(gateOption);
+    aloha::platform::SingleInstance instance(QStringLiteral("com.nextcloud.AlohaSocial"));
+    if (!tooling) {
+        if (instance.forwardToRunning(app.arguments())) {
+            return 0;
+        }
+        instance.listen();
+    }
 
     QQmlApplicationEngine engine;
     engine.addImageProvider(QString::fromLatin1(aloha::media::BlurHashProvider::kId),
@@ -308,6 +370,19 @@ int main(int argc, char* argv[])
         engine.loadFromModule("Aloha", "Main");
     }
 
+
+    // G08 — act on this launch's own routes once the window is up, and on
+    // every later launch's when it hands them over. macOS sends links and
+    // files as QFileOpenEvents rather than arguments.
+    QObject::connect(&instance, &aloha::platform::SingleInstance::received,
+                     &session, &aloha::ui::SessionController::handleLaunch);
+    if (!tooling && (parser.isSet(composeOption) || parser.isSet(openOption)
+                     || !parser.positionalArguments().isEmpty())) {
+        const QStringList launch = app.arguments();
+        QTimer::singleShot(0, &session, [&session, launch] { session.handleLaunch(launch); });
+    }
+    FileOpenRouter fileOpen(&session);
+    app.installEventFilter(&fileOpen);
 
     if (parser.isSet(shotOption)) {
         const QString path = parser.value(shotOption);

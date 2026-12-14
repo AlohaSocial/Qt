@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<component type="desktop-application">
+  <id>com.nextcloud.AlohaSocial</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-or-later</project_license>
+  <name>Aloha Social</name>
+  <summary>Text, photos, video and shorts from across the fediverse</summary>
+  <developer id="com.nextcloud"><name>Nextcloud</name></developer>
+  <description>
+    <p>Aloha Social is a client for Nextcloud Social, Mastodon and every server that speaks the Mastodon API.
+       Read your feed, photos, videos and shorts; post, reply and message; and get notified on your desktop.</p>
+  </description>
+  <launchable type="desktop-id">com.nextcloud.AlohaSocial.desktop</launchable>
+  <url type="homepage">https://aloha.social</url>
+  <content_rating type="oars-1.1"><content_attribute id="social-chat">intense</content_attribute></content_rating>
+  <provides><binary>alohasocial</binary></provides>
+  <releases><release version="0.1.0" date="2026-12-14"/></releases>
+</component>

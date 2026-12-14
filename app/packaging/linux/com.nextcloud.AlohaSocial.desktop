@@ -1,0 +1,23 @@
+[Desktop Entry]
+Type=Application
+Name=Aloha Social
+GenericName=Social Network Client
+GenericName[de]=Client für soziale Netzwerke
+Comment=Text, photos, video and shorts from across the fediverse
+Comment[de]=Texte, Fotos, Videos und Shorts aus dem ganzen Fediverse
+Icon=com.nextcloud.AlohaSocial
+Exec=alohasocial %U
+TryExec=alohasocial
+Terminal=false
+Categories=Network;Chat;InstantMessaging;Qt;
+Keywords=Mastodon;Fediverse;Nextcloud;Social;Toot;
+MimeType=x-scheme-handler/alohasocial;image/jpeg;image/png;image/gif;image/webp;video/mp4;video/webm;
+StartupNotify=true
+StartupWMClass=alohasocial
+DBusActivatable=false
+Actions=new-post;
+
+[Desktop Action new-post]
+Name=New Post
+Name[de]=Neuer Beitrag
+Exec=alohasocial --compose

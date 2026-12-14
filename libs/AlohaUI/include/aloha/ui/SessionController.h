@@ -423,6 +423,9 @@ public:
     Q_INVOKABLE bool saveTextFile(const QUrl& file, const QString& text);
     /// Batch 11 — is this a Nextcloud Social server?
     Q_INVOKABLE [[nodiscard]] bool isNextcloud() const { return capabilities_.isNextcloudSocial(); }
+    /// G08 — a launch's arguments (this one's, or a second one's handed
+    /// over): compose, open a link or a profile, a hashtag, a mode, Settings.
+    void handleLaunch(const QStringList& arguments);
     /// Opens the composer as a reply, carrying the parent's handle, an
     /// excerpt and its visibility so 07 §3's clamp can apply.
     Q_INVOKABLE void reply(const QString& statusId);
@@ -540,6 +543,10 @@ public:
     void loadFromCache();
 
 Q_SIGNALS:
+    /// G08 — a launch asked for the window, a mode or Settings.
+    void raiseRequested();
+    void modeRequested(int mode);
+    void settingsRequested();
     void watchingChanged();
     void filterPostRequested(const QString& statusId);
     void listMembershipRequested(const QString& accountId, const QString& name);

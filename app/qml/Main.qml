@@ -376,6 +376,12 @@ ApplicationWindow {
         function onToast(message) { toast.show(message) }
         // A reply set up from any list, or from the Post menu.
         function onComposeRequested() { composerWindow.open() }
+        // G08 — a second launch, an alohasocial:// link, a file opened.
+        function onRaiseRequested() { window.bringForward() }
+        function onModeRequested(mode) {
+            if (mode >= 0 && mode < sidebar.modes.length && sidebar.shows(mode)) sidebar.currentMode = mode
+        }
+        function onSettingsRequested() { settingsWindow.open() }
         function onBoostConfirmationRequested(statusId, authorName) {
             boostConfirm.statusId = statusId
             boostConfirm.authorName = authorName

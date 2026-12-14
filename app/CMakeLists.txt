@@ -1,5 +1,39 @@
 # SPDX-License-Identifier: MIT
-qt_add_executable(alohasocial MACOSX_BUNDLE main.cpp)
+# Packaging — the app's icon, identity and integration on each platform:
+# a bundle icon, URL scheme and document types on macOS; an icon and a
+# version resource on Windows; a desktop entry, AppStream metadata and
+# hicolor icons on Linux.
+set(ALOHA_PLATFORM_FILES)
+if(APPLE)
+    set(ALOHA_ICNS ${CMAKE_CURRENT_SOURCE_DIR}/packaging/macos/AlohaSocial.icns)
+    set_source_files_properties(${ALOHA_ICNS} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+    list(APPEND ALOHA_PLATFORM_FILES ${ALOHA_ICNS})
+elseif(WIN32)
+    set(ALOHA_ICO ${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/alohasocial.ico)
+    configure_file(packaging/windows/alohasocial.rc.in ${CMAKE_CURRENT_BINARY_DIR}/alohasocial.rc @ONLY)
+    list(APPEND ALOHA_PLATFORM_FILES ${CMAKE_CURRENT_BINARY_DIR}/alohasocial.rc)
+endif()
+qt_add_executable(alohasocial MACOSX_BUNDLE WIN32 main.cpp ${ALOHA_PLATFORM_FILES})
+qt_add_resources(alohasocial "alohasocial_icons"
+    PREFIX "/icons"
+    BASE packaging/icons
+    FILES packaging/icons/window-256.png packaging/icons/com.nextcloud.AlohaSocial.svg)
+if(UNIX AND NOT APPLE)
+    include(GNUInstallDirs)
+    install(FILES packaging/linux/com.nextcloud.AlohaSocial.desktop
+            DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+    install(FILES packaging/linux/com.nextcloud.AlohaSocial.metainfo.xml
+            DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo)
+    install(FILES packaging/icons/com.nextcloud.AlohaSocial.svg
+            DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
+    install(FILES packaging/icons/com.nextcloud.AlohaSocial-symbolic.svg
+            DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/symbolic/apps)
+    foreach(size 16 24 32 48 64 128 256 512)
+        install(FILES packaging/icons/hicolor/${size}x${size}/com.nextcloud.AlohaSocial.png
+                DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/${size}x${size}/apps)
+    endforeach()
+endif()
+install(TARGETS alohasocial BUNDLE DESTINATION . RUNTIME DESTINATION bin)
 
 # The QML files live in qml/ on disk but must be served at the module ROOT.
 # A file inside a subdirectory of its own module implicitly imports that
@@ -175,4 +209,5 @@ aloha_set_warnings(alohasocial)
 set_target_properties(alohasocial PROPERTIES
     MACOSX_BUNDLE_BUNDLE_NAME "Aloha Social"
     MACOSX_BUNDLE_GUI_IDENTIFIER com.nextcloud.AlohaSocial
-    MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION})
+    MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION}
+    MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/packaging/macos/Info.plist.in)
