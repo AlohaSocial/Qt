@@ -368,6 +368,66 @@ private slots:
         QVERIFY(!discovered->instance.vapidKey.has_value());
     }
 
+    // ---- Wellbeing: the per-user break reminder. 02 §8 -------------------
+
+    void theBreakReminderWriteIsAJsonPatch()
+    {
+        const Endpoint e = Endpoint::wellbeing::setBreakReminder(45);
+        QCOMPARE(e.methodName(), QByteArrayLiteral("PATCH"));
+        QCOMPARE(e.path, QStringLiteral("api/v1/social/break_reminder"));
+        QCOMPARE(e.contentType, QByteArrayLiteral("application/json"));
+        const QJsonObject expected{{QStringLiteral("minutes"), 45}};
+        QCOMPARE(QJsonDocument::fromJson(e.body).object(), expected);
+        QCOMPARE(Endpoint::wellbeing::breakReminder().methodName(), QByteArrayLiteral("GET"));
+        // Under the base, including on a server without the rewrite rules.
+        const QUrl base(QStringLiteral("https://cloud.example/index.php/apps/social/"));
+        QCOMPARE(e.resolve(base).toString(),
+                 QStringLiteral("https://cloud.example/index.php/apps/social/"
+                                "api/v1/social/break_reminder"));
+    }
+
+    void anAlohaServerStoresTheBreakReminderPerUser()
+    {
+        MockServer server(MockServer::Flavour::NextcloudNoRewrite);
+        ApiClient client;
+        client.setNetworkAccessManager(&server);
+        client.setApiBase(server.expectedApiBase());
+
+        const auto prefs = await(client.send(Endpoint::instance::preferences()));
+        QVERIFY(prefs.has_value());
+        QCOMPARE(prefs->object().value(u"wellbeing:break_reminder_minutes").toInt(), 30);
+
+        const auto written = await(client.send(Endpoint::wellbeing::setBreakReminder(45)));
+        QVERIFY(written.has_value());
+        QCOMPARE(server.lastRequestMethod(), QByteArrayLiteral("PATCH"));
+        const QJsonObject sent{{QStringLiteral("minutes"), 45}};
+        QCOMPARE(QJsonDocument::fromJson(server.lastRequestBody()).object(), sent);
+        QCOMPARE(written->object().value(u"minutes").toInt(), 45);
+
+        const auto read = await(client.send(Endpoint::wellbeing::breakReminder()));
+        QCOMPARE(read->object().value(u"minutes").toInt(), 45);
+
+        // Out of range is refused, as the sibling routes do.
+        const auto refused = await(client.send(Endpoint::wellbeing::setBreakReminder(2000)));
+        QVERIFY(!refused.has_value());
+        QCOMPARE(refused.error().httpStatus, 422);
+        QCOMPARE(server.breakReminderMinutes(), 45);
+    }
+
+    void otherServersHaveNoBreakReminderPreference()
+    {
+        MockServer server(MockServer::Flavour::Mastodon43);
+        ApiClient client;
+        client.setNetworkAccessManager(&server);
+        client.setApiBase(server.expectedApiBase());
+        const auto prefs = await(client.send(Endpoint::instance::preferences()));
+        QVERIFY(prefs.has_value());
+        QVERIFY(!prefs->object().contains(u"wellbeing:break_reminder_minutes"));
+        const auto route = await(client.send(Endpoint::wellbeing::breakReminder()));
+        QVERIFY(!route.has_value());
+        QCOMPARE(route.error().httpStatus, 404);
+    }
+
     // ---- Client behaviour -------------------------------------------------
 
     void timelinePagesDecodeAndCarryTheirCursor()

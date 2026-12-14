@@ -199,3 +199,49 @@ GET {streamingUrl}/api/v1/streaming?stream=user
 
 Reconnection, the polling safety net underneath, and what happens when the
 socket goes silent are specified in [08 §4](08-notifications-sync.md).
+
+## 8. Wellbeing: the break reminder's length
+
+How long a person may use the app before it suggests a break is **their own
+setting**, per account — not an administrator's (wellbeing contract,
+revision 2; [05 §12](05-core-ui.md) for the screen and the timing). The
+instance documents carry nothing for it.
+
+On an **Aloha Social** server it is a per-user preference, the same on every
+device:
+
+| Route | Shape |
+|---|---|
+| `GET /api/v1/preferences` | gains `"wellbeing:break_reminder_minutes": 30` — integer, 0 = off, 30 when never chosen |
+| `GET /api/v1/social/break_reminder` | `{"minutes": 30}` |
+| `PATCH /api/v1/social/break_reminder` | body `{"minutes": 45}` (JSON), answers `{"minutes": 45}`; 0–1440, anything else 422 |
+
+```cpp
+struct Preferences {                     // aloha::models, GET /api/v1/preferences
+    std::optional<int> breakReminderMinutes;   // absent on every other server
+};
+std::optional<int> readBreakReminderAnswer(const QJsonObject&);   // {"minutes": N}
+
+Endpoint::instance::preferences();              // GET  api/v1/preferences
+Endpoint::wellbeing::breakReminder();           // GET  api/v1/social/break_reminder
+Endpoint::wellbeing::setBreakReminder(minutes); // PATCH, {"minutes": N}
+```
+
+- **Only a number counts.** An absent key, a `null` or a string decode as
+  absent — never as off and never as the default — because absence is the
+  signal that this server does not keep the setting.
+- **Deciding where it lives:** the key in the preferences document means the
+  server holds it. Without the key, `GET /api/v1/social/break_reminder`
+  settles it: an answer means the server, a 404 (or 405) means the device. A
+  transport failure or a 5xx decides nothing — what was known before stays,
+  so going offline does not move a person's setting off their server. The
+  answer is remembered per account.
+- **Any other server** (Mastodon, GoToSocial, …): the choice stays on the
+  device, per account, default 30. Nothing is sent.
+- Writes are optimistic and reverted on refusal; see [05 §12](05-core-ui.md).
+
+`MockServer` serves the preference and the route on the Nextcloud flavours
+(default 30, `setBreakReminderMinutes()`), 404s the route elsewhere, can refuse
+writes (`setRefuseBreakReminderWrites()`), and records the verb and body of
+the last request (`lastRequestMethod()`, `lastRequestBody()`).
+

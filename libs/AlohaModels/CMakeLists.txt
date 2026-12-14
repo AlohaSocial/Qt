@@ -15,6 +15,7 @@ aloha_library(AlohaModels
         src/Nextcloud.cpp
         src/ComposerText.cpp
         src/FeedSource.cpp
+        src/Preferences.cpp
     HEADERS
         include/aloha/models/Json.h
         include/aloha/models/Enums.h
@@ -30,6 +31,7 @@ aloha_library(AlohaModels
         include/aloha/models/Nextcloud.h
         include/aloha/models/ComposerText.h
         include/aloha/models/FeedSource.h
+        include/aloha/models/Preferences.h
     LINK Qt6::Core)
 
 aloha_test(tst_AlohaModels

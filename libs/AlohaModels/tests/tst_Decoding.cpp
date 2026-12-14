@@ -14,6 +14,7 @@
 #include "aloha/models/Instance.h"
 #include "aloha/models/Nextcloud.h"
 #include "aloha/models/Notification.h"
+#include "aloha/models/Preferences.h"
 #include "aloha/models/Relationship.h"
 #include "aloha/models/ServerCapabilities.h"
 #include "aloha/models/Status.h"
@@ -377,6 +378,43 @@ private slots:
             R"({"uri":"e.example","title":"E","stats":[],"urls":[]})"));
         QVERIFY(i.has_value());
         QCOMPARE(i->userCount, 0);
+    }
+
+    // ---- Preferences: the per-user break reminder. 02 §8 ------------------
+
+    void preferencesCarryTheBreakReminderOnAlohaSocial()
+    {
+        const auto p = Preferences::fromJson(obj(R"({
+            "posting:default:visibility":"public",
+            "reading:expand:spoilers":false,
+            "wellbeing:break_reminder_minutes":45})"));
+        QCOMPARE(p.breakReminderMinutes, std::optional<int>{45});
+        QCOMPARE(Preferences::fromJson(obj(R"({"wellbeing:break_reminder_minutes":0})"))
+                     .breakReminderMinutes,
+                 std::optional<int>{0});
+        // Negative is off, never a negative limit.
+        QCOMPARE(Preferences::fromJson(obj(R"({"wellbeing:break_reminder_minutes":-5})"))
+                     .breakReminderMinutes,
+                 std::optional<int>{0});
+    }
+
+    void preferencesWithoutTheKeyLeaveItAbsentNotOff()
+    {
+        // A plain Mastodon: the key's absence is what sends the choice to
+        // the device, so it must not decode as 0 or as the default.
+        const auto mastodon = Preferences::fromJson(obj(R"({
+            "posting:default:visibility":"public","reading:expand:media":"default"})"));
+        QVERIFY(!mastodon.breakReminderMinutes.has_value());
+        QVERIFY(!Preferences::fromJson(obj(R"({"wellbeing:break_reminder_minutes":null})"))
+                     .breakReminderMinutes.has_value());
+        QVERIFY(!Preferences::fromJson(obj(R"({"wellbeing:break_reminder_minutes":"45"})"))
+                     .breakReminderMinutes.has_value());
+    }
+
+    void theBreakReminderRouteAnswersWithMinutes()
+    {
+        QCOMPARE(readBreakReminderAnswer(obj(R"({"minutes":90})")), std::optional<int>{90});
+        QVERIFY(!readBreakReminderAnswer(obj(R"({"error":"nope"})")).has_value());
     }
 
     void serverLimitsRoundTripThroughJson()

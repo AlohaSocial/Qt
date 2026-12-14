@@ -9,6 +9,7 @@
 #include <QNetworkAccessManager>
 #include <QStringList>
 
+#include <optional>
 #include <utility>
 
 namespace aloha::network::testing {
@@ -52,6 +53,19 @@ public:
     /// short-page and gap rules.
     void setPageSize(int n) { pageSize_ = n; }
 
+    // -- Wellbeing: the per-user break reminder. 02 §8. ----------------------
+    /// The signed-in user's stored value on the Nextcloud flavours, which
+    /// serve it in /api/v1/preferences and on /api/v1/social/break_reminder.
+    /// The other flavours serve neither, as Mastodon does. Default 30.
+    void setBreakReminderMinutes(int minutes) { breakReminderMinutes_ = minutes; }
+    [[nodiscard]] int breakReminderMinutes() const { return breakReminderMinutes_; }
+    /// Every write to the route answers 500, so a client's revert path runs.
+    void setRefuseBreakReminderWrites(bool refuse) { refuseBreakReminderWrites_ = refuse; }
+    /// The verb and body of the most recent request, for asserting what a
+    /// write actually sent.
+    [[nodiscard]] QByteArray lastRequestMethod() const { return lastMethod_; }
+    [[nodiscard]] QByteArray lastRequestBody() const { return lastBody_; }
+
 protected:
     QNetworkReply* createRequest(Operation, const QNetworkRequest&,
                                  QIODevice* outgoing) override;
@@ -82,11 +96,19 @@ private:
                                 Operation) const;
     [[nodiscard]] bool pathIsUnderApiBase(QString& path) const;
     [[nodiscard]] QByteArray timelinePage(const QUrlQuery&) const;
+    /// The break-reminder route and the preferences document. Not const:
+    /// a PATCH changes what the next read answers.
+    [[nodiscard]] std::optional<Route> wellbeingRoute(QString path, const QByteArray& method,
+                                                      const QByteArray& body);
 
     Flavour flavour_;
     QString host_ = QStringLiteral("cloud.example");
     QStringList requestLog_;
     int pageSize_ = 20;
+    int breakReminderMinutes_ = 30;
+    bool refuseBreakReminderWrites_ = false;
+    QByteArray lastMethod_;
+    QByteArray lastBody_;
     mutable int requestCount_ = 0;
 };
 

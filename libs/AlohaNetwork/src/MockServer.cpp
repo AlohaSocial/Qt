@@ -177,6 +177,55 @@ QByteArray MockServer::timelinePage(const QUrlQuery& query) const
     return QJsonDocument(page).toJson(QJsonDocument::Compact);
 }
 
+std::optional<MockServer::Route> MockServer::wellbeingRoute(QString path,
+                                                           const QByteArray& method,
+                                                           const QByteArray& body)
+{
+    const bool preferences = path.endsWith(QLatin1String("/api/v1/preferences"));
+    const bool route = path.endsWith(QLatin1String("/api/v1/social/break_reminder"));
+    if (!preferences && !route) {
+        return std::nullopt;
+    }
+    if (!pathIsUnderApiBase(path)) {
+        return Route{404, QByteArrayLiteral(R"({"error":"Not Found"})")};
+    }
+    const bool aloha = flavour_ == Flavour::NextcloudRewritten
+                    || flavour_ == Flavour::NextcloudNoRewrite
+                    || flavour_ == Flavour::MalformedEntities;
+
+    if (preferences && method == "GET") {
+        QJsonObject prefs;
+        prefs[u"posting:default:visibility"] = QStringLiteral("public");
+        prefs[u"posting:default:sensitive"] = false;
+        prefs[u"posting:default:language"] = QJsonValue::Null;
+        prefs[u"reading:expand:media"] = QStringLiteral("default");
+        prefs[u"reading:expand:spoilers"] = false;
+        // The per-user key exists only on Aloha Social; a Mastodon document
+        // simply does not have it.
+        if (aloha) {
+            prefs[u"wellbeing:break_reminder_minutes"] = breakReminderMinutes_;
+        }
+        return Route{200, toJson(prefs)};
+    }
+    if (!route || !aloha) {
+        return Route{404, QByteArrayLiteral(R"({"error":"Not Found"})")};
+    }
+    if (method == "PATCH") {
+        if (refuseBreakReminderWrites_) {
+            return Route{500, QByteArrayLiteral(R"({"error":"Internal Server Error"})")};
+        }
+        const QJsonValue minutes = QJsonDocument::fromJson(body).object().value(u"minutes");
+        const int value = minutes.toInt(-1);
+        if (!minutes.isDouble() || value < 0 || value > 1440) {
+            return Route{422, QByteArrayLiteral(R"({"error":"minutes must be 0 to 1440"})")};
+        }
+        breakReminderMinutes_ = value;
+    } else if (method != "GET") {
+        return Route{405, QByteArrayLiteral(R"({"error":"Method Not Allowed"})")};
+    }
+    return Route{200, toJson(QJsonObject{{QStringLiteral("minutes"), breakReminderMinutes_}})};
+}
+
 MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& query,
                                       Operation op) const
 {
@@ -337,9 +386,20 @@ MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& q
 QNetworkReply* MockServer::createRequest(Operation op, const QNetworkRequest& request,
                                          QIODevice* outgoing)
 {
-    Q_UNUSED(outgoing)
     const QUrl url = request.url();
     requestLog_.append(url.toString());
+    switch (op) {
+    case GetOperation:    lastMethod_ = QByteArrayLiteral("GET"); break;
+    case PostOperation:   lastMethod_ = QByteArrayLiteral("POST"); break;
+    case PutOperation:    lastMethod_ = QByteArrayLiteral("PUT"); break;
+    case DeleteOperation: lastMethod_ = QByteArrayLiteral("DELETE"); break;
+    case HeadOperation:   lastMethod_ = QByteArrayLiteral("HEAD"); break;
+    case CustomOperation:
+        lastMethod_ = request.attribute(QNetworkRequest::CustomVerbAttribute).toByteArray();
+        break;
+    case UnknownOperation: lastMethod_.clear(); break;
+    }
+    lastBody_ = outgoing != nullptr ? outgoing->readAll() : QByteArray{};
 
     // A request to any other host is a bug the test should catch, not
     // something the mock quietly serves — 06 §3's origin-host rule.
@@ -349,6 +409,10 @@ QNetworkReply* MockServer::createRequest(Operation op, const QNetworkRequest& re
                              "application/json", this);
     }
 
+    if (const auto wellbeing = wellbeingRoute(url.path(), lastMethod_, lastBody_)) {
+        return new MockReply(op, request, wellbeing->status, wellbeing->body,
+                             wellbeing->link, wellbeing->contentType, this);
+    }
     const Route route = resolve(url.path(), QUrlQuery(url), op);
     return new MockReply(op, request, route.status, route.body, route.link,
                          route.contentType, this);
