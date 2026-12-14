@@ -48,7 +48,8 @@ set(ALOHA_QML
     AttachmentTray.qml
     PollEditor.qml
     PollView.qml
-    SidebarLink.qml)
+    SidebarLink.qml
+    BreakReminder.qml)
 
 foreach(f IN LISTS ALOHA_QML)
     set_source_files_properties(qml/${f} PROPERTIES QT_RESOURCE_ALIAS ${f})
@@ -61,6 +62,12 @@ qt_add_qml_module(alohasocial
     URI Aloha
     VERSION 1.0
     QML_FILES ${ALOHA_QML_PATHS})
+
+# 12 §4 — Qt Linguist catalogs, compiled to .qm and embedded. English is the
+# only one, and carries just the plural forms Qt cannot derive from source.
+qt_add_translations(alohasocial
+    TS_FILES i18n/alohasocial_en.ts
+    RESOURCE_PREFIX /i18n)
 
 target_link_libraries(alohasocial PRIVATE
     AlohaUI AlohaModels AlohaHTML AlohaNetwork AlohaMedia AlohaPlatform

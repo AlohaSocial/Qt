@@ -23,7 +23,8 @@ option(ALOHA_WITH_MPV     "Build the libmpv video backend" ON)
 find_package(Qt6 6.7 REQUIRED COMPONENTS
     OpenGL
     Sql
-    Core Gui Network Sql Qml Quick QuickControls2 Svg WebSockets Widgets)
+    Core Gui Network Sql Qml Quick QuickControls2 Svg WebSockets Widgets
+    LinguistTools)
 
 if(ALOHA_BUILD_TESTS)
     find_package(Qt6 REQUIRED COMPONENTS Test)

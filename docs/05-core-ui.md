@@ -515,3 +515,73 @@ machine has a network but the streaming socket has dropped and polling has taken
 over, the sidebar shows a small, quiet indicator and the Notifications header
 says "Live updates unavailable — checking every N minutes". A person who can see
 the difference will not report the second as the first.
+
+## 12. The break reminder
+
+When someone has used the app for a long stretch without a break, a calm
+screen suggests one. They can dismiss it and keep scrolling. The behaviour,
+the timing and the words are a contract shared with the server's web client,
+the Apple app and Android, and are identical on all of them; the length of
+the stretch is the server administrator's ([02 §8](02-server-api.md)).
+
+### What counts
+
+`aloha::ui::BreakReminderClock`, owned by `SessionController` and exposed to
+QML as `session.breakReminder`.
+
+- Time counts only while **the application is active**
+  (`Qt::ApplicationActive`), **the main window is visible and not
+  minimised** — macOS keeps an app active with its only window in the Dock —
+  and **a signed-in account is showing**. Reading a server anonymously never
+  counts; neither does the sign-in flow.
+- **A break resets it**: away (inactive, hidden or minimised) for **10 minutes
+  or more in one go** and the count starts from zero. A machine that sleeps
+  with the app in front is treated the same way: its timer fires late, and a
+  gap of ten minutes between two ticks is a break, not ten minutes of
+  scrolling.
+- **It survives a relaunch.** The accumulated seconds and the moment the app
+  was last in front are kept in `QSettings`
+  (`wellbeing/breakReminder/accumulatedSeconds`, `…/lastForegroundAt`),
+  written on every change and checkpointed once a minute while counting, so
+  quitting and reopening within ten minutes carries on.
+- **The limit** is the active account's `breakReminderMinutes`: 0 is off,
+  absent is 30. A new limit applies at once — switching to a stricter server
+  can bring the reminder up immediately; a more generous one lifts it.
+- **At the limit** the reminder shows and the count stops. **"Keep scrolling"
+  — or Escape — dismisses it and starts a fresh count**, so the next one comes
+  after another full limit. Away for ten minutes while it shows also clears
+  it: that was the break it asked for.
+- The clock does not poll. One single-shot timer is armed for the limit or the
+  next one-minute checkpoint, whichever is sooner, and only while counting —
+  [12 §8](12-conventions-quality.md)'s idle budget.
+
+### The screen
+
+`BreakReminder.qml`, over the whole main window's content (above the media
+viewer), with a near-opaque `Theme.background` backdrop that swallows clicks
+and the scroll wheel. A raised card in the centre:
+
+- a soft leaf in `Theme.accentMuted` / `Theme.accent` — decorative, ignored by
+  screen readers;
+- **Time for a break?** — the title, `Accessible.Heading`;
+- **You have been scrolling for {minutes} minutes. Maybe stretch, look away
+  from the screen for a moment, or come back later.** — `{minutes}` is the
+  limit, through `qsTr("…%n minutes…", "", n)`. The English catalog
+  (`app/i18n/alohasocial_en.ts`) carries the singular, so 1 reads "1 minute";
+- **Keep scrolling** — the only action, the style's ordinary highlighted
+  button, focused when the screen appears; Return, Enter and Space press it,
+  and Tab stays inside.
+
+The root is `Accessible.Dialog` named by the title and described by the body,
+so a screen reader gets title then body. Colours are theme roles only; there
+is no warning sign, no destructive colour, no sound and no desktop
+notification. It fades in and out, and under Reduce Motion it simply appears.
+Text sizes come from the type scale, so it reflows at 2.0×.
+
+**Never in the way of work.** While the composer window, the report sheet or a
+sign-in is open, `held` is set and a due reminder waits; it appears when they
+close and is never lost. It is never shown with nobody signed in. Because the
+composer is its own window, the reminder could not touch a draft even if it
+did appear — but the contract asks for waiting, and waiting is what it does.
+Main.qml's own Escape shortcut is disabled while the reminder shows: two
+enabled shortcuts on one key are ambiguous and Qt fires neither.

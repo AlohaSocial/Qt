@@ -14,6 +14,7 @@
 #include "aloha/store/Database.h"
 #include "aloha/store/TimelineRepository.h"
 #include "aloha/ui/AccountListModel.h"
+#include "aloha/ui/BreakReminderClock.h"
 #include "aloha/ui/ComposerController.h"
 #include "aloha/ui/ConversationsModel.h"
 #include "aloha/ui/EndpointFeed.h"
@@ -68,6 +69,9 @@ class SessionController : public QObject {
     Q_PROPERTY(EndpointFeed* saved READ saved CONSTANT)
     Q_PROPERTY(ConversationsModel* conversations READ conversations CONSTANT)
     Q_PROPERTY(ListsModel* lists READ lists CONSTANT)
+    /// 05 §12 — the break reminder. One clock for the app; its limit is the
+    /// active account's server value, handed over on every account change.
+    Q_PROPERTY(BreakReminderClock* breakReminder READ breakReminder CONSTANT)
 
     /// 08 §2 — what the sync indicator reads. Against Nextcloud Social this
     /// is permanently "polling", and says so rather than showing a dead
@@ -119,6 +123,7 @@ public:
     [[nodiscard]] EndpointFeed* saved() { return &saved_; }
     [[nodiscard]] ConversationsModel* conversations() { return &conversations_; }
     [[nodiscard]] ListsModel* lists() { return &lists_; }
+    [[nodiscard]] BreakReminderClock* breakReminder() { return breakReminder_; }
     [[nodiscard]] QString syncText() const;
     [[nodiscard]] bool live() const;
     [[nodiscard]] bool translationAvailable() const;
@@ -193,6 +198,10 @@ private:
     void rewireForAccount();
     void startSync();
     void stopSync();
+    /// 02 §3 — capabilities are refreshed on launch, not only at sign-in.
+    /// Today that covers the one value an administrator is expected to
+    /// change under a signed-in account: the break reminder's limit.
+    void refreshInstance();
 
     TimelineModel* model_ = nullptr;
     ThreadModel* thread_ = nullptr;
@@ -208,6 +217,7 @@ private:
     intelligence::ServerTranslationService* translation_ = nullptr;
     design::DesignTokens* tokens_ = nullptr;
     SettingsController* settings_ = nullptr;
+    BreakReminderClock* breakReminder_ = nullptr;
     ProfileController profile_;
     SearchController search_;
     ModerationController moderation_;

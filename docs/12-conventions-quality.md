@@ -228,6 +228,10 @@ the rest.
   — a CI grep gate.
 - Pluralisation through `%n` and Qt's plural forms, never string concatenation
   and never `count == 1 ? … : …`. Counts ("3 replies") are always plural-aware.
+  Qt takes the singular from a translation only, so a source string written
+  in its plural form ("%n minutes") needs its numerus entry in the English
+  catalog, `app/i18n/alohasocial_en.ts`, which `main.cpp` installs first and
+  unconditionally as the fallback beneath any other language.
 - Dates and relative times through `QLocale`, never hand-built.
 - Counts through `QLocale::formattedDataSize`-style compact notation, from one
   shared formatter.

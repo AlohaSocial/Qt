@@ -129,6 +129,27 @@ ApplicationWindow {
         function onStateChanged() { window.ensureModeLoaded() }
     }
 
+    // 05 §12 — the break reminder, over everything in this window including
+    // the media viewer. The composer is its own window and is never covered:
+    // while it (or the report sheet, or a sign-in) is open the reminder
+    // waits, so a draft is never in its way.
+    BreakReminder {
+        id: breakReminder
+        z: 300
+        anchors.fill: parent
+        clock: session.breakReminder
+    }
+    Binding {
+        target: session.breakReminder
+        property: "windowVisible"
+        value: window.visible && window.visibility !== Window.Minimized
+    }
+    Binding {
+        target: session.breakReminder
+        property: "held"
+        value: composerWindow.visible || reportSheet.visible || session.signingIn
+    }
+
     Connections {
         target: timelineModel
         enabled: typeof startupOpenMedia !== "undefined" && startupOpenMedia
@@ -167,8 +188,11 @@ ApplicationWindow {
     }
     Shortcut {
         // Escape closes whatever is on top of the detail column, innermost
-        // first, rather than closing everything at once.
+        // first, rather than closing everything at once. The break reminder
+        // owns Escape while it shows; two enabled shortcuts on one key are
+        // ambiguous and neither fires.
         sequence: "Esc"
+        enabled: !session.breakReminder.showing
         onActivated: {
             if (session.profile.peopleOpen) {
                 session.profile.closePeople()

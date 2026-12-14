@@ -62,6 +62,7 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
     streaming_ = new network::StreamingClient(this);
     translation_ = new intelligence::ServerTranslationService(client_, this);
     settings_ = new SettingsController(tokens_, this);
+    breakReminder_ = new BreakReminderClock(this);
     settings_->setStreamingClient(streaming_);
     settings_->setTranslationService(translation_);
 
@@ -219,6 +220,10 @@ void SessionController::rewireForAccount()
     }
     uploader_->setLimits(capabilities_.limits);
     translation_->setCapabilities(capabilities_);
+    // The limit is the server's; switching account switches it. Reading
+    // anonymously never counts, because nobody is signed in.
+    breakReminder_->setLimitMinutes(capabilities_.breakReminderMinutes);
+    breakReminder_->setSignedIn(signedIn());
 
     // 08 §2 — the socket is only opened where a URL was advertised. Against
     // Nextcloud Social this does nothing at all, which is the point: no
@@ -354,6 +359,29 @@ void SessionController::restoreLastAccount()
     fetch(true);
     refreshNotifications();
     conversations_.refresh();
+    refreshInstance();
+}
+
+void SessionController::refreshInstance()
+{
+    const QString accountId = account_.id;
+    client_->instance().then(this, [this, accountId](
+                                       const network::Result<models::Instance>& r) {
+        // A failed refresh keeps the stored value; an answer for an account
+        // that has since been switched away from is not this account's.
+        if (!r || accountId.isEmpty() || account_.id != accountId) {
+            return;
+        }
+        if (capabilities_.breakReminderMinutes == r->breakReminderMinutes) {
+            return;
+        }
+        capabilities_.breakReminderMinutes = r->breakReminderMinutes;
+        account_.capabilities.breakReminderMinutes = r->breakReminderMinutes;
+        if (accounts_) {
+            accounts_->upsert(account_);
+        }
+        breakReminder_->setLimitMinutes(capabilities_.breakReminderMinutes);
+    });
 }
 
 void SessionController::signIn()
@@ -379,6 +407,7 @@ void SessionController::signOut()
     QSettings().remove(QStringLiteral("session/lastAccountId"));
     account_ = {};
     token_.clear();
+    breakReminder_->setSignedIn(false);
     client_->setAccessToken({});
     accountId_   = QStringLiteral("local-public");
     timelineKey_ = QStringLiteral("public:federated");

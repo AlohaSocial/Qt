@@ -12,6 +12,7 @@
 #include <QSurfaceFormat>
 #include <QQuickWindow>
 #include <QTimer>
+#include <QTranslator>
 
 #include "aloha/design/DesignTokens.h"
 #include "aloha/media/BlurHashProvider.h"
@@ -66,6 +67,14 @@ int main(int argc, char* argv[])
     QCoreApplication::setApplicationName(QStringLiteral("Aloha Social"));
     QCoreApplication::setApplicationVersion(QStringLiteral("0.1.0"));
 
+    // 12 §4 — the English catalog is installed first and unconditionally, so
+    // it is the fallback beneath any other language: it carries the plural
+    // forms ("1 minute") that untranslated source text cannot.
+    QTranslator english;
+    if (english.load(QStringLiteral(":/i18n/alohasocial_en.qm"))) {
+        QCoreApplication::installTranslator(&english);
+    }
+
     aloha::ui::TimelineModel timelineModel;
     timelineModel.setStatuses(aloha::ui::sampleTimeline());
 
@@ -78,6 +87,9 @@ int main(int argc, char* argv[])
     aloha::design::DesignTokens tokens;
     aloha::ui::SessionController session(&timelineModel, &threadModel, &composer,
                                          &notificationModel, &tokens);
+    // 05 §12 — the break reminder counts only while the application is
+    // active; the window's own visibility is bound from Main.qml.
+    session.breakReminder()->followApplicationState(&app);
 
     // 05 §9 — native on macOS, in-window elsewhere, identical in content.
     aloha::platform::MenuBar menuBar;
