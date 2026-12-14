@@ -492,6 +492,11 @@ std::optional<MockServer::Route> MockServer::accountsRoute(QString path, const Q
 
     const QString id = path.section(u'/', 4, 4);
     const QString action = path.section(u'/', 5, 5);
+    if (path == QLatin1String("/api/v1/accounts/search") && get) {
+        QJsonArray list;
+        list.append(account(QStringLiteral("7"), QStringLiteral("alice"), QStringLiteral("alice")));
+        return Route{200, toJson(list)};
+    }
     if (path.startsWith(QLatin1String("/api/v1/accounts/")) && post && !action.isEmpty()) {
         if (failStatusActions_) {
             return Route{500, QByteArrayLiteral(R"({"error":"Something went wrong"})")};
@@ -730,12 +735,37 @@ MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& q
         return {200, QByteArrayLiteral("{}")};
     }
 
+    // ---- Composer: scheduled posts, suggestions (Batch 6) ------------------
+    if (path == QLatin1String("/api/v1/scheduled_statuses") && op == GetOperation) {
+        QJsonArray list;
+        list.append(QJsonObject{
+            {QStringLiteral("id"), QStringLiteral("s1")},
+            {QStringLiteral("scheduled_at"), QDateTime::currentDateTimeUtc().addDays(1).toString(Qt::ISODate)},
+            {QStringLiteral("params"), QJsonObject{{QStringLiteral("text"), QStringLiteral("Tomorrow's post")},
+                                                   {QStringLiteral("visibility"), QStringLiteral("public")}}},
+            {QStringLiteral("media_attachments"), QJsonArray{}}});
+        return {200, toJson(list)};
+    }
+    if (path.startsWith(QLatin1String("/api/v1/scheduled_statuses/"))) {
+        return {200, QByteArrayLiteral("{}")};
+    }
+    if (path == QLatin1String("/api/v1/custom_emojis") && op == GetOperation) {
+        QJsonArray list;
+        for (const char* code : {"blobcat", "blobfox", "party"}) {
+            list.append(QJsonObject{{QStringLiteral("shortcode"), QString::fromLatin1(code)},
+                                    {QStringLiteral("url"), QStringLiteral("https://cloud.example/e/%1.png").arg(QString::fromLatin1(code))},
+                                    {QStringLiteral("static_url"), QStringLiteral("https://cloud.example/e/%1.png").arg(QString::fromLatin1(code))},
+                                    {QStringLiteral("visible_in_picker"), true}});
+        }
+        return {200, toJson(list)};
+    }
+
     // ---- Statuses, polls, search -----------------------------------------
     if (path == QLatin1String("/api/v1/statuses") && op == PostOperation) {
         return createStatus(body);
     }
     if (path.startsWith(QLatin1String("/api/v1/statuses/"))) {
-        return statusRoute(path, op);
+        return statusRoute(path, op, body);
     }
     if (path.startsWith(QLatin1String("/api/v1/polls/")) && op == GetOperation
         && path.count(u'/') == 4) {
@@ -1160,7 +1190,8 @@ MockServer::Route MockServer::announcementsRoute(const QString& path, Operation 
     return {200, QJsonDocument(out).toJson(QJsonDocument::Compact)};
 }
 
-MockServer::Route MockServer::statusRoute(const QString& path, Operation op) const
+MockServer::Route MockServer::statusRoute(const QString& path, Operation op,
+                                         const QByteArray& body) const
 {
     // /api/v1/statuses/{id}[/{action}]
     const QString id = path.section(u'/', 4, 4);
@@ -1185,10 +1216,29 @@ MockServer::Route MockServer::statusRoute(const QString& path, Operation op) con
     if (action.isEmpty() && op == GetOperation) {
         return {200, toJson(s)};
     }
+    // G45 — the source of a post, and its edit.
+    if (action == QLatin1String("source") && op == GetOperation) {
+        return {200, toJson(QJsonObject{{QStringLiteral("id"), id},
+                                        {QStringLiteral("text"), QStringLiteral("Source of %1").arg(id)},
+                                        {QStringLiteral("spoiler_text"), QString()}})};
+    }
+    if (action.isEmpty() && op == PutOperation) {
+        if (failPosting_) {
+            return {422, QByteArrayLiteral(R"({"error":"Validation failed"})")};
+        }
+        const QJsonObject payload = QJsonDocument::fromJson(body).object();
+        s[u"content"] = QStringLiteral("<p>%1</p>")
+                            .arg(payload.value(u"status").toString().toHtmlEscaped());
+        s[u"edited_at"] = QStringLiteral("2026-12-14T12:00:00.000Z");
+        return {200, toJson(s)};
+    }
     if (action.isEmpty() && op == DeleteOperation) {
         if (failStatusActions_) {
             return {500, QByteArrayLiteral(R"({"error":"Something went wrong"})")};
         }
+        // As Mastodon: the deleted post comes back with its source text,
+        // which is what a redraft opens with.
+        s[u"text"] = QStringLiteral("Source of %1").arg(id);
         return {200, toJson(s)};
     }
     if (action == QLatin1String("context") && op == GetOperation) {
@@ -1297,8 +1347,9 @@ MockServer::Route MockServer::createStatus(const QByteArray& body) const
         return {422, QByteArrayLiteral(R"({"error":"Validation failed: Text can't be blank"})")};
     }
     const QJsonObject payload = QJsonDocument::fromJson(body).object();
-    QJsonObject s = status(9999, flavour_ != Flavour::Mastodon43, false);
-    s[u"id"] = QStringLiteral("9999");
+    const int number = 9999 + created_++;
+    QJsonObject s = status(number, flavour_ != Flavour::Mastodon43, false);
+    s[u"id"] = QString::number(number);
     s[u"content"] = QStringLiteral("<p>%1</p>")
                         .arg(payload.value(u"status").toString().toHtmlEscaped());
     s[u"visibility"] = payload.value(u"visibility").toString(QStringLiteral("public"));

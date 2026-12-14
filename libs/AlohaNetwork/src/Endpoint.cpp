@@ -208,6 +208,13 @@ Endpoint Endpoint::statuses::remove(const QString& id)
     return del(QStringLiteral("api/v1/statuses/%1").arg(id));
 }
 
+Endpoint Endpoint::statuses::redraft(const QString& id)
+{
+    Endpoint e = del(QStringLiteral("api/v1/statuses/%1").arg(id));
+    e.withQuery(QStringLiteral("delete_media"), QStringLiteral("false"));
+    return e;
+}
+
 Endpoint Endpoint::statuses::favourite(const QString& id, bool on)
 {
     return post(QStringLiteral("api/v1/statuses/%1/%2")

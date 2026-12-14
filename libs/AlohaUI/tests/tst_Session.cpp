@@ -506,6 +506,7 @@ private slots:
         // list below is that switch, and must be kept with it.
         const QStringList shell{
             QStringLiteral("file.newPost"), QStringLiteral("file.openLink"),
+            QStringLiteral("file.drafts"), QStringLiteral("file.scheduled"),
             QStringLiteral("edit.find"), QStringLiteral("app.settings"),
             QStringLiteral("view.home"), QStringLiteral("view.notifications"),
             QStringLiteral("view.photos"), QStringLiteral("view.video"),
@@ -534,9 +535,9 @@ private slots:
 
     void menuItemsWithoutAFeatureAreHidden()
     {
-        // Each comes back with its gap: G09, G47, G22, G02, G85.
+        // Each comes back with its gap: G09, G22, G02, G85.
         const QStringList later{
-            QStringLiteral("file.newWindow"), QStringLiteral("file.drafts"),
+            QStringLiteral("file.newWindow"),
             QStringLiteral("view.audio"), QStringLiteral("post.open"),
             QStringLiteral("help.shortcuts"), QStringLiteral("help.aboutServer"),
             QStringLiteral("help.issue")};
@@ -1076,6 +1077,152 @@ private slots:
         server_->setRejectTokens(true);
         QVERIFY(!session_->sessionExpired());
         QCOMPARE(session_->timelineName(), QStringLiteral("Global"));
+    }
+
+    // ---- Batch 6: the composer's flows ------------------------------------
+
+    void draftsAreKeptAndReopened()
+    {
+        startSignedIn();
+        composer_->setBody(QStringLiteral("Half a thought"));
+        composer_->saveDraft();
+        QCOMPARE(composer_->drafts().size(), 1);
+        const QString id = composer_->draftId();
+        QVERIFY(!id.isEmpty());
+        composer_->reset();
+        QCOMPARE(composer_->body(), QString());
+        composer_->openDraft(id);
+        QCOMPARE(composer_->body(), QStringLiteral("Half a thought"));
+        composer_->discard();
+        QCOMPARE(composer_->drafts().size(), 0);
+    }
+
+    void anEmptyComposerKeepsNoDraft()
+    {
+        startSignedIn();
+        composer_->setBody(QStringLiteral("   "));
+        composer_->saveDraft();
+        QCOMPARE(composer_->drafts().size(), 0);
+    }
+
+    void aThreadIsPostedAsAChain()
+    {
+        startSignedIn();
+        server_->clearLog();
+        composer_->setBody(QStringLiteral("One"));
+        composer_->addThreadPart();
+        composer_->setThreadPart(0, QStringLiteral("Two"));
+        QSignalSpy posted(composer_.get(), &ComposerController::posted);
+        composer_->post();
+        QTRY_COMPARE(posted.count(), 1);
+        const auto creates = server_->requestsTo("POST", QStringLiteral("/api/v1/statuses"));
+        QCOMPARE(creates.size(), 2);
+        const QJsonObject first = QJsonDocument::fromJson(creates.at(0).body).object();
+        const QJsonObject second = QJsonDocument::fromJson(creates.at(1).body).object();
+        QVERIFY(first.value(u"status").toString().endsWith(QStringLiteral("1/2")));
+        QVERIFY(second.value(u"status").toString().endsWith(QStringLiteral("2/2")));
+        QCOMPARE(second.value(u"in_reply_to_id").toString(), QStringLiteral("9999"));
+        // Each part has its own key; a retry of one cannot repeat another.
+        QVERIFY(creates.at(0).idempotencyKey != creates.at(1).idempotencyKey);
+        QCOMPARE(composer_->drafts().size(), 0);
+    }
+
+    void aPostWithoutNetworkWaitsInTheOutbox()
+    {
+        startSignedIn();
+        server_->setOffline(true);
+        composer_->setBody(QStringLiteral("Written on a train"));
+        QSignalSpy queued(composer_.get(), &ComposerController::queued);
+        composer_->post();
+        QTRY_COMPARE(queued.count(), 1);
+        QCOMPARE(composer_->outboxCount(), 1);
+        QCOMPARE(composer_->body(), QString());
+        server_->setOffline(false);
+        server_->clearLog();
+        QSignalSpy sent(composer_.get(), &ComposerController::outboxSent);
+        composer_->sendOutbox();
+        QTRY_COMPARE(sent.count(), 1);
+        QCOMPARE(composer_->outboxCount(), 0);
+        const auto creates = server_->requestsTo("POST", QStringLiteral("/api/v1/statuses"));
+        QCOMPARE(creates.size(), 1);
+        QCOMPARE(QJsonDocument::fromJson(creates.at(0).body).object().value(u"status").toString(),
+                 QStringLiteral("Written on a train"));
+    }
+
+    void anOwnPostIsEditedInPlace()
+    {
+        startSignedIn();
+        const QString id = timeline_->statusIdAt(0);
+        QSignalSpy opened(composer_.get(), &ComposerController::openRequested);
+        session_->editStatus(id);
+        QTRY_COMPARE(opened.count(), 1);
+        QCOMPARE(composer_->mode(), QStringLiteral("edit"));
+        QCOMPARE(composer_->body(), QStringLiteral("Source of %1").arg(id));
+        composer_->setBody(QStringLiteral("Better words"));
+        QSignalSpy edited(composer_.get(), &ComposerController::edited);
+        composer_->post();
+        QTRY_COMPARE(edited.count(), 1);
+        QCOMPARE(server_->requestsTo("PUT", QStringLiteral("/api/v1/statuses/") + id).size(), 1);
+        QCOMPARE(composer_->mode(), QStringLiteral("new"));
+        // An edit is not a draft.
+        QCOMPARE(composer_->drafts().size(), 0);
+    }
+
+    void aRedraftDeletesAndOpensWithTheText()
+    {
+        startSignedIn();
+        const QString id = timeline_->statusIdAt(0);
+        const int before = timeline_->rowCount();
+        QSignalSpy asked(session_.get(), &SessionController::redraftConfirmationRequested);
+        session_->requestRedraft(id);
+        QCOMPARE(asked.count(), 1);
+        QSignalSpy opened(composer_.get(), &ComposerController::openRequested);
+        session_->redraftStatus(id);
+        QTRY_COMPARE(opened.count(), 1);
+        QCOMPARE(composer_->body(), QStringLiteral("Source of %1").arg(id));
+        QCOMPARE(timeline_->rowCount(), before - 1);
+        const auto deletes = server_->requestsTo("DELETE", QStringLiteral("/api/v1/statuses/") + id);
+        QCOMPARE(deletes.size(), 1);
+        QVERIFY(deletes.at(0).url.query().contains(QStringLiteral("delete_media=false")));
+    }
+
+    void suggestionsCompleteTheWord()
+    {
+        startSignedIn();
+        composer_->setBody(QStringLiteral("Hello @al"));
+        composer_->complete(QStringLiteral("@al"));
+        QTRY_VERIFY(!composer_->completions().isEmpty());
+        const QVariantMap first = composer_->completions().constFirst().toMap();
+        QCOMPARE(first.value(QStringLiteral("insert")).toString(), QStringLiteral("@alice"));
+        const int caret = composer_->applyCompletion(QStringLiteral("@al"),
+                                                     QStringLiteral("@alice"), 9);
+        QCOMPARE(composer_->body(), QStringLiteral("Hello @alice "));
+        QCOMPARE(caret, 13);
+        composer_->complete(QStringLiteral(":blob"));
+        QTRY_COMPARE(composer_->completions().size(), 2);
+    }
+
+    void scheduledPostsAreListedAndCancelled()
+    {
+        startSignedIn();
+        composer_->refreshScheduled();
+        QTRY_COMPARE(composer_->scheduledPosts().size(), 1);
+        server_->clearLog();
+        composer_->cancelScheduled(QStringLiteral("s1"));
+        QTRY_COMPARE(server_->requestsTo("DELETE", QStringLiteral("/api/v1/scheduled_statuses/s1")).size(), 1);
+    }
+
+    void languagesAreNamed()
+    {
+        const QVariantList list = ComposerController::languages();
+        QVERIFY(list.size() > 100);
+        bool german = false;
+        for (const QVariant& v : list) {
+            const QVariantMap m = v.toMap();
+            german = german || (m.value(QStringLiteral("code")).toString() == QLatin1String("de")
+                                && m.value(QStringLiteral("name")).toString().contains(QStringLiteral("Deutsch")));
+        }
+        QVERIFY(german);
     }
 };
 

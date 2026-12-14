@@ -239,8 +239,10 @@ private:
     /// action came from by the id it reached.
     [[nodiscard]] QByteArray timelinePage(const QUrlQuery&, int idOffset = 0) const;
     [[nodiscard]] Route searchResults(const QUrlQuery&) const;
-    [[nodiscard]] Route statusRoute(const QString& path, Operation) const;
+    [[nodiscard]] Route statusRoute(const QString& path, Operation, const QByteArray& body) const;
     [[nodiscard]] Route createStatus(const QByteArray& body) const;
+    /// Each created post gets its own id (9999, 10000, …), so a thread chains.
+    mutable int created_ = 0;
     [[nodiscard]] QByteArray worldPage(const QUrlQuery&) const;
     [[nodiscard]] int postNumber(const QString& id) const;
     [[nodiscard]] Route notificationsPage(bool grouped, const QUrlQuery&) const;

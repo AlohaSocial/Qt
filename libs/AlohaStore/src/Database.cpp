@@ -270,6 +270,25 @@ bool Database::migrate(QSqlDatabase& db, QString* errorOut)
             return false;
         }
     }
+    // Version 2 — the draft keeps what the composer holds beyond the
+    // columns above (language, sensitive, a thread's further parts).
+    {
+        QSqlQuery columns(db);
+        bool hasExtra = false;
+        if (columns.exec(QStringLiteral("PRAGMA table_info(draft)"))) {
+            while (columns.next()) {
+                hasExtra = hasExtra || columns.value(1).toString() == QLatin1String("extra_json");
+            }
+        }
+        if (!hasExtra
+            && !exec(db, QStringLiteral("ALTER TABLE draft ADD COLUMN extra_json TEXT NOT NULL DEFAULT '{}'"),
+                     errorOut)) {
+            db.rollback();
+            return false;
+        }
+        exec(db, QStringLiteral("UPDATE schema_meta SET version = %1 WHERE version < %1")
+                     .arg(kSchemaVersion));
+    }
     QSqlQuery query(db);
     query.prepare(QStringLiteral("SELECT COUNT(*) FROM schema_meta"));
     query.exec();

@@ -128,6 +128,8 @@ struct Endpoint {
         static Endpoint create(const QJsonObject& payload, const QString& idempotencyKey);
         static Endpoint edit(const QString& id, const QJsonObject& payload);
         static Endpoint remove(const QString& id);
+        /// G45 — delete, keeping the media for the redraft.
+        static Endpoint redraft(const QString& id);
         static Endpoint favourite(const QString& id, bool on);
         static Endpoint reblog(const QString& id, bool on);
         static Endpoint bookmark(const QString& id, bool on);

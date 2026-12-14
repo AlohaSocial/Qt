@@ -43,7 +43,8 @@ const QList<ActionSpec>& ActionTable::all()
         make("file.newPost",    "File", "New Post",        "Ctrl+N"),
         later(make("file.newWindow", "File", "New Window", "Ctrl+Shift+N")),   // G09
         make("file.openLink",   "File", "Open Link…", "Ctrl+L", "", true),
-        later(make("file.drafts", "File", "Drafts…")),                         // G47
+        make("file.drafts",     "File", "Drafts…", "Ctrl+Shift+D", "", true),   // G47
+        make("file.scheduled",  "File", "Scheduled Posts…", "", "", true),       // G48
         make("file.close",      "File", "Close Window",    "Ctrl+W", "", true),
         make("app.quit",        "File", "Quit",            QKeySequence::Quit),
 
@@ -78,6 +79,8 @@ const QList<ActionSpec>& ActionTable::all()
         make("post.copyLink",   "Post", "Copy Link"),
         make("post.copyText",   "Post", "Copy Text"),
         make("post.openInBrowser", "Post", "Open in Browser"),
+        make("post.edit",       "Post", "Edit Post",    "", "E", true),         // G45
+        make("post.redraft",    "Post", "Delete & Redraft…"),                    // G45
         make("post.delete",     "Post", "Delete Post…", "", "", true),
         make("post.report",     "Post", "Report Post…", "", "", true),
 

@@ -8,6 +8,7 @@
 #include "aloha/network/MediaUploader.h"
 
 #include <QAbstractListModel>
+#include <QJsonArray>
 #include <QUrl>
 
 namespace aloha::ui {
@@ -69,6 +70,15 @@ public:
     Q_INVOKABLE void setDescription(int row, const QString& text);
     Q_INVOKABLE void retry(int row);
     void clear();
+    /// G45/G47 — media already on the server (an edited post's, a
+    /// redraft's, a draft's), shown as ready without uploading again.
+    void addExisting(const QString& mediaId, const QUrl& preview, const QString& description,
+                     bool isVideo);
+    /// [{id, url, description, video}] for a draft.
+    [[nodiscard]] QJsonArray toJson() const;
+    void fromJson(const QJsonArray&);
+    /// G45 — an edit's media_attributes: [{id, description}].
+    [[nodiscard]] QJsonArray mediaAttributes() const;
 
 Q_SIGNALS:
     void countChanged();
@@ -88,6 +98,9 @@ private:
         State   state = State::Uploading;
         double  progress = 0.0;
         bool    isVideo = false;
+        /// Already attached to a post: its description travels with the
+        /// edit, not as a media update the server would refuse.
+        bool    existing = false;
     };
 
     [[nodiscard]] int indexOfHandle(int handle) const;

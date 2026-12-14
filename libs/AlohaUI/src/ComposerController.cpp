@@ -26,6 +26,16 @@ ComposerController::ComposerController(network::ApiClient* client, QObject* pare
     // 07 §5 — a post carries the language it was written in. The system's is
     // the only honest default; the picker overrides it.
     language_ = QLocale::system().name().left(2);
+
+    // G47 — what is written is kept as a draft 2 s after the last change.
+    autosave_.setSingleShot(true);
+    autosave_.setInterval(2000);
+    connect(&autosave_, &QTimer::timeout, this, &ComposerController::saveDraft);
+    for (auto signal : {&ComposerController::bodyChanged, &ComposerController::spoilerChanged,
+                        &ComposerController::visibilityChanged, &ComposerController::pollChanged,
+                        &ComposerController::languageChanged, &ComposerController::scheduledChanged}) {
+        connect(this, signal, this, &ComposerController::scheduleAutosave);
+    }
 }
 
 void ComposerController::setUploader(network::MediaUploader* uploader)
@@ -326,6 +336,18 @@ QString ComposerController::blockedReason() const
     if (const QString problem = scheduleProblem(); !problem.isEmpty()) {
         return problem;
     }
+    // G49 — every part of a thread fits, and a thread is posted now.
+    for (int i = 0; i < threadParts_.size(); ++i) {
+        const int over = models::ComposerText::characterCount(threadParts_.at(i), {}, limits_)
+                       - limits_.maxCharacters;
+        if (over > 0) {
+            return tr("Part %1 is %n character(s) over the limit.", nullptr, over).arg(i + 2);
+        }
+    }
+    if (scheduledAt_.isValid() && std::any_of(threadParts_.cbegin(), threadParts_.cend(),
+                                              [](const QString& p) { return !p.trimmed().isEmpty(); })) {
+        return tr("A thread cannot be scheduled. Post it now, or schedule its parts one by one.");
+    }
     return {};
 }
 
@@ -349,6 +371,13 @@ void ComposerController::reset()
     pollMultiple_ = false;
     pollOptions_ = {QString(), QString()};
     scheduledAt_ = {};
+    autosave_.stop();
+    const bool wasEditing = !editingId_.isEmpty();
+    editingId_.clear();
+    draftId_.clear();
+    threadParts_.clear();
+    completions_.clear();
+    completionToken_.clear();
     Q_EMIT bodyChanged();
     Q_EMIT spoilerChanged();
     Q_EMIT visibilityChanged();
@@ -357,6 +386,12 @@ void ComposerController::reset()
     Q_EMIT pollChanged();
     Q_EMIT scheduledChanged();
     Q_EMIT postingChanged();
+    Q_EMIT threadChanged();
+    Q_EMIT completionsChanged();
+    Q_EMIT draftsChanged();
+    if (wasEditing) {
+        Q_EMIT modeChanged();
+    }
 }
 
 void ComposerController::replyTo(const QString& statusId, const QString& handle,
@@ -441,43 +476,6 @@ QJsonObject ComposerController::buildPayload() const
         payload[u"scheduled_at"] = scheduledAt_.toUTC().toString(Qt::ISODate);
     }
     return payload;
-}
-
-void ComposerController::post()
-{
-    if (!canPost() || client_ == nullptr) {
-        return;
-    }
-    setPosting(true);
-
-    const bool wasScheduled = scheduledAt_.isValid();
-    const QDateTime when = scheduledAt_;
-
-    client_->send(network::Endpoint::statuses::create(buildPayload(), idempotencyKey_))
-        .then(this, [this, wasScheduled, when](const network::Result<network::Response>& r) {
-            if (!r) {
-                // 07 §7 — a 422 surfaces the server's message and leaves
-                // everything intact so it can be corrected and retried. The
-                // idempotency key is *not* regenerated: the retry must be
-                // the same post.
-                setPosting(false, r.error().serverMessage.isEmpty()
-                                      ? r.error().toString()
-                                      : r.error().serverMessage);
-                return;
-            }
-            const QJsonObject object = r->object();
-            const QString id = object.value(u"id").toString();
-            setPosting(false);
-            if (wasScheduled) {
-                // A scheduled post comes back as a ScheduledStatus, not a
-                // Status: it is not in any timeline and `posted` would send
-                // the shell looking for it.
-                Q_EMIT scheduledPostCreated(id, when);
-            } else {
-                Q_EMIT posted(id);
-            }
-            reset();
-        });
 }
 
 }  // namespace aloha::ui

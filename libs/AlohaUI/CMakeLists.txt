@@ -5,6 +5,7 @@ aloha_library(AlohaUI
         src/SampleData.cpp
         src/SessionController.cpp
         src/IconProvider.cpp
+        src/ComposerFlows.cpp
         src/StylePalette.cpp
         src/ChromeBridge.cpp
         src/ThreadModel.cpp

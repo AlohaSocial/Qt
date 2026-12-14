@@ -12,6 +12,7 @@
 #include "aloha/network/StreamingClient.h"
 #include "aloha/store/AccountRepository.h"
 #include "aloha/store/Database.h"
+#include "aloha/store/DraftRepository.h"
 #include "aloha/store/TimelineRepository.h"
 #include "aloha/ui/AccountListModel.h"
 #include "aloha/ui/AccountsModel.h"
@@ -442,6 +443,12 @@ public:
     /// default; tests replace it.
     void setExternalUrlOpener(std::function<void(const QUrl&)>);
     Q_INVOKABLE void openProfile(const QString& accountId);
+    /// G45 — one's own post into the composer, to edit it in place.
+    Q_INVOKABLE void editStatus(const QString& statusId);
+    /// G45 — asks first (redraftConfirmationRequested), then deletes the
+    /// post keeping its media and opens the composer with what it said.
+    Q_INVOKABLE void requestRedraft(const QString& statusId);
+    Q_INVOKABLE void redraftStatus(const QString& statusId);
     Q_INVOKABLE void openHashtag(const QString& tag);
     /// 10 §4 — translate a status in place, with an undo.
     Q_INVOKABLE void translateStatus(const QString& statusId);
@@ -465,6 +472,7 @@ public:
     void loadFromCache();
 
 Q_SIGNALS:
+    void redraftConfirmationRequested(const QString& statusId);
     void stateChanged();
     void syncChanged();
     /// 10 §4 — the shell replaces the body in place and shows the
@@ -592,6 +600,7 @@ private:
     QHash<models::FeedMode, FeedController*> feeds_;
     std::unique_ptr<store::Database> db_;
     std::unique_ptr<store::TimelineRepository> repo_;
+    std::unique_ptr<store::DraftRepository> drafts_;
     std::unique_ptr<store::AccountRepository> accounts_;
     SignInController* signInFlow_ = nullptr;
     network::MediaUploader* uploader_ = nullptr;

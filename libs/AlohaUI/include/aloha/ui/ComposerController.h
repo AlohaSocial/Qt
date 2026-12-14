@@ -10,6 +10,14 @@
 #include "aloha/models/Status.h"
 #include "aloha/ui/AttachmentModel.h"
 
+#include <QTimer>
+#include <QVariantList>
+
+namespace aloha::store {
+class DraftRepository;
+struct Draft;
+}
+
 #include <QDateTime>
 #include <QObject>
 #include <QUuid>
@@ -66,6 +74,30 @@ class ComposerController : public QObject {
     Q_PROPERTY(QString scheduleProblem READ scheduleProblem NOTIFY scheduledChanged)
     /// Why canPost is false, for the button's tooltip. Empty when it is true.
     Q_PROPERTY(QString blockedReason READ blockedReason NOTIFY bodyChanged)
+
+    // -- Batch 6 -------------------------------------------------------------
+    /// G45 — "new" or "edit" (an edit PUTs the post it was opened from).
+    Q_PROPERTY(QString mode READ mode NOTIFY modeChanged)
+    Q_PROPERTY(QString editingId READ editingId NOTIFY modeChanged)
+    /// G47 — the draft this text is kept in, once there is any.
+    Q_PROPERTY(QString draftId READ draftId NOTIFY draftsChanged)
+    Q_PROPERTY(bool hasContent READ hasContent NOTIFY bodyChanged)
+    /// [{id, body, excerpt, spoiler, updated, queued, replyTo, scheduledAt}]
+    Q_PROPERTY(QVariantList drafts READ drafts NOTIFY draftsChanged)
+    Q_PROPERTY(int outboxCount READ outboxCount NOTIFY draftsChanged)
+    /// G49 — the thread's further parts, after the body.
+    Q_PROPERTY(QStringList threadParts READ threadParts NOTIFY threadChanged)
+    Q_PROPERTY(bool numberThread READ numberThread WRITE setNumberThread NOTIFY threadChanged)
+    /// G46 — [{kind: "account"|"hashtag"|"emoji", insert, label, detail, image}]
+    Q_PROPERTY(QVariantList completions READ completions NOTIFY completionsChanged)
+    Q_PROPERTY(QString completionToken READ completionToken NOTIFY completionsChanged)
+    /// [{shortcode, url, category}]
+    Q_PROPERTY(QVariantList customEmojis READ customEmojis NOTIFY customEmojisChanged)
+    /// G51 — every language with a two-letter code: [{code, name}], by name.
+    Q_PROPERTY(QVariantList languages READ languages CONSTANT)
+    /// G48 — [{id, when, text, mediaCount}]
+    Q_PROPERTY(QVariantList scheduledPosts READ scheduledPosts NOTIFY scheduledPostsChanged)
+    Q_PROPERTY(bool scheduledLoading READ scheduledLoading NOTIFY scheduledPostsChanged)
 
 public:
     explicit ComposerController(network::ApiClient* client = nullptr,
@@ -139,6 +171,69 @@ public:
     /// 07 §5 — exposed so the payload can be asserted without a server.
     [[nodiscard]] QJsonObject buildPayload() const;
 
+    // -- Batch 6 -------------------------------------------------------------
+    [[nodiscard]] QString mode() const { return editingId_.isEmpty() ? QStringLiteral("new")
+                                                                     : QStringLiteral("edit"); }
+    [[nodiscard]] QString editingId() const { return editingId_; }
+    [[nodiscard]] QString draftId() const { return draftId_; }
+    [[nodiscard]] bool hasContent() const;
+    [[nodiscard]] QVariantList drafts() const;
+    [[nodiscard]] int outboxCount() const;
+    [[nodiscard]] QStringList threadParts() const { return threadParts_; }
+    [[nodiscard]] bool numberThread() const { return numberThread_; }
+    void setNumberThread(bool);
+    [[nodiscard]] QVariantList completions() const { return completions_; }
+    [[nodiscard]] QString completionToken() const { return completionToken_; }
+    [[nodiscard]] QVariantList customEmojis() const { return customEmojis_; }
+    [[nodiscard]] static QVariantList languages();
+    [[nodiscard]] QVariantList scheduledPosts() const { return scheduled_; }
+    [[nodiscard]] bool scheduledLoading() const { return scheduledLoading_; }
+
+    /// The session hands over the drafts store and whose drafts to keep.
+    void setDrafts(store::DraftRepository*, const QString& accountId);
+
+    /// G45 — open the composer on one's own post: its source text, its
+    /// media with their descriptions, its poll. Posting PUTs it.
+    Q_INVOKABLE void beginEdit(const QString& statusId);
+    /// G45 — delete the post (keeping its media) and write it again: the
+    /// composer opens with what it said. Emits `redrafted(statusId)` so the
+    /// lists drop it.
+    Q_INVOKABLE void redraft(const QString& statusId);
+
+    /// G47 — keep what is written as a draft now (also done every 2 s).
+    Q_INVOKABLE void saveDraft();
+    Q_INVOKABLE void openDraft(const QString& id);
+    Q_INVOKABLE void deleteDraft(const QString& id);
+    /// Throws the current text away, and its draft with it.
+    Q_INVOKABLE void discard();
+    /// Sends every queued draft, oldest first, each with its own key.
+    Q_INVOKABLE void sendOutbox();
+
+    /// G49
+    Q_INVOKABLE void addThreadPart();
+    Q_INVOKABLE void removeThreadPart(int index);
+    Q_INVOKABLE void setThreadPart(int index, const QString& text);
+
+    /// G46 — suggestions for the word at the caret: "@ali", "#foto", ":bl".
+    Q_INVOKABLE void complete(const QString& token);
+    Q_INVOKABLE void clearCompletions();
+    /// Replaces the last occurrence of `token` before `cursor` with
+    /// `replacement` + a space; returns the new caret position.
+    Q_INVOKABLE int applyCompletion(const QString& token, const QString& replacement, int cursor);
+    Q_INVOKABLE void loadCustomEmojis();
+
+    /// G48
+    Q_INVOKABLE void refreshScheduled();
+    Q_INVOKABLE void rescheduleScheduled(const QString& id, const QDateTime& when);
+    Q_INVOKABLE void cancelScheduled(const QString& id);
+    Q_INVOKABLE void postScheduledNow(const QString& id);
+
+    /// G52 — an image (or image files) on the clipboard becomes an
+    /// attachment. False when there is none, so the text field pastes text.
+    Q_INVOKABLE bool pasteFromClipboard();
+    /// G51 — where a rendered text card is saved before it is attached.
+    Q_INVOKABLE QUrl temporaryImageUrl() const;
+
     Q_INVOKABLE void reset();
     Q_INVOKABLE void replyTo(const QString& statusId, const QString& handle,
                              const QString& excerpt, const QString& parentVisibility);
@@ -160,6 +255,22 @@ Q_SIGNALS:
     /// confirmation has to say where it went.
     void scheduledPostCreated(const QString& scheduledId, const QDateTime& when);
     void attachmentRejected(const QString& reason);
+    void modeChanged();
+    void draftsChanged();
+    void threadChanged();
+    void completionsChanged();
+    void customEmojisChanged();
+    void scheduledPostsChanged();
+    /// G45 — the server's new version of an edited post.
+    void edited(const QString& statusId, const QJsonObject& status);
+    /// G45 — the original of a redraft is gone.
+    void redrafted(const QString& statusId);
+    /// G47 — the post could not reach the server and waits in the outbox.
+    void queued();
+    void outboxSent(int count);
+    /// The composer should open (an edit, a redraft, a draft reopened).
+    void openRequested();
+    void notice(const QString& message);
 
 private:
     void setPosting(bool, const QString& error = {});
@@ -199,6 +310,33 @@ private:
     /// Nextcloud Social's ScheduledStatusApiController. Checked here so the
     /// person is told before the post is written rather than after.
     static constexpr int kMinScheduleSeconds = 5 * 60;
+
+    // -- Batch 6 -------------------------------------------------------------
+    void postPart(int index, const QString& inReplyTo, const QStringList& parts,
+                  const QJsonObject& base, const QString& firstId);
+    void queueCurrent();
+    void fill(const store::Draft&);
+    [[nodiscard]] store::Draft toDraft() const;
+    void scheduleAutosave();
+    [[nodiscard]] static bool isOffline(int kind);
+
+    store::DraftRepository* draftStore_ = nullptr;
+    QString draftAccount_;
+    QString draftId_;
+    QString editingId_;
+    QStringList threadParts_;
+    bool numberThread_ = true;
+    QVariantList completions_;
+    QString completionToken_;
+    int completionGeneration_ = 0;
+    QVariantList customEmojis_;
+    bool customEmojisLoaded_ = false;
+    /// A ":" word typed before the server's emoji list arrived.
+    QString pendingEmojiToken_;
+    QVariantList scheduled_;
+    bool scheduledLoading_ = false;
+    bool sendingOutbox_ = false;
+    QTimer autosave_;
 };
 
 }  // namespace aloha::ui

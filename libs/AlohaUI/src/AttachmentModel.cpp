@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "aloha/ui/AttachmentModel.h"
 
+#include <QJsonObject>
 #include <QFileInfo>
 #include <QMimeDatabase>
 
@@ -284,7 +285,7 @@ void AttachmentModel::setDescription(int row, const QString& text)
     // Alt text can be edited after the upload and before the post, so it is
     // pushed as it changes rather than held for the status payload — which
     // does not carry it.
-    if (!rows_.at(row).mediaId.isEmpty() && uploader_ != nullptr) {
+    if (!rows_.at(row).mediaId.isEmpty() && !rows_.at(row).existing && uploader_ != nullptr) {
         uploader_->updateDescription(rows_.at(row).mediaId, text);
     }
 }
@@ -331,6 +332,64 @@ void AttachmentModel::clear()
     rows_.clear();
     endResetModel();
     Q_EMIT countChanged();
+}
+
+void AttachmentModel::addExisting(const QString& mediaId, const QUrl& preview,
+                                  const QString& description, bool isVideo)
+{
+    if (mediaId.isEmpty() || rows_.size() >= maxAttachments_) {
+        return;
+    }
+    static int nextHandle = 1'000'000;
+    Row entry;
+    entry.handle = ++nextHandle;
+    entry.mediaId = mediaId;
+    entry.previewUrl = preview;
+    entry.description = description;
+    entry.state = State::Ready;
+    entry.progress = 1.0;
+    entry.isVideo = isVideo;
+    entry.existing = true;
+    beginInsertRows({}, static_cast<int>(rows_.size()), static_cast<int>(rows_.size()));
+    rows_.append(entry);
+    endInsertRows();
+    Q_EMIT countChanged();
+}
+
+QJsonArray AttachmentModel::toJson() const
+{
+    QJsonArray out;
+    for (const Row& row : rows_) {
+        if (row.state != State::Ready || row.mediaId.isEmpty()) {
+            continue;
+        }
+        out.append(QJsonObject{{QStringLiteral("id"), row.mediaId},
+                               {QStringLiteral("url"), row.previewUrl.toString()},
+                               {QStringLiteral("description"), row.description},
+                               {QStringLiteral("video"), row.isVideo}});
+    }
+    return out;
+}
+
+void AttachmentModel::fromJson(const QJsonArray& media)
+{
+    for (const QJsonValue& value : media) {
+        const QJsonObject o = value.toObject();
+        addExisting(o.value(u"id").toString(), QUrl(o.value(u"url").toString()),
+                    o.value(u"description").toString(), o.value(u"video").toBool());
+    }
+}
+
+QJsonArray AttachmentModel::mediaAttributes() const
+{
+    QJsonArray out;
+    for (const Row& row : rows_) {
+        if (!row.mediaId.isEmpty()) {
+            out.append(QJsonObject{{QStringLiteral("id"), row.mediaId},
+                                   {QStringLiteral("description"), row.description}});
+        }
+    }
+    return out;
 }
 
 }  // namespace aloha::ui

@@ -50,6 +50,7 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
         storeError_ = error;
     } else {
         repo_ = std::make_unique<store::TimelineRepository>(*db_);
+        drafts_ = std::make_unique<store::DraftRepository>(*db_);
         accounts_ = std::make_unique<store::AccountRepository>(*db_);
         // The cache is account-scoped, and this unauthenticated session uses
         // a fixed pseudo-account so its rows are separable from a real one's.
@@ -266,6 +267,30 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
         // without waiting for the next refresh.
         connect(composer_, &ComposerController::posted, this,
                 [this](const QString&) { fetch(true); });
+        // G45 — an edit replaces the post wherever it is shown; a redraft's
+        // original leaves every list.
+        connect(composer_, &ComposerController::edited, this,
+                [this](const QString&, const QJsonObject& json) {
+                    if (const auto status = models::Status::fromJson(json)) {
+                        adoptFreshStatus(*status);
+                    }
+                    Q_EMIT toast(tr("Post updated"));
+                });
+        connect(composer_, &ComposerController::redrafted, this, [this](const QString& id) {
+            for (TimelineModel* m : timelineModels()) {
+                m->removeStatus(id);
+            }
+            if (repo_) {
+                repo_->removeStatus(accountId_, id);
+            }
+        });
+        connect(composer_, &ComposerController::notice, this, &SessionController::toast);
+        connect(composer_, &ComposerController::queued, this, [this] {
+            Q_EMIT toast(tr("You're offline. The post will be sent when you're back online."));
+        });
+        connect(composer_, &ComposerController::outboxSent, this, [this](int count) {
+            Q_EMIT toast(tr("%n waiting post(s) sent.", nullptr, count));
+        });
     }
 
     // 03 §6 — switching must be instantaneous from cache, so the last
@@ -380,6 +405,10 @@ void SessionController::rewireForAccount()
     if (composer_ != nullptr) {
         composer_->setLimits(capabilities_.limits);
         composer_->setSignedIn(signedIn());
+        composer_->setDrafts(drafts_.get(), signedIn() ? accountId_ : QString());
+        if (signedIn() && !offline_) {
+            composer_->sendOutbox();
+        }
     }
     uploader_->setLimits(capabilities_.limits);
     translation_->setCapabilities(capabilities_);
@@ -727,6 +756,7 @@ void SessionController::showNoAccount()
     breakReminderPreference_->setAccount(accountId_, nullptr);
     if (composer_ != nullptr) {
         composer_->setSignedIn(false);
+        composer_->setDrafts(drafts_.get(), QString());
     }
     resetTimelineState();
     applySource(FeedController::resolveSource(capabilities_, false,
@@ -911,6 +941,7 @@ void SessionController::expireSession()
     search_.setSignedIn(false);
     if (composer_ != nullptr) {
         composer_->setSignedIn(false);
+        composer_->setDrafts(drafts_.get(), QString());
     }
     configureFeeds();
     setState(State::Connected, tr("Your sign-in has expired"));
@@ -1127,6 +1158,10 @@ void SessionController::setOffline(bool offline)
     if (offline_ != offline) {
         offline_ = offline;
         Q_EMIT timelineStateChanged();
+        // G47 — back online: what waited in the outbox goes now.
+        if (!offline_ && composer_ != nullptr && signedIn()) {
+            composer_->sendOutbox();
+        }
     }
 }
 
@@ -2041,6 +2076,27 @@ void SessionController::moderateAccount(const QString& accountId, bool block,
     });
 }
 
+void SessionController::editStatus(const QString& statusId)
+{
+    if (composer_ != nullptr && signedIn()) {
+        composer_->beginEdit(statusId);
+    }
+}
+
+void SessionController::requestRedraft(const QString& statusId)
+{
+    if (signedIn() && !statusId.isEmpty()) {
+        Q_EMIT redraftConfirmationRequested(statusId);
+    }
+}
+
+void SessionController::redraftStatus(const QString& statusId)
+{
+    if (composer_ != nullptr && signedIn()) {
+        composer_->redraft(statusId);
+    }
+}
+
 bool SessionController::performAction(const QString& actionId)
 {
     const QString focused = thread_ != nullptr ? thread_->focusedStatusId() : QString();
@@ -2068,6 +2124,10 @@ bool SessionController::performAction(const QString& actionId)
             openInBrowser(focused);
         } else if (actionId == QLatin1String("post.delete")) {
             requestDelete(focused);
+        } else if (actionId == QLatin1String("post.edit")) {
+            editStatus(focused);
+        } else if (actionId == QLatin1String("post.redraft")) {
+            requestRedraft(focused);
         } else if (actionId == QLatin1String("post.report")) {
             report(focused);
         } else {
@@ -2105,7 +2165,8 @@ bool SessionController::actionEnabled(const QString& actionId) const
         if (actionId == QLatin1String("post.copyText")) {
             return true;
         }
-        if (actionId == QLatin1String("post.delete")) {
+        if (actionId == QLatin1String("post.delete") || actionId == QLatin1String("post.edit")
+            || actionId == QLatin1String("post.redraft")) {
             // Own posts only — the same rule the row's menu follows.
             return signedIn() && !account_.serverAccountId.isEmpty()
                 && status->account.id == account_.serverAccountId;
@@ -2113,6 +2174,8 @@ bool SessionController::actionEnabled(const QString& actionId) const
         return signedIn();
     }
     if (actionId == QLatin1String("file.newPost")
+        || actionId == QLatin1String("file.drafts")
+        || actionId == QLatin1String("file.scheduled")
         || actionId == QLatin1String("file.openLink")
         || actionId == QLatin1String("account.profile")) {
         return signedIn();

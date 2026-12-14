@@ -4,10 +4,12 @@ aloha_library(AlohaStore
         src/Database.cpp
         src/TimelineRepository.cpp
         src/AccountRepository.cpp
+        src/DraftRepository.cpp
     HEADERS
         include/aloha/store/Database.h
         include/aloha/store/TimelineRepository.h
         include/aloha/store/AccountRepository.h
+        include/aloha/store/DraftRepository.h
     LINK AlohaModels AlohaHTML AlohaNetwork Qt6::Sql)
 
 aloha_test(tst_AlohaStore

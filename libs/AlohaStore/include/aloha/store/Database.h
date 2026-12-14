@@ -25,7 +25,7 @@ public:
     /// The current schema version. Every upgrade is a numbered function
     /// applied inside one transaction, with the version written in the same
     /// transaction so a failure rolls back whole.
-    static constexpr int kSchemaVersion = 1;
+    static constexpr int kSchemaVersion = 2;
 
     explicit Database(QString filePath);
     ~Database();
