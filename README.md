@@ -1,141 +1,202 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<div align="center">
+
 # Aloha Social for desktop
 
-A fediverse client for **macOS, Windows and Linux**, built with Qt 6 and C++20.
+**The whole fediverse in one calm, fast, native app — for Windows, Linux and macOS.**
 
-This is the desktop sibling of [Aloha Social for Apple platforms](../Apple) —
-the same product, the same server contract, the same six content modes, the same
-composer — rendered through a different toolkit and shaped to a machine with a
-keyboard, a pointer and a window that stays open.
+Text, photos, video, shorts, audio and news from Mastodon, Nextcloud Social,
+Pixelfed, PeerTube, GoToSocial, Akkoma and everything else that speaks
+ActivityPub — in a window that looks like it belongs on your desktop.
 
-Aloha Social speaks the Mastodon client API, so it works with Mastodon,
-GoToSocial, Akkoma and anything else that serves that protocol. Its primary
-target is [Nextcloud Social](https://github.com/nextcloud/social), and it goes
-further there: photo, video, short-video, news and story experiences built on
-the extensions that server publishes alongside the Mastodon surface.
+<img src="docs/media/native-looks.gif" alt="Aloha Social on Windows 11, GNOME and KDE Plasma, in light and dark" width="900">
 
-Text posts. Photos, the way Pixelfed does them. Long video, the way PeerTube
-does it. Short vertical video, the way Loops does it. Audio. One app, one
-account list, three operating systems.
+<sub>Windows 11 · GNOME · KDE Plasma, light and dark — <a href="docs/media/native-looks.mp4">watch as video</a></sub>
 
-**Status: implemented, pre-release.** Nine static libraries, a Qt Quick
-front end, and a test suite that runs on every build. Everything below `docs/`
-is the contract the implementation satisfies, and
-[docs/13](docs/13-implementation-plan.md) is the plan it was built against.
+</div>
 
-What it has **not** had is a live Nextcloud Social instance. Every
-Nextcloud-specific route is exercised against `MockServer`, which was written
-from the same specification — so it agrees with this client by construction.
-[docs/14 §3](docs/14-open-questions.md) is the list a running instance has to
-settle.
+---
 
-## What the desktop changes
+## Why you'll like it
 
-Three things, and only three, distinguish this from the Apple app as a product.
-Everything else is a difference in toolkit, not in behaviour.
+- 🪟 **Native on every desktop.** Fluent and Mica on Windows 11, libadwaita header
+  bars on GNOME, Breeze and your colour scheme on KDE Plasma, the system menu bar
+  on macOS. Your accent colour, your fonts, your dark mode — not a web page in a frame.
+- 🌈 **One app for the whole fediverse.** A timeline, a photo grid, a video channel,
+  vertical shorts, podcasts and news — each with a view made for it.
+- 🧘 **Built to be calm.** Focus mode, Catch up, a break reminder, no counts if you'd
+  rather not see them, and a timeline that never jumps under your eyes.
+- ⌨️ **Made for a keyboard and a mouse.** J/K to move, L to like, Space to peek,
+  Ctrl+K to go anywhere, right-click for everything, drag and drop in and out.
+- ☁️ **Best with Nextcloud.** Attach from your Files, back up your account into them,
+  start a Talk call, bridge to Bluesky, and — only if you switch it on — let your own
+  Nextcloud Assistant help you write.
+- 🔒 **Private by design.** No tracking, no analytics, no AI on your computer. Links
+  from strangers can't open things they shouldn't.
 
-1. **Live updates where the server has them.** A desktop app holds a
-   WebSocket open, so where a server offers streaming the timeline is live and
-   polling runs underneath as a safety net. Nextcloud Social does **not** offer
-   it — see the third risk below — so against the primary target this app
-   polls, and says so in Settings rather than implying otherwise.
-   [docs/08](docs/08-notifications-sync.md)
-2. **The chrome follows local convention; the content does not.** The timeline
-   row, the six modes, the composer and the media viewer are pixel-identical on
-   all three platforms. The title bar, menu bar, sidebar styling, control
-   metrics and modifier key are each platform's own.
-   [docs/05 §2](docs/05-core-ui.md)
-3. **No on-device AI.** Apple's `FoundationModels` has no counterpart here and
-   bundling a local model was declined. Server-side translation survives;
-   rewrite, summarise and alt-text generation do not.
-   [docs/10](docs/10-ai-features.md)
+## Native on Windows, GNOME and KDE Plasma
 
-Everything Apple-platform-specific — widgets, Shortcuts, Handoff, Spotlight,
-Live Activities, the share extension, the watch and TV apps, push — is dropped,
-and [docs/00 §7](docs/00-overview.md) records what took each one's place.
+The posts look the same everywhere. Everything around them is your desktop's own:
+title bars, menus, controls, fonts, accent colour, light and dark.
 
-## Technical shape
+| GNOME (libadwaita) | KDE Plasma (Breeze) | Windows 11 (Fluent) |
+|---|---|---|
+| <img src="docs/media/feed-adwaita-light.webp" alt="Aloha Social on GNOME"> | <img src="docs/media/feed-breeze-light.webp" alt="Aloha Social on KDE Plasma"> | <img src="docs/media/feed-fluent-light.webp" alt="Aloha Social on Windows 11"> |
+| <img src="docs/media/feed-adwaita-dark.webp" alt="Aloha Social on GNOME, dark"> | <img src="docs/media/videos-breeze-dark.webp" alt="Videos on KDE Plasma, dark"> | <img src="docs/media/feed-fluent-dark.webp" alt="Aloha Social on Windows 11, dark"> |
+
+## Every kind of post, with a view made for it
+
+<img src="docs/media/photos-fluent-dark.webp" alt="The Photos grid with a post open beside it, on Windows 11 in dark mode" width="100%">
+
+- **My Feed** — the people and hashtags you follow, plus Local, Global, *For you*
+  and feeds you pin yourself: lists, hashtag groups, bookmarks.
+- **Photos** — a full-bleed grid, as Pixelfed does it, with stories across the top.
+- **Videos** — a watch page with *Continue watching*, and a pop-out player that
+  floats above your work.
+- **Shorts** — vertical video, one at a time, J and K to move.
+- **Audio** — podcasts and music in a mini player that follows you through the app,
+  with your system's media keys and Now Playing.
+- **News** — the links your people are sharing.
+- **Discover, Search, Lists, Direct messages, Activities** — all there.
+
+## Reading that respects your time
+
+<div align="center">
+<img src="docs/media/scroll-and-peek.gif" alt="Scrolling the feed, peeking at a post with Space, then switching to dark mode" width="900">
+
+<sub>Scroll, peek at a post with Space, switch to dark — <a href="docs/media/scroll-and-peek.mp4">watch as video</a></sub>
+</div>
+
+- **Quick Look** — press Space on any post to see it whole without losing your place.
+- **Read as article** — a long thread as one calm page, with minutes to read and a serif option.
+- **Catch up** — everything since you last looked, by person and by kind.
+- **Focus** — one switch: no numbers, no boosts, no trends, notifications held until you're back.
+- **Open where you left off** — the same feed, the same post, the same place in the list.
+- **Translate** — a post or a whole thread, through your own server.
+- **Share as image** — a post as a clean card to paste anywhere.
+- **Windows and columns** — open a thread in its own window, add an Activities or
+  Trends column on a wide screen, or keep a mini timeline floating on top.
+
+<img src="docs/media/peek-fluent-dark.webp" alt="Quick Look on a post, on Windows 11 in dark mode" width="49%"> <img src="docs/media/share-image-breeze-light.webp" alt="Share as image, on KDE Plasma" width="49%">
+
+## Writing, without the friction
+
+<img src="docs/media/composer-adwaita-light.webp" alt="The composer on GNOME" width="55%" align="right">
+
+- Drafts, scheduled posts, polls, threads, quotes and content warnings.
+- Mention and hashtag suggestions, custom emoji, and a gentle warning before you post
+  a picture without a description.
+- Eight photo filters and a focal point, so crops keep what matters.
+- Drop a picture or a link anywhere on the window to start a post — or turn on a
+  shortcut that opens the composer from any app, or send selected text from the
+  macOS Services menu.
+- With Nextcloud: attach from your Files, keep drafts in sync, add a place or a GIF,
+  post a story, and — only when you switch it on — ask your own Nextcloud Assistant to
+  proofread, rephrase, describe a picture or summarise a thread.
+
+<br clear="right">
+
+## Make it yours
+
+<div align="center">
+<img src="docs/media/themes.gif" alt="Standard, Warm, High contrast, Dark, Dim and Black themes" width="900">
+
+<sub>Standard · Warm · High contrast · Dark · Dim · Black — <a href="docs/media/themes.mp4">watch as video</a></sub>
+</div>
+
+Themes over your system's look, three densities, serif body text, a reading-column
+width, text from 80 % to 200 %, reduced motion, optional sounds — and *Show the numbers*
+off if likes and boosts aren't what you're here for. Settings are searchable.
+
+<img src="docs/media/settings-breeze-light.webp" alt="Appearance settings on KDE Plasma" width="100%">
+
+**For everyone:** full keyboard access, screen-reader names on every control, colour
+contrast checked by the test suite (WCAG AA in every look, AAA in high contrast),
+English and German, and right-to-left layouts.
+
+## Nextcloud superpowers
+
+Aloha Social speaks the Mastodon API, so it works with any compatible server. On
+[Nextcloud Social](https://github.com/AlohaSocial/social) it does more:
+
+- **Your Files** — attach from them, save media into them, keep drafts in sync, and
+  back up your whole account into them every day or week.
+- **Talk** — start a call from a conversation.
+- **Bluesky** — be on Bluesky with your own handle, follow Bluesky feeds, see what's trending there.
+- **Collections, statistics, your year, on this day** — and the server's own switches.
+- **Moderation** — reports and accounts, for the people who keep a server kind.
+
+## Safe and private
+
+- Filters, mutes, blocks, server blocks, reports and notification rules — kept on your
+  server, so they apply in every app.
+- No analytics, no crash reporters, no telemetry, no AI running on your computer. The
+  only text that goes to your server's AI provider is a post you ask it to translate —
+  or, if you switch on the Nextcloud Assistant, what you ask it to help with.
+  ([The full statement](docs/10-ai-features.md).)
+- Links in posts open straight away only if they are web pages; links to other apps
+  ask first, and the dangerous kinds never open.
+
+## Build it
+
+You need Qt 6.7 or newer (Qt Quick, Quick Controls, Multimedia, Network, Sql,
+ShaderTools, and DBus on Linux), CMake 3.28+, Ninja, a C++20 compiler, and libmpv
+for video.
+
+```sh
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+      -DALOHA_WITH_MPV=ON -DALOHA_BUILD_TESTS=ON
+cmake --build build
+ctest --test-dir build
+```
+
+On macOS with Homebrew, add `-DCMAKE_PREFIX_PATH=$(brew --prefix)`. The app is
+`build/bin/alohasocial` (an `.app` bundle on macOS).
+
+Handy for trying things: `alohasocial --compose "Hello"`, `alohasocial --open <link>`,
+`alohasocial alohasocial://tag/photography`, and `ALOHA_LOOK=adwaita|breeze|fluent|mac`
+or `ALOHA_LANG=de` to see another look or language.
+
+## Status
+
+**Pre-release.** The app is developed and tested on macOS, against a mock server written
+from the same specification as the servers it talks to, and every look is checked
+screen by screen. It has not yet been packaged or run on real Windows and Linux
+machines, and there the sign-in is kept for the session only — storing it in Windows
+Credential Manager and the Secret Service is still to be written.
+[docs/14](docs/14-open-questions.md) lists what live servers and real desktops still
+have to settle.
+
+## How it's built
 
 | | |
 |---|---|
-| Toolkit | Qt 6.10 LTS (LGPLv3, dynamically linked), Qt Quick / QML |
+| UI | Qt 6, Qt Quick / QML, the platform's own Quick Controls style where there is one |
 | Language | C++20 |
-| Build | CMake 3.28+, Ninja |
-| Persistence | SQLite via Qt Sql, WAL |
-| Video | libmpv (LGPL build) in a `QQuickRhiItem` |
-| Credentials | OS credential store via QtKeychain |
-| Async | C++20 coroutines over QCoro |
-| Platforms | macOS 14+, Windows 11, Linux glibc 2.35+ |
+| Storage | SQLite (WAL), and a disk cache for pictures |
+| Video and audio | libmpv, dynamically linked |
+| Platform layer | one library, `AlohaPlatform`, for everything per-OS: window chrome, tray, notifications, media keys, global shortcut, credentials |
+| Tests | Qt Test against a mock server, and an offscreen harness for screenshots |
 
-Nine static libraries mirroring the Apple app's eight Swift packages one-for-one,
-plus `AlohaPlatform` — the only place in the tree where `#ifdef Q_OS_*`,
-Objective-C++ and C++/WinRT are allowed. [docs/01](docs/01-architecture.md)
-
-## Reading order
-
-| Document | What it settles |
-|---|---|
-| [docs/00-overview.md](docs/00-overview.md) | Scope, platforms, what is dropped and why, success criteria |
-| [docs/01-architecture.md](docs/01-architecture.md) | Libraries, dependency policy, threading, QML rules, the platform layer |
-| [docs/02-server-api.md](docs/02-server-api.md) | The server contract — a port of the Apple document, plus streaming |
-| [docs/03-auth-and-accounts.md](docs/03-auth-and-accounts.md) | API base discovery, OAuth with a loopback redirect, credential storage |
-| [docs/04-data-model.md](docs/04-data-model.md) | SQLite schema, decoding rules, gaps, cache policy, migrations |
-| [docs/05-core-ui.md](docs/05-core-ui.md) | The three chromes, timelines, threads, profiles, menus, settings |
-| [docs/06-media-modes.md](docs/06-media-modes.md) | Photos, Video, Shorts, Audio, News, Stories, the media viewer |
-| [docs/07-composer.md](docs/07-composer.md) | Posting: text, media, games, the short card, drafts, scheduling |
-| [docs/08-notifications-sync.md](docs/08-notifications-sync.md) | Streaming, polling, desktop notifications, markers |
-| [docs/09-platforms-integrations.md](docs/09-platforms-integrations.md) | Per-OS integration, the tray, media keys, the CLI, link routing |
-| [docs/10-ai-features.md](docs/10-ai-features.md) | What survived, what did not, and the privacy statement |
-| [docs/11-safety-privacy-distribution.md](docs/11-safety-privacy-distribution.md) | Moderation, privacy, signing, packaging, LGPL obligations |
-| [docs/12-conventions-quality.md](docs/12-conventions-quality.md) | C++ and QML conventions, testing, accessibility, CI, budgets |
-| [docs/13-implementation-plan.md](docs/13-implementation-plan.md) | Ten phases with acceptance criteria |
-| [docs/14-open-questions.md](docs/14-open-questions.md) | Decisions taken, what to verify, and where this is likely wrong |
-
-The numbering matches the Apple set document-for-document, so the two can be
-diffed. One file is renamed: `11-safety-privacy-appstore.md` is
-`11-safety-privacy-distribution.md` here, because there is no App Store.
-
-Documents 02, 03 and 04 are **ports, not rewrites** — the server contract does
-not change with the client language, and where they differ from the Apple
-originals the difference is called out inline.
-
-## The three riskiest things in here
-
-Stated on the front page because a specification that hides its risks is not
-worth reading.
-
-1. **libmpv inside a Qt Quick scene graph.** The whole architecture assumes QML
-   composites over hardware-decoded video at full rate on three platforms
-   including Wayland. It forces the OpenGL rendering backend application-wide.
-   [Phase 0](docs/13-implementation-plan.md) exists to retire this before
-   anything is built on it. [docs/01 §8](docs/01-architecture.md)
-2. **Accessibility.** The Apple app gets VoiceOver, Dynamic Type and Full
-   Keyboard Access largely from the framework. Here every one is work, and the
-   estimate is a guess. [docs/12 §3](docs/12-conventions-quality.md)
-3. **Streaming against Nextcloud Social.** It has no streaming API and no Web
-   Push, deliberately: `InstanceService` returns an empty `urls` object so
-   clients fall back to polling immediately rather than after a timeout. The
-   `StreamingClient` here is written and tested, and against that server it
-   never connects. Until
-   [docs/14 §4](docs/14-open-questions.md)'s upstream proposal lands, the
-   primary target polls — which is what the Apple app already does, so this is
-   a disappointment rather than a defect. It is not advertised as a feature.
+Nine libraries mirror the [Apple app](https://github.com/AlohaSocial/Apple)'s packages
+one for one. The design documents in [`docs/`](docs/) are the contract the code
+follows — start with [docs/00](docs/00-overview.md), [docs/01](docs/01-architecture.md)
+and [docs/05](docs/05-core-ui.md).
 
 ## Licence
 
-GPL-3.0-or-later (`LICENSE`). Qt and libmpv are LGPL and are dynamically linked; the
-obligations that follow are specified in
-[docs/11 §7](docs/11-safety-privacy-distribution.md) and are not optional.
+[GPL-3.0-or-later](LICENSE). Qt and libmpv are LGPL and dynamically linked; the
+notices are in [`LICENSES/`](LICENSES/) and in Settings → About. See
+[ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md).
 
-**libmpv must be built in its LGPL configuration** against an LGPL FFmpeg. A GPL
-libmpv would relicense the whole application, and CI asserts it has not.
-
-There are no secrets in this repository and there will be none: OAuth clients
-are registered at runtime per instance, so there is no app-wide client id or
-secret to leak.
+There are no secrets in this repository: the app registers itself with each server
+when you sign in.
 
 ## Acknowledgements
 
-The specification and the product are
-[Aloha Social for Apple platforms](../Apple)', which in turn owes its
-architectural debt to [Ice Cubes](https://github.com/Dimillian/IceCubesApp) by
-Thomas Ricouard.
+The desktop sibling of [Aloha Social for iPhone, iPad and Mac](https://github.com/AlohaSocial/Apple)
+and [Aloha Social for Android](https://github.com/AlohaSocial/Android), made for
+[Nextcloud Social](https://github.com/AlohaSocial/social). The Apple app in turn owes
+much to [Ice Cubes](https://github.com/Dimillian/IceCubesApp) by Thomas Ricouard.
+
+<sub>The people, posts and pictures in the screenshots are made up; the pictures were drawn for them.</sub>
