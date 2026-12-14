@@ -21,22 +21,14 @@ Rectangle {
         spacing: Theme.s2
         RowLayout {
             spacing: Theme.s2
-            Rectangle {
-                Layout.preferredWidth: 40; Layout.preferredHeight: 40; radius: 20
-                color: Theme.accentMuted
-                clip: true
-                Text {
-                    anchors.centerIn: parent
-                    text: (root.card.author || "?").charAt(0).toUpperCase()
-                    color: Theme.accent
-                    font.pointSize: Theme.body
-                    font.weight: Font.DemiBold
-                }
-                RemoteImage {
-                    anchors.fill: parent
-                    visible: (root.card.avatar || "").length > 0
-                    source: root.card.avatar || ""
-                }
+            // Round like every other avatar (image://round, not a clip).
+            Avatar {
+                Layout.preferredWidth: 40
+                Layout.preferredHeight: 40
+                size: 40
+                initials: (root.card.author || "?").charAt(0).toUpperCase()
+                hue: (root.card.handle || "").length * 37 % 360
+                source: root.card.avatar || ""
             }
             ColumnLayout {
                 spacing: 0
