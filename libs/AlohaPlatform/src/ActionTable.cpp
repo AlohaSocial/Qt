@@ -76,7 +76,9 @@ const QList<ActionSpec>& ActionTable::all()
         later(make("post.open", "Post", "Open",            "",  "O", true)),   // G02
         make("post.translate",  "Post", "Translate",       "",  "", true),
         make("post.copyLink",   "Post", "Copy Link"),
+        make("post.copyText",   "Post", "Copy Text"),
         make("post.openInBrowser", "Post", "Open in Browser"),
+        make("post.delete",     "Post", "Delete Post…", "", "", true),
         make("post.report",     "Post", "Report Post…", "", "", true),
 
         make("account.profile", "Account", "My Profile"),

@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: MIT
 #include "aloha/ui/MediaActions.h"
 
+#include "aloha/platform/ShareService.h"
+
 #include <QClipboard>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
+#include <QQuickItem>
+#include <QQuickWindow>
 #include <QSaveFile>
 #include <QStandardPaths>
 
@@ -33,6 +37,28 @@ void MediaActions::copyText(const QString& text)
 {
     QGuiApplication::clipboard()->setText(text);
     setMessage(tr("Copied"));
+}
+
+bool MediaActions::canShare() const
+{
+    return platform::ShareService::available();
+}
+
+void MediaActions::share(const QUrl& url, QQuickItem* anchor)
+{
+    if (!url.isValid()) {
+        return;
+    }
+    QRect rect;
+    QWindow* window = nullptr;
+    if (anchor != nullptr) {
+        window = anchor->window();
+        rect = anchor->mapRectToScene(QRectF(0, 0, anchor->width(), anchor->height()))
+                   .toAlignedRect();
+    }
+    if (!platform::ShareService::share(window, url, rect)) {
+        copyLink(url);
+    }
 }
 
 void MediaActions::saveAs(const QUrl& url)

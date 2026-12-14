@@ -1115,6 +1115,228 @@ void SessionController::openInBrowser(const QString& statusId)
     }
 }
 
+// ---- The post menu. G31. --------------------------------------------------
+
+bool SessionController::isOwnStatus(const QString& statusId)
+{
+    if (!signedIn() || account_.serverAccountId.isEmpty()) {
+        return false;
+    }
+    const auto status = findStatus(statusId);
+    return status && status->account.id == account_.serverAccountId;
+}
+
+void SessionController::copyText(const QString& statusId)
+{
+    const auto status = findStatus(statusId);
+    if (!status) {
+        return;
+    }
+    QString text = html::Parser::parseStatus(*status).plain;
+    if (status->hasContentWarning()) {
+        text = status->spoilerText.trimmed() + QStringLiteral("\n\n") + text;
+    }
+    QGuiApplication::clipboard()->setText(text);
+    Q_EMIT toast(tr("Copied"));
+}
+
+void SessionController::openLinkInBrowser(const QString& url)
+{
+    const QUrl target(url);
+    if (target.isValid()
+        && (target.scheme() == QLatin1String("https") || target.scheme() == QLatin1String("http"))) {
+        openExternally(target);
+    }
+}
+
+void SessionController::toggleMuteConversation(const QString& statusId)
+{
+    const auto status = findStatus(statusId);
+    if (!status || !signedIn()) {
+        return;
+    }
+    const bool on = !status->muted;
+    const QString accountId = account_.id;
+    client_->send(Endpoint::statuses::muteConversation(status->id, on))
+        .then(this, [this, accountId, id = status->id, on](
+                        const network::Result<network::Response>& r) {
+            if (account_.id != accountId) {
+                return;
+            }
+            if (!r) {
+                const QString why = r.error().serverMessage.isEmpty()
+                                        ? r.error().toString() : r.error().serverMessage;
+                Q_EMIT toast((on ? tr("Couldn't mute the conversation: %1")
+                                 : tr("Couldn't unmute the conversation: %1")).arg(why));
+                return;
+            }
+            for (TimelineModel* m : timelineModels()) {
+                m->modifyStatus(id, [on](models::Status& st) { st.muted = on; });
+            }
+            if (repo_) {
+                if (auto cached = repo_->status(accountId_, id)) {
+                    cached->muted = on;
+                    repo_->updateStatus(accountId_, *cached);
+                }
+            }
+            Q_EMIT toast(on ? tr("Conversation muted") : tr("Conversation unmuted"));
+        });
+}
+
+void SessionController::togglePin(const QString& statusId)
+{
+    if (!isOwnStatus(statusId)) {
+        return;
+    }
+    const auto status = findStatus(statusId);
+    const bool on = !status->pinned;
+    const QString accountId = account_.id;
+    client_->send(Endpoint::statuses::pin(status->id, on))
+        .then(this, [this, accountId, id = status->id, on](
+                        const network::Result<network::Response>& r) {
+            if (account_.id != accountId) {
+                return;
+            }
+            if (!r) {
+                // The server's own words matter here: a pin limit is said by
+                // the server, not guessed at.
+                const QString why = r.error().serverMessage.isEmpty()
+                                        ? r.error().toString() : r.error().serverMessage;
+                Q_EMIT toast((on ? tr("Couldn't pin the post: %1")
+                                 : tr("Couldn't unpin the post: %1")).arg(why));
+                return;
+            }
+            for (TimelineModel* m : timelineModels()) {
+                m->modifyStatus(id, [on](models::Status& st) { st.pinned = on; });
+            }
+            if (repo_) {
+                if (auto cached = repo_->status(accountId_, id)) {
+                    cached->pinned = on;
+                    repo_->updateStatus(accountId_, *cached);
+                }
+            }
+            Q_EMIT toast(on ? tr("Pinned to your profile") : tr("Unpinned from your profile"));
+        });
+}
+
+void SessionController::requestDelete(const QString& statusId)
+{
+    if (isOwnStatus(statusId)) {
+        Q_EMIT deleteConfirmationRequested(findStatus(statusId)->id);
+    }
+}
+
+void SessionController::deleteStatus(const QString& statusId)
+{
+    if (!isOwnStatus(statusId)) {
+        return;
+    }
+    const QString accountId = account_.id;
+    client_->send(Endpoint::statuses::remove(statusId))
+        .then(this, [this, accountId, statusId](const network::Result<network::Response>& r) {
+            if (account_.id != accountId) {
+                return;
+            }
+            if (!r) {
+                const QString why = r.error().serverMessage.isEmpty()
+                                        ? r.error().toString() : r.error().serverMessage;
+                Q_EMIT toast(tr("Couldn't delete the post. It is still up. %1").arg(why));
+                return;
+            }
+            // 08 §8 rule 3 — out of every list and the cache. The open thread
+            // about it has nothing left to show.
+            const bool wasOpen = thread_ != nullptr && thread_->focusedStatusId() == statusId;
+            for (TimelineModel* m : timelineModels()) {
+                m->removeStatus(statusId);
+            }
+            if (repo_) {
+                repo_->removeStatus(accountId_, statusId);
+            }
+            if (wasOpen) {
+                closeThread();
+            }
+            Q_EMIT toast(tr("Post deleted"));
+        });
+}
+
+void SessionController::requestBlockAuthor(const QString& statusId)
+{
+    const auto status = findStatus(statusId);
+    if (status && signedIn() && !isOwnStatus(statusId)) {
+        Q_EMIT moderationConfirmationRequested(QStringLiteral("block"), status->account.id,
+                                               status->account.bestName());
+    }
+}
+
+void SessionController::requestMuteAuthor(const QString& statusId)
+{
+    const auto status = findStatus(statusId);
+    if (status && signedIn() && !isOwnStatus(statusId)) {
+        Q_EMIT moderationConfirmationRequested(QStringLiteral("mute"), status->account.id,
+                                               status->account.bestName());
+    }
+}
+
+void SessionController::blockAccount(const QString& accountId)
+{
+    moderateAccount(accountId, true);
+}
+
+void SessionController::muteAccount(const QString& accountId)
+{
+    moderateAccount(accountId, false);
+}
+
+void SessionController::moderateAccount(const QString& accountId, bool block)
+{
+    if (!signedIn() || accountId.isEmpty() || accountId == account_.serverAccountId) {
+        return;
+    }
+    QString name;
+    for (const TimelineModel* m : timelineModels()) {
+        for (int row = 0; row < m->rowCount() && name.isEmpty(); ++row) {
+            if (m->accountIdAt(row) == accountId) {
+                name = m->authorNameAt(row);
+            }
+        }
+    }
+    const QString session = account_.id;
+    // Muting is Apple's and the web app's default: notifications too, for
+    // good.
+    const Endpoint endpoint = block ? Endpoint::accounts::block(accountId, true)
+                                    : Endpoint::accounts::mute(accountId, true, 0);
+    client_->send(endpoint).then(this, [this, session, accountId, block, name](
+                                           const network::Result<network::Response>& r) {
+        if (account_.id != session) {
+            return;
+        }
+        if (!r) {
+            // A block that failed without a word leaves somebody able to
+            // reach a person who believes they no longer can.
+            const QString why = r.error().serverMessage.isEmpty() ? r.error().toString()
+                                                                  : r.error().serverMessage;
+            Q_EMIT toast((block ? tr("The block did not go through. They can still see "
+                                     "and reach you. %1")
+                                : tr("The mute did not go through. Their posts will still "
+                                     "appear. %1")).arg(why));
+            return;
+        }
+        const bool threadAboutThem = thread_ != nullptr && thread_->focusedStatus()
+                                  && thread_->focusedStatus()->account.id == accountId;
+        for (TimelineModel* m : timelineModels()) {
+            m->removeAuthor(accountId);
+        }
+        if (repo_) {
+            repo_->removeStatusesByAuthor(accountId_, accountId);
+        }
+        if (threadAboutThem) {
+            closeThread();
+        }
+        const QString who = name.isEmpty() ? tr("The account") : name;
+        Q_EMIT toast(block ? tr("%1 is blocked").arg(who) : tr("%1 is muted").arg(who));
+    });
+}
+
 bool SessionController::performAction(const QString& actionId)
 {
     const QString focused = thread_ != nullptr ? thread_->focusedStatusId() : QString();
@@ -1136,8 +1358,12 @@ bool SessionController::performAction(const QString& actionId)
             if (const auto status = findStatus(focused); status && status->url) {
                 QGuiApplication::clipboard()->setText(status->url->toString());
             }
+        } else if (actionId == QLatin1String("post.copyText")) {
+            copyText(focused);
         } else if (actionId == QLatin1String("post.openInBrowser")) {
             openInBrowser(focused);
+        } else if (actionId == QLatin1String("post.delete")) {
+            requestDelete(focused);
         } else if (actionId == QLatin1String("post.report")) {
             report(focused);
         } else {
@@ -1167,6 +1393,14 @@ bool SessionController::actionEnabled(const QString& actionId) const
         }
         if (actionId == QLatin1String("post.translate")) {
             return signedIn() && translationAvailable() && !status->language.isEmpty();
+        }
+        if (actionId == QLatin1String("post.copyText")) {
+            return true;
+        }
+        if (actionId == QLatin1String("post.delete")) {
+            // Own posts only — the same rule the row's menu follows.
+            return signedIn() && !account_.serverAccountId.isEmpty()
+                && status->account.id == account_.serverAccountId;
         }
         return signedIn();
     }

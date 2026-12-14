@@ -205,6 +205,35 @@ public:
     /// The post's own public page, in the person's browser.
     Q_INVOKABLE void openInBrowser(const QString& statusId);
 
+    // ---- The post menu. G31. ----------------------------------------------
+    /// Whether the post is the reader's own: Pin and Delete are offered on
+    /// it, Block and Mute its author are not.
+    Q_INVOKABLE [[nodiscard]] bool isOwnStatus(const QString& statusId);
+    /// The post's words — its content warning, then its body — on the
+    /// clipboard.
+    Q_INVOKABLE void copyText(const QString& statusId);
+    /// A link inside a post, straight to the browser ("Links in This Post").
+    Q_INVOKABLE void openLinkInBrowser(const QString& url);
+    /// Mute or unmute the conversation: no more notifications from it.
+    Q_INVOKABLE void toggleMuteConversation(const QString& statusId);
+    /// Pin to, or unpin from, the reader's profile. Own posts only.
+    Q_INVOKABLE void togglePin(const QString& statusId);
+    /// Deleting federates and cannot be taken back, so it asks first: the
+    /// shell gets deleteConfirmationRequested and answers with deleteStatus.
+    Q_INVOKABLE void requestDelete(const QString& statusId);
+    /// Deletes an own post. It leaves every list once the server agrees; a
+    /// refusal is said, because a post believed gone while still public is
+    /// the worst way this can fail.
+    Q_INVOKABLE void deleteStatus(const QString& statusId);
+    /// Blocking and muting federate too, and ask first:
+    /// moderationConfirmationRequested("block" | "mute", accountId, name).
+    Q_INVOKABLE void requestBlockAuthor(const QString& statusId);
+    Q_INVOKABLE void requestMuteAuthor(const QString& statusId);
+    /// 11 §1 — both take effect at once: the account's posts leave every
+    /// list and the cache rather than waiting for a refresh.
+    Q_INVOKABLE void blockAccount(const QString& accountId);
+    Q_INVOKABLE void muteAccount(const QString& accountId);
+
     /// 05 §9 — the menu bar's actions that are not the shell's own: the Post
     /// menu acts on the post open in the thread pane. Returns false for an
     /// id this does not handle, which the shell then handles.
@@ -259,6 +288,9 @@ Q_SIGNALS:
     void openingAddressChanged();
     /// Something a menu item's enabled state depends on changed.
     void actionsChanged();
+    void deleteConfirmationRequested(const QString& statusId);
+    void moderationConfirmationRequested(const QString& kind, const QString& accountId,
+                                         const QString& name);
     void quickReplyChanged();
     void quickReplySent(const QString& statusId);
     void quickReplyFailed(const QString& message);
@@ -299,6 +331,7 @@ private:
     /// The post as the server has it now, written into every list and the
     /// cache — fresh counts, the posting app, a later edit.
     void adoptFreshStatus(const models::Status&);
+    void moderateAccount(const QString& accountId, bool block);
     /// Sets the composer up as a reply. `draft` replaces its body when set.
     bool prepareReply(const QString& statusId, const QString& draft = {});
     /// 03 §5 — a 401 is confirmed with verify_credentials before the

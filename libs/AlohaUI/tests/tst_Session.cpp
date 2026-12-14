@@ -9,6 +9,8 @@
 // directory, and QStandardPaths is in test mode.
 
 #include <QTest>
+#include <QClipboard>
+#include <QGuiApplication>
 #include <QSettings>
 #include <QSignalSpy>
 #include <QStandardPaths>
@@ -24,7 +26,9 @@
 #include "aloha/platform/MenuBar.h"
 #include "aloha/store/AccountRepository.h"
 #include "aloha/store/Database.h"
+#include "aloha/store/TimelineRepository.h"
 #include "aloha/ui/ComposerController.h"
+#include "aloha/ui/MediaActions.h"
 #include "aloha/ui/NotificationModel.h"
 #include "aloha/ui/SessionController.h"
 #include "aloha/ui/SettingsController.h"
@@ -788,6 +792,188 @@ private slots:
                          .value(QStringLiteral("state")).toString(),
                      QStringLiteral("shown"));
         QCOMPARE(gets(QStringLiteral("/api/v1/statuses/14")), 1);
+    }
+
+    // ---- G31: the full post menu ---------------------------------------
+
+    void ownPostsCanBePinnedAndDeletedOthersCanNot()
+    {
+        startSignedIn();
+        const QString mine = timeline_->statusIdAt(0);   // alice's, the reader's
+        QVERIFY(session_->isOwnStatus(mine));
+        session_->openThread(QStringLiteral("7"));
+        QTRY_COMPARE(thread_->rowCount(), 5);
+        QVERIFY(!session_->isOwnStatus(QStringLiteral("701")));   // bob's
+
+        QSignalSpy confirm(session_.get(), &SessionController::deleteConfirmationRequested);
+        session_->requestDelete(QStringLiteral("701"));
+        QCOMPARE(confirm.count(), 0);
+        session_->deleteStatus(QStringLiteral("701"));
+        session_->togglePin(QStringLiteral("701"));
+        QTest::qWait(20);
+        QCOMPARE(server_->requestsTo("DELETE", QStringLiteral("/statuses/701")).size(), 0);
+        QCOMPARE(posts(QStringLiteral("/statuses/701/pin")), 0);
+
+        session_->requestDelete(mine);
+        QCOMPARE(confirm.count(), 1);
+        QCOMPARE(confirm.front().at(0).toString(), mine);
+        // Asking is not deleting.
+        QCOMPARE(server_->requestsTo("DELETE", QStringLiteral("/statuses/") + mine).size(), 0);
+    }
+
+    void aDeletedPostLeavesEveryListAndTheCache()
+    {
+        startSignedIn();
+        const QString id = timeline_->statusIdAt(3);
+        session_->openThread(id);
+        QTRY_COMPARE(thread_->focusedStatusId(), id);
+        session_->deleteStatus(id);
+        QTRY_COMPARE(server_->requestsTo("DELETE", QStringLiteral("/api/v1/statuses/") + id)
+                         .size(),
+                     1);
+        QTRY_COMPARE(timeline_->indexOfStatus(id), -1);
+        QCOMPARE(timeline_->rowCount(), 19);
+        QVERIFY(thread_->focusedStatusId().isEmpty());   // the thread about it closed
+
+        store::Database db(store::Database::defaultFilePath());
+        QVERIFY(db.open());
+        store::TimelineRepository repo(db);
+        QVERIFY(!repo.status(accountId_, id).has_value());
+    }
+
+    void aRefusedDeleteKeepsThePostAndSaysSo()
+    {
+        startSignedIn();
+        server_->setFailStatusActions(true);
+        QSignalSpy toasts(session_.get(), &SessionController::toast);
+        const QString id = timeline_->statusIdAt(0);
+        session_->deleteStatus(id);
+        QTRY_VERIFY(!toasts.isEmpty());
+        QVERIFY(toasts.last().at(0).toString().contains(QLatin1String("still up")));
+        QCOMPARE(timeline_->indexOfStatus(id), 0);
+    }
+
+    void pinningAndMutingReachTheServerAndEveryList()
+    {
+        startSignedIn();
+        const QString id = timeline_->statusIdAt(2);
+        session_->togglePin(id);
+        QTRY_COMPARE(posts(QStringLiteral("/statuses/%1/pin").arg(id)), 1);
+        QTRY_VERIFY(timeline_->data(timeline_->index(2), TimelineModel::PinnedRole).toBool());
+        session_->togglePin(id);
+        QTRY_COMPARE(posts(QStringLiteral("/statuses/%1/unpin").arg(id)), 1);
+        QTRY_VERIFY(!timeline_->data(timeline_->index(2), TimelineModel::PinnedRole).toBool());
+
+        session_->toggleMuteConversation(id);
+        QTRY_COMPARE(posts(QStringLiteral("/statuses/%1/mute").arg(id)), 1);
+        QTRY_VERIFY(timeline_->data(timeline_->index(2), TimelineModel::MutedRole).toBool());
+        session_->toggleMuteConversation(id);
+        QTRY_COMPARE(posts(QStringLiteral("/statuses/%1/unmute").arg(id)), 1);
+        QTRY_VERIFY(!timeline_->data(timeline_->index(2), TimelineModel::MutedRole).toBool());
+
+        server_->setFailStatusActions(true);
+        QSignalSpy toasts(session_.get(), &SessionController::toast);
+        session_->toggleMuteConversation(id);
+        QTRY_VERIFY(!toasts.isEmpty());
+        QVERIFY(toasts.last().at(0).toString().startsWith(QLatin1String("Couldn't mute")));
+        QVERIFY(!timeline_->data(timeline_->index(2), TimelineModel::MutedRole).toBool());
+    }
+
+    void blockingAndMutingAskFirstAndThenClearTheirPosts()
+    {
+        startSignedIn();
+        session_->openThread(QStringLiteral("7"));
+        QTRY_COMPARE(thread_->rowCount(), 5);
+        QSignalSpy confirm(session_.get(),
+                           &SessionController::moderationConfirmationRequested);
+        session_->requestBlockAuthor(timeline_->statusIdAt(0));   // the reader's own
+        QCOMPARE(confirm.count(), 0);
+        session_->requestBlockAuthor(QStringLiteral("701"));
+        QCOMPARE(confirm.count(), 1);
+        QCOMPARE(confirm.front().at(0).toString(), QStringLiteral("block"));
+        QCOMPARE(confirm.front().at(1).toString(), QStringLiteral("2"));
+        QCOMPARE(confirm.front().at(2).toString(), QStringLiteral("bob"));
+        QCOMPARE(posts(QStringLiteral("/accounts/2/block")), 0);   // asking only
+
+        session_->blockAccount(QStringLiteral("2"));
+        QTRY_COMPARE(posts(QStringLiteral("/accounts/2/block")), 1);
+        QTRY_COMPARE(thread_->indexOfStatus(QStringLiteral("701")), -1);
+        QCOMPARE(thread_->focusedStatusId(), QStringLiteral("7"));
+
+        session_->requestMuteAuthor(QStringLiteral("703"));
+        QCOMPARE(confirm.last().at(0).toString(), QStringLiteral("mute"));
+        session_->muteAccount(QStringLiteral("3"));
+        QTRY_COMPARE(posts(QStringLiteral("/accounts/3/mute")), 1);
+        const QUrlQuery form(QString::fromUtf8(
+            server_->requestsTo("POST", QStringLiteral("/accounts/3/mute")).front().body));
+        QCOMPARE(form.queryItemValue(QStringLiteral("notifications")), QStringLiteral("true"));
+        QVERIFY(!form.hasQueryItem(QStringLiteral("duration")));   // for good
+        QTRY_COMPARE(thread_->indexOfStatus(QStringLiteral("703")), -1);
+    }
+
+    void aFailedBlockSaysTheyCanStillReachYou()
+    {
+        startSignedIn();
+        server_->setFailStatusActions(true);
+        QSignalSpy toasts(session_.get(), &SessionController::toast);
+        session_->blockAccount(QStringLiteral("2"));
+        QTRY_VERIFY(!toasts.isEmpty());
+        QVERIFY(toasts.last().at(0).toString().contains(QLatin1String("still see")));
+    }
+
+    void copyTextCarriesTheWarningAndTheWords()
+    {
+        startSignedIn();
+        const QString id = timeline_->statusIdAt(1);
+        timeline_->modifyStatus(id, [](models::Status& st) {
+            st.spoilerText = QStringLiteral("Spoilers");
+        });
+        session_->copyText(id);
+        QCOMPARE(QGuiApplication::clipboard()->text(),
+                 QStringLiteral("Spoilers\n\nStatus number 2"));
+    }
+
+    void aLinkInThePostOpensInTheBrowserOnlyIfItIsWeb()
+    {
+        startSignedIn();
+        session_->openLinkInBrowser(QStringLiteral("https://news.example/a"));
+        session_->openLinkInBrowser(QStringLiteral("javascript:alert(1)"));
+        QCOMPARE(opened_.size(), 1);
+    }
+
+    void thePostMenuCopiesTextAndDeletesOnlyOwnPosts()
+    {
+        startSignedIn();
+        session_->openThread(QStringLiteral("7"));
+        QTRY_COMPARE(thread_->rowCount(), 5);
+        QVERIFY(session_->actionEnabled(QStringLiteral("post.copyText")));
+        QVERIFY(session_->actionEnabled(QStringLiteral("post.delete")));   // alice's post 7
+        QSignalSpy confirm(session_.get(), &SessionController::deleteConfirmationRequested);
+        QVERIFY(session_->performAction(QStringLiteral("post.delete")));
+        QCOMPARE(confirm.count(), 1);
+
+        thread_->modifyStatus(QStringLiteral("7"), [](models::Status& st) {
+            st.account.id = QStringLiteral("2");
+        });
+        QVERIFY(!session_->actionEnabled(QStringLiteral("post.delete")));
+        QVERIFY(session_->performAction(QStringLiteral("post.delete")));
+        QCOMPARE(confirm.count(), 1);
+    }
+
+    void shareFallsBackToCopyingTheLinkWithoutASheet()
+    {
+        // Offscreen there is no native window to anchor a sheet to; the web
+        // app's fallback applies: the link is copied, and said so.
+        MediaActions actions(nullptr);
+#if defined(Q_OS_MACOS)
+        QVERIFY(actions.canShare());
+#else
+        QVERIFY(!actions.canShare());
+#endif
+        actions.share(QUrl(QStringLiteral("https://cloud.example/@alice/1")), nullptr);
+        QCOMPARE(QGuiApplication::clipboard()->text(),
+                 QStringLiteral("https://cloud.example/@alice/1"));
+        QCOMPARE(actions.lastMessage(), QStringLiteral("Link copied"));
     }
 
     void aGuestIsNeverExpired()
