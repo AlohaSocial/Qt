@@ -783,7 +783,8 @@ Endpoint Endpoint::misc::mediaStatus(const QString& id)
     return get(QStringLiteral("api/v1/media/%1").arg(id));
 }
 
-Endpoint Endpoint::misc::uploadedMedia(const QString& id, const QString& description)
+Endpoint Endpoint::misc::uploadedMedia(const QString& id, const QString& description,
+                                       const QString& focus)
 {
     Endpoint e;
     e.method = Method::Put;
@@ -791,6 +792,10 @@ Endpoint Endpoint::misc::uploadedMedia(const QString& id, const QString& descrip
     e.scope  = kWrite;
     QUrlQuery form;
     form.addQueryItem(QStringLiteral("description"), description);
+    // G50 — "x,y", each -1..1, y up: where the picture's subject is.
+    if (!focus.isEmpty()) {
+        form.addQueryItem(QStringLiteral("focus"), focus);
+    }
     e.withFormBody(form);
     return e;
 }

@@ -400,6 +400,10 @@
         <translation>Beschreibung für %1</translation>
     </message>
     <message>
+        <source>Edit picture</source>
+        <translation>Bild bearbeiten</translation>
+    </message>
+    <message>
         <source>Drafted by your Nextcloud Assistant — please check it.</source>
         <translation>Vom Nextcloud-Assistenten entworfen – bitte prüfen.</translation>
     </message>
@@ -2078,6 +2082,53 @@
     <message>
         <source>Drop to start a post</source>
         <translation>Ablegen, um einen Beitrag zu beginnen</translation>
+    </message>
+</context>
+<context>
+    <name>MediaEditor</name>
+    <message>
+        <source>Original</source>
+        <translation>Original</translation>
+    </message>
+    <message>
+        <source>Mono</source>
+        <translation>Mono</translation>
+    </message>
+    <message>
+        <source>Noir</source>
+        <translation>Noir</translation>
+    </message>
+    <message>
+        <source>Warm</source>
+        <translation>Warm</translation>
+    </message>
+    <message>
+        <source>Cool</source>
+        <translation>Kühl</translation>
+    </message>
+    <message>
+        <source>Vivid</source>
+        <translation>Lebendig</translation>
+    </message>
+    <message>
+        <source>Faded</source>
+        <translation>Verblasst</translation>
+    </message>
+    <message>
+        <source>Sepia</source>
+        <translation>Sepia</translation>
+    </message>
+    <message>
+        <source>Edit Picture</source>
+        <translation>Bild bearbeiten</translation>
+    </message>
+    <message>
+        <source>Click where the subject is, so a cropped preview keeps it in view.</source>
+        <translation>Klicke dorthin, wo das Motiv ist, damit eine zugeschnittene Vorschau es zeigt.</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Fertig</translation>
     </message>
 </context>
 <context>

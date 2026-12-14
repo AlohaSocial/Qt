@@ -139,6 +139,17 @@ Rectangle {
                             border.color: Theme.accent
                         }
                     }
+                    // G50 — a filter and the focal point.
+                    Text {
+                        visible: !row.isVideo && row.localPath.length > 0 && row.state !== 3
+                        text: qsTr("Edit picture")
+                        color: Theme.accent
+                        font.pointSize: Theme.caption
+                        Accessible.role: Accessible.Link
+                        Accessible.onPressAction: editor.edit(row.index, row.localPath)
+                        HoverHandler { cursorShape: Qt.PointingHandCursor }
+                        TapHandler { onTapped: editor.edit(row.index, row.localPath) }
+                    }
                     // G98 — asked only when pressed; the text is a draft to check.
                     Text {
                         Layout.fillWidth: true
@@ -179,4 +190,6 @@ Rectangle {
             }
         }
     }
+
+    MediaEditor { id: editor }
 }

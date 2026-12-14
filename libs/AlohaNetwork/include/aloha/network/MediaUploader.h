@@ -65,7 +65,8 @@ public:
 
     /// Alt text can be edited after the upload and before the post; this is
     /// PUT /api/v1/media/{id}.
-    void updateDescription(const QString& mediaId, const QString& description);
+    void updateDescription(const QString& mediaId, const QString& description,
+                           const QString& focus = {});
 
     void cancel(int handle);
     void cancelAll();

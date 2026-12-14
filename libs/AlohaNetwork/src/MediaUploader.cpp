@@ -286,12 +286,12 @@ void MediaUploader::pollProcessing(const QString& mediaId, int attempt)
 }
 
 void MediaUploader::updateDescription(const QString& mediaId,
-                                      const QString& description)
+                                      const QString& description, const QString& focus)
 {
     if (d->client == nullptr) {
         return;
     }
-    d->client->send(Endpoint::misc::uploadedMedia(mediaId, description))
+    d->client->send(Endpoint::misc::uploadedMedia(mediaId, description, focus))
         .then(this, [this, mediaId](const Result<Response>& r) {
             if (r) {
                 Q_EMIT descriptionUpdated(mediaId);

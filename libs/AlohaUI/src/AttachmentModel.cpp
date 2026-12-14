@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: MIT
 #include "aloha/ui/AttachmentModel.h"
+#include <QPointF>
+#include <QUuid>
+#include <QDir>
+#include <QImageReader>
+#include "aloha/ui/PhotoFilters.h"
 
 #include <QJsonObject>
 #include <QFileInfo>
@@ -50,6 +55,10 @@ void AttachmentModel::setUploader(network::MediaUploader* uploader)
                                                                     : result.previewUrl;
                 rows_[row].progress   = 1.0;
                 rows_[row].state = result.processing ? State::Processing : State::Ready;
+                // G50 — a focus chosen while it was still uploading.
+                if (!rows_.at(row).focus.isEmpty()) {
+                    uploader_->updateDescription(result.mediaId, rows_.at(row).description, rows_.at(row).focus);
+                }
                 touch(row);
                 Q_EMIT countChanged();   // `busy` and the ready-id list moved
             });
@@ -286,8 +295,111 @@ void AttachmentModel::setDescription(int row, const QString& text)
     // pushed as it changes rather than held for the status payload — which
     // does not carry it.
     if (!rows_.at(row).mediaId.isEmpty() && !rows_.at(row).existing && uploader_ != nullptr) {
-        uploader_->updateDescription(rows_.at(row).mediaId, text);
+        uploader_->updateDescription(rows_.at(row).mediaId, text, rows_.at(row).focus);
     }
+}
+
+void AttachmentModel::setFocus(int row, double x, double y)
+{
+    if (row < 0 || row >= rows_.size() || rows_.at(row).isVideo) {
+        return;
+    }
+    rows_[row].focus = QStringLiteral("%1,%2").arg(std::clamp(x, -1.0, 1.0), 0, 'f', 2)
+                                              .arg(std::clamp(y, -1.0, 1.0), 0, 'f', 2);
+    touch(row);
+    if (!rows_.at(row).mediaId.isEmpty() && !rows_.at(row).existing && uploader_ != nullptr) {
+        uploader_->updateDescription(rows_.at(row).mediaId, rows_.at(row).description, rows_.at(row).focus);
+    }
+}
+
+QPointF AttachmentModel::focusOf(int row) const
+{
+    if (row < 0 || row >= rows_.size() || rows_.at(row).focus.isEmpty()) {
+        return {};
+    }
+    const QStringList xy = rows_.at(row).focus.split(u',');
+    return {xy.value(0).toDouble(), xy.value(1).toDouble()};
+}
+
+QString AttachmentModel::filterOf(int row) const
+{
+    return row >= 0 && row < rows_.size() ? rows_.at(row).filter : QString();
+}
+
+QVariantList AttachmentModel::filterPreviews(int row) const
+{
+    QVariantList out;
+    if (row < 0 || row >= rows_.size() || rows_.at(row).isVideo) {
+        return out;
+    }
+    const QUrl original = rows_.at(row).originalFile.isValid() ? rows_.at(row).originalFile
+                                                               : rows_.at(row).localFile;
+    QImageReader reader(original.toLocalFile());
+    reader.setAutoTransform(true);
+    const QImage image = reader.read();
+    if (image.isNull()) {
+        return out;
+    }
+    const QImage small = image.scaled(160, 160, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+    const QString dir = QDir::temp().filePath(QStringLiteral("aloha-filters"));
+    QDir().mkpath(dir);
+    for (const QString& name : photoFilterNames()) {
+        const QString path = dir + QStringLiteral("/%1-%2.jpg").arg(qHash(original.toString())).arg(name);
+        applyPhotoFilter(small, name).save(path, "JPG", 85);
+        out.append(QVariantMap{{QStringLiteral("name"), name},
+                               {QStringLiteral("url"), QUrl::fromLocalFile(path)}});
+    }
+    return out;
+}
+
+void AttachmentModel::applyFilter(int row, const QString& filter)
+{
+    if (row < 0 || row >= rows_.size() || rows_.at(row).isVideo || uploader_ == nullptr
+        || !rows_.at(row).localFile.isLocalFile()) {
+        return;
+    }
+    Row& entry = rows_[row];
+    if (!entry.originalFile.isValid()) {
+        entry.originalFile = entry.localFile;
+    }
+    if (filter == entry.filter) {
+        return;
+    }
+    QUrl file = entry.originalFile;
+    if (filter != QLatin1String("original")) {
+        QImageReader reader(entry.originalFile.toLocalFile());
+        reader.setAutoTransform(true);
+        const QImage image = reader.read();
+        if (image.isNull()) {
+            return;
+        }
+        const QString path = QDir::temp().filePath(QStringLiteral("aloha-%1-%2.jpg")
+                                                       .arg(QUuid::createUuid().toString(QUuid::WithoutBraces), filter));
+        if (!applyPhotoFilter(image, filter).save(path, "JPG", 92)) {
+            return;
+        }
+        file = QUrl::fromLocalFile(path);
+    }
+    // The old upload is left on the server unattached, where it expires.
+    if (entry.state == State::Uploading) {
+        uploader_->cancel(entry.handle);
+    }
+    entry.filter = filter;
+    entry.localFile = file;
+    entry.mediaId.clear();
+    entry.previewUrl = QUrl();
+    entry.progress = 0.0;
+    entry.error.clear();
+    entry.state = State::Uploading;
+    const int handle = uploader_->upload(file, entry.description);
+    if (handle == 0) {
+        entry.state = State::Failed;
+        entry.error = tr("The upload could not be started.");
+    } else {
+        entry.handle = handle;
+    }
+    touch(row);
+    Q_EMIT countChanged();
 }
 
 void AttachmentModel::retry(int row)

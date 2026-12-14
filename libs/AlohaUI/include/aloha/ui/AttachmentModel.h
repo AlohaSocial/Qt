@@ -8,6 +8,7 @@
 #include "aloha/network/MediaUploader.h"
 
 #include <QAbstractListModel>
+#include <QPointF>
 #include <QJsonArray>
 #include <QUrl>
 
@@ -68,6 +69,16 @@ public:
     Q_INVOKABLE void attachNextcloudFile(const QString& path);
     Q_INVOKABLE void remove(int row);
     Q_INVOKABLE void setDescription(int row, const QString& text);
+    /// G50 — the subject's place, x and y from -1 to 1 (y up), as Mastodon
+    /// crops around it.
+    Q_INVOKABLE void setFocus(int row, double x, double y);
+    /// G50 — one of photoFilterNames() applied to the original picture; the
+    /// filtered copy replaces the upload.
+    Q_INVOKABLE void applyFilter(int row, const QString& filter);
+    /// Small filtered copies for the editor's choices: [{name, url}].
+    Q_INVOKABLE [[nodiscard]] QVariantList filterPreviews(int row) const;
+    Q_INVOKABLE [[nodiscard]] QString filterOf(int row) const;
+    Q_INVOKABLE [[nodiscard]] QPointF focusOf(int row) const;
     Q_INVOKABLE void retry(int row);
     void clear();
     /// G45/G47 — media already on the server (an edited post's, a
@@ -101,6 +112,10 @@ private:
         /// Already attached to a post: its description travels with the
         /// edit, not as a media update the server would refuse.
         bool    existing = false;
+        /// G50 — the file as chosen, before any filter; the filter; the focus.
+        QUrl    originalFile;
+        QString filter = QStringLiteral("original");
+        QString focus;
     };
 
     [[nodiscard]] int indexOfHandle(int handle) const;

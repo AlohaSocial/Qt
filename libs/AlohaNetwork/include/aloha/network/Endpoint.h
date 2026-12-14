@@ -365,7 +365,8 @@ struct Endpoint {
         /// 07 §4 — polls a 202'd attachment for readiness. A GET, unlike
         /// uploadedMedia() below, which is the alt-text write.
         static Endpoint mediaStatus(const QString& id);
-        static Endpoint uploadedMedia(const QString& id, const QString& description);
+        static Endpoint uploadedMedia(const QString& id, const QString& description,
+                                      const QString& focus = {});
         static Endpoint mediaFromNextcloudFile(const QString& path,
                                                const QString& description);
     };

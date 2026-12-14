@@ -130,6 +130,7 @@ set(ALOHA_QML
     CatchUpWindow.qml
     CollectionsWindow.qml
     CollectionPicker.qml
+    MediaEditor.qml
     DiscoverPane.qml
     ListKeys.js
     MiniPlayer.qml

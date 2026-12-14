@@ -16,6 +16,7 @@ aloha_library(AlohaUI
         src/RouteResolver.cpp
         src/ImageCache.cpp
         src/AboutInfo.cpp
+        src/PhotoFilters.cpp
         src/StylePalette.cpp
         src/ChromeBridge.cpp
         src/ThreadModel.cpp
@@ -59,6 +60,7 @@ aloha_library(AlohaUI
         include/aloha/ui/RouteResolver.h
         include/aloha/ui/ImageCache.h
         include/aloha/ui/AboutInfo.h
+        include/aloha/ui/PhotoFilters.h
         include/aloha/ui/StylePalette.h
         include/aloha/ui/ChromeBridge.h
         include/aloha/ui/ThreadModel.h
@@ -144,4 +146,8 @@ aloha_test(tst_AlohaStylePalette
 
 aloha_test(tst_AlohaRouteResolver
     SOURCES tests/tst_RouteResolver.cpp
+    LINK AlohaUI)
+
+aloha_test(tst_AlohaPhotoFilters
+    SOURCES tests/tst_PhotoFilters.cpp
     LINK AlohaUI)
