@@ -26,6 +26,7 @@
 #include "aloha/ui/FeedController.h"
 #include "aloha/ui/ListsModel.h"
 #include "aloha/ui/ChatController.h"
+#include "aloha/ui/MediaSession.h"
 #include "aloha/ui/FiltersController.h"
 #include "aloha/ui/NotificationPolicyController.h"
 #include "aloha/ui/ModerationController.h"
@@ -93,6 +94,8 @@ class SessionController : public QObject {
     Q_PROPERTY(ConversationsModel* conversations READ conversations CONSTANT)
     /// G70 — the conversation open as a chat.
     Q_PROPERTY(ChatController* chat READ chat CONSTANT)
+    /// G22, G112 — what is playing, for the system's media controls.
+    Q_PROPERTY(MediaSession* media READ media CONSTANT)
     Q_PROPERTY(ListsModel* lists READ lists CONSTANT)
     /// 05 §12 — the break reminder. One clock for the app; its limit is the
     /// active account's own choice, handed over on every account change.
@@ -227,6 +230,7 @@ public:
     [[nodiscard]] EndpointFeed* saved() { return &saved_; }
     [[nodiscard]] ConversationsModel* conversations() { return &conversations_; }
     [[nodiscard]] ChatController* chat() { return &chat_; }
+    [[nodiscard]] MediaSession* media() { return &media_; }
     [[nodiscard]] ListsModel* lists() { return &lists_; }
     [[nodiscard]] BreakReminderClock* breakReminder() { return breakReminder_; }
     [[nodiscard]] BreakReminderPreference* breakReminderPreference()
@@ -403,6 +407,8 @@ public:
     /// The post's words — its content warning, then its body — on the
     /// clipboard.
     Q_INVOKABLE void copyText(const QString& statusId);
+    /// The post's address to the clipboard, from any list.
+    Q_INVOKABLE void copyLink(const QString& statusId);
     /// A link inside a post, straight to the browser ("Links in This Post").
     Q_INVOKABLE void openLinkInBrowser(const QString& url);
     /// Mute or unmute the conversation: no more notifications from it.
@@ -654,6 +660,7 @@ private:
     EndpointFeed saved_;
     ConversationsModel conversations_;
     ChatController chat_;
+    MediaSession media_;
     ListsModel lists_;
     EditHistoryModel editHistory_;
     AccountListModel interactions_;

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #include "aloha/media/MpvPlayer.h"
 
+#include <algorithm>
+
 #include <QOpenGLContext>
 #include <QOpenGLFramebufferObject>
 #include <QQuickWindow>
@@ -266,7 +268,7 @@ void MpvPlayer::setSource(const QUrl& url)
     Q_EMIT readyChanged();
 
     pendingSource_ = url;
-    if (renderReady_) {
+    if (renderReady_ || audioOnly_) {
         loadPending();
     }
     // Otherwise the load waits for onRenderContextReady(). The item is
@@ -302,6 +304,99 @@ void MpvPlayer::setMuted(bool muted)
         mpv_set_property(mpv_, "mute", MPV_FORMAT_FLAG, const_cast<int*>(&flag));
     }
     Q_EMIT mutedChanged();
+}
+
+void MpvPlayer::setVolume(int volume)
+{
+    volume = std::clamp(volume, 0, 100);
+    if (volume_ == volume) {
+        return;
+    }
+    volume_ = volume;
+    if (mpv_ != nullptr) {
+        double value = volume;
+        mpv_set_property(mpv_, "volume", MPV_FORMAT_DOUBLE, &value);
+    }
+    Q_EMIT volumeChanged();
+}
+
+void MpvPlayer::setSpeed(double speed)
+{
+    speed = std::clamp(speed, 0.25, 3.0);
+    if (qFuzzyCompare(speed_, speed)) {
+        return;
+    }
+    speed_ = speed;
+    if (mpv_ != nullptr) {
+        mpv_set_property(mpv_, "speed", MPV_FORMAT_DOUBLE, &speed);
+    }
+    Q_EMIT speedChanged();
+}
+
+void MpvPlayer::setAudioOnly(bool on)
+{
+    if (audioOnly_ == on) {
+        return;
+    }
+    audioOnly_ = on;
+    if (mpv_ != nullptr) {
+        setOption(mpv_, "vid", on ? "no" : "auto");
+        if (on && !pendingSource_.isEmpty()) {
+            loadPending();
+        }
+    }
+    Q_EMIT audioOnlyChanged();
+}
+
+void MpvPlayer::selectTrack(const QString& type, int id)
+{
+    if (mpv_ == nullptr) {
+        return;
+    }
+    const QByteArray property = type == QLatin1String("sub") ? "sid" : "aid";
+    const QByteArray value = id <= 0 ? QByteArray("no") : QByteArray::number(id);
+    mpv_set_property_string(mpv_, property.constData(), value.constData());
+    readTracks();
+}
+
+void MpvPlayer::readTracks()
+{
+    QVariantList list;
+    mpv_node node;
+    if (mpv_ != nullptr && mpv_get_property(mpv_, "track-list", MPV_FORMAT_NODE, &node) >= 0) {
+        if (node.format == MPV_FORMAT_NODE_ARRAY) {
+            for (int i = 0; i < node.u.list->num; ++i) {
+                const mpv_node& entry = node.u.list->values[i];
+                if (entry.format != MPV_FORMAT_NODE_MAP) {
+                    continue;
+                }
+                QVariantMap track;
+                for (int k = 0; k < entry.u.list->num; ++k) {
+                    const QByteArray key(entry.u.list->keys[k]);
+                    const mpv_node& value = entry.u.list->values[k];
+                    if (value.format == MPV_FORMAT_STRING) {
+                        track.insert(QString::fromLatin1(key), QString::fromUtf8(value.u.string));
+                    } else if (value.format == MPV_FORMAT_INT64) {
+                        track.insert(QString::fromLatin1(key), static_cast<qlonglong>(value.u.int64));
+                    } else if (value.format == MPV_FORMAT_FLAG) {
+                        track.insert(QString::fromLatin1(key), value.u.flag != 0);
+                    }
+                }
+                const QString type = track.value(QStringLiteral("type")).toString();
+                if (type == QLatin1String("audio") || type == QLatin1String("sub")) {
+                    list.append(QVariantMap{
+                        {QStringLiteral("id"), track.value(QStringLiteral("id"))},
+                        {QStringLiteral("type"), type},
+                        {QStringLiteral("title"), track.value(QStringLiteral("title"))},
+                        {QStringLiteral("lang"), track.value(QStringLiteral("lang"))},
+                        {QStringLiteral("selected"), track.value(QStringLiteral("selected"))}});
+                }
+            }
+        }
+        mpv_free_node_contents(&node);
+    }
+    tracks_ = list;
+    Q_EMIT tracksChanged();
 }
 
 void MpvPlayer::setLoop(bool loop)
@@ -397,6 +492,7 @@ void MpvPlayer::handleMpvEvents()
             break;
         }
         case MPV_EVENT_FILE_LOADED: {
+            readTracks();
             int64_t w = 0;
             int64_t h = 0;
             mpv_get_property(mpv_, "width", MPV_FORMAT_INT64, &w);
@@ -430,6 +526,9 @@ void MpvPlayer::handleMpvEvents()
                     QString::fromUtf8(mpv_error_string(end->error)));
             }
             Q_EMIT endOfFile();
+            if (end != nullptr && end->reason == MPV_END_FILE_REASON_EOF) {
+                Q_EMIT finished();
+            }
             break;
         }
         case MPV_EVENT_SHUTDOWN:

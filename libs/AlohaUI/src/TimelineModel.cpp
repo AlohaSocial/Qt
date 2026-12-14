@@ -132,6 +132,7 @@ QHash<int, QByteArray> TimelineModel::roleNames() const
         {CaughtUpAboveRole,     "caughtUpAbove"},
         {FilterActionRole,      "filterAction"},
         {FilterTitleRole,       "filterTitle"},
+        {VideoUrlRole,          "videoUrl"},
     };
 }
 
@@ -348,6 +349,9 @@ QVariant TimelineModel::data(const QModelIndex& index, int role) const
     case CaughtUpAboveRole:
         return index.row() > 0 && !caughtUpId_.isEmpty() && row.status.id == caughtUpId_;
     case FilterActionRole:   return row.filterAction;
+    case VideoUrlRole:
+        return s.attachments.isEmpty() || s.attachments.front().kind == models::AttachmentKind::Image
+                   ? QString() : s.attachments.front().url.toString();
     case FilterTitleRole:    return row.filterTitle;
     case AuthorNameStyledRole: return row.authorStyled;
     case AuthorBotRole:      return s.account.bot;

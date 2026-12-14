@@ -30,6 +30,7 @@ Q_IMPORT_QML_PLUGIN(AlohaStylePlugin)
 #include "aloha/platform/BadgeService.h"
 #include "aloha/platform/MenuBar.h"
 #include "aloha/platform/NotificationService.h"
+#include "aloha/platform/NowPlayingService.h"
 #include "aloha/platform/TrayService.h"
 #include "aloha/platform/SystemLook.h"
 #include "aloha/ui/ChromeBridge.h"
@@ -174,6 +175,9 @@ int main(int argc, char* argv[])
     desktopServices.badge = badge.get();
     desktopServices.autostart = autostart.get();
     aloha::ui::DesktopController desktop(&session, &notificationModel, desktopServices);
+    // G112 — the system's Now Playing and media keys.
+    const auto nowPlaying = aloha::platform::NowPlayingService::create();
+    session.media()->setService(nowPlaying.get());
 
     // 05 §9 — native on macOS, in-window elsewhere, identical in content.
     // Items that need no view model (editing, the window, quitting) are

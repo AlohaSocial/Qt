@@ -16,7 +16,8 @@ Item {
 
     // 06 §4 — start muted with a persistent toggle whose state is remembered
     // across sessions and modes. Audio never starts unmuted.
-    property bool muted: true
+    // G82 — Settings → Posting → Start videos muted.
+    property bool muted: root.prefs.startMuted
 
     readonly property var app: session
     readonly property var prefs: settings
@@ -79,6 +80,10 @@ Item {
             required property bool   favourited
             required property bool   reblogged
             required property bool   sensitive
+            required property string videoUrl
+            required property string accountId
+            required property bool   bookmarked
+            required property string statusUrl
 
             width: pager.width
             height: pager.height
@@ -142,9 +147,12 @@ Item {
                 anchors.fill: parent
                 active: page.live && !page.covered
                 sourceComponent: MpvPlayer {
-                    source: page.attachmentUrl
-                    loop: true
+                    // The video itself, not its still (finding 1).
+                    source: page.videoUrl.length > 0 ? page.videoUrl : page.attachmentUrl
+                    // G21 — a short loops, or hands over to the next one.
+                    loop: !root.prefs.autoAdvanceShorts || root.prefs.reduceMotion
                     muted: root.muted
+                    onFinished: if (page.current && !loop) pager.incrementCurrentIndex()
                     // Only the visible page plays, and only when it should.
                     onReadyChanged: if (ready) page.syncPlayback()
                 }
@@ -217,6 +225,11 @@ Item {
                     hue: page.avatarHue
                     source: page.avatarUrl
                     size: 40
+                    // G21 — whose short it is.
+                    TapHandler { onTapped: root.app.openProfile(page.accountId) }
+                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Open %1's profile").arg(page.authorName)
                 }
                 ShortsRailButton {
                     icon: "like-filled"; glyph: "★"; label: page.favouritesCount
@@ -234,6 +247,29 @@ Item {
                     icon: "reply"; glyph: "↩"; label: page.repliesCount
                     description: qsTr("Comments")
                     onTriggered: root.openStatus(page.statusId)
+                }
+                ShortsRailButton {
+                    icon: page.bookmarked ? "bookmark-filled" : "bookmark"; glyph: "⚑"
+                    active: page.bookmarked; activeColor: Theme.bookmark
+                    description: page.bookmarked ? qsTr("Remove bookmark") : qsTr("Bookmark")
+                    onTriggered: root.app.toggleBookmark(page.statusId)
+                }
+                ShortsRailButton {
+                    icon: "more"; glyph: "⋯"
+                    description: qsTr("More")
+                    onTriggered: shortMenu.popup()
+                    Menu {
+                        id: shortMenu
+                        MenuItem { text: qsTr("Open post"); onTriggered: root.openStatus(page.statusId) }
+                        MenuItem { text: qsTr("Open %1's profile").arg(page.authorName)
+                                   onTriggered: root.app.openProfile(page.accountId) }
+                        MenuItem { text: qsTr("Copy link"); enabled: page.statusUrl.length > 0
+                                   onTriggered: root.app.copyLink(page.statusId) }
+                        MenuItem { text: qsTr("Open in browser"); enabled: page.statusUrl.length > 0
+                                   onTriggered: root.app.activateLink(page.statusUrl, "url") }
+                        MenuSeparator {}
+                        MenuItem { text: qsTr("Report…"); onTriggered: root.app.report(page.statusId) }
+                    }
                 }
                 ShortsRailButton {
                     icon: root.muted ? "volume-off" : "volume"; glyph: root.muted ? "✕" : "♪"

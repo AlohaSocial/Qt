@@ -782,7 +782,8 @@ private slots:
             return out;
         };
         QCOMPARE(keys(), (QStringList{QStringLiteral("home"), QStringLiteral("photos"),
-                                      QStringLiteral("video"), QStringLiteral("shorts")}));
+                                      QStringLiteral("video"), QStringLiteral("shorts"),
+                                      QStringLiteral("audio")}));
         models::ServerCapabilities caps;
         caps.onlyNewsFilter = true;
         settings.setCapabilities(caps);

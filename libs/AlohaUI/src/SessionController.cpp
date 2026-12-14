@@ -2156,6 +2156,14 @@ void SessionController::redraftStatus(const QString& statusId)
     }
 }
 
+void SessionController::copyLink(const QString& statusId)
+{
+    if (const auto status = findStatus(statusId); status && status->url) {
+        QGuiApplication::clipboard()->setText(status->url->toString());
+        Q_EMIT toast(tr("Link copied"));
+    }
+}
+
 bool SessionController::performAction(const QString& actionId)
 {
     const QString focused = thread_ != nullptr ? thread_->focusedStatusId() : QString();
@@ -2266,6 +2274,7 @@ bool SessionController::actionEnabled(const QString& actionId) const
         {QStringLiteral("view.video"), QStringLiteral("video")},
         {QStringLiteral("view.shorts"), QStringLiteral("shorts")},
         {QStringLiteral("view.news"), QStringLiteral("news")},
+        {QStringLiteral("view.audio"), QStringLiteral("audio")},
     };
     if (const auto it = feedOf.constFind(actionId); it != feedOf.constEnd()) {
         return settings_->feedEnabled(*it);

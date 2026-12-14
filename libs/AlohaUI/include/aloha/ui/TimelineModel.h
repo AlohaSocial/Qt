@@ -115,6 +115,9 @@ public:
         /// when none of the person's filters matches in this list's context.
         FilterActionRole,
         FilterTitleRole,
+        /// G21, G20, G22 — the first attachment's playable file (video, GIF,
+        /// audio); empty for an image.
+        VideoUrlRole,
     };
 
     /// G14 — one row as a list with gaps draws it: a post, or (gapId set)

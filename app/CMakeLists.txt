@@ -76,7 +76,8 @@ set(ALOHA_QML
     DraftsList.qml
     LinkRow.qml
     DiscoverPane.qml
-    ListKeys.js)
+    ListKeys.js
+    MiniPlayer.qml)
 
 foreach(f IN LISTS ALOHA_QML)
     set_source_files_properties(qml/${f} PROPERTIES QT_RESOURCE_ALIAS ${f})

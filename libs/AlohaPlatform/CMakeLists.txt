@@ -5,6 +5,7 @@ set(ALOHA_PLATFORM_SOURCES
     src/BadgeService.cpp
     src/CredentialStore.cpp
     src/Icons.cpp
+    src/NowPlayingService.cpp
     src/MenuBar.cpp
     src/NotificationService.cpp
     src/ShareService.cpp
@@ -21,13 +22,15 @@ if(APPLE)
         src/NotificationService_mac.mm
         src/BadgeService_mac.mm
         src/AutostartService_mac.mm
-        src/Icons_mac.mm)
+        src/Icons_mac.mm
+        src/NowPlayingService_mac.mm)
 elseif(UNIX)
     # 09 §3 — notifications and the launcher badge go over the session bus.
     find_package(Qt6 REQUIRED COMPONENTS DBus)
     list(APPEND ALOHA_PLATFORM_SOURCES src/NotificationService_linux.cpp
         src/WindowChrome_linux.cpp
-        src/Icons_theme.cpp)
+        src/Icons_theme.cpp
+        src/NowPlayingService_linux.cpp)
 elseif(WIN32)
     list(APPEND ALOHA_PLATFORM_SOURCES src/WindowChrome_win.cpp src/Icons_win.cpp)
 endif()
@@ -40,6 +43,7 @@ aloha_library(AlohaPlatform
         include/aloha/platform/BadgeService.h
         include/aloha/platform/CredentialStore.h
         include/aloha/platform/Icons.h
+        include/aloha/platform/NowPlayingService.h
         include/aloha/platform/MenuBar.h
         include/aloha/platform/NotificationService.h
         include/aloha/platform/ShareService.h
@@ -51,11 +55,11 @@ aloha_library(AlohaPlatform
 if(APPLE)
     set_source_files_properties(src/WindowChrome_mac.mm src/CredentialStore_mac.mm
         src/ShareService_mac.mm src/NotificationService_mac.mm src/BadgeService_mac.mm
-        src/AutostartService_mac.mm src/Icons_mac.mm
+        src/AutostartService_mac.mm src/Icons_mac.mm src/NowPlayingService_mac.mm
         PROPERTIES COMPILE_FLAGS "-fobjc-arc")
     target_link_libraries(AlohaPlatform PRIVATE
         "-framework AppKit" "-framework Security" "-framework Foundation"
-        "-framework UserNotifications" "-framework ServiceManagement")
+        "-framework UserNotifications" "-framework ServiceManagement" "-framework MediaPlayer")
 elseif(UNIX)
     target_link_libraries(AlohaPlatform PRIVATE Qt6::DBus)
 elseif(WIN32)

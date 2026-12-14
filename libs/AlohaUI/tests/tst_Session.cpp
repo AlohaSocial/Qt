@@ -510,6 +510,7 @@ private slots:
             QStringLiteral("help.shortcuts"), QStringLiteral("help.palette"),
             QStringLiteral("edit.find"), QStringLiteral("app.settings"),
             QStringLiteral("view.home"), QStringLiteral("view.notifications"),
+            QStringLiteral("view.audio"),
             QStringLiteral("view.photos"), QStringLiteral("view.video"),
             QStringLiteral("view.shorts"), QStringLiteral("view.news"),
             QStringLiteral("view.refresh"), QStringLiteral("view.sidebar"),
@@ -536,10 +537,10 @@ private slots:
 
     void menuItemsWithoutAFeatureAreHidden()
     {
-        // Each comes back with its gap: G09, G22, G02, G85.
+        // Each comes back with its gap: G09, G02, G85.
         const QStringList later{
             QStringLiteral("file.newWindow"),
-            QStringLiteral("view.audio"), QStringLiteral("post.open"),
+            QStringLiteral("post.open"),
             QStringLiteral("help.aboutServer"),
             QStringLiteral("help.issue")};
         QStringList hidden;

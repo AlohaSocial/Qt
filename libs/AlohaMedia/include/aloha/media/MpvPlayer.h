@@ -7,6 +7,7 @@
 
 #include <QQuickFramebufferObject>
 #include <QUrl>
+#include <QVariantList>
 
 struct mpv_handle;
 struct mpv_render_context;
@@ -26,6 +27,15 @@ class MpvPlayer : public QQuickFramebufferObject {
     Q_PROPERTY(int videoWidth READ videoWidth NOTIFY videoGeometryChanged)
     Q_PROPERTY(int videoHeight READ videoHeight NOTIFY videoGeometryChanged)
     Q_PROPERTY(bool ready READ isReady NOTIFY readyChanged)
+    /// G20, G22 — 0–100.
+    Q_PROPERTY(int volume READ volume WRITE setVolume NOTIFY volumeChanged)
+    /// G20 — playback speed, 0.25–3.
+    Q_PROPERTY(double speed READ speed WRITE setSpeed NOTIFY speedChanged)
+    /// G22 — sound only: no video is decoded and the player needs no surface
+    /// (an invisible item never gets one), so it loads at once.
+    Q_PROPERTY(bool audioOnly READ audioOnly WRITE setAudioOnly NOTIFY audioOnlyChanged)
+    /// G20 — [{id, type ("audio"|"sub"), title, lang, selected}]
+    Q_PROPERTY(QVariantList tracks READ tracks NOTIFY tracksChanged)
 
 public:
     explicit MpvPlayer(QQuickItem* parent = nullptr);
@@ -45,6 +55,15 @@ public:
     [[nodiscard]] int videoWidth() const { return videoWidth_; }
     [[nodiscard]] int videoHeight() const { return videoHeight_; }
     [[nodiscard]] bool isReady() const { return ready_; }
+    [[nodiscard]] int volume() const { return volume_; }
+    void setVolume(int);
+    [[nodiscard]] double speed() const { return speed_; }
+    void setSpeed(double);
+    [[nodiscard]] bool audioOnly() const { return audioOnly_; }
+    void setAudioOnly(bool);
+    [[nodiscard]] QVariantList tracks() const { return tracks_; }
+    /// Chooses an audio or subtitle track by id; 0 turns subtitles off.
+    Q_INVOKABLE void selectTrack(const QString& type, int id);
 
     Q_INVOKABLE void play();
     Q_INVOKABLE void pause();
@@ -73,6 +92,12 @@ Q_SIGNALS:
     void durationChanged();
     void videoGeometryChanged();
     void readyChanged();
+    void volumeChanged();
+    void speedChanged();
+    void audioOnlyChanged();
+    void tracksChanged();
+    /// Playback reached the end (G21's auto-advance, G22's queue).
+    void finished();
     void endOfFile();
     void errorOccurred(const QString& message);
 
@@ -101,6 +126,11 @@ private:
     double duration_ = 0.0;
     int videoWidth_  = 0;
     int videoHeight_ = 0;
+    int volume_ = 100;
+    double speed_ = 1.0;
+    bool audioOnly_ = false;
+    QVariantList tracks_;
+    void readTracks();
 };
 
 }  // namespace aloha::media

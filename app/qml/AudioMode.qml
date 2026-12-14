@@ -11,8 +11,24 @@ ColumnLayout {
     signal openStatus(string id)
     spacing: 0
 
-    property string nowPlayingTitle: ""
-    property string nowPlayingArtist: ""
+    /// G22 — the window plays; this asks it to, with the list as the queue.
+    property string playingId: ""
+    signal playRequested(var queue, int index)
+    // The queue: every playable row of the list, starting where asked.
+    function playFrom(index) {
+        const queue = []
+        let start = 0
+        for (let i = 0; i < list.count; ++i) {
+            const row = list.itemAtIndex(i)
+            if (row && row.videoUrl.length > 0) {
+                if (i === index) start = queue.length
+                queue.push({ statusId: row.statusId, url: row.videoUrl,
+                             title: row.contentPlain.split("\n")[0] || qsTr("Audio"),
+                             artist: row.authorName, artwork: row.avatarUrl })
+            }
+        }
+        if (queue.length > 0) root.playRequested(queue, start)
+    }
 
     ModeToolbar { Layout.fillWidth: true; feed: root.feed }
 
@@ -28,6 +44,9 @@ ColumnLayout {
         delegate: Item {
             id: track
             required property string statusId
+            required property int index
+            required property string videoUrl
+            readonly property bool isPlaying: track.statusId === root.playingId
             required property string contentPlain
             required property string authorName
             required property string avatarInitials
@@ -57,17 +76,15 @@ ColumnLayout {
                     color: Theme.accentMuted
                     Icon {
                         anchors.centerIn: parent
-                        name: "play"
+                        name: track.isPlaying ? "volume" : "play"
                         fallback: "▶"
                         color: Theme.accent
                         size: 14
                     }
-                    TapHandler {
-                        onTapped: {
-                            root.nowPlayingTitle = track.contentPlain.split("\n")[0]
-                            root.nowPlayingArtist = track.authorName
-                        }
-                    }
+                    TapHandler { onTapped: root.playFrom(track.index) }
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Play")
+                    Accessible.onPressAction: root.playFrom(track.index)
                     HoverHandler { cursorShape: Qt.PointingHandCursor }
                 }
 
@@ -100,50 +117,5 @@ ColumnLayout {
 
         FeedEmptyState { anchors.centerIn: parent; feed: root.feed
                          visible: list.count === 0 }
-    }
-
-    // The docked mini-player. Background playback and the system media
-    // controls are AlohaPlatform's NowPlayingService — 09 §6.
-    Rectangle {
-        Layout.fillWidth: true
-        implicitHeight: 46
-        visible: root.nowPlayingTitle.length > 0
-        color: Theme.surfaceRaised
-        Rectangle {
-            anchors { left: parent.left; right: parent.right; top: parent.top }
-            height: 1
-            color: Theme.separator
-        }
-        RowLayout {
-            anchors { fill: parent; leftMargin: Theme.s3; rightMargin: Theme.s3 }
-            spacing: Theme.s3
-            Icon { name: "play"; fallback: "▶"; color: Theme.accent; size: 14 }
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 0
-                Text {
-                    Layout.fillWidth: true
-                    text: root.nowPlayingTitle
-                    color: Theme.label
-                    font.pointSize: Theme.caption
-                    elide: Text.ElideRight
-                }
-                Text {
-                    Layout.fillWidth: true
-                    text: root.nowPlayingArtist
-                    color: Theme.tertiaryLabel
-                    font.pointSize: Theme.caption
-                    elide: Text.ElideRight
-                }
-            }
-            Icon {
-                name: "close"
-                fallback: "✕"
-                color: Theme.tertiaryLabel
-                size: 14
-                TapHandler { onTapped: root.nowPlayingTitle = "" }
-                HoverHandler { cursorShape: Qt.PointingHandCursor }
-            }
-        }
     }
 }

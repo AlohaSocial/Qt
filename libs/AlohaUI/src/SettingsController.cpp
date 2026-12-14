@@ -145,6 +145,7 @@ void SettingsController::load()
     warnMissingAlt_ = settings.value(scopedKey(QStringLiteral("account/warnMissingAlt")), true).toBool();
     askBeforePosting_ = settings.value(scopedKey(QStringLiteral("account/askBeforePosting")), false).toBool();
     startMuted_ = settings.value(scopedKey(QStringLiteral("account/startMuted")), true).toBool();
+    autoAdvance_ = settings.value(QStringLiteral("media/autoAdvanceShorts"), false).toBool();
     autoplay_ = settings.value(scopedKey(QStringLiteral("account/autoplay")), true)
                     .toBool();
     confirmBoost_ =
@@ -373,6 +374,16 @@ void SettingsController::setStartMuted(bool value)
     Q_EMIT readingChanged();
 }
 
+void SettingsController::setAutoAdvanceShorts(bool value)
+{
+    if (autoAdvance_ == value) {
+        return;
+    }
+    autoAdvance_ = value;
+    QSettings().setValue(QStringLiteral("media/autoAdvanceShorts"), value);
+    Q_EMIT readingChanged();
+}
+
 void SettingsController::adoptServerPreferences(const QString& visibility, const QString& language,
                                                 bool sensitive)
 {
@@ -442,7 +453,7 @@ struct FeedInfo {
     const char* description;
 };
 
-// In sidebar order. Audio waits for playback (G22).
+// In sidebar order. G22 — Audio plays in the window's mini player.
 constexpr FeedInfo kFeeds[] = {
     {"home",   QT_TRANSLATE_NOOP("aloha::ui::SettingsController", "My Feed"),
      QT_TRANSLATE_NOOP("aloha::ui::SettingsController", "Everything, in order")},
@@ -452,6 +463,8 @@ constexpr FeedInfo kFeeds[] = {
      QT_TRANSLATE_NOOP("aloha::ui::SettingsController", "Posts with video")},
     {"shorts", QT_TRANSLATE_NOOP("aloha::ui::SettingsController", "Shorts"),
      QT_TRANSLATE_NOOP("aloha::ui::SettingsController", "Short vertical clips, full screen")},
+    {"audio",  QT_TRANSLATE_NOOP("aloha::ui::SettingsController", "Audio"),
+     QT_TRANSLATE_NOOP("aloha::ui::SettingsController", "Podcasts, music and voice notes")},
     {"news",   QT_TRANSLATE_NOOP("aloha::ui::SettingsController", "News"),
      QT_TRANSLATE_NOOP("aloha::ui::SettingsController", "Posts that share an article")},
 };

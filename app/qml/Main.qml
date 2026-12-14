@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Aloha.Media
 import "ListKeys.js" as ListKeys
 import Qt.labs.qmlmodels
 
@@ -163,6 +164,9 @@ ApplicationWindow {
             break
         case "view.news":
             if (window.app.actionEnabled(id)) sidebar.currentMode = sidebar.newsMode
+            break
+        case "view.audio":
+            if (window.app.actionEnabled(id)) sidebar.currentMode = 5
             break
         case "view.refresh":      window.refreshCurrentMode(); break
         case "view.sidebar":      window.sidebarHidden = !window.sidebarHidden; break
@@ -660,6 +664,58 @@ ApplicationWindow {
                 }
             }
         }
+    }
+
+    // G22 — the window's one audio player: sound keeps playing whatever
+    // mode is on screen. The queue is the list the track was started from.
+    property var audioTrack: null
+    property var audioQueue: []
+    property int audioIndex: -1
+    function playAudio(queue, index) {
+        window.audioQueue = queue
+        window.audioIndex = index
+        window.audioTrack = queue[index]
+        audioPlayer.muted = false
+        audioPlayer.source = window.audioTrack.url
+        audioPlayer.play()
+    }
+    function stepAudio(delta) {
+        const next = window.audioIndex + delta
+        if (next >= 0 && next < window.audioQueue.length) {
+            window.playAudio(window.audioQueue, next)
+        }
+    }
+    function stopAudio() {
+        audioPlayer.stop()
+        window.audioTrack = null
+        window.app.media.clear()
+    }
+    MpvPlayer {
+        id: audioPlayer
+        audioOnly: true
+        visible: false
+        width: 0
+        height: 0
+        onFinished: window.stepAudio(1)
+        onPlayingChanged: window.reportNowPlaying()
+        onDurationChanged: window.reportNowPlaying()
+    }
+    function reportNowPlaying() {
+        if (window.audioTrack !== null) {
+            window.app.media.update(window.audioTrack.title, window.audioTrack.artist,
+                                    window.audioTrack.artwork || "", audioPlayer.duration,
+                                    audioPlayer.position, audioPlayer.playing)
+        }
+    }
+    // G112 — the system's media keys and Now Playing.
+    Connections {
+        target: window.app.media
+        function onPlayRequested() { audioPlayer.play() }
+        function onPauseRequested() { audioPlayer.pause() }
+        function onToggleRequested() { audioPlayer.togglePlay() }
+        function onNextRequested() { window.stepAudio(1) }
+        function onPreviousRequested() { window.stepAudio(-1) }
+        function onStopRequested() { window.stopAudio() }
     }
 
     // G47, G48 — File → Drafts… and Scheduled Posts….
@@ -1316,7 +1372,9 @@ ApplicationWindow {
                 visible: active
                 sourceComponent: AudioMode {
                     feed: window.app.audio
+                    playingId: window.audioTrack ? window.audioTrack.statusId : ""
                     onOpenStatus: (id) => window.app.openThread(id)
+                    onPlayRequested: (queue, index) => window.playAudio(queue, index)
                 }
             }
 
@@ -1565,6 +1623,16 @@ ApplicationWindow {
                         onClicked: window.app.setSource("local")
                     }
                 }
+            }
+            // G22 — what is playing, under whatever is on screen.
+            MiniPlayer {
+                Layout.fillWidth: true
+                player: audioPlayer
+                track: window.audioTrack
+                onPreviousRequested: window.stepAudio(-1)
+                onNextRequested: window.stepAudio(1)
+                onStopRequested: window.stopAudio()
+                onOpenRequested: if (window.audioTrack) window.app.openThread(window.audioTrack.statusId)
             }
         }
 

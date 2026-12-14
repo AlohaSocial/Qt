@@ -62,7 +62,7 @@ const QList<ActionSpec>& ActionTable::all()
         make("view.video",      "View", "Videos",          "Ctrl+3"),
         make("view.shorts",     "View", "Shorts",          "Ctrl+4"),
         make("view.news",       "View", "News",            "Ctrl+5"),
-        later(make("view.audio", "View", "Audio",          "Ctrl+6")),         // G22
+        make("view.audio",      "View", "Audio",           "Ctrl+6"),           // G22
         make("view.notifications", "View", "Activities",   "Ctrl+0", "", true),
         make("view.refresh",    "View", "Refresh",         "Ctrl+R", "", true),
         make("view.sidebar",    "View", "Toggle Sidebar",  "Ctrl+Shift+S", "", true),

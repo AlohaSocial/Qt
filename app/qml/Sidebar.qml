@@ -48,7 +48,7 @@ Rectangle {
         { name: qsTr("News"),          icon: "news", glyph: "▤", badge: false, signedIn: false, feed: "news" },
         { name: qsTr("Discover"),      icon: "globe", glyph: "◍", badge: false, signedIn: false, feed: "" }
     ]
-    readonly property var order: [0, 1, 2, 3, 4, 9, 6, 10, 7, 8]
+    readonly property var order: [0, 1, 2, 3, 4, 5, 9, 6, 10, 7, 8]
     // Indices into `modes`, named so the shell does not carry magic numbers.
     readonly property int homeMode: 0
     readonly property int notificationsMode: 1

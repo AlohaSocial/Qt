@@ -293,6 +293,12 @@ Window {
                         text: qsTr("Removes transitions and stops Shorts "
                                    + "advancing on their own.")
                     }
+                    CheckBox {
+                        Layout.fillWidth: true
+                        text: qsTr("Play the next short when one ends")
+                        checked: root.prefs.autoAdvanceShorts
+                        onToggled: root.prefs.autoAdvanceShorts = checked
+                    }
                 }
             }
 

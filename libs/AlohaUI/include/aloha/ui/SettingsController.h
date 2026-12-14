@@ -62,6 +62,9 @@ class SettingsController : public QObject {
     Q_PROPERTY(bool askBeforePosting READ askBeforePosting WRITE setAskBeforePosting
                    NOTIFY postingChanged)
     Q_PROPERTY(bool startMuted READ startMuted WRITE setStartMuted NOTIFY readingChanged)
+    /// G21 — the next short starts when one ends (off: shorts loop).
+    Q_PROPERTY(bool autoAdvanceShorts READ autoAdvanceShorts WRITE setAutoAdvanceShorts
+                   NOTIFY readingChanged)
     Q_PROPERTY(bool confirmBeforeBoosting READ confirmBeforeBoosting
                    WRITE setConfirmBeforeBoosting NOTIFY readingChanged)
 
@@ -155,6 +158,8 @@ public:
     void setAskBeforePosting(bool);
     [[nodiscard]] bool startMuted() const { return startMuted_; }
     void setStartMuted(bool);
+    [[nodiscard]] bool autoAdvanceShorts() const { return autoAdvance_; }
+    void setAutoAdvanceShorts(bool);
     /// G82 — the server's own posting preferences (GET /api/v1/preferences)
     /// are the defaults until the person chooses here.
     void adoptServerPreferences(const QString& visibility, const QString& language, bool sensitive);
@@ -245,6 +250,7 @@ private:
     bool warnMissingAlt_ = true;
     bool askBeforePosting_ = false;
     bool startMuted_ = true;
+    bool autoAdvance_ = false;
     /// Set while this class overrides the style hints' scheme, so the
     /// change it causes is not mistaken for the desktop's.
     bool applyingScheme_ = false;
