@@ -258,6 +258,14 @@ What follows from it:
 The Settings line under the toggle states the cost: "Videos play automatically,
 including on metered connections."
 
+**As built:** the toggle is Settings → Reading → "Play videos automatically"
+(default on). It decides whether the short on screen and a video opened in the
+media viewer start by themselves; a click, `Space` or `P` plays and pauses
+either way, and the paused state is drawn. In-row videos in Home and Photos do
+not play inline yet, and there is no preload or metered/battery adaptation.
+A sensitive short stays covered until clicked (which also plays it), unless
+"Always show sensitive media" is on.
+
 ## 5. Photos mode
 
 For Pixelfed-style image posts. Unchanged from

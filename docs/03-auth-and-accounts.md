@@ -200,10 +200,15 @@ and the coarse grants cover every granular scope Nextcloud Social checks.
 
 ### Revocation
 
-Signing out calls `POST {revocation_endpoint}` with `client_id`,
-`client_secret` and `token`, then deletes everything local for that account:
-credential-store entries, SQLite rows, cached media, drafts. A revocation
-failure does not block local sign-out and is retried once on next launch.
+Signing out deletes everything local for that account — credential-store
+entries, SQLite rows, cached media, drafts — and then calls
+`POST {base}oauth/revoke` with `client_id`, `client_secret` (the instance
+host's stored registration) and `token`, as a form, without a bearer. A
+revocation failure does not block local sign-out.
+
+As built, two parts of this are not there yet: the `revocation_endpoint` a
+server's metadata names is not remembered past the sign-in, so the default
+path is used, and a failed revocation is not retried on the next launch.
 
 ## 5. Token storage
 
@@ -255,6 +260,14 @@ Unchanged from [Apple 03 §6](../../Apple/docs/03-auth-and-accounts.md):
   [08 §3](08-notifications-sync.md).
 - An account whose token is revoked stays in the list, marked, with its cache
   intact, until the person removes it or signs in again.
+  - **As built:** a 401 on any request is confirmed with
+    `GET /api/v1/accounts/verify_credentials` — a 401 from one route is not
+    by itself an expired sign-in — and then the account is marked
+    `needs_reauthentication`, sync stops, nothing more is sent as it, and its
+    cached posts stay on screen under a banner, "Your sign-in has expired",
+    with "Sign in again". A launch whose token is missing from the credential
+    store restores the account in the same state. Signing in again updates
+    the same row (matched by handle) and clears the mark.
 
 ## 7. Per-platform authentication
 

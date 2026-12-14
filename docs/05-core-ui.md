@@ -143,6 +143,9 @@ content. No custom blur stacks, no reimplemented title bars.
 - System theme follows `QGuiApplication::styleHints()->colorScheme()`, which Qt
   wires to the macOS appearance, the Windows apps-theme registry value and the
   XDG `org.freedesktop.appearance color-scheme` portal.
+  *As built:* Settings → Appearance → Colour scheme offers Follow the system,
+  Light and Dark (the other themes are G81); `SettingsController` resolves it,
+  follows `colorSchemeChanged` live, and writes it to the design tokens.
 
 ### The accent colour
 
@@ -244,9 +247,18 @@ Rules, unchanged from [Apple 05 §3](../../Apple/docs/05-core-ui.md):
 - **Handles show the host** when it differs from the reading account's host.
 - **Content warnings collapse the body and the media**, both; the disclosure
   state is per-status and remembered for the session only.
+  *As built:* the state lives on the row and starts open when Settings →
+  Reading → "Always expand content warnings" is on.
 - **Sensitive media** obeys the account's `reading:expand:media` preference:
   `show_all` renders it, `default` blurs it with the blurhash and one click
   reveals, `hide_all` does not draw it at all.
+  *As built:* the server preference is not read yet (G82); the local setting
+  "Always show sensitive media" uncovers it in rows, the Photos grid and
+  Shorts, and otherwise one click reveals.
+- **Every action is addressed by status id**, never by a row of one model:
+  like, boost, bookmark, reply, report, translate, poll votes and links work
+  the same in Home, the modes, a profile, a saved feed, search results and the
+  Post menu, and a change is applied to every list showing that post.
 - **Counts** are hidden when zero, and the action row is a single accessibility
   group with per-action actions.
 - **Context menu** on right-click — the desktop's long-press — with every
@@ -426,6 +438,26 @@ than what it does.
 Native on macOS, in-window elsewhere, identical in content. Every item carries
 its shortcut from the one shortcut table, and every item is enabled or disabled
 from the same state the corresponding control uses.
+
+**As built** (`ActionTable`, `MenuBar`, `Main.qml`'s `runAction`): an item
+whose feature does not exist yet is hidden and has no shortcut, rather than
+shown and dead. The table keeps it, marked with the gap that brings it back.
+
+| Menu | Items today | Hidden until |
+|---|---|---|
+| **File** | New Post · Open Link… · Close Window · Quit | New Window (G09) · Drafts… (G47) |
+| **Edit** | Undo · Redo · Cut · Copy · Paste · Select All (sent to the focused text field) · Find… · Settings… | |
+| **View** | My Feed · Photos · Videos · Shorts · Audio (`Ctrl/⌘1`–`6`) · Activities (`Ctrl/⌘0`) · Refresh (the list on screen) · Toggle Sidebar | News (G23) |
+| **Post** | Reply · Boost · Like · Bookmark · Translate · Copy Link · Open in Browser · Report Post… — on the post open in the thread pane | Open (G02) |
+| **Account** | My Profile · Sign Out… (asks first) | Follow Requests (G64) · Add Account… (G04) |
+| **Window** | Minimise · Zoom | |
+| **Help** | — (not shown) | Keyboard Shortcuts (G02) · About This Server, Report an Issue (G85) |
+
+Off macOS the parentless `QMenuBar` is never shown, so the window draws the
+same menus from `MenuBar::entries()`. One owner per key: the keys the menu
+carries are not also QML `Shortcut`s.
+
+The full design:
 
 | Menu | Items |
 |---|---|

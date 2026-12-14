@@ -236,12 +236,39 @@ rule is the one that matters most in a fediverse client:
   and which some servers emit.
 - The app associates with **no web domain**. It cannot claim other people's
   domains, and it does not try.
-- Where resolution fails, the URL opens in the browser with an explanation.
+- Where resolution fails, the URL opens in the browser.
 - In-app links to `@handle@host` and `#tag` route internally, resolved against
   the status's `mentions`/`tags` arrays first and `/api/v2/search` second.
 - `RouteResolver` is the one place any of this is parsed. Scheme, CLI argument,
   D-Bus call, notification activation, tray action, drag-and-drop, clipboard —
   every entry point produces a `Route` and goes through it.
+
+**As built.** Links in posts, bios and profile fields, the Post menu's Open in
+Browser and File → Open Link… are routed; the custom schemes, `web+ap://`, the
+CLI and D-Bus entry points are not built yet (G08), and neither is a
+`RouteResolver` type.
+
+- `LinkRouter` (`libs/AlohaUI`) decides from the URL alone whether a link is
+  worth a lookup: only `https`, not a handful of well-known non-fediverse
+  sites, not a path ending in a file extension, and only these shapes, after
+  stripping Nextcloud Social's `/index.php/apps/social/` or `/apps/social/`:
+  `/@name`, `/users/name` (profiles); `/@name/id`, `/users/name/statuses/id`,
+  `/notice/id`, `/objects/id`, `/notes/id`, `/w/id`, `/p/user/id`,
+  `/videos/watch/id` (posts); `/tags/name`.
+- Anything else, and any link while nobody is signed in, goes straight to the
+  browser through `QDesktopServices`.
+- A post or profile shape is looked up with
+  `GET /api/v2/search?q={url}&resolve=true&limit=5` while a toast says
+  "Opening in Aloha Social…". A status or account whose `url`/`uri` is the
+  link wins; otherwise a single answer of the kind the shape promises is
+  accepted, unless it is a post that merely quotes the address. No answer in
+  four seconds, or no match, opens the browser.
+- A `/tags/name` page opens the tag in the app only on the reader's own
+  server; on another host it may be any website's tag page.
+- **Open Link…** (`Ctrl/⌘L`) takes a pasted address or a handle
+  (`@name@server`), looks it up with `limit=1`, opens the first post or else
+  the first profile, and says "Your server could not find a post or a profile
+  at that address." when there is neither. It never opens a browser.
 
 ## 10. What is not here
 

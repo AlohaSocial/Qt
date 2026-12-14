@@ -135,6 +135,7 @@ they are about the server's data rather than the client's language:
 | Idempotency | Same key on retry, new key on content change. |
 | Image adjustments | The shader and the CPU path agree to within one level per channel over a reference image, for all eight filters ([07 §4](07-composer.md)). |
 | Database migrations | Every version to every later version, plus the destructive path, plus opening a corrupt file. |
+| Post actions, links, sign-out | `tst_AlohaSession` drives `SessionController` against the mock: every action reaches the right route with the post's own id from every list and is put back on failure; a link is sent to the browser or resolved and opened; sign-out revokes the token; a 401 marks the account rather than signing it out; every visible menu item has a handler. Its credential store is in memory and its settings and cache are isolated, so it never touches the person's own. |
 
 ### Mock server
 
@@ -152,6 +153,9 @@ subclass, serving the same fixture corpus. It can be configured to behave as:
 - **a server that advertises streaming and whose proxy refuses the upgrade** —
   the new configuration, and the one [02 §3](02-server-api.md)'s health probe
   exists for.
+
+It records every request (method, URL, body, bearer) for a test to assert on,
+can refuse every bearer token with 401, and can fail every status action.
 
 Every configuration must produce a working app in the integration tests.
 **The no-rewrite configuration is still the most important test in the suite.**
