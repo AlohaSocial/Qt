@@ -29,9 +29,7 @@ Item {
                     root.lists.create(text)
                     clear()
                 }
-                color: Theme.label
                 font.pointSize: Theme.footnote
-                background: Rectangle { radius: 6; color: Theme.surfaceRaised }
             }
             Button {
                 text: qsTr("Create")
@@ -47,6 +45,7 @@ Item {
             id: list
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.bottomMargin: tagsSection.visible ? tagsSection.height + Theme.s3 * 2 : 0
             clip: true
             model: root.lists
             boundsBehavior: Flickable.StopAtBounds
@@ -57,6 +56,8 @@ Item {
                 required property int index
                 required property string listId
                 required property string title
+                required property string repliesPolicy
+                required property bool exclusive
 
                 width: list.width
                 implicitHeight: 44
@@ -92,9 +93,20 @@ Item {
                         font.pointSize: Theme.footnote
                         elide: Text.ElideRight
                     }
+                    // G76 — its name, whose replies show, whether it leaves
+                    // My Feed, and who is on it.
+                    ToolButton {
+                        text: qsTr("Edit")
+                        contentItem: Icon { name: "edit"; fallback: "✎"; size: 16; color: Theme.label }
+                        onClicked: editList.openFor(row.index, row.listId, row.title, row.repliesPolicy,
+                                                    row.exclusive)
+                        Accessible.name: qsTr("Edit list")
+                        ToolTip.text: Accessible.name
+                        ToolTip.visible: hovered
+                    }
                     ToolButton {
                         text: "✕"
-                        contentItem: Icon { name: "close"; fallback: "✕"; size: 16; color: Theme.label }
+                        contentItem: Icon { name: "trash"; fallback: "✕"; size: 16; color: Theme.label }
                         onClicked: confirmDelete.openFor(row.index, row.title)
                         Accessible.name: qsTr("Delete list")
                     }
@@ -148,4 +160,107 @@ Item {
     }
 
     Component.onCompleted: root.lists.refresh()
+
+    // G75 — the hashtags the reader follows, under the lists.
+    ColumnLayout {
+        id: tagsSection
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom
+                  margins: Theme.s3 }
+        visible: session.signedIn && session.followedTags.length > 0
+        spacing: Theme.s1
+        Text {
+            text: qsTr("Followed hashtags")
+            color: Theme.secondaryLabel
+            font.pointSize: Theme.caption
+            font.bold: true
+        }
+        Flow {
+            Layout.fillWidth: true
+            spacing: Theme.s1
+            Repeater {
+                model: session.followedTags
+                delegate: Button {
+                    required property string modelData
+                    text: "#" + modelData
+                    flat: true
+                    font.pointSize: Theme.footnote
+                    onClicked: session.openHashtag(modelData)
+                }
+            }
+        }
+    }
+
+    Dialog {
+        id: editList
+        property int row: -1
+        property string listId: ""
+        anchors.centerIn: parent
+        width: Math.min(root.width - 24, 440)
+        modal: true
+        title: qsTr("Edit list")
+        standardButtons: Dialog.Cancel | Dialog.Save
+        function openFor(row, listId, title, policy, exclusive) {
+            editList.row = row
+            editList.listId = listId
+            titleField.text = title
+            policyBox.currentIndex = Math.max(0, policyBox.codes.indexOf(policy))
+            exclusiveBox.checked = exclusive
+            memberSearch.clear()
+            root.lists.loadMembers(listId)
+            editList.open()
+        }
+        onAccepted: root.lists.update(editList.row, titleField.text, policyBox.codes[policyBox.currentIndex],
+                                      exclusiveBox.checked)
+        ColumnLayout {
+            width: editList.availableWidth
+            spacing: Theme.s2
+            TextField { id: titleField; Layout.fillWidth: true; placeholderText: qsTr("Name") }
+            Text { text: qsTr("Show replies"); color: Theme.secondaryLabel; font.pointSize: Theme.caption }
+            ComboBox {
+                id: policyBox
+                Layout.fillWidth: true
+                readonly property var codes: ["followed", "list", "none"]
+                model: [qsTr("To anyone you follow"), qsTr("To members of the list"), qsTr("To no one")]
+            }
+            CheckBox {
+                id: exclusiveBox
+                text: qsTr("Hide these posts from My Feed")
+            }
+            Text { text: qsTr("Members"); color: Theme.secondaryLabel; font.pointSize: Theme.caption }
+            TextField {
+                id: memberSearch
+                Layout.fillWidth: true
+                placeholderText: qsTr("Add someone you follow…")
+                onTextEdited: searchTimer.restart()
+                Timer { id: searchTimer; interval: 250; onTriggered: root.lists.searchFollowing(memberSearch.text) }
+            }
+            Repeater {
+                model: memberSearch.text.length > 0 ? root.lists.memberSearch : []
+                delegate: RowLayout {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Text { Layout.fillWidth: true; text: modelData.name + "  " + modelData.handle
+                           color: Theme.label; font.pointSize: Theme.footnote; elide: Text.ElideRight }
+                    Button { text: qsTr("Add"); flat: true
+                             onClicked: { root.lists.addMember(editList.listId, modelData.id); memberSearch.clear() } }
+                }
+            }
+            ListView {
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(contentHeight, 200)
+                clip: true
+                model: root.lists.members
+                delegate: RowLayout {
+                    required property string accountId
+                    required property string displayName
+                    required property string handle
+                    width: ListView.view.width
+                    Text { Layout.fillWidth: true; text: displayName + "  " + handle
+                           color: Theme.label; font.pointSize: Theme.footnote; elide: Text.ElideRight }
+                    Button { text: qsTr("Remove"); flat: true
+                             onClicked: root.lists.removeMember(editList.listId, accountId) }
+                }
+            }
+        }
+    }
 }

@@ -27,6 +27,10 @@ Item {
     required property string contentPlain
     required property string spoilerText
     required property bool   hasContentWarning
+    /// G78 — "warn" folds the post behind its filter's title; "hide" takes
+    /// it out of the list.
+    required property string filterAction
+    required property string filterTitle
     required property string contextKind
     required property string contextText
     required property string repliesCount
@@ -102,11 +106,17 @@ Item {
 
     // A reused delegate is a different post: what the reader opened on the
     // last one does not carry over.
-    ListView.onReused: { root.cwToggled = false; root.mediaRevealed = false }
+    ListView.onReused: { root.cwToggled = false; root.mediaRevealed = false; root.filterRevealed = false }
+
+    property bool filterRevealed: false
+    readonly property bool filterFolded: root.filterAction === "warn" && !root.filterRevealed
+    visible: root.filterAction !== "hide"
 
     readonly property int indentStep: 14
     readonly property int dividerHeight: root.caughtUpAbove ? caughtUp.implicitHeight : 0
-    implicitHeight: layout.implicitHeight + Theme.s4 * 2 + root.dividerHeight
+    implicitHeight: root.filterAction === "hide" ? 0
+                  : root.filterFolded ? filterFold.implicitHeight + Theme.s3 * 2 + root.dividerHeight
+                  : layout.implicitHeight + Theme.s4 * 2 + root.dividerHeight
     width: ListView.view ? ListView.view.width : 600
 
     // One accessibility element for the whole row, as 12 §3 requires: the
@@ -134,8 +144,34 @@ Item {
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.separator }
     }
 
+    // G78 — folded by a filter: the filter's name and the way to read it
+    // anyway, as the web app shows it.
+    RowLayout {
+        id: filterFold
+        visible: root.filterFolded
+        z: 3
+        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter
+                  verticalCenterOffset: root.dividerHeight / 2
+                  leftMargin: Theme.s4; rightMargin: Theme.s4 }
+        spacing: Theme.s2
+        Icon { name: "filter"; fallback: "⧩"; size: 14; color: Theme.tertiaryLabel }
+        Text {
+            Layout.fillWidth: true
+            text: qsTr("Filtered: %1").arg(root.filterTitle)
+            color: Theme.secondaryLabel
+            font.pointSize: Theme.footnote
+            elide: Text.ElideRight
+        }
+        Button {
+            text: qsTr("Show anyway")
+            flat: true
+            onClicked: root.filterRevealed = true
+        }
+    }
+
     Rectangle {
         anchors { fill: parent; topMargin: root.dividerHeight }
+        visible: !root.filterFolded
         color: root.focusedPost ? Theme.surfaceRaised
                                 : hover.hovered ? Theme.surface : "transparent"
         Behavior on color { enabled: !Theme.reduceMotion
@@ -170,6 +206,7 @@ Item {
 
     ColumnLayout {
         id: layout
+        visible: !root.filterFolded
         anchors {
             fill: parent
             margins: Theme.s4

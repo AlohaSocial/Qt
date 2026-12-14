@@ -37,15 +37,9 @@ Dialog {
                                                 : qsTr("Send report")
             enabled: !root.moderation.reportSending
             highlighted: true
-            onClicked: {
-                if (alsoBlock.checked) {
-                    // Separate action, separate request. Reporting does not
-                    // block, and the checkbox says so. By handle, not id:
-                    // openAccount() takes a server id and this is "@name".
-                    session.profile.openHandle(root.moderation.reportHandle)
-                }
-                root.moderation.submitReport()
-            }
+            // G93 — blocking or muting goes after the report, as its own
+            // request; reporting by itself does neither.
+            onClicked: root.moderation.submitReport()
         }
     }
 
@@ -168,9 +162,16 @@ Dialog {
         }
 
         CheckBox {
-            id: alsoBlock
             Layout.fillWidth: true
-            text: qsTr("Open their profile afterwards so I can block them")
+            text: qsTr("Also block them")
+            checked: root.moderation.reportAlsoBlock
+            onToggled: root.moderation.reportAlsoBlock = checked
+        }
+        CheckBox {
+            Layout.fillWidth: true
+            text: qsTr("Also mute them")
+            checked: root.moderation.reportAlsoMute
+            onToggled: root.moderation.reportAlsoMute = checked
         }
     }
 }

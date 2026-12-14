@@ -27,7 +27,7 @@ Menu {
     Component.onCompleted: {
         const drop = []
         if (!root.other || !root.profile.following) {
-            drop.push(boostsItem, notifyItem, featureItem, followSeparator)
+            drop.push(boostsItem, notifyItem, featureItem, listItem, followSeparator)
         }
         if (!root.other) drop.push(messageItem, noteItem)
         if (!root.other || !root.profile.followedBy) drop.push(removeFollowerItem)
@@ -61,6 +61,12 @@ Menu {
         text: root.profile.endorsedByMe ? qsTr("Don't feature on my profile")
                                         : qsTr("Feature on my profile")
         onTriggered: root.profile.toggleEndorse()
+    }
+    // G76 — Mastodon lists only people the reader follows.
+    MenuItem {
+        id: listItem
+        text: qsTr("Add to a list…")
+        onTriggered: root.app.requestListMembership(root.profile.accountId, root.profile.displayName)
     }
     MenuSeparator { id: followSeparator }
 

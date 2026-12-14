@@ -115,11 +115,16 @@ ColumnLayout {
         // G64 — the requests wait at the top, on All and on Follows.
         header: Item {
             width: list.width
-            readonly property bool shown: (root.app.followRequestCount > 0
-                                           || root.app.followRequests.error.length > 0)
-                                          && (root.notes.filter === "All"
-                                              || root.notes.filter === "Follows")
-            height: shown ? requests.implicitHeight : 0
+            readonly property bool requestsShown: (root.app.followRequestCount > 0
+                                                   || root.app.followRequests.error.length > 0)
+                                                  && (root.notes.filter === "All"
+                                                      || root.notes.filter === "Follows")
+            // G69 — what the notification policy held back, one row.
+            readonly property bool filteredShown: root.app.notificationPolicy.pendingCount > 0
+                                                  && root.notes.filter === "All"
+            readonly property bool shown: requestsShown || filteredShown
+            height: (filteredShown ? filteredRow.height : 0)
+                    + (requestsShown ? requests.implicitHeight : 0)
             visible: shown
             // Growing moves the view's origin, which can read as having
             // scrolled away; a reader still at the first row is at the top.
@@ -128,8 +133,39 @@ ColumnLayout {
                     list.positionViewAtBeginning()
                 }
             }
+            Rectangle {
+                id: filteredRow
+                visible: parent.filteredShown
+                width: parent.width
+                height: 44
+                color: filteredHover.hovered ? Theme.controlFill : "transparent"
+                HoverHandler { id: filteredHover; cursorShape: Qt.PointingHandCursor }
+                TapHandler { onTapped: filteredDialog.openList() }
+                Accessible.role: Accessible.Button
+                Accessible.name: filteredText.text
+                RowLayout {
+                    anchors { fill: parent; leftMargin: Theme.s4; rightMargin: Theme.s4 }
+                    spacing: Theme.s2
+                    Icon { name: "filter"; fallback: "⧩"; size: 16; color: Theme.secondaryLabel }
+                    Text {
+                        id: filteredText
+                        Layout.fillWidth: true
+                        text: qsTr("Filtered notifications (%1)").arg(root.app.notificationPolicy.pendingCount)
+                        color: Theme.label
+                        font.pointSize: Theme.footnote
+                    }
+                    Icon { name: "forward"; fallback: "›"; size: 14; color: Theme.tertiaryLabel }
+                }
+                Rectangle {
+                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                    height: 1
+                    color: Theme.separator
+                }
+            }
             FollowRequestsSection {
                 id: requests
+                visible: parent.requestsShown
+                y: parent.filteredShown ? filteredRow.height : 0
                 width: parent.width
                 app: root.app
             }
@@ -188,6 +224,68 @@ ColumnLayout {
                 color: Theme.tertiaryLabel
                 font.pointSize: Theme.footnote
                 wrapMode: Text.Wrap
+            }
+        }
+    }
+
+    // G69 — each account the policy held back, to let through or dismiss.
+    Dialog {
+        id: filteredDialog
+        anchors.centerIn: parent
+        width: Math.min(root.width - 24, 460)
+        height: Math.min(root.height - 40, 480)
+        modal: true
+        title: qsTr("Filtered notifications")
+        standardButtons: Dialog.Close
+        function openList() {
+            root.app.notificationPolicy.loadRequests()
+            filteredDialog.open()
+        }
+        contentItem: ListView {
+            clip: true
+            spacing: Theme.s1
+            model: root.app.notificationPolicy.requests
+            delegate: RowLayout {
+                id: request
+                required property var modelData
+                width: ListView.view.width
+                spacing: Theme.s2
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+                    Text {
+                        Layout.fillWidth: true
+                        text: request.modelData.name + "  " + request.modelData.handle
+                        color: Theme.label
+                        font.pointSize: Theme.footnote
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: qsTr("%n notification(s)", "", request.modelData.count)
+                              + (request.modelData.excerpt ? " · " + request.modelData.excerpt : "")
+                        color: Theme.tertiaryLabel
+                        font.pointSize: Theme.caption
+                        elide: Text.ElideRight
+                    }
+                }
+                Button {
+                    text: qsTr("Accept")
+                    flat: true
+                    onClicked: root.app.notificationPolicy.accept(request.modelData.id)
+                }
+                Button {
+                    text: qsTr("Dismiss")
+                    flat: true
+                    onClicked: root.app.notificationPolicy.dismiss(request.modelData.id)
+                }
+            }
+            Text {
+                anchors.centerIn: parent
+                visible: parent.count === 0
+                text: root.app.notificationPolicy.loading ? qsTr("Loading…") : qsTr("Nothing is held back.")
+                color: Theme.tertiaryLabel
+                font.pointSize: Theme.footnote
             }
         }
     }

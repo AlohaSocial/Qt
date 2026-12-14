@@ -11,6 +11,11 @@ Item {
     id: root
     /// GNOME: room for the window buttons at the header's end.
     property int trailingInset: 0
+    /// G75 — the feed is a hashtag's.
+    readonly property bool isTag: root.saved.title.startsWith("#")
+                                  && session.currentTag.name !== undefined
+                                  && root.saved.title.substring(1).toLowerCase()
+                                     === String(session.currentTag.name).toLowerCase()
 
     readonly property var saved: session.saved
 
@@ -59,14 +64,33 @@ Item {
                         font.bold: true
                         elide: Text.ElideRight
                     }
+                    // G75 — a hashtag says how much it is used.
                     Text {
                         Layout.fillWidth: true
-                        visible: root.saved.subtitle.length > 0
+                        visible: root.isTag && session.currentTag.uses !== undefined
+                        text: qsTr("%1 posts by %2 people in the last days")
+                              .arg(session.currentTag.uses).arg(session.currentTag.people)
+                        color: Theme.tertiaryLabel
+                        font.pointSize: Theme.caption
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        visible: root.saved.subtitle.length > 0 && !root.isTag
                         text: root.saved.subtitle
                         color: Theme.tertiaryLabel
                         font.pointSize: Theme.caption
                         elide: Text.ElideRight
                     }
+                }
+                Button {
+                    visible: root.isTag && session.signedIn
+                    text: session.currentTag.following ? qsTr("Following") : qsTr("Follow")
+                    highlighted: !session.currentTag.following
+                    onClicked: session.followTag(session.currentTag.name, !session.currentTag.following)
+                    Accessible.name: session.currentTag.following
+                                     ? qsTr("Unfollow #%1").arg(session.currentTag.name)
+                                     : qsTr("Follow #%1").arg(session.currentTag.name)
                 }
                 BusyIndicator {
                     running: root.saved.loading

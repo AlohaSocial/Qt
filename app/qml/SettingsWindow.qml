@@ -43,24 +43,80 @@ Window {
         }
     }
 
-    ColumnLayout {
+    // 05 §2 — sections down the side, as GNOME's Preferences, Plasma's
+    // System Settings and Windows' Settings all lay them out; a tab bar
+    // cannot hold twelve. `tabs.currentIndex` picks the page.
+    RowLayout {
         anchors.fill: parent
         spacing: 0
 
-        TabBar {
-            id: tabs
-            Layout.fillWidth: true
-            TabButton { text: qsTr("Accounts") }
-            TabButton { text: qsTr("Appearance") }
-            TabButton { text: qsTr("Reading") }
-            TabButton { text: qsTr("Posting") }
-            TabButton { text: qsTr("Feeds") }
-            TabButton { text: qsTr("Sync") }
-            TabButton { text: qsTr("Notifications") }
-            TabButton { text: qsTr("Desktop") }
-            TabButton { text: qsTr("Server") }
-            TabButton { text: qsTr("Privacy") }
+        Rectangle {
+            Layout.fillHeight: true
+            Layout.preferredWidth: 188
+            color: Theme.sidebarFill
+            ListView {
+                id: tabs
+                anchors { fill: parent; margins: Theme.s2 }
+                clip: true
+                spacing: 2
+                currentIndex: 0
+                model: [
+                    { title: qsTr("Accounts"), icon: "people" },
+                    { title: qsTr("Appearance"), icon: "eye" },
+                    { title: qsTr("Reading"), icon: "news" },
+                    { title: qsTr("Posting"), icon: "compose" },
+                    { title: qsTr("Feeds"), icon: "home" },
+                    { title: qsTr("Sync"), icon: "refresh" },
+                    { title: qsTr("Notifications"), icon: "activities" },
+                    { title: qsTr("Desktop"), icon: "sidebar" },
+                    { title: qsTr("Server"), icon: "globe" },
+                    { title: qsTr("Filters"), icon: "filter" },
+                    { title: qsTr("Safety"), icon: "block" },
+                    { title: qsTr("Privacy"), icon: "lock" }
+                ]
+                keyNavigationEnabled: true
+                Accessible.role: Accessible.PageTabList
+                delegate: Rectangle {
+                    id: section
+                    required property var modelData
+                    required property int index
+                    readonly property bool selected: ListView.isCurrentItem
+                    width: ListView.view.width
+                    height: Theme.sidebarRowHeight
+                    radius: Theme.sidebarRowRadius
+                    color: section.selected ? Theme.sidebarSelected
+                         : sectionHover.hovered ? Theme.sidebarHover : "transparent"
+                    border.width: Theme.breeze && (section.selected || sectionHover.hovered) ? 1 : 0
+                    border.color: section.selected ? Theme.sidebarSelectionBorder : Theme.sidebarHoverBorder
+                    Rectangle {
+                        visible: Theme.sidebarAccentBar && section.selected
+                        anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                        width: 3; height: 16; radius: 1.5
+                        color: Theme.accent
+                    }
+                    HoverHandler { id: sectionHover }
+                    TapHandler { onTapped: tabs.currentIndex = section.index }
+                    Accessible.role: Accessible.PageTab
+                    Accessible.name: section.modelData.title
+                    Accessible.checked: section.selected
+                    RowLayout {
+                        anchors { fill: parent; leftMargin: Theme.s3; rightMargin: Theme.s2 }
+                        spacing: Theme.s2
+                        Icon { name: section.modelData.icon; size: 16
+                               color: section.selected && Theme.sidebarAccentIcon ? Theme.accent : Theme.label }
+                        Text {
+                            Layout.fillWidth: true
+                            text: section.modelData.title
+                            color: Theme.label
+                            font.pointSize: Theme.footnote
+                            font.weight: section.selected && Theme.sidebarSelectionBold ? Font.DemiBold : Font.Normal
+                            elide: Text.ElideRight
+                        }
+                    }
+                }
+            }
         }
+        Rectangle { Layout.fillHeight: true; implicitWidth: 1; color: Theme.separator }
 
         StackLayout {
             Layout.fillWidth: true
@@ -759,6 +815,176 @@ Window {
                 }
             }
 
+            // -- Filters. G78 — kept on the server, applied in every list. --
+            SettingsPage {
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.s2
+                    SettingsHint {
+                        text: qsTr("A filter folds or hides posts containing its words, "
+                                   + "in the places you choose. Filters are kept on your "
+                                   + "server and apply in every app.")
+                    }
+                    Repeater {
+                        model: session.filters.filters
+                        delegate: RowLayout {
+                            id: filterRow
+                            required property var modelData
+                            Layout.fillWidth: true
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 0
+                                Text {
+                                    text: filterRow.modelData.title
+                                    color: Theme.label
+                                    font.pointSize: Theme.footnote
+                                    font.bold: true
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: [filterRow.modelData.action === "hide" ? qsTr("Hide") : qsTr("Warn"),
+                                           filterRow.modelData.keywords.map((k) => k.keyword).join(", "),
+                                           filterRow.modelData.postCount > 0
+                                               ? qsTr("%n post(s)", "", filterRow.modelData.postCount) : ""]
+                                          .filter((t) => t.length > 0).join(" · ")
+                                    color: Theme.tertiaryLabel
+                                    font.pointSize: Theme.caption
+                                    elide: Text.ElideRight
+                                }
+                            }
+                            Button { text: qsTr("Edit"); flat: true
+                                     onClicked: filterEditor.openFor(filterRow.modelData) }
+                            Button { text: qsTr("Delete"); flat: true
+                                     onClicked: session.filters.remove(filterRow.modelData.id) }
+                        }
+                    }
+                    Button {
+                        text: qsTr("New filter…")
+                        enabled: session.signedIn
+                        onClicked: filterEditor.openFor(null)
+                    }
+                }
+            }
+
+            // -- Safety. G92, G69 — who is blocked or muted, which servers,
+            // and who may notify you.
+            SettingsPage {
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.s2
+                    Component.onCompleted: {
+                        session.moderation.loadBlocked()
+                        session.moderation.loadMuted()
+                        session.moderation.loadBlockedDomains()
+                    }
+
+                    SettingsLabel { text: qsTr("Blocked accounts") }
+                    Text {
+                        visible: session.moderation.blocked.count === 0
+                        text: qsTr("No one.")
+                        color: Theme.tertiaryLabel
+                        font.pointSize: Theme.footnote
+                    }
+                    Repeater {
+                        model: session.moderation.blocked
+                        delegate: RowLayout {
+                            required property int index
+                            required property string displayName
+                            required property string handle
+                            required property bool blocking
+                            Layout.fillWidth: true
+                            Text { Layout.fillWidth: true; text: displayName + "  " + handle
+                                   color: Theme.label; font.pointSize: Theme.footnote; elide: Text.ElideRight }
+                            Button { text: blocking ? qsTr("Unblock") : qsTr("Block"); flat: true
+                                     onClicked: session.moderation.blocked.toggleBlock(index) }
+                        }
+                    }
+                    SettingsSeparator {}
+                    SettingsLabel { text: qsTr("Muted accounts") }
+                    Text {
+                        visible: session.moderation.muted.count === 0
+                        text: qsTr("No one.")
+                        color: Theme.tertiaryLabel
+                        font.pointSize: Theme.footnote
+                    }
+                    Repeater {
+                        model: session.moderation.muted
+                        delegate: RowLayout {
+                            required property int index
+                            required property string displayName
+                            required property string handle
+                            required property bool muting
+                            Layout.fillWidth: true
+                            Text { Layout.fillWidth: true; text: displayName + "  " + handle
+                                   color: Theme.label; font.pointSize: Theme.footnote; elide: Text.ElideRight }
+                            Button { text: muting ? qsTr("Unmute") : qsTr("Mute"); flat: true
+                                     onClicked: session.moderation.muted.toggleMute(index) }
+                        }
+                    }
+                    SettingsSeparator {}
+                    SettingsLabel { text: qsTr("Blocked servers") }
+                    Repeater {
+                        model: session.moderation.blockedDomains
+                        delegate: RowLayout {
+                            required property string modelData
+                            Layout.fillWidth: true
+                            Text { Layout.fillWidth: true; text: modelData; color: Theme.label
+                                   font.pointSize: Theme.footnote }
+                            Button { text: qsTr("Unblock"); flat: true
+                                     onClicked: session.moderation.unblockDomain(modelData) }
+                        }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        TextField { id: domainField; Layout.fillWidth: true
+                                    placeholderText: qsTr("example.social") }
+                        Button { text: qsTr("Block server"); enabled: domainField.text.trim().length > 0
+                                 onClicked: { session.moderation.blockDomain(domainField.text.trim())
+                                              domainField.clear() } }
+                    }
+                    SettingsHint {
+                        text: qsTr("Nothing from a blocked server reaches you, and your "
+                                   + "followers there are removed.")
+                    }
+
+                    SettingsSeparator { visible: session.notificationPolicy.available }
+                    SettingsLabel {
+                        visible: session.notificationPolicy.available
+                        text: qsTr("Notifications from people…")
+                    }
+                    Repeater {
+                        model: session.notificationPolicy.available ? [
+                            { key: "for_not_following", label: qsTr("You don't follow") },
+                            { key: "for_not_followers", label: qsTr("Who don't follow you") },
+                            { key: "for_new_accounts", label: qsTr("With new accounts") },
+                            { key: "for_private_mentions", label: qsTr("Mentioning you privately, unasked") },
+                            { key: "for_limited_accounts", label: qsTr("Limited by your server's moderators") }
+                        ] : []
+                        delegate: RowLayout {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            Text { Layout.fillWidth: true; text: modelData.label; color: Theme.label
+                                   font.pointSize: Theme.footnote; wrapMode: Text.Wrap }
+                            ComboBox {
+                                Layout.preferredWidth: 160
+                                readonly property var codes: ["accept", "filter", "drop"]
+                                model: [qsTr("Accept"), qsTr("Filter"), qsTr("Ignore")]
+                                currentIndex: Math.max(0, codes.indexOf(
+                                    session.notificationPolicy.policy[modelData.key]))
+                                onActivated: (i) => session.notificationPolicy.setPolicyValue(
+                                                 modelData.key, codes[i])
+                                Accessible.name: modelData.label
+                            }
+                        }
+                    }
+                    SettingsHint {
+                        visible: session.notificationPolicy.available
+                        text: qsTr("Filtered notifications wait under Activities. On Nextcloud "
+                                   + "Social, Ignore works as Filter.")
+                    }
+                }
+            }
+
             // -- Privacy. 10 §5, verbatim. ----------------------------------
             SettingsPage {
                 ColumnLayout {
@@ -810,6 +1036,97 @@ Window {
             color: Theme.secondaryLabel
             font.pointSize: Theme.footnote
             wrapMode: Text.Wrap
+        }
+    }
+
+    // G78 — one filter: its name, where it applies, what it does, its words.
+    Dialog {
+        id: filterEditor
+        property string filterId: ""
+        property var words: []
+        anchors.centerIn: parent
+        width: Math.min(parent.width - 40, 480)
+        modal: true
+        title: filterEditor.filterId.length > 0 ? qsTr("Edit filter") : qsTr("New filter")
+        standardButtons: Dialog.Cancel | Dialog.Save
+        function openFor(f) {
+            filterEditor.filterId = f ? f.id : ""
+            filterTitle.text = f ? f.title : ""
+            filterHide.checked = f ? f.action === "hide" : false
+            const contexts = f ? f.contexts : ["home", "public", "thread"]
+            for (let i = 0; i < contextChecks.count; ++i) {
+                const box = contextChecks.itemAt(i)
+                box.checked = contexts.indexOf(box.code) >= 0
+            }
+            filterEditor.words = f ? f.keywords.map((k) => ({ id: k.id, keyword: k.keyword,
+                                                              wholeWord: k.wholeWord })) : []
+            filterEditor.open()
+        }
+        onAccepted: {
+            const contexts = []
+            for (let i = 0; i < contextChecks.count; ++i) {
+                if (contextChecks.itemAt(i).checked) contexts.push(contextChecks.itemAt(i).code)
+            }
+            session.filters.save({ id: filterEditor.filterId, title: filterTitle.text,
+                                   action: filterHide.checked ? "hide" : "warn", contexts: contexts,
+                                   keywords: filterEditor.words, expiresIn: 0 })
+        }
+        ColumnLayout {
+            width: filterEditor.availableWidth
+            spacing: Theme.s2
+            TextField { id: filterTitle; Layout.fillWidth: true; placeholderText: qsTr("Name") }
+            Text { text: qsTr("Applies in"); color: Theme.secondaryLabel; font.pointSize: Theme.caption }
+            Flow {
+                Layout.fillWidth: true
+                spacing: Theme.s2
+                Repeater {
+                    id: contextChecks
+                    model: [{ code: "home", label: qsTr("My Feed and lists") },
+                            { code: "notifications", label: qsTr("Activities") },
+                            { code: "public", label: qsTr("Local and Global") },
+                            { code: "thread", label: qsTr("Conversations") },
+                            { code: "account", label: qsTr("Profiles") }]
+                    delegate: CheckBox {
+                        required property var modelData
+                        readonly property string code: modelData.code
+                        text: modelData.label
+                    }
+                }
+            }
+            CheckBox { id: filterHide; text: qsTr("Hide completely instead of folding") }
+            Text { text: qsTr("Words and phrases"); color: Theme.secondaryLabel; font.pointSize: Theme.caption }
+            Repeater {
+                model: filterEditor.words
+                delegate: RowLayout {
+                    required property var modelData
+                    required property int index
+                    Layout.fillWidth: true
+                    Text { Layout.fillWidth: true; text: modelData.keyword
+                           + (modelData.wholeWord ? "  " + qsTr("(whole word)") : "")
+                           color: Theme.label; font.pointSize: Theme.footnote }
+                    ToolButton {
+                        text: "✕"
+                        contentItem: Icon { name: "close"; fallback: "✕"; size: 14; color: Theme.label }
+                        Accessible.name: qsTr("Remove %1").arg(modelData.keyword)
+                        onClicked: { const w = filterEditor.words.slice(); w.splice(index, 1)
+                                     filterEditor.words = w }
+                    }
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                TextField { id: newWord; Layout.fillWidth: true; placeholderText: qsTr("Add a word or phrase")
+                            onAccepted: addWord.clicked() }
+                CheckBox { id: newWhole; text: qsTr("Whole word") }
+                Button {
+                    id: addWord
+                    text: qsTr("Add")
+                    enabled: newWord.text.trim().length > 0
+                    onClicked: { filterEditor.words = filterEditor.words.concat(
+                                     [{ id: "", keyword: newWord.text.trim(), wholeWord: newWhole.checked }])
+                                 newWord.clear() }
+                }
+            }
         }
     }
 }

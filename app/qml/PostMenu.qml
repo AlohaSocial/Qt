@@ -46,7 +46,8 @@ Menu {
         if (!root.edited) drop.push(historyItem)
         if (!root.app.signedIn) drop.push(muteConversationItem)
         if (!root.own) drop.push(ownSeparator, editItem, redraftItem, pinItem, deleteItem)
-        if (!root.app.signedIn || root.own) drop.push(muteAuthorItem, blockAuthorItem)
+        if (!root.app.signedIn || root.own) drop.push(muteAuthorItem, blockAuthorItem, listAuthorItem)
+        if (!root.app.signedIn) drop.push(filterItem)
         // A separator with nothing under it before the next one goes too.
         const conversation = [translateItem, originalItem, historyItem, muteConversationItem]
         if (conversation.every((item) => drop.indexOf(item) >= 0)) {
@@ -172,6 +173,18 @@ Menu {
         text: qsTr("Report post")
         enabled: root.app.signedIn
         onTriggered: root.app.report(root.statusId)
+    }
+    // G76 — the author into one of the reader's lists.
+    MenuItem {
+        id: listAuthorItem
+        text: qsTr("Add %1 to a list…").arg(root.authorName)
+        onTriggered: root.app.requestListMembership(root.accountId, root.authorName)
+    }
+    // G79 — this one post out of sight, through a filter.
+    MenuItem {
+        id: filterItem
+        text: qsTr("Filter this post…")
+        onTriggered: root.app.requestFilterPost(root.statusId)
     }
     MenuItem {
         id: muteAuthorItem

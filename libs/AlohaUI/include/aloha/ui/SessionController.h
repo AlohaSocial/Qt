@@ -465,6 +465,12 @@ public:
     [[nodiscard]] QVariantMap currentTag() const { return currentTag_; }
     [[nodiscard]] QStringList followedTags() const { return followedTags_; }
     Q_INVOKABLE void followTag(const QString& name, bool on);
+    /// G79, G76 — menus ask; the window opens the sheet.
+    Q_INVOKABLE void requestFilterPost(const QString& statusId) { Q_EMIT filterPostRequested(statusId); }
+    Q_INVOKABLE void requestListMembership(const QString& accountId, const QString& name)
+    {
+        Q_EMIT listMembershipRequested(accountId, name);
+    }
     Q_INVOKABLE void refreshFollowedTags();
     /// 10 §4 — translate a status in place, with an undo.
     Q_INVOKABLE void translateStatus(const QString& statusId);
@@ -488,6 +494,8 @@ public:
     void loadFromCache();
 
 Q_SIGNALS:
+    void filterPostRequested(const QString& statusId);
+    void listMembershipRequested(const QString& accountId, const QString& name);
     void tagsChanged();
     void redraftConfirmationRequested(const QString& statusId);
     void stateChanged();

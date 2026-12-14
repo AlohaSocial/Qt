@@ -376,6 +376,16 @@ ApplicationWindow {
         }
         // G31 — deleting, blocking and muting federate and cannot be taken
         // back, so the session asks the shell to ask the person first.
+        function onFilterPostRequested(statusId) {
+            filterPostDialog.statusId = statusId
+            filterPostDialog.open()
+        }
+        function onListMembershipRequested(accountId, name) {
+            listMembership.accountId = accountId
+            listMembership.name = name
+            window.app.lists.loadMembership(accountId)
+            listMembership.open()
+        }
         function onRedraftConfirmationRequested(statusId) {
             redraftConfirm.statusId = statusId
             redraftConfirm.open()
@@ -448,6 +458,85 @@ ApplicationWindow {
             color: Theme.secondaryLabel
             font.pointSize: Theme.footnote
             wrapMode: Text.Wrap
+        }
+    }
+
+    // G79 — one post into a filter: an existing one, or a new one that
+    // hides it everywhere.
+    Dialog {
+        id: filterPostDialog
+        property string statusId: ""
+        anchors.centerIn: parent
+        width: 420
+        modal: true
+        title: qsTr("Filter this post")
+        standardButtons: Dialog.Cancel | Dialog.Ok
+        Component.onCompleted: standardButton(Dialog.Ok).text = qsTr("Filter")
+        onAccepted: {
+            const filters = window.app.filters.filters
+            const choice = filterChoice.currentIndex
+            if (choice < filters.length) {
+                window.app.filters.filterPost(filters[choice].id, filterPostDialog.statusId, "")
+            } else {
+                window.app.filters.filterPost("", filterPostDialog.statusId, newFilterTitle.text)
+            }
+        }
+        ColumnLayout {
+            width: filterPostDialog.availableWidth
+            spacing: Theme.s2
+            Text {
+                Layout.fillWidth: true
+                text: qsTr("The post is hidden wherever the filter applies. Filters are "
+                           + "kept on your server and apply in every app.")
+                color: Theme.secondaryLabel
+                font.pointSize: Theme.footnote
+                wrapMode: Text.Wrap
+            }
+            ComboBox {
+                id: filterChoice
+                Layout.fillWidth: true
+                model: window.app.filters.filters.map((f) => f.title).concat([qsTr("A new filter…")])
+                currentIndex: 0
+            }
+            TextField {
+                id: newFilterTitle
+                Layout.fillWidth: true
+                visible: filterChoice.currentIndex === window.app.filters.filters.length
+                placeholderText: qsTr("Name of the new filter")
+            }
+        }
+    }
+
+    // G76 — which of the reader's lists someone is on.
+    Dialog {
+        id: listMembership
+        property string accountId: ""
+        property string name: ""
+        anchors.centerIn: parent
+        width: 380
+        modal: true
+        title: qsTr("Lists with %1").arg(listMembership.name)
+        standardButtons: Dialog.Close
+        ColumnLayout {
+            width: listMembership.availableWidth
+            spacing: Theme.s1
+            Text {
+                visible: window.app.lists.count === 0
+                text: qsTr("You have no lists yet. Make one under Lists.")
+                color: Theme.secondaryLabel
+                font.pointSize: Theme.footnote
+            }
+            Repeater {
+                model: window.app.lists
+                delegate: CheckBox {
+                    required property string listId
+                    required property string title
+                    Layout.fillWidth: true
+                    text: title
+                    checked: window.app.lists.membership.indexOf(listId) >= 0
+                    onToggled: window.app.lists.setMember(listId, listMembership.accountId, checked)
+                }
+            }
         }
     }
 
