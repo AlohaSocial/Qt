@@ -27,7 +27,7 @@ QString summarise(const models::Notification& n)
 
     switch (n.kind) {
     case models::NotificationKind::Favourite:
-        return QObject::tr("%1 favourited your post").arg(subject);
+        return QObject::tr("%1 liked your post").arg(subject);
     case models::NotificationKind::Reblog:
         return QObject::tr("%1 boosted your post").arg(subject);
     case models::NotificationKind::Follow:
@@ -148,7 +148,7 @@ QStringList NotificationModel::filterNames()
     return {QObject::tr("All"),       QObject::tr("Mentions"),
             QObject::tr("Boosts"),    QObject::tr("Favourites"),
             QObject::tr("Follows"),   QObject::tr("Polls"),
-            QObject::tr("Updates")};
+            QObject::tr("Edits")};
 }
 
 QStringList NotificationModel::typesFor(const QString& filter)
@@ -161,7 +161,7 @@ QStringList NotificationModel::typesFor(const QString& filter)
         {QStringLiteral("Follows"),    {QStringLiteral("follow"),
                                         QStringLiteral("follow_request")}},
         {QStringLiteral("Polls"),      {QStringLiteral("poll")}},
-        {QStringLiteral("Updates"),    {QStringLiteral("update")}},
+        {QStringLiteral("Edits"),      {QStringLiteral("update")}},
     };
     return map.value(filter);
 }

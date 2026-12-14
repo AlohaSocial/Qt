@@ -20,9 +20,9 @@ FeedController::FeedController(FeedMode mode, network::ApiClient* client,
 QString FeedController::modeName() const
 {
     switch (mode_) {
-    case FeedMode::Home:   return tr("Home");
+    case FeedMode::Home:   return tr("My Feed");
     case FeedMode::Photos: return tr("Photos");
-    case FeedMode::Video:  return tr("Video");
+    case FeedMode::Video:  return tr("Videos");
     case FeedMode::Shorts: return tr("Shorts");
     case FeedMode::News:   return tr("News");
     case FeedMode::Audio:  return tr("Audio");

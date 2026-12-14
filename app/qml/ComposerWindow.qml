@@ -13,7 +13,7 @@ ApplicationWindow {
     height: 560
     minimumWidth: 460
     minimumHeight: 380
-    title: composer.replying ? qsTr("Reply") : qsTr("New Post")
+    title: composer.replying ? qsTr("Reply") : qsTr("New post")
     color: Theme.background
     flags: Qt.Dialog
 
@@ -274,8 +274,8 @@ ApplicationWindow {
             }
 
             ComboBox {
-                model: [qsTr("Public"), qsTr("Unlisted"), qsTr("Followers only"),
-                        qsTr("Direct")]
+                model: [qsTr("Public"), qsTr("Unlisted"), qsTr("Followers"),
+                        qsTr("Direct message")]
                 property var codes: ["public", "unlisted", "private", "direct"]
                 currentIndex: codes.indexOf(composer.visibility)
                 onActivated: (i) => composer.visibility = codes[i]

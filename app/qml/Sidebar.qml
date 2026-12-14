@@ -24,14 +24,14 @@ Rectangle {
     // for a reader who has not signed in; they are dimmed rather than hidden,
     // because their absence would look like a missing feature.
     property var modes: [
-        { name: qsTr("Home"),          glyph: "⌂", badge: false, signedIn: false },
-        { name: qsTr("Notifications"), glyph: "⚑", badge: true,  signedIn: true  },
+        { name: qsTr("My Feed"),       glyph: "⌂", badge: false, signedIn: false },
+        { name: qsTr("Activities"),    glyph: "⚑", badge: true,  signedIn: true  },
         { name: qsTr("Photos"),        glyph: "▣", badge: false, signedIn: false },
-        { name: qsTr("Video"),         glyph: "▶", badge: false, signedIn: false },
+        { name: qsTr("Videos"),        glyph: "▶", badge: false, signedIn: false },
         { name: qsTr("Shorts"),        glyph: "↓", badge: false, signedIn: false },
         { name: qsTr("Audio"),         glyph: "♪", badge: false, signedIn: false },
         { name: qsTr("Search"),        glyph: "⌕", badge: false, signedIn: false },
-        { name: qsTr("Messages"),      glyph: "✉", badge: false, signedIn: true  },
+        { name: qsTr("Direct messages"), glyph: "✉", badge: false, signedIn: true  },
         { name: qsTr("Lists"),         glyph: "☰", badge: false, signedIn: true  }
     ]
     // Indices into `modes`, named so the shell does not carry magic numbers.

@@ -455,7 +455,7 @@ ApplicationWindow {
                     Item { Layout.fillWidth: true }
 
                     Button {
-                        text: qsTr("New Post")
+                        text: qsTr("New post")
                         enabled: window.app.signedIn
                         onClicked: composerWindow.open()
                         ToolTip.text: qsTr("Sign in to post")

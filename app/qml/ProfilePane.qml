@@ -68,7 +68,7 @@ Item {
                             MenuItem {
                                 // 11 §2 — reporting is final from this side,
                                 // so the sheet confirms rather than this menu.
-                                text: qsTr("Report…")
+                                text: qsTr("Report")
                                 enabled: !root.profile.isSelf
                                 onTriggered: session.moderation.beginReport(
                                                  root.profile.accountId,
@@ -395,7 +395,7 @@ Item {
         standardButtons: Dialog.Cancel | Dialog.Ok
         onAccepted: root.profile.toggleFollow()
         Text {
-            text: qsTr("Their posts will stop appearing in your home timeline.")
+            text: qsTr("Their posts will stop appearing in My Feed.")
             color: Theme.secondaryLabel
             font.pointSize: Theme.footnote
             wrapMode: Text.Wrap

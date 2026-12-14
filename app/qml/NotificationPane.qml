@@ -25,7 +25,7 @@ ColumnLayout {
             spacing: Theme.s1
             Repeater {
                 model: ["All", "Mentions", "Boosts", "Favourites", "Follows",
-                        "Polls", "Updates"]
+                        "Polls", "Edits"]
                 delegate: Rectangle {
                     required property string modelData
                     height: 22
@@ -162,7 +162,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 text: session.signedIn ? qsTr("Nothing here yet")
-                                       : qsTr("Sign in to see your notifications")
+                                       : qsTr("Sign in to see your activities")
                 color: Theme.tertiaryLabel
                 font.pointSize: Theme.footnote
                 wrapMode: Text.Wrap

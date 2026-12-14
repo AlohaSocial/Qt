@@ -161,8 +161,8 @@ Item {
                     text: root.conversations.loading ? qsTr("Loading…")
                         : root.conversations.error.length > 0
                           ? root.conversations.error
-                        : !session.signedIn ? qsTr("Sign in to see your messages.")
-                        : qsTr("No messages.")
+                        : !session.signedIn ? qsTr("Sign in to see your direct messages.")
+                        : qsTr("No direct messages.")
                     color: Theme.tertiaryLabel
                     font.pointSize: Theme.footnote
                     wrapMode: Text.Wrap
