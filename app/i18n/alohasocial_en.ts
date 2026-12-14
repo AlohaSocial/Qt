@@ -13,6 +13,16 @@
     </message>
 </context>
 <context>
+    <name>CatchUpWindow</name>
+    <message numerus="yes">
+        <source>%n post(s) arrived since you last read</source>
+        <translation>
+            <numerusform>%n post arrived since you last read</numerusform>
+            <numerusform>%n posts arrived since you last read</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>ComposerWindow</name>
     <message numerus="yes">
         <source>With %n attachment(s)</source>

@@ -69,6 +69,7 @@ const QList<ActionSpec>& ActionTable::all()
         make("view.columns",    "View", QT_TRANSLATE_NOOP("ActionTable", "Show Columns")),                 // G113
         make("view.trends",     "View", QT_TRANSLATE_NOOP("ActionTable", "Show Trends")),                  // G113
         make("view.focus",      "View", QT_TRANSLATE_NOOP("ActionTable", "Focus"), "", "", true),          // G91
+        make("view.catchUp",    "View", QT_TRANSLATE_NOOP("ActionTable", "Catch Up"), "Ctrl+Shift+U"),    // G27
         make("view.back",       "View", QT_TRANSLATE_NOOP("ActionTable", "Back"),            "Ctrl+["),
 
         // 05 §9 — the Post menu acts on the post open in the thread pane,

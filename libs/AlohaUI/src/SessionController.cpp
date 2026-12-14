@@ -1758,6 +1758,7 @@ QList<TimelineModel*> SessionController::timelineModels()
     out.append(profile_.timeline());
     out.append(saved_.model());
     out.append(search_.statuses());
+    out.append(&catchUp_);
     // G30 — the open thread is a list like any other.
     if (thread_ != nullptr) {
         out.append(thread_);
@@ -2543,6 +2544,67 @@ QString SessionController::threadPlainText()
         }
     }
     return lines.join(u'\n');
+}
+
+QVariantMap SessionController::catchUp(const QString& sort, const QString& person, const QString& kind)
+{
+    // My Feed as held, newer than the caught-up line (all of it the first
+    // time, when there is no line yet), boosts counted as their boosters'.
+    QList<models::Status> fresh;
+    if (source_ == QLatin1String("home")) {
+        for (const models::Status& s : model_->statuses()) {
+            if (caughtUpId_.isEmpty() || models::isNewerId(s.id, caughtUpId_)) {
+                fresh.append(s);
+            }
+        }
+    }
+    const auto kindOf = [](const models::Status& s) {
+        const models::Status& d = s.displayed();
+        for (const models::MediaAttachment& a : d.attachments) {
+            if (a.kind == models::AttachmentKind::Video || a.kind == models::AttachmentKind::Gifv) {
+                return QStringLiteral("video");
+            }
+        }
+        if (!d.attachments.isEmpty()) {
+            return QStringLiteral("photo");
+        }
+        if (d.card) {
+            return QStringLiteral("link");
+        }
+        return QStringLiteral("text");
+    };
+    QHash<QString, int> counts;
+    QHash<QString, QString> names;
+    for (const models::Status& s : std::as_const(fresh)) {
+        ++counts[s.account.id];
+        names.insert(s.account.id, s.account.bestName());
+    }
+    QList<models::Status> shown;
+    for (const models::Status& s : std::as_const(fresh)) {
+        if ((person.isEmpty() || s.account.id == person) && (kind.isEmpty() || kindOf(s) == kind)) {
+            shown.append(s);
+        }
+    }
+    if (sort == QLatin1String("replies") || sort == QLatin1String("boosts")) {
+        const bool replies = sort == QLatin1String("replies");
+        std::stable_sort(shown.begin(), shown.end(), [replies](const models::Status& a, const models::Status& b) {
+            const models::Status& x = a.displayed();
+            const models::Status& y = b.displayed();
+            return replies ? x.repliesCount > y.repliesCount : x.reblogsCount > y.reblogsCount;
+        });
+    }
+    catchUp_.setStatuses(shown);
+    QList<QString> ids = counts.keys();
+    std::sort(ids.begin(), ids.end(), [&counts, &names](const QString& a, const QString& b) {
+        return counts.value(a) != counts.value(b) ? counts.value(a) > counts.value(b) : names.value(a) < names.value(b);
+    });
+    QVariantList people;
+    for (const QString& id : std::as_const(ids)) {
+        people.append(QVariantMap{{QStringLiteral("id"), id}, {QStringLiteral("name"), names.value(id)},
+                                  {QStringLiteral("count"), counts.value(id)}});
+    }
+    return {{QStringLiteral("total"), fresh.size()}, {QStringLiteral("shown"), shown.size()},
+            {QStringLiteral("people"), people}, {QStringLiteral("onHome"), source_ == QLatin1String("home")}};
 }
 
 int SessionController::translateThread()

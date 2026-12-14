@@ -217,6 +217,11 @@ ApplicationWindow {
         case "view.columns":      settings.showColumns = !settings.showColumns; break
         case "view.trends":       settings.showTrends = !settings.showTrends; break
         case "view.focus":        desktop.focusMode = !desktop.focusMode; break
+        case "view.catchUp":      if (window.app.signedIn) {
+                                      const c = catchUpComponent.createObject(null)
+                                      if (c) c.mediaRequested.connect((a, i, who) => { window.bringForward(); mediaViewer.show(a, i, who) })
+                                  }
+                                  break
         case "file.newWindow":    window.openFeedWindow(false); break
         case "window.mini":       window.openFeedWindow(true); break
         case "view.back":         window.goBack(); break
@@ -323,6 +328,7 @@ ApplicationWindow {
     AboutServer { id: aboutServer }
     Component { id: threadWindowComponent; ThreadWindow {} }
     Component { id: feedWindowComponent; FeedWindow {} }
+    Component { id: catchUpComponent; CatchUpWindow {} }
     function openFeedWindow(mini) {
         const w = feedWindowComponent.createObject(null, { mini: mini })
         if (w) w.mediaRequested.connect((a, i, who) => { window.bringForward(); mediaViewer.show(a, i, who) })

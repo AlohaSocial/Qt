@@ -103,6 +103,8 @@ class SessionController : public QObject {
     Q_PROPERTY(StoriesController* stories READ stories CONSTANT)
     /// G102 — the Nextcloud underneath, when the person connects it.
     Q_PROPERTY(NextcloudConnection* nextcloud READ nextcloud CONSTANT)
+    /// G27 — Catch up: what arrived in My Feed since you last read it.
+    Q_PROPERTY(TimelineModel* catchUpModel READ catchUpModel CONSTANT)
     /// G20 — videos started and not finished, newest first:
     /// [{statusId, url, title, author, preview, position, duration}]
     Q_PROPERTY(QVariantList continueWatching READ continueWatching NOTIFY watchingChanged)
@@ -245,6 +247,12 @@ public:
     [[nodiscard]] MediaSession* media() { return &media_; }
     [[nodiscard]] StoriesController* stories() { return &stories_; }
     [[nodiscard]] NextcloudConnection* nextcloud() { return nextcloud_; }
+    [[nodiscard]] TimelineModel* catchUpModel() { return &catchUp_; }
+    /// G27 — fills catchUpModel with My Feed's posts newer than where this
+    /// visit began: `sort` newest | replies | boosts; `person` an account id
+    /// or empty; `kind` "" | text | photo | video | link. Answers {total,
+    /// shown, people: [{id, name, count}]}.
+    Q_INVOKABLE QVariantMap catchUp(const QString& sort, const QString& person, const QString& kind);
     [[nodiscard]] ListsModel* lists() { return &lists_; }
     [[nodiscard]] BreakReminderClock* breakReminder() { return breakReminder_; }
     [[nodiscard]] BreakReminderPreference* breakReminderPreference()
@@ -713,6 +721,7 @@ private:
     void resetTimelineState();
 
     TimelineModel* model_ = nullptr;
+    TimelineModel catchUp_;
     ThreadModel* thread_ = nullptr;
     QList<QPointer<ThreadModel>> windowThreads_;
     ComposerController* composer_ = nullptr;

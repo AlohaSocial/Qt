@@ -206,6 +206,10 @@
         <translation>Fokus</translation>
     </message>
     <message>
+        <source>Catch Up</source>
+        <translation>Aufholen</translation>
+    </message>
+    <message>
         <source>Back</source>
         <translation>Zurück</translation>
     </message>
@@ -455,6 +459,68 @@
     <message>
         <source>Suggest a break after this long without one. You can always dismiss it and keep scrolling.</source>
         <translation>Nach so langer Zeit ohne Pause eine vorschlagen. Du kannst sie jederzeit wegklicken und weiterscrollen.</translation>
+    </message>
+</context>
+<context>
+    <name>CatchUpWindow</name>
+    <message>
+        <source>Catch Up</source>
+        <translation>Aufholen</translation>
+    </message>
+    <message>
+        <source>Switch My Feed to your own feed to catch up on it.</source>
+        <translation>Stelle Mein Feed auf deinen eigenen Feed, um ihn aufzuholen.</translation>
+    </message>
+    <message>
+        <source>You&apos;re caught up.</source>
+        <translation>Du bist auf dem neuesten Stand.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n post(s) arrived since you last read</source>
+        <translation>
+            <numerusform>%n Beitrag ist seit deinem letzten Lesen gekommen</numerusform>
+            <numerusform>%n Beiträge sind seit deinem letzten Lesen gekommen</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Sort</source>
+        <translation>Sortieren</translation>
+    </message>
+    <message>
+        <source>Newest</source>
+        <translation>Neueste</translation>
+    </message>
+    <message>
+        <source>Most replies</source>
+        <translation>Meiste Antworten</translation>
+    </message>
+    <message>
+        <source>Most boosts</source>
+        <translation>Am häufigsten geteilt</translation>
+    </message>
+    <message>
+        <source>Everything</source>
+        <translation>Alles</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Text</translation>
+    </message>
+    <message>
+        <source>Photos</source>
+        <translation>Fotos</translation>
+    </message>
+    <message>
+        <source>Videos</source>
+        <translation>Videos</translation>
+    </message>
+    <message>
+        <source>Links</source>
+        <translation>Links</translation>
+    </message>
+    <message>
+        <source>Everyone</source>
+        <translation>Alle</translation>
     </message>
 </context>
 <context>
