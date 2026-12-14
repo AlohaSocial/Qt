@@ -5,7 +5,10 @@
 #include "aloha/intelligence/ServerTranslationService.h"
 #include "aloha/intelligence/TranslationService.h"
 
+#include <QGuiApplication>
+#include <QPalette>
 #include <QSettings>
+#include <QStyleHints>
 #include <QVariantMap>
 
 namespace aloha::ui {
@@ -13,7 +16,46 @@ namespace aloha::ui {
 SettingsController::SettingsController(design::DesignTokens* tokens, QObject* parent)
     : QObject(parent), tokens_(tokens)
 {
+    // Only a GUI application has style hints; a console test does not.
+    if (qobject_cast<QGuiApplication*>(QCoreApplication::instance()) != nullptr) {
+        QStyleHints* hints = QGuiApplication::styleHints();
+        systemScheme_ = hints->colorScheme();
+        connect(hints, &QStyleHints::colorSchemeChanged, this,
+                &SettingsController::setSystemColourScheme);
+    }
     load();
+    applyColourScheme();
+}
+
+void SettingsController::setSystemColourScheme(Qt::ColorScheme scheme)
+{
+    systemScheme_ = scheme;
+    applyColourScheme();
+}
+
+void SettingsController::applyColourScheme()
+{
+    bool dark = false;
+    if (colourScheme_ == QLatin1String("dark")) {
+        dark = true;
+    } else if (colourScheme_ == QLatin1String("system")) {
+        if (systemScheme_ == Qt::ColorScheme::Unknown) {
+            // A platform that does not report a scheme still has a palette;
+            // a dark window colour means a dark desktop.
+            const auto* app = qobject_cast<QGuiApplication*>(QCoreApplication::instance());
+            dark = app != nullptr
+                && QGuiApplication::palette().color(QPalette::Window).lightness() < 128;
+        } else {
+            dark = systemScheme_ == Qt::ColorScheme::Dark;
+        }
+    }
+    if (tokens_ != nullptr) {
+        tokens_->setDark(dark);
+    }
+    if (dark_ != dark) {
+        dark_ = dark;
+        Q_EMIT appearanceChanged();
+    }
 }
 
 QString SettingsController::scopedKey(const QString& key) const
@@ -150,6 +192,7 @@ void SettingsController::setColourScheme(const QString& scheme)
     }
     colourScheme_ = scheme;
     QSettings().setValue(QStringLiteral("appearance/colourScheme"), scheme);
+    applyColourScheme();
     Q_EMIT appearanceChanged();
 }
 

@@ -34,6 +34,10 @@ class SettingsController : public QObject {
                    NOTIFY appearanceChanged)
     Q_PROPERTY(QString colourScheme READ colourScheme WRITE setColourScheme
                    NOTIFY appearanceChanged)
+    /// What the scheme resolves to now: the chosen one, or the system's
+    /// while "Follow the system" is chosen. Written through to the design
+    /// tokens, which is what every colour in the app reads.
+    Q_PROPERTY(bool dark READ dark NOTIFY appearanceChanged)
 
     // Reading. 05 §4, 06 §9.
     Q_PROPERTY(bool alwaysExpandContentWarnings READ alwaysExpandContentWarnings
@@ -83,6 +87,11 @@ public:
     /// system · light · dark
     [[nodiscard]] QString colourScheme() const { return colourScheme_; }
     void setColourScheme(const QString&);
+    [[nodiscard]] bool dark() const { return dark_; }
+    /// The system's scheme, as QStyleHints reports it. Connected to
+    /// QStyleHints::colorSchemeChanged, so a system switch while the app is
+    /// open is followed; tests call it directly.
+    void setSystemColourScheme(Qt::ColorScheme);
 
     [[nodiscard]] bool alwaysExpandContentWarnings() const { return expandCWs_; }
     void setAlwaysExpandContentWarnings(bool);
@@ -126,6 +135,7 @@ Q_SIGNALS:
 
 private:
     void load();
+    void applyColourScheme();
     void store(const QString& key, const QVariant& value) const;
     [[nodiscard]] QString scopedKey(const QString& key) const;
 
@@ -135,6 +145,8 @@ private:
     models::ServerCapabilities capabilities_;
     QString accountId_;
     QString colourScheme_ = QStringLiteral("system");
+    Qt::ColorScheme systemScheme_ = Qt::ColorScheme::Unknown;
+    bool dark_ = false;
     int  pollInterval_ = 90;
     bool reduceMotion_ = false;
     bool expandCWs_ = false;

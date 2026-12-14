@@ -16,6 +16,7 @@
 #include <QJsonDocument>
 #include <QUrlQuery>
 
+#include "aloha/design/DesignTokens.h"
 #include "aloha/network/OAuthFlow.h"
 #include "aloha/network/testing/MockServer.h"
 #include "aloha/platform/CredentialStore.h"
@@ -24,6 +25,7 @@
 #include "aloha/ui/ComposerController.h"
 #include "aloha/ui/NotificationModel.h"
 #include "aloha/ui/SessionController.h"
+#include "aloha/ui/SettingsController.h"
 #include "aloha/ui/ThreadModel.h"
 #include "aloha/ui/TimelineModel.h"
 
@@ -311,6 +313,42 @@ private slots:
         session_->toggleBoost(id);
         QCOMPARE(asked.count(), 0);
         QTRY_COMPARE(posts(QStringLiteral("/statuses/%1/reblog").arg(id)), 1);
+    }
+
+    // ---- G80: Colour scheme ---------------------------------------------
+
+    void theColourSchemeReachesTheTokens()
+    {
+        design::DesignTokens tokens;
+        SettingsController settings(&tokens);
+        settings.setSystemColourScheme(Qt::ColorScheme::Light);
+
+        settings.setColourScheme(QStringLiteral("dark"));
+        QVERIFY(tokens.dark());
+        QVERIFY(settings.dark());
+        settings.setColourScheme(QStringLiteral("light"));
+        QVERIFY(!tokens.dark());
+
+        // "Follow the system" follows it while the app is open, both ways.
+        settings.setColourScheme(QStringLiteral("system"));
+        QVERIFY(!tokens.dark());
+        settings.setSystemColourScheme(Qt::ColorScheme::Dark);
+        QVERIFY(tokens.dark());
+        settings.setSystemColourScheme(Qt::ColorScheme::Light);
+        QVERIFY(!tokens.dark());
+
+        // A chosen scheme ignores the system.
+        settings.setColourScheme(QStringLiteral("light"));
+        settings.setSystemColourScheme(Qt::ColorScheme::Dark);
+        QVERIFY(!tokens.dark());
+    }
+
+    void theChosenSchemeIsAppliedAtLaunch()
+    {
+        QSettings().setValue(QStringLiteral("appearance/colourScheme"), QStringLiteral("dark"));
+        design::DesignTokens tokens;
+        SettingsController settings(&tokens);
+        QVERIFY(tokens.dark());
     }
 
     // ---- G07: links ------------------------------------------------------
