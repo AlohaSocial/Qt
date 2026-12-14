@@ -31,6 +31,13 @@ are chosen per account in Settings → Feeds; the last one cannot be switched
 off, and switching off the one on screen moves to the first left. Audio is not
 listed until it plays (G22). Mode ids stay fixed (News is 9) for `--mode`.
 
+*As built* (Batch 5, G05/G57): the sidebar's **Saved** section (Bookmarks,
+Favourites) is gone — Saved is a tab of My profile, as on the web and in the
+Apple app. The account row at the bottom is the account menu: My profile,
+Follow requests, Your lists, Settings…, every account (the one showing
+ticked, an expired one marked, with "Sign in again as …"), Add account… and
+Sign out…. Blocked and muted waits for G92.
+
 **Windows are first-class on all three platforms.** `Ctrl/⌘N` opens a new window
 on the current route, `Ctrl/⌘⇧N` a new composer window. Each window has its own
 navigation stacks, its own active account, and its own restored geometry. The

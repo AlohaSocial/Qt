@@ -378,6 +378,6 @@ new one succeeds. `SignInView` shows in the window when nobody is signed in and
 in a dialog for Add Account…; its states are empty, probing (the candidate in
 small text), found (the card, "Server rules", "Found at …", the sign-up link)
 and failed (what was tried, the server's own words, and Advanced → API
-address). "Look around" reads a found server as a guest. Before the first
+address). "Read without signing in" (first sign-in only) reads a found server as a guest, under a strip "You're reading … without signing in." with Sign in… and Use another server; the old connect bar is gone. Before the first
 sign-in on a computer, "Before you start" (the safety pledge) is shown once per
 text version. **Not built:** the "Servers you already use" list from §9.
