@@ -41,6 +41,7 @@ public:
     [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
 
     void setTags(QList<models::Tag>);
+    [[nodiscard]] QList<models::Tag> tags() const { return tags_; }
     void clear();
     Q_INVOKABLE [[nodiscard]] QString nameAt(int row) const;
 
@@ -68,6 +69,18 @@ class SearchController : public QObject {
     Q_PROPERTY(TagListModel* trendingTags READ trendingTags CONSTANT)
     Q_PROPERTY(AccountListModel* suggestions READ suggestions CONSTANT)
     Q_PROPERTY(bool discoveryAvailable READ discoveryAvailable NOTIFY stateChanged)
+    /// G73 — "all", "accounts", "hashtags" or "statuses". A single scope
+    /// pages with loadMore().
+    Q_PROPERTY(QString scope READ scope WRITE setScope NOTIFY stateChanged)
+    Q_PROPERTY(bool canLoadMore READ canLoadMore NOTIFY stateChanged)
+    /// G73 — what was searched for lately on this computer, newest first.
+    Q_PROPERTY(QStringList recentSearches READ recentSearches NOTIFY recentsChanged)
+    /// G73 — trending posts and links (G74 shows them too).
+    Q_PROPERTY(TimelineModel* trendingStatuses READ trendingStatuses CONSTANT)
+    /// [{url, title, description, image, provider}]
+    Q_PROPERTY(QVariantList trendingLinks READ trendingLinks NOTIFY discoveryChanged)
+    /// G74 — the profile directory.
+    Q_PROPERTY(AccountListModel* directory READ directory CONSTANT)
 
 public:
     explicit SearchController(QObject* parent = nullptr);
@@ -96,15 +109,35 @@ public:
     /// on every visit to an empty field.
     Q_INVOKABLE void loadDiscovery();
 
+    [[nodiscard]] QString scope() const { return scope_; }
+    void setScope(const QString&);
+    [[nodiscard]] bool canLoadMore() const { return scope_ != QLatin1String("all") && !exhausted_ && hasResults(); }
+    Q_INVOKABLE void loadMore();
+    /// G73 — the same words, asking the server to fetch from other servers
+    /// (resolve=true): a handle or a post's address it has not seen.
+    Q_INVOKABLE void lookUpElsewhere();
+    [[nodiscard]] QStringList recentSearches() const;
+    Q_INVOKABLE void clearRecentSearches();
+    [[nodiscard]] TimelineModel* trendingStatuses() { return &trendingStatuses_; }
+    [[nodiscard]] QVariantList trendingLinks() const { return trendingLinks_; }
+    [[nodiscard]] AccountListModel* directory() { return &directory_; }
+    /// "active" or "new"; local for this server's people only.
+    Q_INVOKABLE void loadDirectory(const QString& order, bool local);
+    Q_INVOKABLE void loadMoreDirectory();
+    Q_INVOKABLE void dismissSuggestion(int row);
+
 Q_SIGNALS:
     void queryChanged();
     void stateChanged();
     /// A query that is plainly a hashtag or a handle routes straight there
     /// rather than through a result list with one row in it.
     void hashtagRequested(const QString& tag);
+    void recentsChanged();
+    void discoveryChanged();
 
 private:
-    void runSearch();
+    void runSearch(bool resolve = false, int offset = 0);
+    void remember(const QString& query);
     void setState(bool searching, const QString& error);
 
     network::ApiClient* client_ = nullptr;
@@ -121,6 +154,15 @@ private:
     bool signedIn_ = false;
     bool discoveryLoaded_ = false;
     bool discoveryAvailable_ = false;
+    QString scope_ = QStringLiteral("all");
+    int offset_ = 0;
+    bool exhausted_ = false;
+    TimelineModel trendingStatuses_;
+    QVariantList trendingLinks_;
+    AccountListModel directory_;
+    QString directoryOrder_ = QStringLiteral("active");
+    bool directoryLocal_ = false;
+    int directoryOffset_ = 0;
 };
 
 }  // namespace aloha::ui

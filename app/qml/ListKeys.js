@@ -1,0 +1,58 @@
+.pragma library
+// SPDX-License-Identifier: MIT
+// G02 — the keys of a list of posts, the same in every list: J/K (or the
+// arrows) move the selection, O or Return opens the post, L likes, B
+// boosts, R replies, D bookmarks. Returns true when the key was a list key.
+
+function handle(view, event, app) {
+    const key = event.key
+    if (event.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier)) {
+        return false
+    }
+    if (key === Qt.Key_J || key === Qt.Key_Down) {
+        step(view, +1)
+        return true
+    }
+    if (key === Qt.Key_K || key === Qt.Key_Up) {
+        step(view, -1)
+        return true
+    }
+    if (key === Qt.Key_Home) {
+        view.currentIndex = 0
+        view.positionViewAtBeginning()
+        return true
+    }
+    const item = view.currentItem
+    const id = item && item.statusId !== undefined ? item.statusId : ""
+    if (id.length === 0) {
+        return false
+    }
+    switch (key) {
+    case Qt.Key_O:
+    case Qt.Key_Return:
+    case Qt.Key_Enter:
+        app.openThread(id); return true
+    case Qt.Key_L: app.toggleFavourite(id); return true
+    case Qt.Key_B: app.toggleBoost(id); return true
+    case Qt.Key_R: app.reply(id); return true
+    case Qt.Key_D: app.toggleBookmark(id); return true
+    }
+    return false
+}
+
+// Skips rows that are not posts (gap rows) and posts a filter hides.
+function step(view, direction) {
+    let index = view.currentIndex < 0 ? (direction > 0 ? -1 : view.count) : view.currentIndex
+    for (let tries = 0; tries < view.count; ++tries) {
+        index += direction
+        if (index < 0 || index >= view.count) {
+            return
+        }
+        view.currentIndex = index
+        const item = view.currentItem
+        if (item && item.statusId !== undefined && item.statusId.length > 0 && item.visible) {
+            view.positionViewAtIndex(index, ListView.Contain)
+            return
+        }
+    }
+}

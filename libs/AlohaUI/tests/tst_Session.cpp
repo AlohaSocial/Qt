@@ -507,6 +507,7 @@ private slots:
         const QStringList shell{
             QStringLiteral("file.newPost"), QStringLiteral("file.openLink"),
             QStringLiteral("file.drafts"), QStringLiteral("file.scheduled"),
+            QStringLiteral("help.shortcuts"), QStringLiteral("help.palette"),
             QStringLiteral("edit.find"), QStringLiteral("app.settings"),
             QStringLiteral("view.home"), QStringLiteral("view.notifications"),
             QStringLiteral("view.photos"), QStringLiteral("view.video"),
@@ -539,7 +540,7 @@ private slots:
         const QStringList later{
             QStringLiteral("file.newWindow"),
             QStringLiteral("view.audio"), QStringLiteral("post.open"),
-            QStringLiteral("help.shortcuts"), QStringLiteral("help.aboutServer"),
+            QStringLiteral("help.aboutServer"),
             QStringLiteral("help.issue")};
         QStringList hidden;
         for (const platform::ActionSpec& spec : platform::ActionTable::all()) {
@@ -553,8 +554,10 @@ private slots:
                 QVERIFY(!later.contains(spec.id));
             }
         }
-        // A menu whose every item is hidden is not shown at all.
-        QVERIFY(!platform::ActionTable::menus().contains(QStringLiteral("Help")));
+        // G02, G03 — Help has Keyboard Shortcuts and Go to… now; About This
+        // Server and Report an Issue stay hidden until G85.
+        QVERIFY(platform::ActionTable::menus().contains(QStringLiteral("Help")));
+        QCOMPARE(platform::ActionTable::forMenu(QStringLiteral("Help")).size(), 2);
     }
 
     void aDisabledMenuItemDoesNothing()
@@ -1311,6 +1314,32 @@ private slots:
         moderation->setReportAlsoBlock(true);
         moderation->submitReport();
         QTRY_COMPARE(server_->requestsTo("POST", QStringLiteral("/api/v1/accounts/1/block")).size(), 1);
+    }
+
+    // ---- Batch 8: search --------------------------------------------------
+
+    void searchScopesRecentsAndLookingFurther()
+    {
+        startSignedIn();
+        SearchController* search = session_->search();
+        search->clearRecentSearches();
+        server_->clearLog();
+        search->setQuery(QStringLiteral("fediverse"));
+        search->searchNow();
+        QTRY_VERIFY(!search->searching());
+        QCOMPARE(search->recentSearches(), QStringList{QStringLiteral("fediverse")});
+        // Plain words are not looked up elsewhere unless asked.
+        auto searches = server_->requestsTo("GET", QStringLiteral("/api/v2/search"));
+        QVERIFY(!searches.isEmpty());
+        QVERIFY(!searches.last().url.query().contains(QStringLiteral("resolve=true")));
+        search->lookUpElsewhere();
+        QTRY_VERIFY(server_->requestsTo("GET", QStringLiteral("/api/v2/search")).last()
+                        .url.query().contains(QStringLiteral("resolve=true")));
+        search->setScope(QStringLiteral("accounts"));
+        QTRY_VERIFY(server_->requestsTo("GET", QStringLiteral("/api/v2/search")).last()
+                        .url.query().contains(QStringLiteral("type=accounts")));
+        search->clearRecentSearches();
+        QVERIFY(search->recentSearches().isEmpty());
     }
 };
 

@@ -123,6 +123,8 @@ Item {
     // action row is exposed through named actions, not six focusable children.
     Accessible.role: Accessible.ListItem
     Accessible.name: root.authorName + ", " + root.timeAgo + ", " + root.contentPlain
+    Accessible.onPressAction: root.openRequested(root.statusId)
+    Accessible.focused: root.keyboardCurrent
 
     // G15 — where the last visit stopped reading. Muted, a line and a few
     // words, as the web app's divider.
@@ -182,8 +184,28 @@ Item {
     // 05 §4 — clicking the row opens the thread. The action row and links
     // take their clicks first, so this only fires on the body.
     TapHandler {
-        onTapped: root.openRequested(root.statusId)
+        onTapped: {
+            // G02 — the clicked row is where the keys go on from.
+            if (root.ListView.view) {
+                root.ListView.view.currentIndex = root.index
+                root.ListView.view.forceActiveFocus()
+            }
+            root.openRequested(root.statusId)
+        }
         gesturePolicy: TapHandler.ReleaseWithinBounds
+    }
+
+    // G02, G109 — the row the keys act on, while its list has the keyboard.
+    readonly property bool keyboardCurrent: root.ListView.isCurrentItem && root.ListView.view !== null
+                                            && root.ListView.view.activeFocus
+    Rectangle {
+        visible: root.keyboardCurrent
+        z: 4
+        anchors { left: parent.left; top: parent.top; bottom: parent.bottom
+                  topMargin: root.dividerHeight + Theme.s2; bottomMargin: Theme.s2 }
+        width: 3
+        radius: 1.5
+        color: Theme.accent
     }
 
     Rectangle {

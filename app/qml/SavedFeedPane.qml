@@ -2,6 +2,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "ListKeys.js" as ListKeys
 
 // 05 §10 — bookmarks, favourites, a hashtag and a list are one pane, because
 // they are one thing: a paged list of statuses with a title. The subtitle is
@@ -109,6 +110,14 @@ Item {
 
         ListView {
             id: list
+
+            // G02 — J/K, O, L, B, R, D: the same keys in every list of posts.
+
+            activeFocusOnTab: true
+
+            currentIndex: -1
+
+            Keys.onPressed: (event) => { if (ListKeys.handle(list, event, session)) event.accepted = true }
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true

@@ -228,6 +228,11 @@ void AccountListModel::setAccounts(QList<models::Account> accounts)
     append(std::move(accounts), {});
 }
 
+void AccountListModel::appendAccounts(QList<models::Account> accounts)
+{
+    append(std::move(accounts), {});
+}
+
 int AccountListModel::takeAccount(const QString& accountId, models::Account* taken)
 {
     const int row = indexOfAccount(accountId);

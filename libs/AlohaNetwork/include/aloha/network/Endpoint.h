@@ -254,6 +254,8 @@ struct Endpoint {
         static Endpoint trendingTags();
         static Endpoint trendingStatuses();
         static Endpoint trendingLinks();
+        /// G74 — the server's profile directory.
+        static Endpoint directory(const QString& order, bool local, int offset);
         static Endpoint suggestions(int limit);
         static Endpoint dismissSuggestion(const QString& accountId);
         static Endpoint followedTags();
@@ -340,6 +342,9 @@ struct Endpoint {
     struct misc {
         static Endpoint search(const QString& query, const QString& type, bool resolve,
                                int limit);
+        /// G73 — one scope, paged.
+        static Endpoint search(const QString& query, const QString& type, bool resolve,
+                               int limit, int offset);
         static Endpoint markers(const QStringList& timelines);
         static Endpoint setMarkers(const QString& homeLastRead,
                                    const QString& notificationsLastRead);

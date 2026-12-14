@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #include "aloha/ui/SearchController.h"
 
+#include <QSettings>
+
 #include "aloha/ui/TimelineModel.h"
 
 #include <QJsonArray>
@@ -74,7 +76,7 @@ SearchController::SearchController(QObject* parent) : QObject(parent)
 {
     debounce_.setSingleShot(true);
     debounce_.setInterval(kDebounceMs);
-    connect(&debounce_, &QTimer::timeout, this, &SearchController::runSearch);
+    connect(&debounce_, &QTimer::timeout, this, [this] { runSearch(); });
 }
 
 void SearchController::setClient(network::ApiClient* client)
@@ -151,24 +153,33 @@ void SearchController::clear()
     setState(false, {});
 }
 
-void SearchController::runSearch()
+void SearchController::runSearch(bool resolve, int offset)
 {
     const QString trimmed = query_.trimmed();
     if (client_ == nullptr || trimmed.isEmpty()) {
         return;
     }
-    if (trimmed == lastRun_ && hasResults()) {
+    if (offset == 0 && !resolve && trimmed == lastRun_ && hasResults()) {
         return;   // the debounce fired on an unchanged string
     }
     lastRun_ = trimmed;
+    offset_ = offset;
+    if (offset == 0) {
+        exhausted_ = false;
+        remember(trimmed);
+    }
     setState(true, {});
 
     // 05 §8 — `resolve` is only sent when signed in, because an anonymous
     // reader's search cannot cause this server to go and fetch a remote
-    // account, and asking for it produces a 401 on some servers.
-    client_->send(network::Endpoint::misc::search(trimmed, QString{}, signedIn_,
-                                                  kResultLimit))
-        .then(this, [this, trimmed](const network::Result<network::Response>& r) {
+    // account. G73 — and only where it can find something: a handle or an
+    // address, or when the person asks to look further.
+    const bool looksRemote = trimmed.contains(u'@') || trimmed.startsWith(QLatin1String("http"));
+    const bool doResolve = signedIn_ && (resolve || looksRemote);
+    const QString type = scope_ == QLatin1String("all") ? QString() : scope_;
+    const int limit = scope_ == QLatin1String("all") ? kResultLimit : 20;
+    client_->send(network::Endpoint::misc::search(trimmed, type, doResolve, limit, offset))
+        .then(this, [this, trimmed, offset, limit](const network::Result<network::Response>& r) {
             if (lastRun_ != trimmed) {
                 return;   // a newer search has already been issued
             }
@@ -179,14 +190,124 @@ void SearchController::runSearch()
                 return;
             }
             const QJsonObject object = r->object();
-            accounts_.setAccounts(models::lossyArray<models::Account>(
-                object.value(u"accounts").toArray()));
-            tags_.setTags(
-                models::lossyArray<models::Tag>(object.value(u"hashtags").toArray()));
-            statuses_.setStatuses(models::lossyArray<models::Status>(
-                object.value(u"statuses").toArray()));
+            auto accounts = models::lossyArray<models::Account>(object.value(u"accounts").toArray());
+            auto tags = models::lossyArray<models::Tag>(object.value(u"hashtags").toArray());
+            auto statuses = models::lossyArray<models::Status>(object.value(u"statuses").toArray());
+            const qsizetype got = scope_ == QLatin1String("accounts") ? accounts.size()
+                                : scope_ == QLatin1String("hashtags") ? tags.size()
+                                : statuses.size();
+            exhausted_ = got < limit;
+            if (offset == 0) {
+                accounts_.setAccounts(std::move(accounts));
+                tags_.setTags(std::move(tags));
+                statuses_.setStatuses(std::move(statuses));
+            } else {
+                // A further page of one scope: appended to it.
+                if (scope_ == QLatin1String("accounts")) {
+                    accounts_.appendAccounts(std::move(accounts));
+                } else if (scope_ == QLatin1String("hashtags")) {
+                    auto all = tags_.tags();
+                    all.append(tags);
+                    tags_.setTags(std::move(all));
+                } else {
+                    auto all = statuses_.statuses();
+                    all.append(statuses);
+                    statuses_.setStatuses(std::move(all));
+                }
+            }
             setState(false, {});
         });
+}
+
+void SearchController::setScope(const QString& scope)
+{
+    static const QStringList scopes{QStringLiteral("all"), QStringLiteral("accounts"),
+                                    QStringLiteral("hashtags"), QStringLiteral("statuses")};
+    if (!scopes.contains(scope) || scope_ == scope) {
+        return;
+    }
+    scope_ = scope;
+    lastRun_.clear();
+    Q_EMIT stateChanged();
+    runSearch();
+}
+
+void SearchController::loadMore()
+{
+    if (!canLoadMore() || searching_) {
+        return;
+    }
+    const int have = scope_ == QLatin1String("accounts") ? accounts_.rowCount()
+                   : scope_ == QLatin1String("hashtags") ? tags_.rowCount()
+                   : statuses_.rowCount();
+    runSearch(false, have);
+}
+
+void SearchController::lookUpElsewhere()
+{
+    lastRun_.clear();
+    runSearch(true, 0);
+}
+
+QStringList SearchController::recentSearches() const
+{
+    return QSettings().value(QStringLiteral("search/recent")).toStringList();
+}
+
+void SearchController::remember(const QString& query)
+{
+    QStringList recents = recentSearches();
+    recents.removeAll(query);
+    recents.prepend(query);
+    while (recents.size() > 10) {
+        recents.removeLast();
+    }
+    QSettings().setValue(QStringLiteral("search/recent"), recents);
+    Q_EMIT recentsChanged();
+}
+
+void SearchController::clearRecentSearches()
+{
+    QSettings().remove(QStringLiteral("search/recent"));
+    Q_EMIT recentsChanged();
+}
+
+void SearchController::loadDirectory(const QString& order, bool local)
+{
+    if (client_ == nullptr) {
+        return;
+    }
+    directoryOrder_ = order == QLatin1String("new") ? QStringLiteral("new") : QStringLiteral("active");
+    directoryLocal_ = local;
+    directoryOffset_ = 0;
+    directory_.setClient(client_);
+    directory_.load(network::Endpoint::discovery::directory(directoryOrder_, local, 0));
+}
+
+void SearchController::loadMoreDirectory()
+{
+    if (client_ == nullptr) {
+        return;
+    }
+    directoryOffset_ = directory_.rowCount();
+    client_->send(network::Endpoint::discovery::directory(directoryOrder_, directoryLocal_,
+                                                          directoryOffset_))
+        .then(this, [this](const network::Result<network::Response>& r) {
+            if (r) {
+                directory_.appendAccounts(models::lossyArray<models::Account>(r->array()));
+            }
+        });
+}
+
+void SearchController::dismissSuggestion(int row)
+{
+    const QString id = suggestions_.accountIdAt(row);
+    if (client_ == nullptr || id.isEmpty()) {
+        return;
+    }
+    suggestions_.takeAccount(id);
+    client_->send(network::Endpoint::discovery::dismissSuggestion(id))
+        .then(this, [](const network::Result<network::Response>&) {});
 }
 
 void SearchController::loadDiscovery()
@@ -210,6 +331,32 @@ void SearchController::loadDiscovery()
                 Q_EMIT stateChanged();
             }
             trendingTags_.setTags(std::move(tags));
+        });
+
+    // G73 — what is being shared, and which links.
+    client_->send(network::Endpoint::discovery::trendingStatuses())
+        .then(this, [this](const network::Result<network::Response>& r) {
+            if (r) {
+                trendingStatuses_.setStatuses(models::lossyArray<models::Status>(r->array()));
+                Q_EMIT discoveryChanged();
+            }
+        });
+    client_->send(network::Endpoint::discovery::trendingLinks())
+        .then(this, [this](const network::Result<network::Response>& r) {
+            if (!r) {
+                return;
+            }
+            QVariantList links;
+            for (const QJsonValue& v : r->array()) {
+                const QJsonObject l = v.toObject();
+                links.append(QVariantMap{{QStringLiteral("url"), l.value(u"url").toString()},
+                                         {QStringLiteral("title"), l.value(u"title").toString()},
+                                         {QStringLiteral("description"), l.value(u"description").toString()},
+                                         {QStringLiteral("image"), l.value(u"image").toString()},
+                                         {QStringLiteral("provider"), l.value(u"provider_name").toString()}});
+            }
+            trendingLinks_ = links;
+            Q_EMIT discoveryChanged();
         });
 
     if (signedIn_) {

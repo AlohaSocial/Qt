@@ -496,6 +496,17 @@ QVariant TimelineModel::data(const QModelIndex& index, int role) const
     }
 }
 
+QList<models::Status> TimelineModel::statuses() const
+{
+    QList<models::Status> out;
+    for (const Row& row : rows_) {
+        if (!row.status.id.isEmpty()) {
+            out.append(row.status);
+        }
+    }
+    return out;
+}
+
 void TimelineModel::setFilters(const QList<models::FilterV2>& filters)
 {
     filters_ = filters;

@@ -155,6 +155,8 @@ public:
     /// rows are filtered too, which the server's per-request results
     /// cannot do.
     void setFilters(const QList<models::FilterV2>& filters);
+    /// Every post in order (not the gap rows).
+    [[nodiscard]] QList<models::Status> statuses() const;
     void setFilterContext(models::FilterContext context);
     [[nodiscard]] const FeedFilter& feedFilter() const { return filter_; }
     /// G15 — the post the home read marker stood on at the start of the

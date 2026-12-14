@@ -1,0 +1,179 @@
+// SPDX-License-Identifier: MIT
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+
+// G74 — Discover: people to follow (the server's suggestions and its
+// profile directory), the hashtags, posts and links being shared now.
+Item {
+    id: root
+    readonly property var search: session.search
+
+    signal openStatus(string statusId)
+    signal openProfile(string accountId)
+    signal openMedia(var attachments, int index, string author)
+
+    Component.onCompleted: {
+        root.search.loadDiscovery()
+        root.search.loadDirectory("active", false)
+    }
+
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: 0
+
+        TabBar {
+            id: tabs
+            Layout.fillWidth: true
+            Layout.margins: Theme.s3
+            TabButton { text: qsTr("People") }
+            TabButton { text: qsTr("Hashtags") }
+            TabButton { text: qsTr("Posts") }
+            TabButton { text: qsTr("Links") }
+        }
+
+        StackLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            currentIndex: tabs.currentIndex
+
+            // People: suggestions first, then the directory.
+            ScrollView {
+                clip: true
+                contentWidth: availableWidth
+                ColumnLayout {
+                    width: parent.width
+                    spacing: 0
+                    SearchSection {
+                        Layout.fillWidth: true
+                        visible: root.search.suggestions.count > 0
+                        title: qsTr("Suggested for you")
+                    }
+                    Repeater {
+                        model: root.search.suggestions
+                        delegate: RowLayout {
+                            id: suggestion
+                            required property int index
+                            required property var model
+                            Layout.fillWidth: true
+                            spacing: 0
+                            AccountRow {
+                                Layout.fillWidth: true
+                                index: suggestion.index
+                                accountId: suggestion.model.accountId
+                                displayName: suggestion.model.displayName
+                                handle: suggestion.model.handle
+                                avatarUrl: suggestion.model.avatarUrl
+                                avatarInitials: suggestion.model.avatarInitials
+                                avatarHue: suggestion.model.avatarHue
+                                notePlain: suggestion.model.notePlain
+                                locked: suggestion.model.locked
+                                bot: suggestion.model.bot
+                                following: suggestion.model.following
+                                followedBy: suggestion.model.followedBy
+                                requested: suggestion.model.requested
+                                blocking: suggestion.model.blocking
+                                relationshipKnown: suggestion.model.relationshipKnown
+                                onOpenRequested: (id) => root.openProfile(id)
+                                onFollowToggled: (row) => root.search.suggestions.toggleFollow(row)
+                            }
+                            ToolButton {
+                                text: "✕"
+                                contentItem: Icon { name: "close"; fallback: "✕"; size: 14; color: Theme.tertiaryLabel }
+                                Accessible.name: qsTr("Don't suggest again")
+                                ToolTip.text: Accessible.name
+                                ToolTip.visible: hovered
+                                onClicked: root.search.dismissSuggestion(suggestion.index)
+                            }
+                        }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        SearchSection { Layout.fillWidth: true; title: qsTr("Profile directory") }
+                        ComboBox {
+                            id: directoryOrder
+                            model: [qsTr("Recently active"), qsTr("New here")]
+                            onActivated: (i) => root.search.loadDirectory(i === 1 ? "new" : "active",
+                                                                         localOnly.checked)
+                        }
+                        CheckBox {
+                            id: localOnly
+                            text: qsTr("This server only")
+                            onToggled: root.search.loadDirectory(directoryOrder.currentIndex === 1
+                                                                 ? "new" : "active", checked)
+                        }
+                    }
+                    Repeater {
+                        model: root.search.directory
+                        delegate: AccountRow {
+                            Layout.fillWidth: true
+                            onOpenRequested: (id) => root.openProfile(id)
+                            onFollowToggled: (row) => root.search.directory.toggleFollow(row)
+                        }
+                    }
+                    Button {
+                        Layout.alignment: Qt.AlignHCenter
+                        Layout.margins: Theme.s3
+                        visible: root.search.directory.count > 0
+                        text: qsTr("Show more")
+                        onClicked: root.search.loadMoreDirectory()
+                    }
+                }
+            }
+
+            // Hashtags being used now.
+            ListView {
+                clip: true
+                model: root.search.trendingTags
+                delegate: TagRow {
+                    required property string name
+                    required property string usesText
+                    width: ListView.view.width
+                    tagName: name
+                    detail: usesText
+                    onActivated: session.openHashtag(name)
+                }
+                Text {
+                    anchors.centerIn: parent
+                    visible: parent.count === 0
+                    text: qsTr("This server doesn't publish trends.")
+                    color: Theme.tertiaryLabel
+                    font.pointSize: Theme.footnote
+                }
+            }
+
+            // Posts being shared.
+            ListView {
+                clip: true
+                model: root.search.trendingStatuses
+                reuseItems: true
+                delegate: StatusRow {
+                    onOpenRequested: (id) => root.openStatus(id)
+                    onMediaRequested: (a, i, who) => root.openMedia(a, i, who)
+                }
+                Text {
+                    anchors.centerIn: parent
+                    visible: parent.count === 0
+                    text: qsTr("No popular posts right now.")
+                    color: Theme.tertiaryLabel
+                    font.pointSize: Theme.footnote
+                }
+            }
+
+            // Links being shared.
+            ListView {
+                clip: true
+                model: root.search.trendingLinks
+                delegate: LinkRow { width: ListView.view.width }
+                Text {
+                    anchors.centerIn: parent
+                    visible: parent.count === 0
+                    text: qsTr("No news is being shared right now.")
+                    color: Theme.tertiaryLabel
+                    font.pointSize: Theme.footnote
+                }
+            }
+        }
+    }
+}

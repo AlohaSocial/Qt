@@ -60,6 +60,8 @@ public:
 
     /// Points the model at an endpoint and loads the first page. Every list
     /// of people is this call with a different endpoint.
+    /// G73, G74 — a further page fetched by the caller, appended.
+    void appendAccounts(QList<models::Account> accounts);
     void load(const network::Endpoint&);
     Q_INVOKABLE void loadMore();
     Q_INVOKABLE void reload();

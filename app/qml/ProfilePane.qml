@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "ListKeys.js" as ListKeys
 
 // 05 §6 — header, relationship, tabs. The header scrolls with the list
 // rather than pinning: a desktop window is tall enough that a sticky header
@@ -115,6 +116,14 @@ Item {
 
             ListView {
                 id: list
+
+                // G02 — J/K, O, L, B, R, D: the same keys in every list of posts.
+
+                activeFocusOnTab: true
+
+                currentIndex: -1
+
+                Keys.onPressed: (event) => { if (ListKeys.handle(list, event, session)) event.accepted = true }
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true

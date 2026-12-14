@@ -76,6 +76,39 @@ Item {
             }
         }
 
+        // G73 — which kind of result, and looking further than this server.
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.s3
+            Layout.rightMargin: Theme.s3
+            visible: root.search.query.trim().length > 0
+            spacing: Theme.s1
+            Repeater {
+                model: [{ key: "all", label: qsTr("All") }, { key: "accounts", label: qsTr("People") },
+                        { key: "hashtags", label: qsTr("Hashtags") }, { key: "statuses", label: qsTr("Posts") }]
+                delegate: Button {
+                    required property var modelData
+                    text: modelData.label
+                    flat: true
+                    checkable: true
+                    checked: root.search.scope === modelData.key
+                    onClicked: root.search.scope = modelData.key
+                    font.pointSize: Theme.footnote
+                }
+            }
+            Item { Layout.fillWidth: true }
+            Button {
+                visible: session.signedIn
+                text: qsTr("Look up on other servers")
+                flat: true
+                font.pointSize: Theme.footnote
+                onClicked: root.search.lookUpElsewhere()
+                ToolTip.visible: hovered
+                ToolTip.delay: 600
+                ToolTip.text: qsTr("Asks your server to fetch people and posts it has not seen yet.")
+            }
+        }
+
         // 05 §11 — the error state is designed, not a silent empty list.
         Rectangle {
             Layout.fillWidth: true
@@ -101,6 +134,37 @@ Item {
             ColumnLayout {
                 width: parent.width
                 spacing: 0
+
+                // G73 — what was searched for lately, on this computer.
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: root.search.showingDiscovery && root.search.recentSearches.length > 0
+                    SearchSection { Layout.fillWidth: true; title: qsTr("Recent searches") }
+                    Button {
+                        text: qsTr("Clear")
+                        flat: true
+                        font.pointSize: Theme.caption
+                        onClicked: root.search.clearRecentSearches()
+                    }
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.s3
+                    Layout.rightMargin: Theme.s3
+                    visible: root.search.showingDiscovery && root.search.recentSearches.length > 0
+                    spacing: Theme.s1
+                    Repeater {
+                        model: root.search.showingDiscovery ? root.search.recentSearches : []
+                        delegate: Button {
+                            required property string modelData
+                            text: modelData
+                            flat: true
+                            font.pointSize: Theme.footnote
+                            onClicked: { field.text = modelData; root.search.query = modelData
+                                         root.search.searchNow() }
+                        }
+                    }
+                }
 
                 // -- Discovery, behind an empty field. 05 §8. ---------------
                 SearchSection {
@@ -136,6 +200,32 @@ Item {
                         Layout.fillWidth: true
                         onOpenRequested: (id) => root.openProfile(id)
                         onFollowToggled: (row) => root.search.suggestions.toggleFollow(row)
+                    }
+                }
+
+                // G73 — what is being shared, and which links.
+                SearchSection {
+                    Layout.fillWidth: true
+                    visible: root.search.showingDiscovery && root.search.trendingLinks.length > 0
+                    title: qsTr("News people are sharing")
+                }
+                Repeater {
+                    model: root.search.showingDiscovery ? root.search.trendingLinks.slice(0, 5) : []
+                    delegate: LinkRow {
+                        Layout.fillWidth: true
+                    }
+                }
+                SearchSection {
+                    Layout.fillWidth: true
+                    visible: root.search.showingDiscovery && root.search.trendingStatuses.count > 0
+                    title: qsTr("Popular posts")
+                }
+                Repeater {
+                    model: root.search.showingDiscovery ? root.search.trendingStatuses : null
+                    delegate: StatusRow {
+                        Layout.fillWidth: true
+                        onOpenRequested: (id) => root.openStatus(id)
+                        onMediaRequested: (a, i, who) => root.openMedia(a, i, who)
                     }
                 }
 
@@ -213,6 +303,13 @@ Item {
                     color: Theme.tertiaryLabel
                     font.pointSize: Theme.footnote
                     wrapMode: Text.Wrap
+                }
+
+                Button {
+                    Layout.alignment: Qt.AlignHCenter
+                    visible: root.search.canLoadMore && !root.search.showingDiscovery
+                    text: qsTr("Show more")
+                    onClicked: root.search.loadMore()
                 }
 
                 Item { Layout.preferredHeight: Theme.s5 }

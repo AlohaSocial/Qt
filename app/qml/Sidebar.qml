@@ -45,9 +45,10 @@ Rectangle {
         { name: qsTr("Search"),        icon: "search", glyph: "⌕", badge: false, signedIn: false, feed: "" },
         { name: qsTr("Direct messages"), icon: "messages", glyph: "✉", badge: false, signedIn: true, feed: "" },
         { name: qsTr("Lists"),         icon: "lists", glyph: "☰", badge: false, signedIn: true,  feed: "" },
-        { name: qsTr("News"),          icon: "news", glyph: "▤", badge: false, signedIn: false, feed: "news" }
+        { name: qsTr("News"),          icon: "news", glyph: "▤", badge: false, signedIn: false, feed: "news" },
+        { name: qsTr("Discover"),      icon: "globe", glyph: "◍", badge: false, signedIn: false, feed: "" }
     ]
-    readonly property var order: [0, 1, 2, 3, 4, 9, 6, 7, 8]
+    readonly property var order: [0, 1, 2, 3, 4, 9, 6, 10, 7, 8]
     // Indices into `modes`, named so the shell does not carry magic numbers.
     readonly property int homeMode: 0
     readonly property int notificationsMode: 1
@@ -55,6 +56,7 @@ Rectangle {
     readonly property int messagesMode: 7
     readonly property int listsMode: 8
     readonly property int newsMode: 9
+    readonly property int discoverMode: 10
 
     readonly property var enabledFeeds: root.app.settings.enabledFeeds
     /// Whether a mode is listed: not a feed, or a feed switched on.

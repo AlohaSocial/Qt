@@ -709,6 +709,14 @@ Endpoint Endpoint::misc::search(const QString& query, const QString& type,
     return e;
 }
 
+Endpoint Endpoint::misc::search(const QString& query, const QString& type, bool resolve,
+                                int limit, int offset)
+{
+    Endpoint e = search(query, type, resolve, limit);
+    e.withQueryIf(offset > 0, QStringLiteral("offset"), QString::number(offset));
+    return e;
+}
+
 // ---- Announcements. G17. ---------------------------------------------------
 
 Endpoint Endpoint::announcements::list()
@@ -1103,6 +1111,16 @@ Endpoint Endpoint::discovery::trendingTags()
 Endpoint Endpoint::discovery::trendingStatuses()
 {
     return get(QStringLiteral("api/v1/trends/statuses"));
+}
+
+Endpoint Endpoint::discovery::directory(const QString& order, bool local, int offset)
+{
+    Endpoint e = get(QStringLiteral("api/v1/directory"));
+    e.withQuery(QStringLiteral("order"), order);
+    e.withQueryIf(local, QStringLiteral("local"), QStringLiteral("true"));
+    e.withQuery(QStringLiteral("limit"), QStringLiteral("40"));
+    e.withQueryIf(offset > 0, QStringLiteral("offset"), QString::number(offset));
+    return e;
 }
 
 Endpoint Endpoint::discovery::trendingLinks()

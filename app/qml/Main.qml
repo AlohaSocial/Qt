@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "ListKeys.js" as ListKeys
 import Qt.labs.qmlmodels
 
 // 05 §1 — every window is a three-column split: sidebar, content, detail.
@@ -138,6 +139,8 @@ ApplicationWindow {
         switch (id) {
         case "file.newPost":      if (window.app.signedIn) composerWindow.open(); break
         case "file.openLink":     openLinkDialog.open(); break
+        case "help.shortcuts":    shortcutsSheet.open(); break
+        case "help.palette":      palette.openPalette(); break
         case "file.drafts":       draftsWindow.section = "drafts"; draftsWindow.open(); break
         case "file.scheduled":    draftsWindow.section = "scheduled"; draftsWindow.open(); break
         case "edit.find":         sidebar.currentMode = sidebar.searchMode; break
@@ -535,6 +538,125 @@ ApplicationWindow {
                     text: title
                     checked: window.app.lists.membership.indexOf(listId) >= 0
                     onToggled: window.app.lists.setMember(listId, listMembership.accountId, checked)
+                }
+            }
+        }
+    }
+
+    // G02 — every shortcut, from the same table the menus are built from.
+    Dialog {
+        id: shortcutsSheet
+        anchors.centerIn: parent
+        width: Math.min(window.width - 60, 520)
+        height: Math.min(window.height - 60, 560)
+        modal: true
+        title: qsTr("Keyboard shortcuts")
+        standardButtons: Dialog.Close
+        readonly property var listKeys: [
+            { title: qsTr("Next post"), keys: "J  ↓" }, { title: qsTr("Previous post"), keys: "K  ↑" },
+            { title: qsTr("Open the post"), keys: "O  ↵" }, { title: qsTr("Like"), keys: "L" },
+            { title: qsTr("Boost"), keys: "B" }, { title: qsTr("Reply"), keys: "R" },
+            { title: qsTr("Bookmark"), keys: "D" }]
+        contentItem: ListView {
+            clip: true
+            model: shortcutsSheet.listKeys.concat(chrome.shortcuts())
+            section.property: "menu"
+            section.delegate: Text {
+                required property string section
+                text: section.length > 0 ? section : qsTr("In a list of posts")
+                color: Theme.secondaryLabel
+                font.pointSize: Theme.caption
+                font.bold: true
+                topPadding: Theme.s2
+            }
+            delegate: RowLayout {
+                required property var modelData
+                width: ListView.view.width
+                Text { Layout.fillWidth: true; text: modelData.title; color: Theme.label
+                       font.pointSize: Theme.footnote }
+                Text { text: modelData.keys; color: Theme.secondaryLabel; font.pointSize: Theme.footnote }
+            }
+        }
+    }
+
+    // G03 — Go to…: every destination, action and account, by typing.
+    Popup {
+        id: palette
+        anchors.centerIn: parent
+        width: Math.min(window.width - 80, 560)
+        height: Math.min(window.height - 120, 420)
+        modal: true
+        padding: Theme.s2
+        property var entries: []
+        function openPalette() {
+            const list = []
+            for (const index of sidebar.order) {
+                const mode = sidebar.modes[index]
+                if (sidebar.shows(index) && (!mode.signedIn || window.app.signedIn)) {
+                    list.push({ title: mode.name, detail: qsTr("Go to"), run: () => { sidebar.currentMode = index } })
+                }
+            }
+            for (const name of window.actions.menus) {
+                for (const entry of window.actions.entries(name)) {
+                    if (window.actions.isEnabled(entry.id)) {
+                        list.push({ title: entry.title.replace("…", ""), detail: name + (entry.shortcut ? "  ·  " + entry.shortcut : ""),
+                                    run: () => window.actions.trigger(entry.id) })
+                    }
+                }
+            }
+            for (let row = 0; row < window.app.accounts.count; ++row) {
+                const account = window.app.accounts.get(row)
+                if (!account.active) {
+                    list.push({ title: qsTr("Switch to %1").arg(account.displayName || account.handle),
+                                detail: account.handle, run: () => window.app.switchToAccountAt(row) })
+                }
+            }
+            palette.entries = list
+            paletteField.text = ""
+            paletteList.currentIndex = 0
+            palette.open()
+            paletteField.forceActiveFocus()
+        }
+        function run(index) {
+            const shown = paletteList.model
+            if (index >= 0 && index < shown.length) {
+                palette.close()
+                shown[index].run()
+            }
+        }
+        contentItem: ColumnLayout {
+            spacing: Theme.s2
+            TextField {
+                id: paletteField
+                Layout.fillWidth: true
+                placeholderText: qsTr("Go to or do…")
+                Keys.onDownPressed: paletteList.incrementCurrentIndex()
+                Keys.onUpPressed: paletteList.decrementCurrentIndex()
+                Keys.onReturnPressed: palette.run(paletteList.currentIndex)
+                Keys.onEnterPressed: palette.run(paletteList.currentIndex)
+                onTextChanged: paletteList.currentIndex = 0
+                Accessible.name: qsTr("Go to or do")
+            }
+            ListView {
+                id: paletteList
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                model: palette.entries.filter((e) => paletteField.text.length === 0
+                    || e.title.toLowerCase().indexOf(paletteField.text.toLowerCase()) >= 0
+                    || e.detail.toLowerCase().indexOf(paletteField.text.toLowerCase()) >= 0)
+                highlightMoveDuration: 0
+                delegate: ItemDelegate {
+                    required property var modelData
+                    required property int index
+                    width: ListView.view.width
+                    highlighted: ListView.isCurrentItem
+                    onClicked: palette.run(index)
+                    contentItem: RowLayout {
+                        Text { Layout.fillWidth: true; text: modelData.title; color: Theme.label
+                               font.pointSize: Theme.footnote; elide: Text.ElideRight }
+                        Text { text: modelData.detail; color: Theme.tertiaryLabel; font.pointSize: Theme.caption }
+                    }
                 }
             }
         }
@@ -1209,6 +1331,18 @@ ApplicationWindow {
                     onOpenMedia: (a, i, who) => mediaViewer.show(a, i, who)
                 }
             }
+            // G74 — people, hashtags, posts and links worth a look.
+            Loader {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                active: sidebar.currentMode === sidebar.discoverMode
+                visible: active
+                sourceComponent: DiscoverPane {
+                    onOpenStatus: (id) => window.app.openThread(id)
+                    onOpenProfile: (id) => window.app.openProfile(id)
+                    onOpenMedia: (a, i, who) => mediaViewer.show(a, i, who)
+                }
+            }
             Loader {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -1236,6 +1370,14 @@ ApplicationWindow {
 
             ListView {
                 id: timeline
+
+                // G02 — J/K, O, L, B, R, D: the same keys in every list of posts.
+
+                activeFocusOnTab: true
+
+                currentIndex: -1
+
+                Keys.onPressed: (event) => { if (ListKeys.handle(timeline, event, window.app)) event.accepted = true }
                 visible: sidebar.currentMode === 0
                 Layout.fillWidth: true
                 Layout.fillHeight: sidebar.currentMode === 0

@@ -93,7 +93,8 @@ const QList<ActionSpec>& ActionTable::all()
         make("window.minimise", "Window", "Minimise",      "Ctrl+M"),
         make("window.zoom",     "Window", "Zoom"),
 
-        later(make("help.shortcuts", "Help", "Keyboard Shortcuts", "", "?")),  // G02
+        make("help.shortcuts",  "Help", "Keyboard Shortcuts", "", "?"),          // G02
+        make("help.palette",    "Help", "Go to…",          "Ctrl+K", "", true),     // G03
         later(make("help.aboutServer", "Help", "About This Server")),         // G85
         later(make("help.issue", "Help", "Report an Issue")),                 // G85
     };
