@@ -6,7 +6,9 @@
 // configuration must produce a working app in the integration tests, and the
 // no-rewrite one is still the most important test in the suite.
 
+#include <QHash>
 #include <QNetworkAccessManager>
+#include <QSet>
 #include <QStringList>
 #include <QUrl>
 
@@ -78,6 +80,55 @@ public:
     /// short-page and gap rules.
     void setPageSize(int n) { pageSize_ = n; }
 
+    // ---- Batch 3: a timeline that pages like a real one. -----------------
+    /// The timeline every /api/v1/timelines/{home,public} request reads,
+    /// as post numbers, any order (served newest — highest — first). Once
+    /// set, max_id, since_id and min_id are honoured as Mastodon honours
+    /// them, so the head, the gap and the older pages are each a different
+    /// slice. Unset (the default), every page is posts 1…n as before.
+    void setTimeline(const QList<int>& posts);
+    /// New posts arriving on the server.
+    void addToTimeline(const QList<int>& posts);
+    /// What a post in that timeline is: "boost" (a boost by bob of post
+    /// n + 100000), "reply" (to someone else), "selfreply" (to its author's
+    /// own post) or "replytome" (to the reader, account 1's post… the reader
+    /// is account 1, so a reply to them is in_reply_to_account_id 1 from
+    /// another author).
+    void setTimelineKind(int post, const QString& kind) { timelineKinds_.insert(post, kind); }
+    /// Every request fails without a reply, as it does with no network.
+    void setOffline(bool offline) { offline_ = offline; }
+    /// Mastodon 4.4's configuration.timelines_access.live_feeds.
+    void setLiveFeedsAccess(const QString& local, const QString& remote)
+    {
+        liveFeedsLocal_ = local;
+        liveFeedsRemote_ = remote;
+    }
+
+    /// G15 — GET /api/v1/markers answers 404, as a server without them.
+    void setMarkersMissing(bool missing) { markersMissing_ = missing; }
+    /// A marker as the server holds it (another device set it).
+    void setMarker(const QString& timeline, const QString& lastReadId)
+    {
+        markers_.insert(timeline, lastReadId);
+    }
+    [[nodiscard]] QString marker(const QString& timeline) const
+    {
+        return markers_.value(timeline);
+    }
+
+    /// G68 — how many notifications the server holds, newest numbered
+    /// highest. 0 (the default) serves an empty list. Paged by max_id /
+    /// min_id / since_id, v1 and v2 alike.
+    void setNotificationCount(int n) { notificationCount_ = n; }
+    /// .../notifications/unread_count answers 404.
+    void setUnreadCountMissing(bool missing) { unreadCountMissing_ = missing; }
+
+    /// G17 — serve two announcements, the first unread, the second read
+    /// with a reaction. Off by default: an empty list.
+    void setServeAnnouncements(bool serve) { serveAnnouncements_ = serve; }
+    /// GET /api/v1/announcements answers 404.
+    void setAnnouncementsMissing(bool missing) { announcementsMissing_ = missing; }
+
     /// `configuration.wellbeing.break_reminder_minutes` in both instance
     /// documents. The Nextcloud flavours publish the server's default of 30
     /// unless told otherwise; the others publish nothing, as Mastodon does.
@@ -125,6 +176,11 @@ private:
     [[nodiscard]] Route statusRoute(const QString& path, Operation) const;
     [[nodiscard]] Route createStatus(const QByteArray& body) const;
     [[nodiscard]] std::optional<int> breakReminderMinutes() const;
+    [[nodiscard]] QByteArray worldPage(const QUrlQuery&) const;
+    [[nodiscard]] int postNumber(const QString& id) const;
+    [[nodiscard]] Route notificationsPage(bool grouped, const QUrlQuery&) const;
+    [[nodiscard]] Route markersRoute(Operation, const QByteArray& body) const;
+    [[nodiscard]] Route announcementsRoute(const QString& path, Operation) const;
 
     Flavour flavour_;
     QString host_ = QStringLiteral("cloud.example");
@@ -137,6 +193,18 @@ private:
     std::optional<int> breakReminderMinutes_;
     bool breakReminderSet_ = false;
     mutable int requestCount_ = 0;
+    QList<int> timeline_;
+    QHash<int, QString> timelineKinds_;
+    bool offline_ = false;
+    QString liveFeedsLocal_;
+    QString liveFeedsRemote_;
+    bool markersMissing_ = false;
+    mutable QHash<QString, QString> markers_;
+    int notificationCount_ = 0;
+    bool unreadCountMissing_ = false;
+    bool serveAnnouncements_ = false;
+    bool announcementsMissing_ = false;
+    mutable QSet<QString> dismissedAnnouncements_;
 };
 
 }  // namespace aloha::network::testing

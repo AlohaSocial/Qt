@@ -61,6 +61,12 @@ struct Instance {
     std::optional<QString> vapidKey;
 
     bool translationEnabled = false;
+    /// G12 — Mastodon 4.4's `configuration.timelines_access.live_feeds`:
+    /// "public", "authenticated" or "disabled". Empty when the server does
+    /// not say, which every older server and Nextcloud Social mean as
+    /// "public".
+    QString localFeedAccess;
+    QString remoteFeedAccess;
     /// Minutes of continuous use before the break reminder; 0 = off.
     int breakReminderMinutes = kDefaultBreakReminderMinutes;
     QList<InstanceRule> rules;

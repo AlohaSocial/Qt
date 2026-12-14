@@ -5,6 +5,14 @@
 
 namespace aloha::models {
 
+bool isNewerId(const QString& a, const QString& b)
+{
+    if (a.size() != b.size()) {
+        return a.size() > b.size();
+    }
+    return a > b;
+}
+
 QString readId(const QJsonValue& v)
 {
     if (v.isString()) {

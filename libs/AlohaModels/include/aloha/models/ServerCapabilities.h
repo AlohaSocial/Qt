@@ -46,6 +46,12 @@ struct ServerCapabilities {
 
     ServerLimits limits;
 
+    /// G12 — who may read the Local and Global timelines (Mastodon 4.4
+    /// `timelines_access.live_feeds`). Empty means the server did not say,
+    /// which is "public".
+    QString localFeedAccess;
+    QString remoteFeedAccess;
+
     /// Aloha wellbeing SPEC — `configuration.wellbeing.break_reminder_minutes`.
     /// Per account, because it is the account's server that decides. 0 = off.
     int breakReminderMinutes = kDefaultBreakReminderMinutes;
@@ -57,6 +63,10 @@ struct ServerCapabilities {
     /// 06 §2 — News has no client-side equivalent worth faking, so the mode is
     /// hidden rather than emptied where the server cannot narrow to it.
     [[nodiscard]] bool supportsMode(FeedMode) const;
+    /// G12 — whether a timeline source can be read: "home" needs a sign-in;
+    /// "local" and "federated" are offered unless the server switched them
+    /// off, or restricted them to signed-in readers and nobody is.
+    [[nodiscard]] bool feedSourceAvailable(const QString& source, bool signedIn) const;
 
     static ServerCapabilities fromInstance(const Instance&, const QUrl& apiBase);
     [[nodiscard]] QJsonObject toJson() const;

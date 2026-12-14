@@ -146,6 +146,10 @@ Decoded<Instance> Instance::fromJsonV2(const QJsonObject& o)
         readObject(readObject(o[u"configuration"])[u"translation"]);
     i.translationEnabled = readBool(translation[u"enabled"]);
     i.breakReminderMinutes = readBreakReminderMinutes(o);
+    const QJsonObject liveFeeds = readObject(
+        readObject(readObject(o[u"configuration"])[u"timelines_access"])[u"live_feeds"]);
+    i.localFeedAccess  = readString(liveFeeds[u"local"]);
+    i.remoteFeedAccess = readString(liveFeeds[u"remote"]);
 
     i.limits = ServerLimits::fromInstanceJson(o);
     readRules(o, i);

@@ -39,7 +39,23 @@ ServerCapabilities ServerCapabilities::fromInstance(const Instance& instance,
     c.translation     = instance.translationEnabled;
     c.limits          = instance.limits;
     c.breakReminderMinutes = instance.breakReminderMinutes;
+    c.localFeedAccess  = instance.localFeedAccess;
+    c.remoteFeedAccess = instance.remoteFeedAccess;
     return c;
+}
+
+bool ServerCapabilities::feedSourceAvailable(const QString& source, bool signedIn) const
+{
+    if (source == QLatin1String("home")) {
+        return signedIn;
+    }
+    const QString access = source == QLatin1String("local") ? localFeedAccess
+                         : source == QLatin1String("federated") ? remoteFeedAccess
+                                                                : QStringLiteral("disabled");
+    if (access == QLatin1String("disabled")) {
+        return false;
+    }
+    return signedIn || access != QLatin1String("authenticated");
 }
 
 QJsonObject ServerCapabilities::toJson() const
@@ -71,6 +87,8 @@ QJsonObject ServerCapabilities::toJson() const
     o[u"nextcloud_connected"]   = nextcloudConnected;
     o[u"limits"]                = limits.toJson();
     o[u"break_reminder_minutes"] = breakReminderMinutes;
+    o[u"local_feed_access"]     = localFeedAccess;
+    o[u"remote_feed_access"]    = remoteFeedAccess;
     QJsonObject langs;
     for (auto it = translationLanguages.constBegin();
          it != translationLanguages.constEnd(); ++it) {
@@ -111,6 +129,8 @@ ServerCapabilities ServerCapabilities::fromJson(const QJsonObject& o)
     c.preferencesWrite     = readBool(o[u"preferences_write"]);
     c.nextcloudConnected   = readBool(o[u"nextcloud_connected"]);
     c.limits               = ServerLimits::fromJson(readObject(o[u"limits"]));
+    c.localFeedAccess      = readString(o[u"local_feed_access"]);
+    c.remoteFeedAccess     = readString(o[u"remote_feed_access"]);
     // Capabilities stored before the key existed carry no value, and an
     // account restored from them gets the default until the next instance
     // refresh rather than silently having the reminder off.

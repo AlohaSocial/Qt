@@ -189,6 +189,44 @@ private slots:
                     .resolve(base).toString().endsWith(QStringLiteral("/unreblog")));
     }
 
+    void announcementRoutesEncodeTheEmoji()
+    {
+        // G17 — an emoji goes into the path percent-encoded.
+        const QUrl base(QStringLiteral("https://e/"));
+        QCOMPARE(Endpoint::announcements::list().resolve(base).toString(),
+                 QStringLiteral("https://e/api/v1/announcements"));
+        const Endpoint dismiss = Endpoint::announcements::dismiss(QStringLiteral("4"));
+        QCOMPARE(dismiss.method, Endpoint::Method::Post);
+        QVERIFY(dismiss.resolve(base).toString().endsWith(
+            QStringLiteral("/api/v1/announcements/4/dismiss")));
+        const Endpoint add = Endpoint::announcements::addReaction(
+            QStringLiteral("4"), QStringLiteral("\U0001F44D"));
+        QCOMPARE(add.method, Endpoint::Method::Put);
+        QCOMPARE(add.resolve(base).toString(QUrl::FullyEncoded),
+                 QStringLiteral("https://e/api/v1/announcements/4/reactions/%F0%9F%91%8D"));
+        QCOMPARE(Endpoint::announcements::removeReaction(QStringLiteral("4"),
+                                                         QStringLiteral("blobcat"))
+                     .method,
+                 Endpoint::Method::Delete);
+    }
+
+    void markersAskForBothTimelinesAndWriteAForm()
+    {
+        // G15
+        const QUrl base(QStringLiteral("https://e/"));
+        const QUrl read = Endpoint::misc::markers(
+            {QStringLiteral("home"), QStringLiteral("notifications")}).resolve(base);
+        QCOMPARE(QUrlQuery(read).allQueryItemValues(QStringLiteral("timeline[]")),
+                 (QStringList{QStringLiteral("home"), QStringLiteral("notifications")}));
+        const Endpoint write = Endpoint::misc::setMarkers(QString(), QStringLiteral("9"));
+        QCOMPARE(write.method, Endpoint::Method::Post);
+        const QUrlQuery form(QString::fromUtf8(write.body));
+        QVERIFY(!form.hasQueryItem(QStringLiteral("home[last_read_id]")));
+        QCOMPARE(form.queryItemValue(QStringLiteral("notifications[last_read_id]"),
+                                     QUrl::FullyDecoded),
+                 QStringLiteral("9"));
+    }
+
     // ---- Loopback redirect: 03 §4 ----------------------------------------
 
     void redirectUriListCoversTheWholePortRangePlusTheScheme()

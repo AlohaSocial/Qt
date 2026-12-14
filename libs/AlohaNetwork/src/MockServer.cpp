@@ -7,6 +7,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkReply>
+#include <QRegularExpression>
 #include <QTimeZone>
 #include <QTimer>
 #include <QUrlQuery>
@@ -37,6 +38,8 @@ public:
         if (status >= 400) {
             setError(status == 404 ? ContentNotFoundError : UnknownContentError,
                      QStringLiteral("mock %1").arg(status));
+        } else if (status == 0) {
+            setError(HostNotFoundError, QStringLiteral("mock: no network"));
         }
         open(ReadOnly | Unbuffered);
         QTimer::singleShot(0, this, [this] {
@@ -258,6 +261,12 @@ MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& q
             config[u"wellbeing"] = QJsonObject{
                 {QStringLiteral("break_reminder_minutes"), *minutes}};
         }
+        if (!liveFeedsLocal_.isEmpty() || !liveFeedsRemote_.isEmpty()) {
+            config[u"timelines_access"] = QJsonObject{
+                {QStringLiteral("live_feeds"),
+                 QJsonObject{{QStringLiteral("local"), liveFeedsLocal_},
+                             {QStringLiteral("remote"), liveFeedsRemote_}}}};
+        }
 
         QJsonObject root;
         root[u"domain"] = host_;
@@ -409,7 +418,23 @@ MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& q
                                     QStringLiteral("alice")))};
     }
 
+    // ---- Markers, announcements. Batch 3. ---------------------------------
+    if (path == QLatin1String("/api/v1/markers")) {
+        return markersRoute(op, body);
+    }
+    if (path.startsWith(QLatin1String("/api/v1/announcements"))) {
+        return announcementsRoute(path, op);
+    }
+
     // ---- Timelines --------------------------------------------------------
+    if (!timeline_.isEmpty()
+        && (path == QLatin1String("/api/v1/timelines/home")
+            || path == QLatin1String("/api/v1/timelines/public"))
+        && !query.hasQueryItem(QStringLiteral("only_video"))
+        && !query.hasQueryItem(QStringLiteral("only_news"))
+        && !query.hasQueryItem(QStringLiteral("only_media"))) {
+        return {200, worldPage(query)};
+    }
     if (path.startsWith(QLatin1String("/api/v1/timelines/"))) {
         // 02 §3 — only_video/only_news are Nextcloud Social's own; a server
         // without them answers 422 rather than silently ignoring the filter.
@@ -432,15 +457,254 @@ MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& q
         return {200, page, link};
     }
 
+    if (path.endsWith(QLatin1String("/unread_count"))) {
+        if (unreadCountMissing_) {
+            return {404, QByteArrayLiteral(R"({"error":"Not Found"})")};
+        }
+        if (notificationCount_ > 0) {
+            // What lies above the notifications marker, as a server counts.
+            const int marker = markers_.value(QStringLiteral("notifications")).toInt();
+            return {200, toJson(QJsonObject{
+                             {QStringLiteral("count"),
+                              std::min(99, std::max(0, notificationCount_ - marker))}})};
+        }
+        return {200, QByteArrayLiteral(R"({"count":3})")};
+    }
     if (path == QLatin1String("/api/v2/notifications")
         || path == QLatin1String("/api/v1/notifications")) {
+        if (notificationCount_ > 0) {
+            return notificationsPage(path.startsWith(QLatin1String("/api/v2")), query);
+        }
+        if (path.startsWith(QLatin1String("/api/v1"))) {
+            return {200, QByteArrayLiteral("[]")};
+        }
         return {200, QByteArrayLiteral(R"({"notification_groups":[],"accounts":[],"statuses":[]})")};
-    }
-    if (path.endsWith(QLatin1String("/unread_count"))) {
-        return {200, QByteArrayLiteral(R"({"count":3})")};
     }
 
     return {404, QByteArrayLiteral(R"({"error":"Not Found"})")};
+}
+
+void MockServer::setTimeline(const QList<int>& posts)
+{
+    timeline_ = posts;
+}
+
+void MockServer::addToTimeline(const QList<int>& posts)
+{
+    timeline_.append(posts);
+}
+
+int MockServer::postNumber(const QString& id) const
+{
+    if (flavour_ == Flavour::Mastodon43) {
+        return static_cast<int>(id.toLongLong() - 1000000000000000000LL);
+    }
+    return id.toInt();
+}
+
+QByteArray MockServer::worldPage(const QUrlQuery& query) const
+{
+    const bool numericIds = flavour_ != Flavour::Mastodon43;
+    const int limit = query.hasQueryItem(QStringLiteral("limit"))
+                          ? query.queryItemValue(QStringLiteral("limit")).toInt()
+                          : 20;
+    const auto bound = [&](const QString& key, int fallback) {
+        return query.hasQueryItem(key) ? postNumber(query.queryItemValue(key)) : fallback;
+    };
+    const int maxId   = bound(QStringLiteral("max_id"), std::numeric_limits<int>::max());
+    const int sinceId = bound(QStringLiteral("since_id"), std::numeric_limits<int>::min());
+    const bool fromMin = query.hasQueryItem(QStringLiteral("min_id"));
+    const int minId   = bound(QStringLiteral("min_id"), std::numeric_limits<int>::min());
+
+    QList<int> sorted = timeline_;
+    std::sort(sorted.begin(), sorted.end(), std::greater<>());
+    QList<int> picked;
+    if (fromMin) {
+        // min_id: the posts immediately above it, oldest first, then served
+        // newest first — Mastodon's forward paging.
+        for (auto it = sorted.crbegin(); it != sorted.crend() && picked.size() < limit; ++it) {
+            if (*it > minId && *it < maxId && *it > sinceId) {
+                picked.prepend(*it);
+            }
+        }
+    } else {
+        for (int n : std::as_const(sorted)) {
+            if (picked.size() >= limit) {
+                break;
+            }
+            if (n < maxId && n > sinceId) {
+                picked.append(n);
+            }
+        }
+    }
+
+    QJsonArray page;
+    for (int n : std::as_const(picked)) {
+        QJsonObject s = status(n, numericIds, false);
+        const QString kind = timelineKinds_.value(n);
+        const QJsonObject bob = account(QStringLiteral("2"), QStringLiteral("bob"),
+                                        QStringLiteral("bob@other.example"));
+        if (kind == QLatin1String("boost")) {
+            QJsonObject boosted = status(n + 100000, numericIds, false);
+            boosted[u"account"] = account(QStringLiteral("3"), QStringLiteral("carol"),
+                                          QStringLiteral("carol@other.example"));
+            s[u"reblog"] = boosted;
+            s[u"account"] = bob;
+            s[u"content"] = QString();
+        } else if (kind == QLatin1String("reply")) {
+            s[u"account"] = bob;
+            s[u"in_reply_to_id"] = QStringLiteral("99999");
+            s[u"in_reply_to_account_id"] = QStringLiteral("3");
+        } else if (kind == QLatin1String("selfreply")) {
+            s[u"account"] = bob;
+            s[u"in_reply_to_id"] = QStringLiteral("99998");
+            s[u"in_reply_to_account_id"] = QStringLiteral("2");
+        } else if (kind == QLatin1String("replytome")) {
+            s[u"account"] = bob;
+            s[u"in_reply_to_id"] = QStringLiteral("99997");
+            s[u"in_reply_to_account_id"] = QStringLiteral("1");
+        }
+        page.append(s);
+    }
+    return QJsonDocument(page).toJson(QJsonDocument::Compact);
+}
+
+MockServer::Route MockServer::notificationsPage(bool grouped, const QUrlQuery& query) const
+{
+    const int limit = query.hasQueryItem(QStringLiteral("limit"))
+                          ? query.queryItemValue(QStringLiteral("limit")).toInt()
+                          : 40;
+    const auto bound = [&](const QString& key, int fallback) {
+        return query.hasQueryItem(key) ? query.queryItemValue(key).toInt() : fallback;
+    };
+    const int maxId   = bound(QStringLiteral("max_id"), notificationCount_ + 1);
+    const int sinceId = std::max(bound(QStringLiteral("since_id"), 0),
+                                 bound(QStringLiteral("min_id"), 0));
+    const QStringList types = query.allQueryItemValues(QStringLiteral("types[]"));
+    const auto typeOf = [](int n) {
+        return n % 2 == 0 ? QStringLiteral("mention") : QStringLiteral("favourite");
+    };
+
+    QList<int> picked;
+    for (int n = std::min(maxId - 1, notificationCount_); n > sinceId; --n) {
+        if (picked.size() >= limit) {
+            break;
+        }
+        if (types.isEmpty() || types.contains(typeOf(n))) {
+            picked.append(n);
+        }
+    }
+
+    const QJsonObject bob = account(QStringLiteral("2"), QStringLiteral("bob"),
+                                    QStringLiteral("bob@other.example"));
+    const QString when = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
+    if (!grouped) {
+        QJsonArray out;
+        for (int n : std::as_const(picked)) {
+            QJsonObject o;
+            o[u"id"] = QString::number(n);
+            o[u"type"] = typeOf(n);
+            o[u"created_at"] = when;
+            o[u"account"] = bob;
+            o[u"status"] = status(n, true, false);
+            out.append(o);
+        }
+        return {200, QJsonDocument(out).toJson(QJsonDocument::Compact)};
+    }
+    QJsonArray groups;
+    QJsonArray statuses;
+    for (int n : std::as_const(picked)) {
+        QJsonObject g;
+        g[u"group_key"] = QStringLiteral("ungrouped-%1").arg(n);
+        g[u"notifications_count"] = 1;
+        g[u"type"] = typeOf(n);
+        g[u"most_recent_notification_id"] = n;   // a number, as Mastodon sends it
+        g[u"page_min_id"] = QString::number(n);
+        g[u"page_max_id"] = QString::number(n);
+        g[u"latest_page_notification_at"] = when;
+        g[u"sample_account_ids"] = QJsonArray{QStringLiteral("2")};
+        g[u"status_id"] = QString::number(n);
+        groups.append(g);
+        statuses.append(status(n, true, false));
+    }
+    QJsonObject root;
+    root[u"notification_groups"] = groups;
+    root[u"accounts"] = QJsonArray{bob};
+    root[u"statuses"] = statuses;
+    return {200, toJson(root)};
+}
+
+MockServer::Route MockServer::markersRoute(Operation op, const QByteArray& body) const
+{
+    if (markersMissing_) {
+        return {404, QByteArrayLiteral(R"({"error":"Not Found"})")};
+    }
+    if (op == PostOperation) {
+        const QUrlQuery form(QString::fromUtf8(body));
+        for (const QString& timeline :
+             {QStringLiteral("home"), QStringLiteral("notifications")}) {
+            const QString key = timeline + QStringLiteral("[last_read_id]");
+            const QString value = form.queryItemValue(key, QUrl::FullyDecoded);
+            if (!value.isEmpty()) {
+                markers_.insert(timeline, value);
+            }
+        }
+    }
+    QJsonObject root;
+    for (auto it = markers_.constBegin(); it != markers_.constEnd(); ++it) {
+        root[it.key()] = QJsonObject{
+            {QStringLiteral("last_read_id"), it.value()},
+            {QStringLiteral("version"), 1},
+            {QStringLiteral("updated_at"),
+             QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs)}};
+    }
+    return {200, toJson(root)};
+}
+
+MockServer::Route MockServer::announcementsRoute(const QString& path, Operation op) const
+{
+    if (announcementsMissing_) {
+        return {404, QByteArrayLiteral(R"({"error":"Not Found"})")};
+    }
+    // /api/v1/announcements[/{id}/dismiss | /{id}/reactions/{emoji}]
+    const QString id = path.section(u'/', 4, 4);
+    const QString action = path.section(u'/', 5, 5);
+    if (action == QLatin1String("dismiss") && op == PostOperation) {
+        dismissedAnnouncements_.insert(id);
+        return {200, QByteArrayLiteral("{}")};
+    }
+    if (action == QLatin1String("reactions")
+        && (op == PutOperation || op == DeleteOperation)) {
+        return {200, QByteArrayLiteral("{}")};
+    }
+    if (!id.isEmpty() || op != GetOperation) {
+        return {404, QByteArrayLiteral(R"({"error":"Not Found"})")};
+    }
+    QJsonArray out;
+    if (serveAnnouncements_) {
+        const QString now = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
+        QJsonObject first;
+        first[u"id"] = QStringLiteral("1");
+        first[u"content"] = QStringLiteral(
+            "<p>The server is moving on Sunday. Expect a short pause.</p>");
+        first[u"published_at"] = now;
+        first[u"updated_at"] = now;
+        first[u"read"] = dismissedAnnouncements_.contains(QStringLiteral("1"));
+        first[u"reactions"] = QJsonArray{};
+        QJsonObject second;
+        second[u"id"] = QStringLiteral("2");
+        second[u"content"] = QStringLiteral("<p>Welcome to Example.</p>");
+        second[u"published_at"] = now;
+        second[u"updated_at"] = now;
+        second[u"read"] = true;
+        second[u"reactions"] = QJsonArray{QJsonObject{
+            {QStringLiteral("name"), QStringLiteral("\U0001F44D")},
+            {QStringLiteral("count"), 3},
+            {QStringLiteral("me"), false}}};
+        out.append(first);
+        out.append(second);
+    }
+    return {200, QJsonDocument(out).toJson(QJsonDocument::Compact)};
 }
 
 MockServer::Route MockServer::statusRoute(const QString& path, Operation op) const
@@ -673,6 +937,10 @@ QNetworkReply* MockServer::createRequest(Operation op, const QNetworkRequest& re
     logged.authorization = request.rawHeader("Authorization");
     logged.idempotencyKey = request.rawHeader("Idempotency-Key");
     requests_.append(logged);
+
+    if (offline_) {
+        return new MockReply(op, request, 0, {}, {}, "application/json", this);
+    }
 
     if (rejectTokens_ && !logged.authorization.isEmpty()) {
         return new MockReply(op, request, 401,

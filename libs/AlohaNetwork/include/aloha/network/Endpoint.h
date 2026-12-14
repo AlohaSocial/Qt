@@ -243,6 +243,17 @@ struct Endpoint {
         static Endpoint verifyApp();
     };
 
+    // -- Announcements. G17. --------------------------------------------------
+    struct announcements {
+        /// The current ones, read and unread; dismissed ones carry read=true.
+        static Endpoint list();
+        static Endpoint dismiss(const QString& id);
+        /// A Unicode emoji or a custom emoji's shortcode, percent-encoded
+        /// into the path.
+        static Endpoint addReaction(const QString& id, const QString& emoji);
+        static Endpoint removeReaction(const QString& id, const QString& emoji);
+    };
+
     // -- Search, markers, filters, media --------------------------------------
     struct misc {
         static Endpoint search(const QString& query, const QString& type, bool resolve,

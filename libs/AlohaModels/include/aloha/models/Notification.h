@@ -18,6 +18,12 @@ struct Notification {
     int groupCount = 1;
     QList<Account> sampleAccounts;   // v2: up to a handful; v1: exactly one
     std::optional<Status> status;
+    /// G15, G68 — the id of the newest notification in the row (v1: its
+    /// own id; v2: most_recent_notification_id), which is what the read
+    /// marker is set to, and the oldest one on this page (v2: page_min_id),
+    /// which is what the next page is asked for below.
+    QString newestId;
+    QString oldestId;
 
     [[nodiscard]] bool groupable() const;
     [[nodiscard]] const Account* primaryAccount() const;

@@ -35,6 +35,8 @@ Decoded<Notification> Notification::fromJson(const QJsonObject& o)
     n.kindRaw   = readString(o[u"type"]);
     n.kind      = notificationKindFromString(n.kindRaw);
     n.createdAt = readDateTime(o[u"created_at"]);
+    n.newestId  = n.id;
+    n.oldestId  = n.id;
 
     if (auto a = Account::fromJson(readObject(o[u"account"]))) {
         n.sampleAccounts.push_back(std::move(a.value()));
@@ -62,6 +64,11 @@ Decoded<Notification> Notification::fromGroupedJson(
     n.kind       = notificationKindFromString(n.kindRaw);
     n.createdAt  = readDateTime(group[u"latest_page_notification_at"]);
     n.groupCount = readInt(group[u"notifications_count"], 1);
+    n.newestId   = readId(group[u"most_recent_notification_id"]);
+    n.oldestId   = readId(group[u"page_min_id"]);
+    if (n.oldestId.isEmpty()) {
+        n.oldestId = n.newestId;
+    }
 
     // v2 returns accounts and statuses out of band, keyed by id, so the
     // payload carries each account once however many groups reference it.

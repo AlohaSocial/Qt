@@ -33,6 +33,14 @@ using Decoded = std::expected<T, DecodeError>;
 /// int, where a snowflake overflows silently.
 [[nodiscard]] QString readId(const QJsonValue& v);
 
+/// Whether id `a` is newer than id `b` on the same server. Rule 4 still
+/// holds — nothing is parsed as an integer: both Mastodon snowflakes and
+/// Nextcloud Social nids grow with time and carry no leading zeros, so a
+/// longer id is newer, and ids of one length compare as strings. An empty
+/// id is older than any other. For a read marker, which only ever moves
+/// forward (G15).
+[[nodiscard]] bool isNewerId(const QString& a, const QString& b);
+
 /// Rule 5: ISO 8601 with fractional seconds optional, plus Unix seconds as a
 /// string (/api/v1/instance/activity keys weeks that way).
 [[nodiscard]] std::optional<QDateTime> readDateTime(const QJsonValue& v);

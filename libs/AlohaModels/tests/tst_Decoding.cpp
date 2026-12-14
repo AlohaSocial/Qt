@@ -9,6 +9,7 @@
 
 #include <QTest>
 
+#include "aloha/models/Announcement.h"
 #include "aloha/models/ContentClassifier.h"
 #include "aloha/models/Filter.h"
 #include "aloha/models/Instance.h"
@@ -648,6 +649,58 @@ private slots:
         QCOMPARE(n->groupCount, 36);
         QCOMPARE(n->sampleAccounts.size(), 2);
         QVERIFY(n->groupable());
+    }
+
+    void groupedNotificationsCarryTheirPagingIds()
+    {
+        // G15, G68 — the marker is set to most_recent_notification_id (a
+        // number on Mastodon), the next page asked for below page_min_id.
+        const auto n = Notification::fromGroupedJson(
+            obj(R"({"group_key":"favourite-99","type":"favourite",
+                    "most_recent_notification_id":120,"page_min_id":"101"})"),
+            {}, {});
+        QCOMPARE(n->newestId, QStringLiteral("120"));
+        QCOMPARE(n->oldestId, QStringLiteral("101"));
+        const auto v1 = Notification::fromJson(obj(R"({"id":"7","type":"mention"})"));
+        QCOMPARE(v1->newestId, QStringLiteral("7"));
+        QCOMPARE(v1->oldestId, QStringLiteral("7"));
+    }
+
+    void timelinesAccessIsRead()
+    {
+        // G12 — Mastodon 4.4 says who may read Local and Global.
+        const auto i = Instance::fromJsonV2(obj(
+            R"({"domain":"e.example","configuration":{"timelines_access":
+                {"live_feeds":{"local":"authenticated","remote":"disabled"}}}})"));
+        QCOMPARE(i->localFeedAccess, QStringLiteral("authenticated"));
+        QCOMPARE(i->remoteFeedAccess, QStringLiteral("disabled"));
+        const auto caps = ServerCapabilities::fromInstance(*i, QUrl(QStringLiteral("https://e/")));
+        QVERIFY(caps.feedSourceAvailable(QStringLiteral("local"), true));
+        QVERIFY(!caps.feedSourceAvailable(QStringLiteral("local"), false));
+        QVERIFY(!caps.feedSourceAvailable(QStringLiteral("federated"), true));
+        QVERIFY(!caps.feedSourceAvailable(QStringLiteral("home"), false));
+        // Nextcloud Social and older servers say nothing: both are public.
+        const auto plain = Instance::fromJsonV2(obj(R"({"domain":"e.example"})"));
+        const auto open = ServerCapabilities::fromInstance(*plain, QUrl(QStringLiteral("https://e/")));
+        QVERIFY(open.feedSourceAvailable(QStringLiteral("local"), false));
+        QVERIFY(open.feedSourceAvailable(QStringLiteral("federated"), false));
+    }
+
+    void announcementsDecode()
+    {
+        // G17
+        const auto a = Announcement::fromJson(obj(
+            R"({"id":"3","content":"<p>Hi</p>","read":true,"all_day":false,
+                "ends_at":"2026-12-20T10:00:00.000Z",
+                "reactions":[{"name":"blobcat","count":2,"me":true,
+                              "url":"https:\/\/e\/b.png"},{"name":"","count":1}]})"));
+        QVERIFY(a.has_value());
+        QVERIFY(a->read);
+        QVERIFY(a->endsAt.has_value());
+        QCOMPARE(a->reactions.size(), 1);   // a nameless one is dropped
+        QVERIFY(a->reactions.front().me);
+        QVERIFY(a->reactions.front().url.has_value());
+        QVERIFY(!Announcement::fromJson(obj(R"({"content":"x"})")).has_value());
     }
 
     void mentionsAndPollsNeverGroup()

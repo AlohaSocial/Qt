@@ -547,6 +547,30 @@ Endpoint Endpoint::misc::search(const QString& query, const QString& type,
     return e;
 }
 
+// ---- Announcements. G17. ---------------------------------------------------
+
+Endpoint Endpoint::announcements::list()
+{
+    return get(QStringLiteral("api/v1/announcements"));
+}
+
+Endpoint Endpoint::announcements::dismiss(const QString& id)
+{
+    return post(QStringLiteral("api/v1/announcements/%1/dismiss").arg(id));
+}
+
+Endpoint Endpoint::announcements::addReaction(const QString& id, const QString& emoji)
+{
+    return put(QStringLiteral("api/v1/announcements/%1/reactions/%2")
+                   .arg(id, QString::fromLatin1(QUrl::toPercentEncoding(emoji))));
+}
+
+Endpoint Endpoint::announcements::removeReaction(const QString& id, const QString& emoji)
+{
+    return del(QStringLiteral("api/v1/announcements/%1/reactions/%2")
+                   .arg(id, QString::fromLatin1(QUrl::toPercentEncoding(emoji))));
+}
+
 Endpoint Endpoint::misc::markers(const QStringList& timelines)
 {
     Endpoint e = get(QStringLiteral("api/v1/markers"));
