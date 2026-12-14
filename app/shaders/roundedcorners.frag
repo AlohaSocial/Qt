@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // 05 §2 — a window that draws its own frame (GNOME) has rounded corners:
 // the content is clipped to a rounded rectangle, antialiased over a pixel.
 #version 440

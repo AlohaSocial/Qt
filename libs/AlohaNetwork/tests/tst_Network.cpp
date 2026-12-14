@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // 12 §2 — Link header parsing, API base discovery, OAuth/PKCE, capability
 // detection, and the eight mock-server configurations.
 //

@@ -31,7 +31,7 @@
   for stored literals.
 - Value types are `Q_DECLARE_METATYPE`d and registered once, in one place per
   library.
-- `// SPDX-License-Identifier: MIT` as the first line of every source file.
+- `// SPDX-License-Identifier: GPL-3.0-or-later` as the first line of every source file.
 
 ### Naming
 

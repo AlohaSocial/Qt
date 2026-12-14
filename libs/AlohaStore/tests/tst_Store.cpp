@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // 12 §2 — timeline merge: gap insertion, gap closing, no-duplicate insertion,
 // position stability, deletion propagation. Plus the destructive migration
 // path, which is the safety net for everything else.

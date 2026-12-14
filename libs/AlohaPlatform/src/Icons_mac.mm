@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // 05 §3 — SF Symbols, drawn into a bitmap (no window needed).
 #include "aloha/platform/Icons.h"
 

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-or-later
 aloha_library(AlohaNetwork
     SOURCES
         src/ApiError.cpp

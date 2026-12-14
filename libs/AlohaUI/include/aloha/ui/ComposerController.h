@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
 // 07 — one composer, always a separate window. Ctrl/⌘N from anywhere,

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/network/MediaUploader.h"
 
 #include "aloha/models/Instance.h"

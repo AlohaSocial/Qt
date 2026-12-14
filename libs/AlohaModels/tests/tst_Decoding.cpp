@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // NOTE: JSON fixtures below escape the solidus (https:\/\/) because moc
 // mis-lexes "//" inside a raw string literal as a comment start and silently
 // drops the enclosing class. JSON treats \/ as /, so the decoded value is

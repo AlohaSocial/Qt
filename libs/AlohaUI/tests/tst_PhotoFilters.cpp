@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // G50 — the eight photo adjustments do what their names say.
 #include "aloha/ui/PhotoFilters.h"
 

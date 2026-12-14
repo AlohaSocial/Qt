@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
 // 04 §2 rule 3 — unknown enum cases decode to an Unknown variant holding the

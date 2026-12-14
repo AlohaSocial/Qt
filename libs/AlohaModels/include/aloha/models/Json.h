@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
 // 04 §2 — the decoding rules. These are load-bearing: Nextcloud Social is a

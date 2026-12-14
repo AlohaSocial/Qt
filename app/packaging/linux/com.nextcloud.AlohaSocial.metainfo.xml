@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- SPDX-License-Identifier: MIT -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <component type="desktop-application">
   <id>com.nextcloud.AlohaSocial</id>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>AGPL-3.0-or-later</project_license>
+  <project_license>GPL-3.0-or-later</project_license>
   <name>Aloha Social</name>
   <summary>Text, photos, video and shorts from across the fediverse</summary>
   <developer id="com.nextcloud"><name>Nextcloud</name></developer>

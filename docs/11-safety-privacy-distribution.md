@@ -266,7 +266,7 @@ of macOS developers install anything.
 
 Unchanged in spirit from [Apple 11 §6](../../Apple/docs/11-safety-privacy-appstore.md):
 
-- MIT `LICENSE` at the root, `// SPDX-License-Identifier: MIT` as the first line
+- the GPL-3.0-or-later `LICENSE` at the root, `// SPDX-License-Identifier: GPL-3.0-or-later` as the first line
   of every source file, asserted in CI.
 - **No secrets in the repository**, and there are none to hold: OAuth clients
   are registered at runtime per instance via `POST /api/v1/apps`, so there is no
@@ -297,6 +297,7 @@ Qt and libmpv are LGPL, so every artifact must:
    Qt and libmpv build configuration used, and a script that rebuilds the
    package against a user-supplied replacement library. This is the obligation
    people most often skip and it is not optional.
-4. **Use the LGPL libmpv build** — `--enable-lgpl` against an LGPL FFmpeg. A GPL
-   libmpv would relicense the whole application. Asserted in CI
+4. **Prefer the LGPL libmpv build** — `--enable-lgpl` against an LGPL FFmpeg.
+   The app is GPL-3.0-or-later, so a GPL libmpv would be compatible; the LGPL
+   build stays the default so the relinking promise above holds for it too
    ([01 §1](01-architecture.md)).

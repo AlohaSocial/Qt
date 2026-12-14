@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 import QtQuick
 
 // A section header inside the search scroller. Its own file because it is

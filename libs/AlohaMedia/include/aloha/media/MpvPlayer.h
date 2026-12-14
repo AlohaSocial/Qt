@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
 // 01 §3 / 06 §3 — one mpv_handle and one mpv_render_context behind a Qt Quick

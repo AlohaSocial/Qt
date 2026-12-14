@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
 // G66 — 09 §4, 01 §7. The tray presence: an icon in the macOS menu bar or

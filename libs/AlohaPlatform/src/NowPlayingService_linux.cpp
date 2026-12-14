@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // G112 — MPRIS: org.mpris.MediaPlayer2 on the session bus, which GNOME's
 // and Plasma's media controls and the keyboard's media keys speak.
 #include "aloha/platform/NowPlayingService.h"

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // G08 — every launch form resolves to what it asks for.
 #include "aloha/ui/RouteResolver.h"
 

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // 05 §2, 09 §3 — the Linux chromes. On GNOME (and the GTK desktops) the
 // window has no system title bar: the app's header bars are the title bar,
 // as in every libadwaita app, so the window is frameless and the QML offers

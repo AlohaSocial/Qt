@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 // 01 §7 — QApplication rather than QGuiApplication, solely so QMenuBar
 // produces a real macOS menu bar, QSystemTrayIcon works, and the file dialogs

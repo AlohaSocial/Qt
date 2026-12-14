@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Batch 3 — feeds that behave like a timeline, against MockServer:
 // G12 My Feed / Local / Global, G14 the new-posts pill, gaps and offline,
 // G15 read markers, G68 notification paging and mark read, G16 show boosts

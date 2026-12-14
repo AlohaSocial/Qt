@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-or-later
 # 12 §2 — the shared contract corpus. It lives outside any one library's
 # tests because it is not about one library: it is the statement of what the
 # server sends, which both this client and the Apple one have to agree with.

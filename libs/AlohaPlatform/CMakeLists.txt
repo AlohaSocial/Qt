@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-or-later
 set(ALOHA_PLATFORM_SOURCES
     src/ActionTable.cpp
     src/AutostartService.cpp

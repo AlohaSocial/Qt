@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // 12 §4 — the English catalog carries the singular of every plural-aware
 // string, because Qt takes it from a translation and nowhere else: without an
 // entry, "%n minutes" reads "1 minutes". This replays the compiled catalog

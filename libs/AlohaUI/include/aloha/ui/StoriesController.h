@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
 // G19, G55 — 24-hour stories (Nextcloud Social's "shorts" of a day): the

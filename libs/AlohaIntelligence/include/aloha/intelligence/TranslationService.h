@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
 // 10 §3 — a pure-virtual interface, so AlohaUI compiles and tests without a

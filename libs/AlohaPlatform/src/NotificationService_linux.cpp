@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // G65 — org.freedesktop.Notifications over the session bus (the Desktop
 // Notifications Specification 1.2). 09 §3: the daemon's capabilities are read
 // once; a click arrives as ActionInvoked("default"), which every daemon that

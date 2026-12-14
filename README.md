@@ -122,7 +122,7 @@ worth reading.
 
 ## Licence
 
-MIT, as the Apple app. Qt and libmpv are LGPL and are dynamically linked; the
+GPL-3.0-or-later (`LICENSE`). Qt and libmpv are LGPL and are dynamically linked; the
 obligations that follow are specified in
 [docs/11 §7](docs/11-safety-privacy-distribution.md) and are not optional.
 

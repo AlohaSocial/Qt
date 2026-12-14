@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Packaging — the app's icon, identity and integration on each platform:
 # a bundle icon, URL scheme and document types on macOS; an icon and a
 # version resource on Windows; a desktop entry, AppStream metadata and
@@ -160,7 +160,7 @@ qt_add_qml_module(alohasocial
     URI Aloha
     VERSION 1.0
     QML_FILES ${ALOHA_QML_PATHS}
-    # G42 — the app's own two sounds (synthesised for it, MIT).
+    # G42 — the app's own two sounds (synthesised for it, GPL-3.0-or-later).
     RESOURCES sounds/tick.wav sounds/sent.wav)
 
 # 05 §2 — the app's own Qt Quick Controls style: libadwaita's look on GNOME,
@@ -218,9 +218,8 @@ qt_add_qml_module(alohastyle
 qt_add_resources(alohasocial "alohasocial_licenses"
     PREFIX "/licenses"
     BASE ${CMAKE_SOURCE_DIR}/LICENSES
-    FILES ${CMAKE_SOURCE_DIR}/LICENSES/MIT.txt
+    FILES ${CMAKE_SOURCE_DIR}/LICENSES/GPL-3.0-or-later.txt
           ${CMAKE_SOURCE_DIR}/LICENSES/LGPL-3.0-only.txt
-          ${CMAKE_SOURCE_DIR}/LICENSES/GPL-3.0-only.txt
           ${CMAKE_SOURCE_DIR}/LICENSES/LGPL-2.1-or-later.txt)
 
 target_link_libraries(alohasocial PRIVATE alohastyleplugin)

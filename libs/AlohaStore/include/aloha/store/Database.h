@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
 // 04 §3 — one SQLite file, WAL, all accounts in it, account_id on every row.

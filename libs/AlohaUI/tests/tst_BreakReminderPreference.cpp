@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // 05 §10 / §12 — the break reminder's length as each person's own setting:
 // held by an Aloha Social server where it keeps one, on the device per
 // account everywhere else; optimistic writes with a revert; the Settings

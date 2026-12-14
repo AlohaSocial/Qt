@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-or-later
 # 01 §1 — libmpv. Fails loudly with what to install rather than silently
 # disabling the video modes.
 

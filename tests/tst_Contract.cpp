@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // 12 §2 — the shared contract corpus, replayed through this client's
 // decoders. See tests/contract/README.md for why it exists: two hand-written
 // clients against one prose specification agree with their own mock servers

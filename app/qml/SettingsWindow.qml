@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
@@ -1264,7 +1264,7 @@ Window {
                     SettingsSeparator {}
                     SettingsLabel { text: qsTr("Licences") }
                     SettingsHint {
-                        text: qsTr("Aloha Social is free software under the MIT licence. It uses Qt and libmpv "
+                        text: qsTr("Aloha Social is free software under the GNU GPL, version 3 or later. It uses Qt and libmpv "
                                    + "under the GNU LGPL, linked so you can replace them with your own builds.")
                     }
                     Repeater {

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // 07 §2 — character counting against both a 500- and a 5000-character server,
 // and the three games, which must behave exactly as the web app's do.
 

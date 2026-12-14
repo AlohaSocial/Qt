@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // 05 §2 — the macOS chrome: unified title bar with the toolbar merged into the
 // title area, content running under it, and NSVisualEffectView-weight vibrancy
 // behind the sidebar.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // 12 §2 — a corpus of real status HTML: mentions, hashtags, custom emoji,
 // nested formatting, malformed tags, entity edge cases, and a 50 KB
 // pathological input with a time bound.

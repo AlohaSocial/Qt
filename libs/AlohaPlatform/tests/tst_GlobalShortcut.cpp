@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // G115 — the system takes the shortcut and gives it back.
 #include "aloha/platform/GlobalShortcut.h"
 

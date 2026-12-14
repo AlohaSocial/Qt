@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/ui/AboutInfo.h"
 
 #include <QCoreApplication>
@@ -47,7 +47,8 @@ QVariantList AboutInfo::components() const
                            {QStringLiteral("licence"), licence}, {QStringLiteral("file"), file}};
     };
     QVariantList out{
-        row(QStringLiteral("Aloha Social"), version(), QStringLiteral("MIT"), QStringLiteral("MIT.txt")),
+        row(QStringLiteral("Aloha Social"), version(), QStringLiteral("GPL-3.0-or-later"),
+            QStringLiteral("GPL-3.0-or-later.txt")),
         row(QStringLiteral("Qt"), qtVersion(), QStringLiteral("LGPL-3.0-only"),
             QStringLiteral("LGPL-3.0-only.txt")),
     };
@@ -57,8 +58,6 @@ QVariantList AboutInfo::components() const
         out.append(row(QStringLiteral("FFmpeg (through libmpv)"), QString(),
                        QStringLiteral("LGPL-2.1-or-later"), QStringLiteral("LGPL-2.1-or-later.txt")));
     }
-    out.append(row(QStringLiteral("GNU GPL 3.0 (referenced by the LGPL 3.0)"), QString(),
-                   QStringLiteral("GPL-3.0-only"), QStringLiteral("GPL-3.0-only.txt")));
     return out;
 }
 

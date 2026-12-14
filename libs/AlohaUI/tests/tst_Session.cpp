@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // The session against MockServer: post actions by status id from every list
 // (05 §4, 08 §8 rule 5), Settings → Reading → Ask before boosting, link
 // routing (05 §5, 09 §6), the Post menu (05 §9), revoking on sign-out and

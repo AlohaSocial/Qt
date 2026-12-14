@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // G112 — MPNowPlayingInfoCenter and MPRemoteCommandCenter: the Now Playing
 // widget in Control Centre and the keyboard's media keys.
 #include "aloha/platform/NowPlayingService.h"

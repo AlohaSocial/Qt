@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Batch 4 — desktop notifications and presence, against MockServer and fake
 // platform services: G65 which notifications are raised and where a click
 // goes, G66 the tray menu and close to tray, G114 the badge, G116 the login

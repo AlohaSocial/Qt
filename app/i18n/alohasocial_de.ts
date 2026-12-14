@@ -4665,8 +4665,8 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Lizenzen</translation>
     </message>
     <message>
-        <source>Aloha Social is free software under the MIT licence. It uses Qt and libmpv under the GNU LGPL, linked so you can replace them with your own builds.</source>
-        <translation>Aloha Social ist freie Software unter der MIT-Lizenz. Es nutzt Qt und libmpv unter der GNU LGPL, so eingebunden, dass du sie durch eigene Builds ersetzen kannst.</translation>
+        <source>Aloha Social is free software under the GNU GPL, version 3 or later. It uses Qt and libmpv under the GNU LGPL, linked so you can replace them with your own builds.</source>
+        <translation>Aloha Social ist freie Software unter der GNU GPL, Version 3 oder später. Es nutzt Qt und libmpv unter der GNU LGPL, so eingebunden, dass du sie durch eigene Builds ersetzen kannst.</translation>
     </message>
     <message>
         <source>Show the %1 licence</source>

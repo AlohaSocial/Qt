@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 import QtQuick
 
 // G42 — a small burst of dots from an action the reader just turned on

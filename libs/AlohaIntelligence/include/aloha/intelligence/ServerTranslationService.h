@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
 // 10 §4 — the one concrete implementation: POST /api/v1/statuses/{nid}/

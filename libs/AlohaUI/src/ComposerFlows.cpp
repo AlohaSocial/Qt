@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Batch 6 — the composer's flows beyond a single new post: editing and
 // redrafting one's own post (G45), suggestions while typing (G46), drafts
 // and the outbox (G47), scheduled posts (G48), threads (G49), the language

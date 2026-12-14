@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // 05 §3 — Segoe Fluent Icons (Windows 11), Segoe MDL2 Assets before it.
 #include "aloha/platform/Icons.h"
 

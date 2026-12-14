@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // 05 §3 — the desktop's icon theme (Adwaita on GNOME, Breeze on Plasma,
 // whatever the person chose), through Qt's freedesktop lookup.
 #include "aloha/platform/Icons.h"

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 import QtQuick
 
 // 05 §4 — the blurhash placeholder is painted immediately, the real image

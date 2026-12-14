@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // G116 — Login Items through SMAppService.mainApp, as the Apple Mac app does
 // it. Only an installed app can be a login item: a bare executable has no
 // bundle to register, so it is reported unavailable instead.

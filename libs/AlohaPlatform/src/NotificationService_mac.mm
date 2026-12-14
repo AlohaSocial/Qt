@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // G65 — UNUserNotificationCenter. 08 §5: it needs a bundled, signed app; a
 // bare executable has no bundle identifier, and asking the centre for itself
 // then throws. So the bundle is checked first, and without one nothing here

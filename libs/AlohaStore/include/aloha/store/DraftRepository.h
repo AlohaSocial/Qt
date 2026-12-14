@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
 // 07 §5, G47 — drafts and the outbox. A draft is a post not yet sent: kept

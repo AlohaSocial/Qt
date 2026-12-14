@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 import QtQuick
 
 // 05 §4 — counts are hidden when zero. The whole action row is one

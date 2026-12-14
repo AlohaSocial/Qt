@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
 // 01 §7 — the platform layer. #ifdef Q_OS_*, Objective-C++ and C++/WinRT live

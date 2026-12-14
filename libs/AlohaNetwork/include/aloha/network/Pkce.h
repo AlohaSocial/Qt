@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
 // 03 §4 — PKCE, RFC 7636. The verifier is 64 bytes from the system CSPRNG,

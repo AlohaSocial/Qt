@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 import QtQuick
 
 // G110 — drags a link out of the window: a post's address from its time,

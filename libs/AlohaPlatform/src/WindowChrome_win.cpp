@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // 05 §2, 09 §2 — the Windows 11 chrome: the system's caption buttons and
 // title bar, dark when the app is dark, with the Mica backdrop the system
 // draws behind it. Content never sits on Mica (05 §3).

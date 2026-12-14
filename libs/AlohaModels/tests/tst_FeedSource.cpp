@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // 06 §2 — each mode sources correctly on a server with the narrowing filters
 // and on one without, and the two video modes never show the same clip twice.
 

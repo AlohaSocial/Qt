@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Batch 5 against MockServer: several accounts (G04) — listed, switched,
 // removed, each with its own token, cache, settings and break reminder; the
 // sign-in screen (G06) and the safety pledge (G95); a profile's tabs, header

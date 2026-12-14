@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
 // G115, 09 §7 — New Post from anywhere: a system-wide shortcut (⌃⌥N on

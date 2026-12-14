@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // 05 §4 / §5 — the formatting the models own (relative times, compact counts)
 // and the thread's ancestor/descendant ordering and depth capping.
 

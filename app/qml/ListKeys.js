@@ -1,5 +1,5 @@
 .pragma library
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // G02 — the keys of a list of posts, the same in every list: J/K (or the
 // arrows) move the selection, O or Return opens the post, L likes, B
 // boosts, R replies, D bookmarks. Returns true when the key was a list key.

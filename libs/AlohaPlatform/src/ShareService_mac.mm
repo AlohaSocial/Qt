@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // G31 — "Share…" through NSSharingServicePicker, anchored beside the menu
 // item's button, as every Mac app's share button is.
 

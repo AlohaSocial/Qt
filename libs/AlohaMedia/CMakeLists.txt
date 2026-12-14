@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-or-later
 set(ALOHA_MEDIA_SOURCES src/BlurHash.cpp src/BlurHashProvider.cpp)
 set(ALOHA_MEDIA_HEADERS include/aloha/media/BlurHash.h include/aloha/media/BlurHashProvider.h)
 set(ALOHA_MEDIA_LINK AlohaModels AlohaNetwork Qt6::Quick Qt6::Gui)

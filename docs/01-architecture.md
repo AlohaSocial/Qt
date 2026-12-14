@@ -9,7 +9,7 @@ the same rule one step weaker:
 
 > **Qt for everything Qt covers. Beyond it, only what is listed below. Adding to
 > the list requires a written justification in the pull request and a licence
-> compatible with MIT distribution. The default answer is no.**
+> compatible with GPL-3.0-or-later distribution. The default answer is no.**
 
 ### Qt modules used
 
@@ -60,8 +60,10 @@ eight image adjustments, and the text-card renderer.
 
 mpv is GPLv2+ **by default**. It must be built in its LGPL configuration
 (`--enable-lgpl`), against an LGPL FFmpeg (no `--enable-gpl`, no libx264,
-no libx265). A GPL libmpv would make the distributed application GPL and break
-the MIT promise in the README.
+no libx265). Since the app is GPL-3.0-or-later (decided 2026-12-14, when the
+repository was published), a GPL libmpv would no longer break its licence; the
+LGPL build is kept as the default so the package stays relinkable as 11 §7
+describes.
 
 This is verified, not assumed: `licence` in CI ([12 §6](12-conventions-quality.md))
 asserts that the shipped `libmpv` reports no GPL-only components via

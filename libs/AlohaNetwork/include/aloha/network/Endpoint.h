@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
 // 01 §3 / 02 §6 — endpoints are declared once, as factory functions grouped by

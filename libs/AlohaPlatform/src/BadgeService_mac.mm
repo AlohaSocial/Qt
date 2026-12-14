@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // G114 — the Dock tile's badge and the Dock menu (New Post, Activities), as
 // the Apple Mac app has them. A process without NSApp (a console test) gets
 // a badge that is only remembered.

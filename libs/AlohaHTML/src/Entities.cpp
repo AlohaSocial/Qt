@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Entity decoding, split out because it is the one piece with a large table
 // and it is tested on its own.
 

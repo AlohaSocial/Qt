@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // 05 §12 — the break reminder's clock, against the shared wellbeing contract:
 // pause while hidden, reset after a 10-minute break, limit 0 = off, the
 // default of 30, a fresh count after dismissing, and survival across a

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-or-later
 # 12 §1 — the warning set, as errors in CI.
 
 function(aloha_set_warnings target)
