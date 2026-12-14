@@ -474,7 +474,8 @@ conversation / Unmute conversation. Rows sit under the web app's day sections,
 Today · This week · Earlier (the web app's "New" heading is not drawn: the
 tint and "You're caught up" already mark it). Nextcloud Social's own kinds
 (short reactions and replies, photo tags, the year in review, the Bluesky
-kinds) have the web app's summaries. A poll inserts, moves and changes rows
+kinds) have the web app's summaries, and a mention of a direct post reads
+"bob sent you a private message". A poll inserts, moves and changes rows
 rather than resetting the list, and the list stays where the reader is unless
 they were at the top. **Follow requests** wait above the rows on All and
 Follows, as on the web: "2 people ask to follow you", each with Accept and
