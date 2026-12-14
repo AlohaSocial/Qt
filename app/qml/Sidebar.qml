@@ -36,16 +36,16 @@ Rectangle {
     // shell and --mode use them) and never change; `order` is how they are
     // listed. Audio (5) waits for playback (G22) and is listed nowhere.
     property var modes: [
-        { name: qsTr("My Feed"),       glyph: "⌂", badge: false, signedIn: false, feed: "home" },
-        { name: qsTr("Activities"),    glyph: "⚑", badge: true,  signedIn: true,  feed: "" },
-        { name: qsTr("Photos"),        glyph: "▣", badge: false, signedIn: false, feed: "photos" },
-        { name: qsTr("Videos"),        glyph: "▶", badge: false, signedIn: false, feed: "video" },
-        { name: qsTr("Shorts"),        glyph: "↓", badge: false, signedIn: false, feed: "shorts" },
-        { name: qsTr("Audio"),         glyph: "♪", badge: false, signedIn: false, feed: "audio" },
-        { name: qsTr("Search"),        glyph: "⌕", badge: false, signedIn: false, feed: "" },
-        { name: qsTr("Direct messages"), glyph: "✉", badge: false, signedIn: true, feed: "" },
-        { name: qsTr("Lists"),         glyph: "☰", badge: false, signedIn: true,  feed: "" },
-        { name: qsTr("News"),          glyph: "▤", badge: false, signedIn: false, feed: "news" }
+        { name: qsTr("My Feed"),       icon: "home", glyph: "⌂", badge: false, signedIn: false, feed: "home" },
+        { name: qsTr("Activities"),    icon: "activities", glyph: "⚑", badge: true,  signedIn: true,  feed: "" },
+        { name: qsTr("Photos"),        icon: "photos", glyph: "▣", badge: false, signedIn: false, feed: "photos" },
+        { name: qsTr("Videos"),        icon: "videos", glyph: "▶", badge: false, signedIn: false, feed: "video" },
+        { name: qsTr("Shorts"),        icon: "shorts", glyph: "↓", badge: false, signedIn: false, feed: "shorts" },
+        { name: qsTr("Audio"),         icon: "audio", glyph: "♪", badge: false, signedIn: false, feed: "audio" },
+        { name: qsTr("Search"),        icon: "search", glyph: "⌕", badge: false, signedIn: false, feed: "" },
+        { name: qsTr("Direct messages"), icon: "messages", glyph: "✉", badge: false, signedIn: true, feed: "" },
+        { name: qsTr("Lists"),         icon: "lists", glyph: "☰", badge: false, signedIn: true,  feed: "" },
+        { name: qsTr("News"),          icon: "news", glyph: "▤", badge: false, signedIn: false, feed: "news" }
     ]
     readonly property var order: [0, 1, 2, 3, 4, 9, 6, 7, 8]
     // Indices into `modes`, named so the shell does not carry magic numbers.
@@ -145,10 +145,11 @@ Rectangle {
             RowLayout {
                 anchors { fill: parent; leftMargin: 6; rightMargin: 6 }
                 spacing: 4
-                Text {
-                    text: "\u2315"
+                Icon {
+                    name: "search"
+                    fallback: "\u2315"
+                    size: 14
                     color: Theme.tertiaryLabel
-                    font.pointSize: Theme.caption
                 }
                 Text {
                     Layout.fillWidth: true
@@ -209,11 +210,13 @@ Rectangle {
                         anchors { fill: parent; leftMargin: Theme.s2
                                   rightMargin: Theme.s2 }
                         spacing: Theme.s2
-                        Text {
-                            text: modeRow.mode.glyph
+                        Icon {
+                            name: modeRow.mode.icon
+                            fallback: modeRow.mode.glyph
+                            size: 16
                             color: modeRow.selected && Theme.sidebarAccentIcon ? Theme.accent
+                                 : Theme.adwaita || Theme.fluent ? Theme.label
                                  : Theme.secondaryLabel
-                            font.pointSize: Theme.caption
                         }
                         Text {
                             Layout.fillWidth: true
@@ -252,6 +255,7 @@ Rectangle {
 
         SidebarLink {
             Layout.fillWidth: true
+            icon: "settings"
             glyph: "⚙"
             label: qsTr("Settings")
             onActivated: root.settingsRequested()

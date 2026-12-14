@@ -69,6 +69,7 @@ Item {
                 ToolButton {
                     visible: root.search.query.length > 0
                     text: "✕"
+                    contentItem: Icon { name: "close"; fallback: "✕"; size: 16; color: Theme.label }
                     onClicked: { root.search.query = ""; field.clear() }
                     Accessible.name: qsTr("Clear search")
                 }

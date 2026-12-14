@@ -184,11 +184,13 @@ Item {
             Layout.fillWidth: true
             visible: root.showsContext && root.contextKind.length > 0
             spacing: Theme.s2
-            Text {
-                text: root.contextKind === "boost" ? "↻"
-                    : root.contextKind === "reply" ? "↩" : "▴"
+            Icon {
+                name: root.contextKind === "boost" ? "boost"
+                    : root.contextKind === "reply" ? "reply" : "pin"
+                fallback: root.contextKind === "boost" ? "↻"
+                        : root.contextKind === "reply" ? "↩" : "▴"
                 color: root.contextKind === "boost" ? Theme.boost : Theme.tertiaryLabel
-                font.pointSize: Theme.caption
+                size: 13
             }
             Text {
                 Layout.fillWidth: true
@@ -228,11 +230,12 @@ Item {
                         Layout.maximumWidth: 240
                         Accessible.name: root.authorName
                     }
-                    Text {
+                    Icon {
                         visible: root.authorBot
-                        text: "⚙"
+                        name: "settings"
+                        fallback: "⚙"
                         color: Theme.tertiaryLabel
-                        font.pointSize: Theme.caption
+                        size: 13
                         Accessible.role: Accessible.StaticText
                         Accessible.name: qsTr("Automated account")
                         HoverHandler { id: botHover }
@@ -252,11 +255,12 @@ Item {
                         font.pointSize: Theme.footnote
                     }
                     // G37 — edited since it was posted; a click shows how.
-                    Text {
+                    Icon {
                         visible: root.edited
-                        text: "✎"
+                        name: "edit"
+                        fallback: "✎"
                         color: Theme.tertiaryLabel
-                        font.pointSize: Theme.caption
+                        size: 13
                         Accessible.role: Accessible.Button
                         Accessible.name: qsTr("Edited")
                         Accessible.description: qsTr("Shows the edit history")
@@ -425,24 +429,24 @@ Item {
                     Accessible.role: Accessible.Grouping
 
                     ActionButton {
-                        glyph: "↩"; count: root.repliesCount
+                        icon: "reply"; glyph: "↩"; count: root.repliesCount
                         description: qsTr("Reply")
                         onTriggered: root.app.reply(root.statusId)
                     }
                     ActionButton {
-                        glyph: "↻"; count: root.reblogsCount
+                        icon: "boost"; glyph: "↻"; count: root.reblogsCount
                         active: root.reblogged; activeColor: Theme.boost
                         description: root.reblogged ? qsTr("Undo boost") : qsTr("Boost")
                         onTriggered: root.app.toggleBoost(root.statusId)
                     }
                     ActionButton {
-                        glyph: "★"; count: root.favouritesCount
+                        icon: "like"; activeIcon: "like-filled"; glyph: "★"; count: root.favouritesCount
                         active: root.favourited; activeColor: Theme.favourite
                         description: root.favourited ? qsTr("Unlike") : qsTr("Like")
                         onTriggered: root.app.toggleFavourite(root.statusId)
                     }
                     ActionButton {
-                        glyph: "⚑"
+                        icon: "bookmark"; activeIcon: "bookmark-filled"; glyph: "⚑"
                         active: root.bookmarked; activeColor: Theme.bookmark
                         description: root.bookmarked ? qsTr("Remove bookmark")
                                                      : qsTr("Bookmark")
@@ -454,7 +458,7 @@ Item {
                     // actions lives here rather than crowding the row.
                     ActionButton {
                         id: moreButton
-                        glyph: "⋯"
+                        icon: "more"; glyph: "⋯"
                         description: qsTr("More actions")
                         onTriggered: overflow.open()
                     }

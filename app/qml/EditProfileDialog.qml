@@ -203,6 +203,7 @@ Dialog {
                     }
                     ToolButton {
                         text: "✕"
+                        contentItem: Icon { name: "close"; fallback: "✕"; size: 16; color: Theme.label }
                         onClicked: root.editor.removeField(fieldRow.index)
                         Accessible.name: qsTr("Remove this field")
                     }

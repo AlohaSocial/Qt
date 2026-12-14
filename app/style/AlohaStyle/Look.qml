@@ -7,19 +7,24 @@ import QtQuick
 // colours come from the application palette, which the app keeps equal to
 // its design tokens (StylePalette); this holds the shapes and the tints.
 QtObject {
-    readonly property string flavour: typeof chrome !== "undefined" && chrome.look === "breeze"
-                                      ? "breeze" : "adwaita"
-    readonly property bool breeze: flavour === "breeze"
+    readonly property string flavour: typeof chrome === "undefined" ? "adwaita"
+                                      : chrome.look === "breeze" || chrome.look === "mac"
+                                        ? chrome.look : "adwaita"
+    /// AppKit's controls are framed and highlight menu items with the
+    /// accent, as Breeze's are; the mac flavour is the breeze drawing at
+    /// AppKit's sizes.
+    readonly property bool mac: flavour === "mac"
+    readonly property bool breeze: flavour === "breeze" || mac
     readonly property bool adwaita: !breeze
     readonly property bool dark: typeof tokens !== "undefined" ? tokens.dark : false
 
-    readonly property int controlHeight: breeze ? 32 : 34
-    readonly property int radius: breeze ? 5 : 6
-    readonly property int popupRadius: breeze ? 5 : 12
-    readonly property int itemRadius: breeze ? 3 : 6
-    readonly property int indicatorSize: breeze ? 18 : 16
-    readonly property int padding: breeze ? 6 : 8
-    readonly property int horizontalPadding: breeze ? 10 : 12
+    readonly property int controlHeight: mac ? 26 : breeze ? 32 : 34
+    readonly property int radius: mac ? 6 : breeze ? 5 : 6
+    readonly property int popupRadius: mac ? 8 : breeze ? 5 : 12
+    readonly property int itemRadius: mac ? 4 : breeze ? 3 : 6
+    readonly property int indicatorSize: mac ? 15 : breeze ? 18 : 16
+    readonly property int padding: mac ? 4 : breeze ? 6 : 8
+    readonly property int horizontalPadding: mac ? 10 : breeze ? 10 : 12
 
     function alpha(c, a) { return Qt.rgba(c.r, c.g, c.b, a) }
     function mix(a, b, t) {

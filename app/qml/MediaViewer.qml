@@ -119,11 +119,12 @@ Item {
             visible: root.video !== null && !root.video.playing
             width: 64; height: 64; radius: 32
             color: Qt.rgba(0, 0, 0, 0.5)
-            Text {
+            Icon {
                 anchors.centerIn: parent
-                text: "\u25b6"
+                name: "play"
+                fallback: "\u25b6"
                 color: "white"
-                font.pointSize: Theme.title3
+                size: 18
             }
         }
 
@@ -188,7 +189,7 @@ Item {
             label: qsTr("Open")
             onTriggered: if (root.current) Qt.openUrlExternally(root.current.url)
         }
-        ViewerButton { label: "✕"; onTriggered: root.close() }
+        ViewerButton { icon: "close"; label: "✕"; Accessible.name: qsTr("Close"); onTriggered: root.close() }
     }
 
     // The description, shown on demand rather than over the picture.
@@ -215,6 +216,7 @@ Item {
         anchors { left: parent.left; verticalCenter: parent.verticalCenter
                   margins: Theme.s4 }
         visible: root.index > 0
+        icon: "back"
         label: "‹"
         onTriggered: root.previous()
     }
@@ -222,6 +224,7 @@ Item {
         anchors { right: parent.right; verticalCenter: parent.verticalCenter
                   margins: Theme.s4 }
         visible: root.index < root.attachments.length - 1
+        icon: "forward"
         label: "›"
         onTriggered: root.next()
     }

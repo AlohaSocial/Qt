@@ -149,10 +149,11 @@ ApplicationWindow {
             RowLayout {
                 anchors { fill: parent; margins: Theme.s2 }
                 spacing: Theme.s2
-                Text {
-                    text: "⚠"
+                Icon {
+                    name: "warning"
+                    fallback: "⚠"
                     color: Theme.accent
-                    font.pointSize: Theme.footnote
+                    size: 14
                 }
                 Text {
                     id: altWarning
@@ -189,10 +190,11 @@ ApplicationWindow {
             Layout.fillWidth: true
             visible: composer.scheduled
             spacing: Theme.s2
-            Text {
-                text: "⏱"
+            Icon {
+                name: "clock"
+                fallback: "⏱"
                 color: Theme.accent
-                font.pointSize: Theme.footnote
+                size: 14
             }
             Text {
                 Layout.fillWidth: true
@@ -207,6 +209,7 @@ ApplicationWindow {
             }
             ToolButton {
                 text: "✕"
+                contentItem: Icon { name: "close"; fallback: "✕"; size: 16; color: Theme.label }
                 onClicked: composer.clearSchedule()
                 Accessible.name: qsTr("Post immediately instead")
             }
@@ -236,6 +239,7 @@ ApplicationWindow {
 
             ToolButton {
                 text: "\u{1F5BC}"
+                contentItem: Icon { name: "image"; fallback: "▣"; size: 16; color: Theme.label }
                 enabled: composer.canAttach
                 onClicked: filePicker.open()
                 ToolTip.text: composer.pollEnabled
@@ -247,6 +251,7 @@ ApplicationWindow {
 
             ToolButton {
                 text: "\u{1F4CA}"
+                contentItem: Icon { name: "poll"; fallback: "☰"; size: 16; color: Theme.label }
                 checked: composer.pollEnabled
                 enabled: composer.attachments.count === 0 || composer.pollEnabled
                 onClicked: composer.pollEnabled = !composer.pollEnabled
@@ -257,6 +262,7 @@ ApplicationWindow {
 
             ToolButton {
                 text: "⚠"
+                contentItem: Icon { name: "warning"; fallback: "⚠"; size: 16; color: Theme.label }
                 checked: composer.contentWarning
                 onClicked: composer.contentWarning = !composer.contentWarning
                 ToolTip.text: qsTr("Content warning")
@@ -266,6 +272,7 @@ ApplicationWindow {
 
             ToolButton {
                 text: "⏱"
+                contentItem: Icon { name: "clock"; fallback: "⏱"; size: 16; color: Theme.label }
                 checked: composer.scheduled
                 onClicked: scheduleDialog.open()
                 ToolTip.text: qsTr("Schedule this post")

@@ -89,11 +89,12 @@ ColumnLayout {
                 visible: cell.attachmentCount > 1
                 width: 18; height: 18; radius: 4
                 color: Qt.rgba(0, 0, 0, 0.6)
-                Text {
+                Icon {
                     anchors.centerIn: parent
-                    text: "⧉"
+                    name: "copy"
+                    fallback: "⧉"
                     color: "white"
-                    font.pointSize: Theme.caption
+                    size: 14
                 }
             }
             TapHandler {

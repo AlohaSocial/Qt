@@ -55,7 +55,7 @@ void TestSystemLook::stylesFallBack()
     QCOMPARE(quickStyleFor(QStringLiteral("fluent"), all), QStringLiteral("FluentWinUI3"));
     QCOMPARE(quickStyleFor(QStringLiteral("breeze"), all), QStringLiteral("org.kde.desktop"));
     QCOMPARE(quickStyleFor(QStringLiteral("adwaita"), all), QStringLiteral("AlohaStyle"));
-    QCOMPARE(quickStyleFor(QStringLiteral("mac"), all), QStringLiteral("Basic"));
+    QCOMPARE(quickStyleFor(QStringLiteral("mac"), all), QStringLiteral("AlohaStyle"));
     // Plasma without qqc2-desktop-style, an old Qt without Fluent.
     QCOMPARE(quickStyleFor(QStringLiteral("breeze"), {}), QStringLiteral("AlohaStyle"));
     QCOMPARE(quickStyleFor(QStringLiteral("fluent"), {}), QStringLiteral("AlohaStyle"));

@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: MIT
+#include "aloha/ui/IconProvider.h"
+
+#include "aloha/platform/Icons.h"
+
+#include <QColor>
+#include <QPainter>
+
+namespace aloha::ui {
+
+IconProvider::IconProvider() : QQuickImageProvider(QQuickImageProvider::Image) {}
+
+QImage IconProvider::requestImage(const QString& id, QSize* size, const QSize& requestedSize)
+{
+    // "<name>/<#rrggbb>" — the colour is part of the id so Qt's cache keeps
+    // one image per tint.
+    const QString name = id.section(u'/', 0, 0);
+    const QColor colour(QLatin1Char('#') + id.section(u'/', 1, 1));
+    const platform::IconSpec* spec = platform::iconSpec(name);
+    const int pixels = std::max({requestedSize.width(), requestedSize.height(), 16});
+    QImage image = spec != nullptr ? platform::IconRenderer::instance().render(*spec, pixels)
+                                   : QImage();
+    if (!image.isNull()) {
+        QPainter painter(&image);
+        painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
+        painter.fillRect(image.rect(), colour.isValid() ? colour : QColor(Qt::black));
+    }
+    if (size != nullptr) {
+        *size = image.size();
+    }
+    return image;
+}
+
+}  // namespace aloha::ui

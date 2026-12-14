@@ -24,18 +24,18 @@ Dialog {
     component Rule: RowLayout {
         id: rule
         property string glyph: ""
+        property string icon: ""
         property string title: ""
         property string body: ""
         Layout.fillWidth: true
         spacing: Theme.s3
-        Text {
+        Icon {
             Layout.alignment: Qt.AlignTop
             Layout.preferredWidth: 22
-            text: rule.glyph
+            name: rule.icon
+            fallback: rule.glyph
             color: Theme.accent
-            font.pointSize: Theme.body
-            horizontalAlignment: Text.AlignHCenter
-            Accessible.ignored: true
+            size: 20
         }
         ColumnLayout {
             Layout.fillWidth: true
@@ -82,24 +82,28 @@ Dialog {
 
         Rule {
             Layout.topMargin: Theme.s2
+            icon: "block"
             glyph: "⊘"
             title: qsTr("No abuse, ever")
             body: qsTr("There is zero tolerance for objectionable content and abusive "
                        + "behaviour.")
         }
         Rule {
+            icon: "report"
             glyph: "⚑"
             title: qsTr("You are in control")
             body: qsTr("Report any post or account, and block or mute anyone, from "
                        + "anywhere in the app.")
         }
         Rule {
+            icon: "check"
             glyph: "✓"
             title: qsTr("Moderators, not magic")
             body: qsTr("Reports go to your server's moderators, and optionally to the "
                        + "poster's server too.")
         }
         Rule {
+            icon: "close"
             glyph: "✕"
             title: qsTr("Gone means gone")
             body: qsTr("Accounts that abuse other people are removed from your view as "

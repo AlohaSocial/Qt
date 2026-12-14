@@ -23,8 +23,7 @@ namespace aloha::platform {
 struct LookChoice {
     QString look;
     /// The Qt Quick Controls style that draws it: "FluentWinUI3",
-    /// "org.kde.desktop", "AlohaStyle" (the app's own, for GNOME and as the
-    /// fallback) or "Basic" (macOS, see main.cpp).
+    /// "org.kde.desktop", "AlohaStyle" (the app's own: GNOME, macOS, and the fallback).
     QString quickStyle;
     /// GNOME draws its own title bar into the window (a header bar) and has
     /// a main menu where other desktops have a menu bar.

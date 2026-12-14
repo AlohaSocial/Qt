@@ -44,6 +44,7 @@ Item {
 
                 ToolButton {
                     text: "‹"
+                    contentItem: Icon { name: "back"; fallback: "‹"; size: 16; color: Theme.label }
                     onClicked: root.saved.close()
                     Accessible.name: qsTr("Close")
                 }
@@ -75,6 +76,7 @@ Item {
                 }
                 ToolButton {
                     text: "↻"
+                    contentItem: Icon { name: "refresh"; fallback: "↻"; size: 16; color: Theme.label }
                     onClicked: root.saved.refresh()
                     Accessible.name: qsTr("Refresh")
                 }

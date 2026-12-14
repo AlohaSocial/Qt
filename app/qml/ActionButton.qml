@@ -6,6 +6,9 @@ import QtQuick
 Item {
     id: root
     property string glyph: ""
+    /// The platform icon, and the one for the active state (a filled star).
+    property string icon: ""
+    property string activeIcon: ""
     property string count: ""
     property bool   active: false
     property color  activeColor: Theme.accent
@@ -31,10 +34,11 @@ Item {
         id: row
         anchors.centerIn: parent
         spacing: Theme.s1
-        Text {
-            text: root.glyph
+        Icon {
+            name: root.active && root.activeIcon !== "" ? root.activeIcon : root.icon
+            fallback: root.glyph
+            size: 16
             color: root.active ? root.activeColor : Theme.tertiaryLabel
-            font.pointSize: Theme.footnote
             anchors.verticalCenter: parent.verticalCenter
         }
         Text {

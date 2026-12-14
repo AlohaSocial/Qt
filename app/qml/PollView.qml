@@ -63,12 +63,12 @@ ColumnLayout {
                     anchors { fill: parent; leftMargin: Theme.s2
                               rightMargin: Theme.s2 }
                     spacing: Theme.s2
-                    Text {
+                    Icon {
                         visible: option.modelData.chosen
-                        text: "✓"
+                        name: "check"
+                        fallback: "✓"
                         color: Theme.accent
-                        font.pointSize: Theme.caption
-                        font.bold: true
+                        size: 14
                     }
                     Text {
                         Layout.fillWidth: true
@@ -168,11 +168,12 @@ ColumnLayout {
         }
         Item { Layout.fillWidth: true }
         // G36 — an open poll is read again on request.
-        Text {
+        Icon {
             visible: root.hasPoll && !root.poll.expired && root.canRefresh
-            text: "⟳"
+            name: "refresh"
+            fallback: "⟳"
             color: refreshHover.hovered ? Theme.secondaryLabel : Theme.tertiaryLabel
-            font.pointSize: Theme.footnote
+            size: 14
             Accessible.role: Accessible.Button
             Accessible.name: qsTr("Refresh results")
             Accessible.onPressAction: root.refreshRequested(root.poll.id)

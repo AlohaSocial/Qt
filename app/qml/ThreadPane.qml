@@ -47,10 +47,11 @@ Item {
                     color: Theme.secondaryLabel
                     font.pointSize: Theme.caption
                 }
-                Text {
-                    text: "✕"
+                Icon {
+                    name: "close"
+                    fallback: "✕"
+                    size: 14
                     color: Theme.tertiaryLabel
-                    font.pointSize: Theme.footnote
                     Accessible.role: Accessible.Button
                     Accessible.name: qsTr("Close thread")
                     Accessible.onPressAction: root.app.closeThread()

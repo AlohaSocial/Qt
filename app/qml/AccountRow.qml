@@ -103,11 +103,12 @@ Rectangle {
                 }
                 // 05 §6 — a locked account and a bot are both facts a reader
                 // acts on, so both are marked rather than only styled.
-                Text {
+                Icon {
                     visible: root.locked
-                    text: "⚿"
+                    name: "lock"
+                    fallback: "⚿"
                     color: Theme.tertiaryLabel
-                    font.pointSize: Theme.caption
+                    size: 14
                 }
                 Rectangle {
                     visible: root.bot

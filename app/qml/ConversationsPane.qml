@@ -144,6 +144,7 @@ Item {
                     ToolButton {
                         Layout.alignment: Qt.AlignTop
                         text: "↩"
+                        contentItem: Icon { name: "reply"; fallback: "↩"; size: 16; color: Theme.label }
                         onClicked: root.replyTo(row.participantHandles)
                         Accessible.name: qsTr("Reply")
                     }

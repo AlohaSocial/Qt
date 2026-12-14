@@ -5,6 +5,7 @@ import QtQuick.Layouts
 Item {
     id: root
     property string glyph: ""
+    property string icon: ""
     property string label: ""
     property bool   active: false
     property color  activeColor: "white"
@@ -27,11 +28,12 @@ Item {
             width: 40; height: 40; radius: 20
             color: Qt.rgba(0, 0, 0, hover.hovered ? 0.6 : 0.42)
             border.color: Qt.rgba(1, 1, 1, 0.18)
-            Text {
+            Icon {
                 anchors.centerIn: parent
-                text: root.glyph
+                name: root.icon
+                fallback: root.glyph
                 color: root.active ? root.activeColor : "white"
-                font.pointSize: Theme.footnote
+                size: 18
             }
         }
         Text {

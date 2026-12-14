@@ -39,6 +39,7 @@ Q_IMPORT_QML_PLUGIN(AlohaStylePlugin)
 #include "aloha/ui/MediaActions.h"
 #include "aloha/ui/NotificationModel.h"
 #include "aloha/ui/SessionController.h"
+#include "aloha/ui/IconProvider.h"
 #include "aloha/ui/StylePalette.h"
 #include "aloha/ui/ThreadModel.h"
 #include "aloha/ui/TimelineModel.h"
@@ -77,9 +78,9 @@ int main(int argc, char* argv[])
     // 05 §2 — the chrome follows local convention. The look is decided once,
     // before any QML loads: Windows 11's Fluent style, KDE's own style on
     // Plasma (drawn by the person's Breeze and colour scheme), the app's own
-    // Adwaita-faithful style on GNOME. macOS keeps Basic: the native macOS
-    // style refuses customization (and ships a webp busy indicator the
-    // default image plugins cannot read); its chrome adapts separately.
+    // Adwaita-faithful style on GNOME and its mac flavour on macOS (the
+    // native macOS style refuses customization, and Basic's fixed colours
+    // ignore the application palette).
     QStringList importPaths{QLibraryInfo::path(QLibraryInfo::QmlImportsPath),
                             QCoreApplication::applicationDirPath() + QStringLiteral("/qml")};
     for (const char* variable : {"QML_IMPORT_PATH", "QML2_IMPORT_PATH"}) {
@@ -246,6 +247,7 @@ int main(int argc, char* argv[])
     QQmlApplicationEngine engine;
     engine.addImageProvider(QString::fromLatin1(aloha::media::BlurHashProvider::kId),
                             new aloha::media::BlurHashProvider);
+    engine.addImageProvider(QString::fromLatin1(aloha::ui::IconProvider::kId), new aloha::ui::IconProvider);
     engine.rootContext()->setContextProperty(QStringLiteral("timelineModel"),
                                              &timelineModel);
     engine.rootContext()->setContextProperty(QStringLiteral("session"), &session);

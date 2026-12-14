@@ -79,10 +79,11 @@ Item {
                     anchors { fill: parent; leftMargin: Theme.s4
                               rightMargin: Theme.s3 }
                     spacing: Theme.s2
-                    Text {
-                        text: "☰"
+                    Icon {
+                        name: "lists"
+                        fallback: "☰"
                         color: Theme.tertiaryLabel
-                        font.pointSize: Theme.caption
+                        size: 14
                     }
                     Text {
                         Layout.fillWidth: true
@@ -93,6 +94,7 @@ Item {
                     }
                     ToolButton {
                         text: "✕"
+                        contentItem: Icon { name: "close"; fallback: "✕"; size: 16; color: Theme.label }
                         onClicked: confirmDelete.openFor(row.index, row.title)
                         Accessible.name: qsTr("Delete list")
                     }

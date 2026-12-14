@@ -55,11 +55,12 @@ ColumnLayout {
                 Rectangle {
                     width: 30; height: 30; radius: 15
                     color: Theme.accentMuted
-                    Text {
+                    Icon {
                         anchors.centerIn: parent
-                        text: "▶"
+                        name: "play"
+                        fallback: "▶"
                         color: Theme.accent
-                        font.pointSize: Theme.caption
+                        size: 14
                     }
                     TapHandler {
                         onTapped: {
@@ -116,7 +117,7 @@ ColumnLayout {
         RowLayout {
             anchors { fill: parent; leftMargin: Theme.s3; rightMargin: Theme.s3 }
             spacing: Theme.s3
-            Text { text: "▶"; color: Theme.accent; font.pointSize: Theme.footnote }
+            Icon { name: "play"; fallback: "▶"; color: Theme.accent; size: 14 }
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 0
@@ -135,10 +136,11 @@ ColumnLayout {
                     elide: Text.ElideRight
                 }
             }
-            Text {
-                text: "✕"
+            Icon {
+                name: "close"
+                fallback: "✕"
                 color: Theme.tertiaryLabel
-                font.pointSize: Theme.caption
+                size: 14
                 TapHandler { onTapped: root.nowPlayingTitle = "" }
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
             }

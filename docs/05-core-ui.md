@@ -151,8 +151,22 @@ never asks which OS it is on.
   from plain rectangles: no shader, so the software renderer draws them
   too. A destructive button is `highlighted` with `palette.accent` set to
   `Theme.destructive` — the same reads right under Fluent.
+- **macOS** wears AlohaStyle too, in a **mac** flavour (the breeze drawing
+  at AppKit's sizes: 26 px framed push buttons, accent-filled menu
+  highlights): Basic ignores the application palette (its link blue, its
+  dark unselected tabs are fixed), and the native macOS style refuses
+  customization.
+- **Icons** (`platform::iconTable()`, `IconRenderer`, `image://icon`,
+  `Icon.qml`): one semantic name per icon ("reply", "boost", "settings",
+  70 in all) maps to an SF Symbol, a Segoe Fluent Icons codepoint (checked
+  against Microsoft's table) and freedesktop theme names (Adwaita, Breeze).
+  The renderer draws a black template; the provider tints it by painting,
+  not with a shader, so the software renderer shows it. Where the platform
+  has no picture (no theme, an unknown name) `Icon` draws the old text
+  glyph, so nothing disappears. Icon-only buttons keep their accessible
+  names.
 - **Palette sync** (`ui::followTokens`, `StylePalette`): under `AlohaStyle`
-  and `Basic` the application palette is built from the design tokens and
+  the application palette is built from the design tokens and
   follows them, so a control never disagrees with its window (the dark tabs
   in a light window of Batch 5's finding 22 are gone). Fluent and KDE's
   style keep their own palettes.

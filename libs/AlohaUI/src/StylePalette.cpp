@@ -35,7 +35,10 @@ QPalette paletteFor(const design::Palette& p, bool dark)
         set(group, QPalette::Light, mix(p.surfaceRaised, QColor(Qt::white), 0.5));
         set(group, QPalette::Midlight, mix(p.surfaceRaised, p.separator, 0.5));
         set(group, QPalette::Mid, p.separator);
-        set(group, QPalette::Dark, mix(p.separator, p.label, 0.6));
+        // Basic draws unselected tabs and pressed buttons in Dark; a step
+        // past the separator, not towards the text, keeps them in the
+        // window's register.
+        set(group, QPalette::Dark, mix(p.separator, p.surfaceRaised, 0.6));
         set(group, QPalette::Shadow, QColor(0, 0, 0, dark ? 160 : 70));
         set(group, QPalette::ToolTipBase, dark ? QColor(QStringLiteral("#f2f2f2"))
                                                : QColor(QStringLiteral("#2b2b2f")));

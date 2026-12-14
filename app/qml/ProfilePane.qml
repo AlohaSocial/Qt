@@ -64,6 +64,7 @@ Item {
                     spacing: Theme.s2
                     ToolButton {
                         text: "‹"
+                        contentItem: Icon { name: "back"; fallback: "‹"; size: 16; color: Theme.label }
                         onClicked: root.profile.close()
                         Accessible.name: qsTr("Close profile")
                     }
@@ -79,6 +80,7 @@ Item {
                         id: moreButton
                         objectName: "profileMoreButton"
                         text: "⋯"
+                        contentItem: Icon { name: "more"; fallback: "⋯"; size: 16; color: Theme.label }
                         visible: root.profile.accountId.length > 0
                         onClicked: {
                             // Made for one opening, like the post menu.
@@ -321,7 +323,8 @@ Item {
                         color: Theme.label
                         font.pointSize: Theme.footnote
                         wrapMode: Text.Wrap
-                        onLinkActivated: (link) => root.app.activateLink(link, "url")
+                        linkColor: Theme.accent
+                                onLinkActivated: (link) => root.app.activateLink(link, "url")
                     }
 
                     // 05 §6 — the field table. "Verified" is the server's
@@ -350,13 +353,15 @@ Item {
                                 color: fieldRow.modelData.verified ? Theme.boost : Theme.label
                                 font.pointSize: Theme.caption
                                 elide: Text.ElideRight
+                                linkColor: Theme.accent
                                 onLinkActivated: (link) => root.app.activateLink(link, "url")
                             }
-                            Text {
+                            Icon {
                                 visible: fieldRow.modelData.verified
-                                text: "✓"
+                                name: "check"
+                                fallback: "✓"
                                 color: Theme.boost
-                                font.pointSize: Theme.caption
+                                size: 14
                             }
                         }
                     }
@@ -632,6 +637,7 @@ Item {
                 spacing: Theme.s2
                 ToolButton {
                     text: "‹"
+                    contentItem: Icon { name: "back"; fallback: "‹"; size: 16; color: Theme.label }
                     onClicked: root.profile.closePeople()
                     Accessible.name: qsTr("Back to profile")
                 }

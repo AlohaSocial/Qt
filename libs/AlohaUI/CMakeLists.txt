@@ -4,6 +4,7 @@ aloha_library(AlohaUI
         src/TimelineModel.cpp
         src/SampleData.cpp
         src/SessionController.cpp
+        src/IconProvider.cpp
         src/StylePalette.cpp
         src/ChromeBridge.cpp
         src/ThreadModel.cpp
@@ -36,6 +37,7 @@ aloha_library(AlohaUI
         include/aloha/ui/TimelineModel.h
         include/aloha/ui/SampleData.h
         include/aloha/ui/SessionController.h
+        include/aloha/ui/IconProvider.h
         include/aloha/ui/StylePalette.h
         include/aloha/ui/ChromeBridge.h
         include/aloha/ui/ThreadModel.h

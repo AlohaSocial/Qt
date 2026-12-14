@@ -4,9 +4,11 @@ import QtQuick
 Rectangle {
     id: root
     property string label: ""
+    /// A platform icon instead of the label; the label stays its name.
+    property string icon: ""
     signal triggered()
 
-    implicitWidth: text.implicitWidth + Theme.s3
+    implicitWidth: (root.icon !== "" ? 16 : text.implicitWidth) + Theme.s3
     implicitHeight: 28
     radius: 14
     color: Qt.rgba(0, 0, 0, hover.hovered ? 0.75 : 0.5)
@@ -16,9 +18,18 @@ Rectangle {
     Accessible.name: root.label
     Accessible.onPressAction: root.triggered()
 
+    Icon {
+        anchors.centerIn: parent
+        visible: root.icon !== ""
+        name: root.icon
+        fallback: root.label
+        color: "white"
+        size: 16
+    }
     Text {
         id: text
         anchors.centerIn: parent
+        visible: root.icon === ""
         text: root.label
         color: "white"
         font.pointSize: Theme.caption

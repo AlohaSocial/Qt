@@ -54,23 +54,31 @@ Rectangle {
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
                     }
-                    Text {
+                    Icon {
                         anchors.centerIn: parent
                         visible: row.previewUrl.toString().length === 0
-                        text: row.isVideo ? "▶" : "\u{1F5BC}"
+                        name: row.isVideo ? "videos" : "photos"
+                        fallback: row.isVideo ? "▶" : "▣"
                         color: Theme.tertiaryLabel
-                        font.pointSize: Theme.title3
+                        size: 22
                     }
                     // 2 = Ready, 3 = Failed — AttachmentModel::State.
                     Rectangle {
                         anchors.fill: parent
                         visible: row.state !== 2
                         color: Qt.rgba(0, 0, 0, 0.45)
+                        Icon {
+                            anchors.centerIn: parent
+                            visible: row.state === 3 || row.state === 1
+                            name: row.state === 3 ? "close" : "refresh"
+                            fallback: row.state === 3 ? "✕" : "⟳"
+                            color: "#ffffff"
+                            size: 16
+                        }
                         Text {
                             anchors.centerIn: parent
-                            text: row.state === 3 ? "✕"
-                                : row.state === 1 ? "⟳"
-                                                  : Math.round(row.progress * 100) + "%"
+                            visible: row.state !== 3 && row.state !== 1
+                            text: Math.round(row.progress * 100) + "%"
                             color: "#ffffff"
                             font.pointSize: Theme.caption
                             font.bold: true
@@ -120,12 +128,14 @@ Rectangle {
                     Layout.alignment: Qt.AlignTop
                     visible: row.state === 3
                     text: "↻"
+                    contentItem: Icon { name: "refresh"; fallback: "↻"; size: 16; color: Theme.label }
                     onClicked: composer.attachments.retry(row.index)
                     Accessible.name: qsTr("Try this upload again")
                 }
                 ToolButton {
                     Layout.alignment: Qt.AlignTop
                     text: "✕"
+                    contentItem: Icon { name: "close"; fallback: "✕"; size: 16; color: Theme.label }
                     onClicked: composer.attachments.remove(row.index)
                     Accessible.name: qsTr("Remove %1").arg(row.fileName)
                 }

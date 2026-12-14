@@ -161,6 +161,7 @@ Item {
                 ToolButton {
                     visible: entry.canMute && !entry.compact && rowHover.hovered
                     text: "⋯"
+                    contentItem: Icon { name: "more"; fallback: "⋯"; size: 16; color: Theme.label }
                     font.pointSize: Theme.caption
                     implicitHeight: 18
                     implicitWidth: 22

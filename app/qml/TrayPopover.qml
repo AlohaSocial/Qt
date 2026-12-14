@@ -180,6 +180,7 @@ Window {
                 ToolButton {
                     id: moreButton
                     text: "⋯"
+                    contentItem: Icon { name: "more"; fallback: "⋯"; size: 16; color: Theme.label }
                     font.pointSize: Theme.caption
                     Accessible.name: qsTr("More")
                     onClicked: moreMenu.popup(moreButton, 0, moreButton.height)

@@ -38,6 +38,7 @@ Rectangle {
                 }
                 ToolButton {
                     text: "✕"
+                    contentItem: Icon { name: "close"; fallback: "✕"; size: 16; color: Theme.label }
                     // Two is the floor: a poll with one answer is not a poll.
                     enabled: composer.pollOptions.length > 2
                     onClicked: composer.removePollOption(index)

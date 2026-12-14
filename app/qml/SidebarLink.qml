@@ -7,6 +7,7 @@ import QtQuick.Layouts
 // list, but it does not take the selection.
 Rectangle {
     id: root
+    property string icon: ""
     property string glyph: ""
     property string label: ""
     signal activated()
@@ -29,10 +30,11 @@ Rectangle {
     RowLayout {
         anchors { fill: parent; leftMargin: Theme.s2; rightMargin: Theme.s2 }
         spacing: Theme.s2
-        Text {
-            text: root.glyph
-            color: Theme.secondaryLabel
-            font.pointSize: Theme.caption
+        Icon {
+            name: root.icon
+            fallback: root.glyph
+            size: 16
+            color: Theme.adwaita || Theme.fluent ? Theme.label : Theme.secondaryLabel
         }
         Text {
             Layout.fillWidth: true

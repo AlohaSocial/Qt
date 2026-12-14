@@ -157,11 +157,12 @@ Item {
                 visible: page.current && !page.covered && !page.wantsPlay
                 width: 64; height: 64; radius: 32
                 color: Qt.rgba(0, 0, 0, 0.5)
-                Text {
+                Icon {
                     anchors.centerIn: parent
-                    text: "\u25b6"
+                    name: "play"
+                    fallback: "\u25b6"
                     color: "white"
-                    font.pointSize: Theme.title3
+                    size: 18
                 }
             }
 
@@ -218,24 +219,24 @@ Item {
                     size: 40
                 }
                 ShortsRailButton {
-                    glyph: "★"; label: page.favouritesCount
+                    icon: "like-filled"; glyph: "★"; label: page.favouritesCount
                     active: page.favourited; activeColor: Theme.favourite
                     description: page.favourited ? qsTr("Unlike") : qsTr("Like")
                     onTriggered: root.app.toggleFavourite(page.statusId)
                 }
                 ShortsRailButton {
-                    glyph: "↻"; label: page.reblogsCount
+                    icon: "boost"; glyph: "↻"; label: page.reblogsCount
                     active: page.reblogged; activeColor: Theme.boost
                     description: page.reblogged ? qsTr("Undo boost") : qsTr("Boost")
                     onTriggered: root.app.toggleBoost(page.statusId)
                 }
                 ShortsRailButton {
-                    glyph: "↩"; label: page.repliesCount
+                    icon: "reply"; glyph: "↩"; label: page.repliesCount
                     description: qsTr("Comments")
                     onTriggered: root.openStatus(page.statusId)
                 }
                 ShortsRailButton {
-                    glyph: root.muted ? "✕" : "♪"
+                    icon: root.muted ? "volume-off" : "volume"; glyph: root.muted ? "✕" : "♪"
                     description: root.muted ? qsTr("Unmute") : qsTr("Mute")
                     onTriggered: root.muted = !root.muted
                 }

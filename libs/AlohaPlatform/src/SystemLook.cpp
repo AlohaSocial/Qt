@@ -92,10 +92,9 @@ QString quickStyleFor(const QString& look, const QStringList& installed, const Q
             || forced == QLatin1String("Basic") || forced == QLatin1String("Fusion"))) {
         return forced;
     }
-    if (look == QLatin1String("mac")) {
-        // 05 §2 — the native macOS style refuses customization; see main.cpp.
-        return QStringLiteral("Basic");
-    }
+    // macOS: the native macOS style refuses customization, and Basic
+    // carries fixed colours of its own that ignore the application palette;
+    // AlohaStyle's mac flavour draws AppKit-sized controls from the tokens.
     if (look == QLatin1String("fluent") && installed.contains(QStringLiteral("FluentWinUI3"))) {
         return QStringLiteral("FluentWinUI3");
     }

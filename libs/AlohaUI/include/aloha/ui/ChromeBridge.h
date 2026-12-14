@@ -29,7 +29,7 @@ class ChromeBridge : public QObject {
     /// the header bar, window buttons) do.
     Q_PROPERTY(QString look READ look CONSTANT)
     /// The Qt Quick Controls style in use ("FluentWinUI3", "org.kde.desktop",
-    /// "AlohaStyle", "Basic").
+    /// "AlohaStyle").
     Q_PROPERTY(QString quickStyle READ quickStyle CONSTANT)
     /// GNOME: the window has no system title bar; the app's header bars are
     /// the title bar, with the window buttons and the main menu in them.
@@ -76,7 +76,7 @@ public:
 private:
     platform::ChromeMetrics metrics_;
     bool nativeMenuBar_ = false;
-    platform::LookChoice look_{QStringLiteral("mac"), QStringLiteral("Basic"), false, false};
+    platform::LookChoice look_{QStringLiteral("mac"), QStringLiteral("AlohaStyle"), false, false};
     platform::SystemAppearance* system_ = nullptr;
 };
 

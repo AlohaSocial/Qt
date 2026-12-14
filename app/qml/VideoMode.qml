@@ -54,10 +54,10 @@ ColumnLayout {
                         anchors.centerIn: parent
                         width: 46; height: 46; radius: 23
                         color: Qt.rgba(0, 0, 0, 0.5)
-                        Text {
+                        Icon {
                             anchors.centerIn: parent
-                            text: "▶"; color: "white"
-                            font.pointSize: Theme.title3
+                            name: "play"; fallback: "▶"; color: "white"
+                            size: 20
                         }
                     }
                 }

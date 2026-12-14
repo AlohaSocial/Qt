@@ -72,11 +72,12 @@ Item {
                     visible: cell.moving && !root.covered
                     width: 44; height: 44; radius: 22
                     color: Qt.rgba(0, 0, 0, 0.5)
-                    Text {
+                    Icon {
                         anchors.centerIn: parent
-                        text: "▶"
+                        name: "play"
+                        fallback: "▶"
                         color: "white"
-                        font.pointSize: Theme.body
+                        size: 16
                     }
                 }
 

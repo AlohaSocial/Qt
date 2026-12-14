@@ -70,7 +70,8 @@ set(ALOHA_QML
     WindowControls.qml
     HeaderBarArea.qml
     WindowFrame.qml
-    PrimaryMenuButton.qml)
+    PrimaryMenuButton.qml
+    Icon.qml)
 
 foreach(f IN LISTS ALOHA_QML)
     set_source_files_properties(qml/${f} PROPERTIES QT_RESOURCE_ALIAS ${f})
