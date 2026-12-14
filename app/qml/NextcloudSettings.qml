@@ -125,6 +125,71 @@ ColumnLayout {
         }
     }
 
+    // -- Backup into your Files (social#3247; Apple and Android have it) --------
+    // The server writes an export of the account into the person's own
+    // Nextcloud Files, daily or weekly (session.backup, AccountBackup). A
+    // server without it answers 404 and the section stays hidden.
+    ColumnLayout {
+        id: backup
+        readonly property var b: session.backup
+        Layout.fillWidth: true
+        spacing: Theme.s2
+        visible: root.social && backup.b.available
+
+        function when(t) {
+            return t.toLocaleDateString(Qt.locale(), Locale.LongFormat) + ", "
+                 + t.toLocaleTimeString(Qt.locale(), Locale.ShortFormat)
+        }
+
+        SettingsSeparator {}
+        SettingsLabel { text: qsTr("Backup") }
+        CheckBox {
+            Layout.fillWidth: true
+            text: qsTr("Back up my account into my Files")
+            enabled: !backup.b.saving
+            checked: backup.b.enabled
+            onToggled: backup.b.setEnabled(checked)
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            visible: backup.b.enabled
+            Text { text: qsTr("How often"); color: Theme.secondaryLabel; font.pointSize: Theme.footnote }
+            ComboBox {
+                readonly property var keys: ["daily", "weekly"]
+                model: [qsTr("Daily"), qsTr("Weekly")]
+                enabled: !backup.b.saving
+                currentIndex: Math.max(0, keys.indexOf(backup.b.frequency))
+                onActivated: (index) => backup.b.setFrequency(keys[index])
+                Accessible.name: qsTr("How often")
+            }
+            Item { Layout.fillWidth: true }
+            Button {
+                text: backup.b.running ? qsTr("Backing up…") : qsTr("Back up now")
+                enabled: !backup.b.running
+                onClicked: backup.b.runNow()
+            }
+        }
+        SettingsHint {
+            text: {
+                const lines = []
+                if (!isNaN(backup.b.lastBackupAt))
+                    lines.push(qsTr("Last backup: %1").arg(backup.when(backup.b.lastBackupAt)))
+                if (backup.b.enabled && !isNaN(backup.b.nextBackupAt))
+                    lines.push(qsTr("Next backup: %1").arg(backup.when(backup.b.nextBackupAt)))
+                if (backup.b.folder.length > 0)
+                    lines.push(qsTr("Kept in %1, the newest %n of them.", "", backup.b.keep).arg(backup.b.folder))
+                if (lines.length === 0)
+                    lines.push(qsTr("Your posts, follows, lists and settings, written into your own Files by your server."))
+                return lines.join("\n")
+            }
+        }
+        SettingsHint {
+            visible: backup.b.lastError.length > 0
+            text: qsTr("The last backup failed: %1").arg(backup.b.lastError)
+            color: Theme.destructive
+        }
+    }
+
     // -- G88: account tools ------------------------------------------------------
     SettingsSeparator { visible: root.social }
     SettingsLabel { visible: root.social; text: qsTr("Apps with access to your account") }

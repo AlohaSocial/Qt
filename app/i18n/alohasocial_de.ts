@@ -2633,6 +2633,57 @@
         <translation>Aus: Nur Personen, denen du folgst, können ein Gespräch mit dir beginnen.</translation>
     </message>
     <message>
+        <source>Backup</source>
+        <translation>Sicherung</translation>
+    </message>
+    <message>
+        <source>Back up my account into my Files</source>
+        <translation>Mein Konto in meine Dateien sichern</translation>
+    </message>
+    <message>
+        <source>How often</source>
+        <translation>Wie oft</translation>
+    </message>
+    <message>
+        <source>Daily</source>
+        <translation>Täglich</translation>
+    </message>
+    <message>
+        <source>Weekly</source>
+        <translation>Wöchentlich</translation>
+    </message>
+    <message>
+        <source>Backing up…</source>
+        <translation>Wird gesichert …</translation>
+    </message>
+    <message>
+        <source>Back up now</source>
+        <translation>Jetzt sichern</translation>
+    </message>
+    <message>
+        <source>Last backup: %1</source>
+        <translation>Letzte Sicherung: %1</translation>
+    </message>
+    <message>
+        <source>Next backup: %1</source>
+        <translation>Nächste Sicherung: %1</translation>
+    </message>
+    <message numerus="yes">
+        <source>Kept in %1, the newest %n of them.</source>
+        <translation>
+            <numerusform>Abgelegt in %1, die neueste wird behalten.</numerusform>
+            <numerusform>Abgelegt in %1, die neuesten %n werden behalten.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Your posts, follows, lists and settings, written into your own Files by your server.</source>
+        <translation>Deine Beiträge, Follows, Listen und Einstellungen, von deinem Server in deine eigenen Dateien geschrieben.</translation>
+    </message>
+    <message>
+        <source>The last backup failed: %1</source>
+        <translation>Die letzte Sicherung ist fehlgeschlagen: %1</translation>
+    </message>
+    <message>
         <source>Apps with access to your account</source>
         <translation>Apps mit Zugriff auf dein Konto</translation>
     </message>

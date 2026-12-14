@@ -183,6 +183,7 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
     moderation_.setClient(client_);
     saved_.setClient(client_);
     pinned_.setClient(client_);
+    connect(&backup_, &AccountBackup::failed, this, &SessionController::toast);
     conversations_.setClient(client_);
     lists_.setClient(client_);
     filters_.setClient(client_);
@@ -443,6 +444,8 @@ void SessionController::rewireForAccount()
     profile_.setSelfAccountId(account_.serverAccountId);
     profile_.setCapabilities(capabilities_, signedIn());
     profile_.setHomeHost(account_.instanceHost);
+    // Backups are Nextcloud Social's; elsewhere nothing is asked.
+    backup_.setClient(signedIn() && capabilities_.isNextcloudSocial() ? client_ : nullptr);
     pullCountsPreference();
     refreshRole();
     profile_.close();

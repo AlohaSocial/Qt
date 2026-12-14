@@ -28,6 +28,7 @@
 #include "aloha/ui/ChatController.h"
 #include "aloha/ui/MediaSession.h"
 #include "aloha/ui/NextcloudConnection.h"
+#include "aloha/ui/AccountBackup.h"
 #include "aloha/ui/StoriesController.h"
 #include "aloha/ui/FiltersController.h"
 #include "aloha/ui/NotificationPolicyController.h"
@@ -103,6 +104,8 @@ class SessionController : public QObject {
     Q_PROPERTY(StoriesController* stories READ stories CONSTANT)
     /// G102 — the Nextcloud underneath, when the person connects it.
     Q_PROPERTY(NextcloudConnection* nextcloud READ nextcloud CONSTANT)
+    /// The account's backup into its Nextcloud Files (social#3247).
+    Q_PROPERTY(AccountBackup* backup READ backup CONSTANT)
     /// G27 — Catch up: what arrived in My Feed since you last read it.
     Q_PROPERTY(TimelineModel* catchUpModel READ catchUpModel CONSTANT)
     /// G26 — the pinned feed showing in place of My Feed.
@@ -254,6 +257,7 @@ public:
     [[nodiscard]] MediaSession* media() { return &media_; }
     [[nodiscard]] StoriesController* stories() { return &stories_; }
     [[nodiscard]] NextcloudConnection* nextcloud() { return nextcloud_; }
+    [[nodiscard]] AccountBackup* backup() { return &backup_; }
     [[nodiscard]] TimelineModel* catchUpModel() { return &catchUp_; }
     [[nodiscard]] EndpointFeed* pinnedFeed() { return &pinned_; }
     /// G26 — one of settings.pinnedFeeds, shown in the pinned feed.
@@ -799,6 +803,7 @@ private:
     MediaSession media_;
     StoriesController stories_;
     NextcloudConnection* nextcloud_ = nullptr;
+    AccountBackup backup_;
     ListsModel lists_;
     EditHistoryModel editHistory_;
     AccountListModel interactions_;

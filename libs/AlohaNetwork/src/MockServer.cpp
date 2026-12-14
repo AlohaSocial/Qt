@@ -746,6 +746,16 @@ MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& q
                         {QStringLiteral("avatar"), QString()}}}}})};
     }
 
+    // The account backup into Files (social#3247).
+    if (path == QLatin1String("/api/v1/social/backup")
+        && (flavour_ == Flavour::NextcloudRewritten || flavour_ == Flavour::NextcloudNoRewrite)) {
+        return {200, toJson(QJsonObject{{QStringLiteral("enabled"), true}, {QStringLiteral("frequency"), QStringLiteral("weekly")},
+                                        {QStringLiteral("folder"), QStringLiteral("Aloha Social/Backups")}, {QStringLiteral("keep"), 4},
+                                        {QStringLiteral("last_backup_at"), QStringLiteral("2026-12-12T03:00:00Z")},
+                                        {QStringLiteral("next_backup_at"), QStringLiteral("2026-12-19T03:00:00Z")},
+                                        {QStringLiteral("last_error"), QJsonValue()}, {QStringLiteral("running"), false}})};
+    }
+
     // G77 — collections.
     if (path == QLatin1String("/api/v1/collections")
         && (flavour_ == Flavour::NextcloudRewritten || flavour_ == Flavour::NextcloudNoRewrite)) {

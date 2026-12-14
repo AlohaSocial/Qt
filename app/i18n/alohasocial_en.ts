@@ -127,6 +127,16 @@
     </message>
 </context>
 <context>
+    <name>NextcloudSettings</name>
+    <message numerus="yes">
+        <source>Kept in %1, the newest %n of them.</source>
+        <translation>
+            <numerusform>Kept in %1, the newest %n of them.</numerusform>
+            <numerusform>Kept in %1, the newest %n of them.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>NotificationPane</name>
     <message numerus="yes">
         <source>%n notification(s)</source>
