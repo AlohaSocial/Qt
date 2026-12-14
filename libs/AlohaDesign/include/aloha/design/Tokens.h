@@ -23,6 +23,11 @@ namespace aloha::design {
 /// roles are the same in each; only their values move.
 enum class Look { Aloha, Fluent, Adwaita, Breeze };
 
+/// G81 — a theme on top of the look: warmer grounds, high contrast (AAA
+/// text, firmer separators), Dim (a soft blue-grey dark) and Black (true
+/// black for OLED). Standard is the look as it is.
+enum class Variant { Standard, Warm, HighContrast, Dim, Black };
+
 /// What the desktop says about its colours, as far as it says anything.
 /// An invalid colour means "not known"; each look has its own defaults.
 struct SystemColours {
@@ -69,6 +74,9 @@ struct Palette {
     /// scheme the desktop hands in — a yellow accent is darkened for text,
     /// not refused.
     [[nodiscard]] static Palette forLook(Look, bool isDark, const SystemColours& = {});
+    /// `base` re-grounded for a variant. Text keeps AA, or AAA for high
+    /// contrast, against the new grounds; meaning colours keep their hue.
+    [[nodiscard]] static Palette withVariant(Palette base, Variant, bool isDark);
 };
 
 /// `colour` moved in lightness, keeping its hue, until it reaches `target`

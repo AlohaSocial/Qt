@@ -64,9 +64,39 @@ void DesignTokens::setUseSystemColours(bool use)
     }
 }
 
+void DesignTokens::setVariant(Variant variant)
+{
+    if (variant == variant_) {
+        return;
+    }
+    variant_ = variant;
+    rebuild();
+}
+
+QString DesignTokens::variantName() const
+{
+    switch (variant_) {
+    case Variant::Warm:         return QStringLiteral("warm");
+    case Variant::HighContrast: return QStringLiteral("highContrast");
+    case Variant::Dim:          return QStringLiteral("dim");
+    case Variant::Black:        return QStringLiteral("black");
+    case Variant::Standard:     break;
+    }
+    return QStringLiteral("standard");
+}
+
+void DesignTokens::setVariantName(const QString& name)
+{
+    setVariant(name == QLatin1String("warm")           ? Variant::Warm
+               : name == QLatin1String("highContrast") ? Variant::HighContrast
+               : name == QLatin1String("dim")          ? Variant::Dim
+               : name == QLatin1String("black")        ? Variant::Black
+                                                       : Variant::Standard);
+}
+
 void DesignTokens::rebuild()
 {
-    palette_ = Palette::forLook(look_, dark_, system_);
+    palette_ = Palette::withVariant(Palette::forLook(look_, dark_, system_), variant_, dark_);
     Q_EMIT paletteChanged();
 }
 

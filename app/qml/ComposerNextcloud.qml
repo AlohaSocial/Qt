@@ -150,7 +150,7 @@ Item {
                     interval: 300
                     onTriggered: {
                         const call = session.api("GET", "api/v1/places/search?q=" + encodeURIComponent(placeQuery.text))
-                        call.finished.connect((ok, data) => { if (ok) places.results = Array.isArray(data) ? data : (data.places || []) })
+                        call.finished.connect((ok, data) => { if (ok) places.results = (data !== null && typeof data === "object" && typeof data.length === "number") ? Array.from(data) : (data.places || []) })
                     }
                 }
             }

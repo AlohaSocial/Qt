@@ -18,6 +18,8 @@ class DesignTokens : public QObject {
     Q_PROPERTY(bool dark READ dark WRITE setDark NOTIFY paletteChanged)
     /// "aloha", "fluent", "adwaita" or "breeze" — whose colours are worn.
     Q_PROPERTY(QString look READ lookName NOTIFY paletteChanged)
+    /// G81 — "standard", "warm", "highContrast", "dim" or "black".
+    Q_PROPERTY(QString variant READ variantName WRITE setVariantName NOTIFY paletteChanged)
 
     Q_PROPERTY(QColor background READ background NOTIFY paletteChanged)
     Q_PROPERTY(QColor surface READ surface NOTIFY paletteChanged)
@@ -78,6 +80,11 @@ public:
     [[nodiscard]] QColor favourite() const { return palette_.favourite; }
     [[nodiscard]] QColor bookmark() const { return palette_.bookmark; }
 
+    [[nodiscard]] Variant variant() const { return variant_; }
+    void setVariant(Variant);
+    [[nodiscard]] QString variantName() const;
+    void setVariantName(const QString&);
+
     [[nodiscard]] double textScale() const { return textScale_; }
     void setTextScale(double);
 
@@ -101,6 +108,7 @@ private:
 
     Palette   palette_ = Palette::light();
     Look      look_ = Look::Aloha;
+    Variant   variant_ = Variant::Standard;
     Look      platformLook_ = Look::Aloha;
     bool      useSystem_ = true;
     SystemColours system_;

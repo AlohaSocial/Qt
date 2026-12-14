@@ -177,6 +177,73 @@ Palette Palette::forLook(Look look, bool isDark, const SystemColours& system)
     return p;
 }
 
+Palette Palette::withVariant(Palette p, Variant variant, bool isDark)
+{
+    double target = kContrastBodyAA;
+    switch (variant) {
+    case Variant::Standard:
+        return p;
+    case Variant::Warm: {
+        // Paper and lamplight: the grounds lean to a warm off-white, or a
+        // brown-black, by a fifth; the look's structure stays.
+        const QColor warm = isDark ? QColor(0x2b, 0x24, 0x1e) : QColor(0xf6, 0xef, 0xe3);
+        p.background = mix(warm, p.background, isDark ? 0.55 : 0.6);
+        p.surface = mix(warm, p.surface, isDark ? 0.45 : 0.5);
+        p.surfaceRaised = mix(warm, p.surfaceRaised, 0.35);
+        p.sidebarFill = mix(warm, p.sidebarFill, isDark ? 0.5 : 0.55);
+        p.separator = mix(warm, p.separator, 0.25);
+        break;
+    }
+    case Variant::HighContrast:
+        target = 7.0;   // WCAG AAA for body text
+        p.background = isDark ? QColor(Qt::black) : QColor(Qt::white);
+        p.surface = p.background;
+        p.surfaceRaised = isDark ? QColor(0x1a, 0x1a, 0x1a) : QColor(0xf0, 0xf0, 0xf0);
+        p.sidebarFill = isDark ? QColor(0x0d, 0x0d, 0x0d) : QColor(0xf5, 0xf5, 0xf5);
+        p.separator = isDark ? QColor(0x9a, 0x9a, 0x9a) : QColor(0x5c, 0x5c, 0x5c);
+        p.label = isDark ? QColor(Qt::white) : QColor(Qt::black);
+        p.secondaryLabel = isDark ? QColor(0xe0, 0xe0, 0xe0) : QColor(0x24, 0x24, 0x24);
+        p.tertiaryLabel = isDark ? QColor(0xc8, 0xc8, 0xc8) : QColor(0x3a, 0x3a, 0x3a);
+        break;
+    case Variant::Dim:
+        if (!isDark) {
+            return p;   // Dim is a dark theme; a light scheme keeps its look
+        }
+        p.background = QColor(0x22, 0x27, 0x2e);
+        p.surface = QColor(0x26, 0x2c, 0x34);
+        p.surfaceRaised = QColor(0x2d, 0x33, 0x3b);
+        p.sidebarFill = QColor(0x1c, 0x21, 0x28);
+        p.separator = QColor(0x3a, 0x41, 0x4a);
+        break;
+    case Variant::Black:
+        if (!isDark) {
+            return p;
+        }
+        p.background = QColor(Qt::black);
+        p.surface = QColor(Qt::black);
+        p.surfaceRaised = QColor(0x12, 0x12, 0x12);
+        p.sidebarFill = QColor(Qt::black);
+        p.separator = QColor(0x2a, 0x2a, 0x2a);
+        break;
+    }
+    p.accentMuted = mix(p.accent, p.background, isDark ? 0.24 : 0.14);
+    const auto legible = [&p, target](QColor c) {
+        c = withContrast(c, p.background, target);
+        return withContrast(c, p.surface, target);
+    };
+    p.label = legible(p.label);
+    p.secondaryLabel = legible(p.secondaryLabel);
+    p.tertiaryLabel = legible(p.tertiaryLabel);
+    p.accent = legible(p.accent);
+    p.destructive = legible(p.destructive);
+    // Meaning colours need large-text AA at least, AAA-body in high contrast.
+    const double meaning = variant == Variant::HighContrast ? target : kContrastBodyAA;
+    p.boost = withContrast(withContrast(p.boost, p.background, meaning), p.surface, meaning);
+    p.favourite = withContrast(withContrast(p.favourite, p.background, meaning), p.surface, meaning);
+    p.bookmark = withContrast(withContrast(p.bookmark, p.background, meaning), p.surface, meaning);
+    return p;
+}
+
 QColor mix(const QColor& a, const QColor& b, double amount)
 {
     const QColor x = a.toRgb();

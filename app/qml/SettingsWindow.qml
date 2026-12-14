@@ -27,6 +27,48 @@ Window {
     readonly property var presence: desktop
 
     function open() { root.show(); root.raise(); root.requestActivate() }
+    property alias searchText: settingsSearch.text
+    AboutServer { id: aboutServerWindow }
+    /// G85 — Help → About Aloha Social opens Settings on its About page.
+    readonly property var pageNames: ["accounts", "appearance", "reading", "posting", "feeds", "sync",
+                                      "notifications", "desktop", "server", "filters", "safety",
+                                      "nextcloud", "privacy", "storage", "about"]
+    function openPage(name: string) {
+        const index = pageNames.indexOf(name)
+        if (index >= 0) tabs.currentIndex = index
+        open()
+    }
+
+    // G86 — Search settings: every label, switch and hint a page shows, read
+    // from the pages themselves, so it is always in step and in the person's
+    // language.
+    property var pageText: []
+    function collectText(item, out) {
+        if (!item) return
+        if (typeof item.text === "string" && item.text.length > 0 && item.visible !== false) out.push(item.text)
+        if (typeof item.placeholderText === "string" && item.placeholderText.length > 0) out.push(item.placeholderText)
+        if (item.model && typeof item.model === "object" && typeof item.model.length === "number") {
+            for (const m of item.model) if (typeof m === "string") out.push(m)
+        }
+        const kids = item.children || []
+        for (let i = 0; i < kids.length; ++i) collectText(kids[i], out)
+        if (item.contentItem && item.contentItem !== item) collectText(item.contentItem, out)
+    }
+    function pageMatches(index: int, query: string): bool {
+        if (query.length === 0) return true
+        const q = query.toLowerCase()
+        if (tabs.model[index].title.toLowerCase().indexOf(q) >= 0) return true
+        if (pageText.length === 0) {
+            const all = []
+            for (let i = 0; i < pages.children.length; ++i) {
+                const out = []
+                collectText(pages.children[i], out)
+                all.push(out.join("\n").toLowerCase())
+            }
+            pageText = all
+        }
+        return (pageText[index] || "").indexOf(q) >= 0
+    }
     /// "07:00" — whole hours, as quiet hours are kept.
     function hourText(hour: int): string {
         return (hour < 10 ? "0" : "") + hour + ":00"
@@ -57,9 +99,34 @@ Window {
             Layout.fillHeight: true
             Layout.preferredWidth: 188
             color: Theme.sidebarFill
+            TextField {
+                id: settingsSearch
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.s2 }
+                placeholderText: qsTr("Search settings")
+                Accessible.name: qsTr("Search settings")
+                onTextChanged: {
+                    if (!root.pageMatches(tabs.currentIndex, text.trim())) {
+                        for (let i = 0; i < tabs.count; ++i) {
+                            if (root.pageMatches(i, text.trim())) { tabs.currentIndex = i; break }
+                        }
+                    }
+                }
+                Keys.onDownPressed: tabs.forceActiveFocus()
+            }
+            Text {
+                anchors { left: parent.left; right: parent.right; top: settingsSearch.bottom; margins: Theme.s3 }
+                visible: settingsSearch.text.trim().length > 0
+                         && !Array.from({ length: tabs.count }, (_, i) => root.pageMatches(i, settingsSearch.text.trim()))
+                                 .some(m => m)
+                text: qsTr("No settings match.")
+                color: Theme.secondaryLabel
+                font.pointSize: Theme.footnote
+                wrapMode: Text.Wrap
+            }
             ListView {
                 id: tabs
-                anchors { fill: parent; margins: Theme.s2 }
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom
+                          top: settingsSearch.bottom; margins: Theme.s2 }
                 clip: true
                 spacing: 2
                 currentIndex: 0
@@ -76,7 +143,9 @@ Window {
                     { title: qsTr("Filters"), icon: "filter" },
                     { title: qsTr("Safety"), icon: "block" },
                     { title: qsTr("Nextcloud"), icon: "globe" },
-                    { title: qsTr("Privacy"), icon: "lock" }
+                    { title: qsTr("Privacy"), icon: "lock" },
+                    { title: qsTr("Storage"), icon: "download" },
+                    { title: qsTr("About"), icon: "info" }
                 ]
                 keyNavigationEnabled: true
                 Accessible.role: Accessible.PageTabList
@@ -85,8 +154,10 @@ Window {
                     required property var modelData
                     required property int index
                     readonly property bool selected: ListView.isCurrentItem
+                    readonly property bool matches: root.pageMatches(section.index, settingsSearch.text.trim())
                     width: ListView.view.width
-                    height: Theme.sidebarRowHeight
+                    height: matches ? Theme.sidebarRowHeight : 0
+                    visible: matches
                     radius: Theme.sidebarRowRadius
                     color: section.selected ? Theme.sidebarSelected
                          : sectionHover.hovered ? Theme.sidebarHover : "transparent"
@@ -123,6 +194,7 @@ Window {
         Rectangle { Layout.fillHeight: true; implicitWidth: 1; color: Theme.separator }
 
         StackLayout {
+            id: pages
             Layout.fillWidth: true
             Layout.fillHeight: true
             currentIndex: tabs.currentIndex
@@ -283,6 +355,58 @@ Window {
                                     : root.prefs.colourScheme === "dark" ? 2 : 0
                         onActivated: (index) => root.prefs.colourScheme =
                             index === 1 ? "light" : index === 2 ? "dark" : "system"
+                    }
+
+                    // G81 — Apple's themes, over whichever scheme is showing.
+                    SettingsLabel { text: qsTr("Theme") }
+                    ComboBox {
+                        id: themeBox
+                        Layout.fillWidth: true
+                        readonly property var keys: ["standard", "warm", "highContrast", "dim", "black"]
+                        model: [qsTr("Standard"), qsTr("Warm"), qsTr("High contrast"),
+                                qsTr("Dim (dark only)"), qsTr("Black (dark only)")]
+                        currentIndex: Math.max(0, keys.indexOf(root.prefs.themeVariant))
+                        onActivated: (index) => root.prefs.themeVariant = keys[index]
+                        Accessible.name: qsTr("Theme")
+                    }
+                    SettingsHint {
+                        text: qsTr("High contrast raises all text to 7:1 against its background. "
+                                   + "Dim and Black change dark mode only.")
+                    }
+
+                    SettingsLabel { text: qsTr("Density") }
+                    ComboBox {
+                        Layout.fillWidth: true
+                        readonly property var keys: ["compact", "comfortable", "spacious"]
+                        model: [qsTr("Compact"), qsTr("Comfortable"), qsTr("Spacious")]
+                        currentIndex: Math.max(0, keys.indexOf(root.prefs.density))
+                        onActivated: (index) => root.prefs.density = keys[index]
+                        Accessible.name: qsTr("Density")
+                    }
+                    SettingsLabel { text: qsTr("Reading column") }
+                    ComboBox {
+                        Layout.fillWidth: true
+                        readonly property var keys: ["narrow", "medium", "wide"]
+                        model: [qsTr("Narrow"), qsTr("Medium"), qsTr("Wide")]
+                        currentIndex: Math.max(0, keys.indexOf(root.prefs.readingWidth))
+                        onActivated: (index) => root.prefs.readingWidth = keys[index]
+                        Accessible.name: qsTr("Reading column")
+                    }
+                    CheckBox {
+                        Layout.fillWidth: true
+                        text: qsTr("Serif body text")
+                        checked: root.prefs.serifBody
+                        onToggled: root.prefs.serifBody = checked
+                    }
+                    CheckBox {
+                        Layout.fillWidth: true
+                        text: qsTr("Show the numbers")
+                        checked: root.prefs.showCounts
+                        onToggled: root.prefs.showCounts = checked
+                    }
+                    SettingsHint {
+                        text: qsTr("Off, posts show no reply, boost or like counts. "
+                                   + "On a Nextcloud server this follows you to every app.")
                     }
 
                     SettingsSeparator {}
@@ -779,6 +903,14 @@ Window {
 
                     SettingsSeparator {}
 
+                    Button {
+                        text: qsTr("About This Server…")
+                        enabled: session.connected
+                        onClicked: aboutServerWindow.open()
+                    }
+
+                    SettingsSeparator {}
+
                     SettingsLabel { text: qsTr("What this server supports") }
                     SettingsHint {
                         text: qsTr("Aloha treats anything it cannot detect as "
@@ -1025,6 +1157,116 @@ Window {
                         color: Theme.secondaryLabel
                         font.pointSize: Theme.caption
                         wrapMode: Text.Wrap
+                    }
+                }
+            }
+
+            // -- Storage. G84 -------------------------------------------------
+            SettingsPage {
+                id: storagePage
+                property var usage: ({ posts: 0, images: 0 })
+                function refresh() { usage = session.storageUsage() }
+                function size(bytes) {
+                    if (bytes < 1024 * 1024) return qsTr("%1 KB").arg(Math.max(0, Math.round(bytes / 1024)))
+                    return qsTr("%1 MB").arg((bytes / 1024 / 1024).toLocaleString(Qt.locale(), "f", 1))
+                }
+                onVisibleChanged: if (visible) refresh()
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.s2
+                    SettingsLabel { text: qsTr("Posts and activities kept to open quickly") }
+                    Text { text: storagePage.size(storagePage.usage.posts); color: Theme.label; font.pointSize: Theme.footnote }
+                    SettingsLabel { text: qsTr("Pictures and previews") }
+                    Text { text: storagePage.size(storagePage.usage.images); color: Theme.label; font.pointSize: Theme.footnote }
+                    SettingsHint {
+                        text: qsTr("Both are copies of what is on your server. Clearing them frees the space; "
+                                   + "accounts, drafts and settings stay. Pictures are kept up to 300 MB.")
+                    }
+                    Button {
+                        text: qsTr("Clear cache")
+                        onClicked: { session.clearCache(); storagePage.refresh() }
+                    }
+                }
+            }
+
+            // -- About. G85 ---------------------------------------------------
+            SettingsPage {
+                id: aboutPage
+                property string licence: ""
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.s2
+                    RowLayout {
+                        spacing: Theme.s3
+                        Image {
+                            source: "qrc:/icons/window-256.png"
+                            sourceSize: Qt.size(64, 64)
+                            Layout.preferredWidth: 64
+                            Layout.preferredHeight: 64
+                        }
+                        ColumnLayout {
+                            spacing: 0
+                            Text { text: "Aloha Social"; color: Theme.label; font.pointSize: Theme.title3; font.weight: Font.DemiBold }
+                            Text { text: qsTr("Version %1").arg(about.version); color: Theme.secondaryLabel; font.pointSize: Theme.footnote }
+                            Text { text: qsTr("Qt %1 · %2").arg(about.qtVersion).arg(about.platform)
+                                   color: Theme.tertiaryLabel; font.pointSize: Theme.caption }
+                        }
+                    }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: Theme.s2
+                        Button { text: qsTr("Source code"); onClicked: Qt.openUrlExternally(about.sourceUrl) }
+                        Button { text: qsTr("Report an Issue"); onClicked: Qt.openUrlExternally(about.issueUrl) }
+                        Button { text: qsTr("About This Server…"); enabled: session.connected
+                                 onClicked: aboutServerWindow.open() }
+                        Button { text: qsTr("Keyboard Shortcuts"); onClicked: appMenu.trigger("help.shortcuts") }
+                    }
+
+                    SettingsSeparator {}
+                    SettingsLabel { text: qsTr("Licences") }
+                    SettingsHint {
+                        text: qsTr("Aloha Social is free software under the MIT licence. It uses Qt and libmpv "
+                                   + "under the GNU LGPL, linked so you can replace them with your own builds.")
+                    }
+                    Repeater {
+                        model: about.components
+                        delegate: RowLayout {
+                            id: component
+                            required property var modelData
+                            Layout.fillWidth: true
+                            Text {
+                                Layout.fillWidth: true
+                                text: component.modelData.name
+                                      + (component.modelData.version ? "  " + component.modelData.version : "")
+                                color: Theme.label
+                                font.pointSize: Theme.footnote
+                                elide: Text.ElideRight
+                            }
+                            Text {
+                                text: component.modelData.licence
+                                color: Theme.accent
+                                font.pointSize: Theme.footnote
+                                font.underline: licenceHover.hovered
+                                Accessible.role: Accessible.Link
+                                Accessible.name: qsTr("Show the %1 licence").arg(component.modelData.licence)
+                                Accessible.onPressAction: aboutPage.licence = about.licenceText(component.modelData.file)
+                                HoverHandler { id: licenceHover; cursorShape: Qt.PointingHandCursor }
+                                TapHandler { onTapped: aboutPage.licence = about.licenceText(component.modelData.file) }
+                            }
+                        }
+                    }
+                    ScrollView {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 260
+                        visible: aboutPage.licence.length > 0
+                        TextArea {
+                            readOnly: true
+                            wrapMode: TextEdit.Wrap
+                            text: aboutPage.licence
+                            font.family: "monospace"
+                            font.pointSize: Theme.caption
+                            Accessible.name: qsTr("Licence text")
+                        }
                     }
                 }
             }

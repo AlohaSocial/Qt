@@ -14,6 +14,8 @@ aloha_library(AlohaUI
         src/ApiCall.cpp
         src/NextcloudConnection.cpp
         src/RouteResolver.cpp
+        src/ImageCache.cpp
+        src/AboutInfo.cpp
         src/StylePalette.cpp
         src/ChromeBridge.cpp
         src/ThreadModel.cpp
@@ -55,6 +57,8 @@ aloha_library(AlohaUI
         include/aloha/ui/ApiCall.h
         include/aloha/ui/NextcloudConnection.h
         include/aloha/ui/RouteResolver.h
+        include/aloha/ui/ImageCache.h
+        include/aloha/ui/AboutInfo.h
         include/aloha/ui/StylePalette.h
         include/aloha/ui/ChromeBridge.h
         include/aloha/ui/ThreadModel.h

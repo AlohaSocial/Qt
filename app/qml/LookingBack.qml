@@ -20,11 +20,11 @@ Rectangle {
         if (!session.signedIn || !session.isNextcloud()) return
         const day = session.api("GET", "api/v1/memories/on_this_day")
         day.finished.connect((ok, data) => {
-            root.onThisDay = ok ? (Array.isArray(data) ? data.length : (data.statuses || []).length) : 0
+            root.onThisDay = ok ? ((data !== null && typeof data === "object" && typeof data.length === "number") ? data.length : (data.statuses || []).length) : 0
         })
         const week = session.api("GET", "api/v1/memories/recap")
         week.finished.connect((ok, data) => {
-            root.recap = ok && data !== null && (Array.isArray(data) ? data.length > 0
+            root.recap = ok && data !== null && ((data !== null && typeof data === "object" && typeof data.length === "number") ? data.length > 0
                                                  : (data.enabled !== false && Object.keys(data).length > 0))
         })
     }

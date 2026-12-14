@@ -508,6 +508,8 @@ private slots:
             QStringLiteral("file.newPost"), QStringLiteral("file.openLink"),
             QStringLiteral("file.drafts"), QStringLiteral("file.scheduled"),
             QStringLiteral("help.shortcuts"), QStringLiteral("help.palette"),
+            QStringLiteral("help.aboutServer"), QStringLiteral("help.issue"),
+            QStringLiteral("app.about"),
             QStringLiteral("edit.find"), QStringLiteral("app.settings"),
             QStringLiteral("view.home"), QStringLiteral("view.notifications"),
             QStringLiteral("view.audio"),
@@ -537,12 +539,10 @@ private slots:
 
     void menuItemsWithoutAFeatureAreHidden()
     {
-        // Each comes back with its gap: G09, G02, G85.
+        // Each comes back with its gap: G09, G02.
         const QStringList later{
             QStringLiteral("file.newWindow"),
-            QStringLiteral("post.open"),
-            QStringLiteral("help.aboutServer"),
-            QStringLiteral("help.issue")};
+            QStringLiteral("post.open")};
         QStringList hidden;
         for (const platform::ActionSpec& spec : platform::ActionTable::all()) {
             if (spec.hidden) {
@@ -555,10 +555,10 @@ private slots:
                 QVERIFY(!later.contains(spec.id));
             }
         }
-        // G02, G03 — Help has Keyboard Shortcuts and Go to… now; About This
-        // Server and Report an Issue stay hidden until G85.
+        // G02, G03, G85 — Help: Keyboard Shortcuts, Go to…, About This
+        // Server, Report an Issue, About Aloha Social.
         QVERIFY(platform::ActionTable::menus().contains(QStringLiteral("Help")));
-        QCOMPARE(platform::ActionTable::forMenu(QStringLiteral("Help")).size(), 2);
+        QCOMPARE(platform::ActionTable::forMenu(QStringLiteral("Help")).size(), 5);
     }
 
     void aDisabledMenuItemDoesNothing()

@@ -426,6 +426,10 @@ public:
     /// G08 — a launch's arguments (this one's, or a second one's handed
     /// over): compose, open a link or a profile, a hashtag, a mode, Settings.
     void handleLaunch(const QStringList& arguments);
+    /// G84 — {posts, images} in bytes, and both cleared (accounts, drafts
+    /// and settings stay).
+    Q_INVOKABLE [[nodiscard]] QVariantMap storageUsage() const;
+    Q_INVOKABLE void clearCache();
     /// Opens the composer as a reply, carrying the parent's handle, an
     /// excerpt and its visibility so 07 §3's clamp can apply.
     Q_INVOKABLE void reply(const QString& statusId);
@@ -687,6 +691,8 @@ private:
     intelligence::ServerTranslationService* translation_ = nullptr;
     design::DesignTokens* tokens_ = nullptr;
     SettingsController* settings_ = nullptr;
+    bool syncingCounts_ = false;
+    void pullCountsPreference();
     BreakReminderClock* breakReminder_ = nullptr;
     BreakReminderPreference* breakReminderPreference_ = nullptr;
     ProfileController profile_;

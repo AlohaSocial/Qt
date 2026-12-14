@@ -26,6 +26,8 @@ private Q_SLOTS:
     void breezeReadsTheColourScheme();
     void meaningColoursStayAloha();
     void tokensFollowTheLook();
+    void everyVariantKeepsItsContrast();
+    void blackAndDimOnlyChangeDark();
 };
 
 void TestDesign::luminanceAnchors()
@@ -249,6 +251,46 @@ void TestDesign::tokensFollowTheLook()
     QCOMPARE(tokens.background(), Palette::forLook(Look::Adwaita, true, system).background);
     // The default stays Aloha's own palette.
     QCOMPARE(DesignTokens().palette().background, Palette::light().background);
+}
+
+void TestDesign::everyVariantKeepsItsContrast()
+{
+    // G81 — every look × scheme × variant: body text AA, high contrast AAA.
+    for (int look = 0; look <= static_cast<int>(Look::Breeze); ++look) {
+        for (bool dark : {false, true}) {
+            for (int v = 0; v <= static_cast<int>(Variant::Black); ++v) {
+                const auto variant = static_cast<Variant>(v);
+                const Palette p = Palette::withVariant(
+                    Palette::forLook(static_cast<Look>(look), dark), variant, dark);
+                const double target = variant == Variant::HighContrast ? 7.0 : 4.5;
+                for (const QColor& text : {p.label, p.secondaryLabel, p.tertiaryLabel, p.accent}) {
+                    for (const QColor& ground : {p.background, p.surface}) {
+                        const double ratio = contrastRatio(text, ground);
+                        QVERIFY2(ratio >= target - 0.01,
+                                 qPrintable(QStringLiteral("look %1 dark %2 variant %3: %4 on %5 is %6")
+                                                .arg(look).arg(dark).arg(v)
+                                                .arg(text.name(), ground.name()).arg(ratio)));
+                    }
+                }
+            }
+        }
+    }
+}
+
+void TestDesign::blackAndDimOnlyChangeDark()
+{
+    const Palette light = Palette::forLook(Look::Adwaita, false);
+    QCOMPARE(Palette::withVariant(light, Variant::Black, false).background, light.background);
+    QCOMPARE(Palette::withVariant(light, Variant::Dim, false).background, light.background);
+    const Palette dark = Palette::forLook(Look::Adwaita, true);
+    QCOMPARE(Palette::withVariant(dark, Variant::Black, true).background, QColor(Qt::black));
+
+    DesignTokens tokens;
+    QSignalSpy changed(&tokens, &DesignTokens::paletteChanged);
+    tokens.setVariantName(QStringLiteral("highContrast"));
+    QCOMPARE(tokens.variantName(), QStringLiteral("highContrast"));
+    QCOMPARE(changed.count(), 1);
+    QCOMPARE(tokens.background(), QColor(Qt::white));
 }
 
 QTEST_MAIN(TestDesign)

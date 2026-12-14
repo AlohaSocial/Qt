@@ -34,6 +34,12 @@ if(UNIX AND NOT APPLE)
     endforeach()
 endif()
 install(TARGETS alohasocial BUNDLE DESTINATION . RUNTIME DESTINATION bin)
+if(UNIX AND NOT APPLE)
+    install(DIRECTORY ${CMAKE_SOURCE_DIR}/LICENSES/ DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/alohasocial)
+    install(FILES ${CMAKE_SOURCE_DIR}/ACKNOWLEDGEMENTS.md DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/alohasocial)
+elseif(WIN32)
+    install(DIRECTORY ${CMAKE_SOURCE_DIR}/LICENSES/ DESTINATION LICENSES)
+endif()
 
 # The QML files live in qml/ on disk but must be served at the module ROOT.
 # A file inside a subdirectory of its own module implicitly imports that
@@ -109,6 +115,7 @@ set(ALOHA_QML
     DateTimePicker.qml
     DraftsList.qml
     LinkRow.qml
+    AboutServer.qml
     DiscoverPane.qml
     ListKeys.js
     MiniPlayer.qml
@@ -184,6 +191,16 @@ qt_add_qml_module(alohastyle
     OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/AlohaStyle
     QML_FILES ${ALOHA_STYLE_QML}
     IMPORTS QtQuick.Controls.Basic)
+# G85, docs/11 §7 — the licence texts, shown in Settings → About and
+# installed beside the app.
+qt_add_resources(alohasocial "alohasocial_licenses"
+    PREFIX "/licenses"
+    BASE ${CMAKE_SOURCE_DIR}/LICENSES
+    FILES ${CMAKE_SOURCE_DIR}/LICENSES/MIT.txt
+          ${CMAKE_SOURCE_DIR}/LICENSES/LGPL-3.0-only.txt
+          ${CMAKE_SOURCE_DIR}/LICENSES/GPL-3.0-only.txt
+          ${CMAKE_SOURCE_DIR}/LICENSES/LGPL-2.1-or-later.txt)
+
 target_link_libraries(alohasocial PRIVATE alohastyleplugin)
 
 # 05 §2 — the rounded corners of a window that draws its own frame (GNOME).

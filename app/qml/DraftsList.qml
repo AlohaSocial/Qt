@@ -32,9 +32,9 @@ ColumnLayout {
     function loadNextcloud() {
         if (!session.isNextcloud()) return
         const review = session.api("GET", "api/v1/review")
-        review.finished.connect((ok, data) => { if (ok) root.held = Array.isArray(data) ? data : [] })
+        review.finished.connect((ok, data) => { if (ok) root.held = (data !== null && typeof data === "object" && typeof data.length === "number") ? Array.from(data) : [] })
         const archive = session.api("GET", "api/pixelfed/v1/archive/list")
-        archive.finished.connect((ok, data) => { if (ok) root.archived = Array.isArray(data) ? data : [] })
+        archive.finished.connect((ok, data) => { if (ok) root.archived = (data !== null && typeof data === "object" && typeof data.length === "number") ? Array.from(data) : [] })
     }
     onSectionChanged: if (section === "held" || section === "archived") root.loadNextcloud()
 

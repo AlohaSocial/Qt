@@ -29,6 +29,8 @@ ApplicationWindow {
 
     readonly property bool wide:   width >= 1000
     readonly property bool medium: width >= 700
+    readonly property int readingMax: settings.readingWidth === "narrow" ? 560
+                                    : settings.readingWidth === "wide" ? 100000 : 760
     /// View → Toggle Sidebar.
     property bool sidebarHidden: false
     // The context properties, held once as typed members of the window.
@@ -145,6 +147,9 @@ ApplicationWindow {
         case "file.openLink":     openLinkDialog.open(); break
         case "help.shortcuts":    shortcutsSheet.open(); break
         case "help.palette":      palette.openPalette(); break
+        case "help.aboutServer":  aboutServer.open(); break
+        case "help.issue":        Qt.openUrlExternally(about.issueUrl); break
+        case "app.about":         settingsWindow.openPage("about"); break
         case "file.drafts":       draftsWindow.section = "drafts"; draftsWindow.open(); break
         case "file.scheduled":    draftsWindow.section = "scheduled"; draftsWindow.open(); break
         case "edit.find":         sidebar.currentMode = sidebar.searchMode; break
@@ -274,6 +279,8 @@ ApplicationWindow {
     }
 
     ComposerWindow { id: composerWindow; visible: false }
+    AboutServer { id: aboutServer }
+
     SettingsWindow {
         id: settingsWindow
         visible: false
@@ -1699,7 +1706,10 @@ ApplicationWindow {
             id: detailColumn
             // A thread draws the same rows as a list now (G30), with a reply
             // field; it needs the room a profile has.
-            Layout.preferredWidth: 380
+            // G113 — the reading column grows to the person's chosen width;
+            // the room past it goes to the thread or profile beside it.
+            Layout.preferredWidth: Math.max(380, columns.width - (sidebar.visible ? sidebar.width : 0)
+                                                 - window.readingMax)
             Layout.fillHeight: true
             visible: !window.showSignIn
                      && (window.wide || window.detailTop === "profile"

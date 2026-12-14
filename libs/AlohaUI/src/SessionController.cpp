@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 #include "aloha/ui/SessionController.h"
 #include "aloha/ui/RouteResolver.h"
+#include "aloha/ui/ImageCache.h"
+#include <QFileInfo>
+#include <QSqlQuery>
 #include <QFile>
 #include <QQmlEngine>
 #include "aloha/ui/ApiCall.h"
@@ -90,6 +93,16 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
             });
     settings_->setStreamingClient(streaming_);
     settings_->setTranslationService(translation_);
+    // G81 [NC] — "Show the numbers" is the person's on a Nextcloud server,
+    // in every app: written there when changed here.
+    connect(settings_, &SettingsController::showCountsEdited, this, [this](bool show) {
+        if (syncingCounts_ || !signedIn() || !capabilities_.isNextcloudSocial()) {
+            return;
+        }
+        // An ApiCall deletes itself once it has answered.
+        new ApiCall(client_, QStringLiteral("PATCH"), QStringLiteral("/api/v1/social/counts"),
+                    QVariantMap{{QStringLiteral("hide"), !show}}, this);
+    });
 
     connect(streaming_, &network::StreamingClient::stateChanged, this,
             &SessionController::syncChanged);
@@ -426,6 +439,7 @@ void SessionController::rewireForAccount()
     profile_.setSelfAccountId(account_.serverAccountId);
     profile_.setCapabilities(capabilities_, signedIn());
     profile_.setHomeHost(account_.instanceHost);
+    pullCountsPreference();
     profile_.close();
     profileEditor_.close();
     timelineError_.clear();
@@ -2318,6 +2332,22 @@ void SessionController::detachQuote(const QString& ownStatusId, const QString& q
         });
 }
 
+void SessionController::pullCountsPreference()
+{
+    if (!signedIn() || !capabilities_.isNextcloudSocial()) {
+        return;
+    }
+    auto* call = new ApiCall(client_, QStringLiteral("GET"), QStringLiteral("/api/v1/social/counts"), {}, this);
+    connect(call, &ApiCall::finished, this, [this](bool ok, const QVariant& data, const QString&) {
+        const QVariantMap answer = data.toMap();
+        if (ok && answer.contains(QStringLiteral("hide"))) {
+            syncingCounts_ = true;
+            settings_->setShowCounts(!answer.value(QStringLiteral("hide")).toBool());
+            syncingCounts_ = false;
+        }
+    });
+}
+
 QObject* SessionController::api(const QString& method, const QString& path, const QVariant& body)
 {
     auto* call = new ApiCall(signedIn() ? client_ : nullptr, method, path, body, this);
@@ -2347,6 +2377,31 @@ bool SessionController::saveTextFile(const QUrl& file, const QString& text)
     out.write(text.toUtf8());
     Q_EMIT toast(tr("Saved"));
     return true;
+}
+
+QVariantMap SessionController::storageUsage() const
+{
+    qint64 posts = 0;
+    if (db_ != nullptr && db_->filePath() != QLatin1String(":memory:")) {
+        for (const QString& suffix : {QString(), QStringLiteral("-wal"), QStringLiteral("-shm")}) {
+            posts += QFileInfo(db_->filePath() + suffix).size();
+        }
+    }
+    return {{QStringLiteral("posts"), posts}, {QStringLiteral("images"), ImageCacheFactory::size()}};
+}
+
+void SessionController::clearCache()
+{
+    if (db_ != nullptr) {
+        db_->clearCachedContent();
+        QSqlDatabase conn = db_->connection();
+        QSqlQuery(conn).exec(QStringLiteral("VACUUM"));
+    }
+    ImageCacheFactory::clear();
+    Q_EMIT toast(tr("Cache cleared"));
+    if (signedIn()) {
+        refresh();
+    }
 }
 
 void SessionController::handleLaunch(const QStringList& arguments)
@@ -2480,6 +2535,9 @@ bool SessionController::actionEnabled(const QString& actionId) const
     if (actionId == QLatin1String("account.add")) {
         // Not while a sign-in is already out in the browser.
         return storeAvailable_ && !signingIn();
+    }
+    if (actionId == QLatin1String("help.aboutServer")) {
+        return connected();   // a guest reader has a server too
     }
     if (actionId == QLatin1String("view.refresh")) {
         return connected();

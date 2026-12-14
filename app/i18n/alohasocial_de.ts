@@ -2,6 +2,73 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="de_DE" sourcelanguage="en">
 <context>
+    <name>AboutServer</name>
+    <message>
+        <source>About This Server</source>
+        <translation>Über diesen Server</translation>
+    </message>
+    <message>
+        <source>version %1</source>
+        <translation>Version %1</translation>
+    </message>
+    <message>
+        <source>Contact: &lt;a href=&quot;mailto:%1&quot;&gt;%1&lt;/a&gt;</source>
+        <translation>Kontakt: &lt;a href=&quot;mailto:%1&quot;&gt;%1&lt;/a&gt;</translation>
+    </message>
+    <message>
+        <source>Rules</source>
+        <translation>Regeln</translation>
+    </message>
+    <message>
+        <source>Posts a week</source>
+        <translation>Beiträge pro Woche</translation>
+    </message>
+    <message>
+        <source>Week of %1</source>
+        <translation>Woche vom %1</translation>
+    </message>
+    <message>
+        <source>%1 posts · %2 people active · %3 new</source>
+        <translation>%1 Beiträge · %2 Personen aktiv · %3 neu</translation>
+    </message>
+    <message>
+        <source>About</source>
+        <translation>Über</translation>
+    </message>
+    <message>
+        <source>Privacy policy</source>
+        <translation>Datenschutzerklärung</translation>
+    </message>
+    <message>
+        <source>Terms of service</source>
+        <translation>Nutzungsbedingungen</translation>
+    </message>
+    <message>
+        <source>Who it federates with</source>
+        <translation>Mit wem er föderiert</translation>
+    </message>
+    <message>
+        <source>%1 servers</source>
+        <translation>%1 Server</translation>
+    </message>
+    <message>
+        <source>Find a server</source>
+        <translation>Server suchen</translation>
+    </message>
+    <message>
+        <source>Servers it refuses</source>
+        <translation>Blockierte Server</translation>
+    </message>
+    <message>
+        <source>Suspended</source>
+        <translation>Gesperrt</translation>
+    </message>
+    <message>
+        <source>Limited</source>
+        <translation>Eingeschränkt</translation>
+    </message>
+</context>
+<context>
     <name>AccountRow</name>
     <message>
         <source>BOT</source>
@@ -221,6 +288,10 @@
     <message>
         <source>Report an Issue</source>
         <translation>Problem melden</translation>
+    </message>
+    <message>
+        <source>About Aloha Social</source>
+        <translation>Über Aloha Social</translation>
     </message>
     <message>
         <source>File</source>
@@ -3171,6 +3242,14 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Einstellungen</translation>
     </message>
     <message>
+        <source>Search settings</source>
+        <translation>Einstellungen durchsuchen</translation>
+    </message>
+    <message>
+        <source>No settings match.</source>
+        <translation>Keine passenden Einstellungen.</translation>
+    </message>
+    <message>
         <source>Accounts</source>
         <translation>Konten</translation>
     </message>
@@ -3221,6 +3300,14 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     <message>
         <source>Privacy</source>
         <translation>Datenschutz</translation>
+    </message>
+    <message>
+        <source>Storage</source>
+        <translation>Speicher</translation>
+    </message>
+    <message>
+        <source>About</source>
+        <translation>Über</translation>
     </message>
     <message>
         <source>Accounts on this computer</source>
@@ -3281,6 +3368,78 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     <message>
         <source>Dark</source>
         <translation>Dunkel</translation>
+    </message>
+    <message>
+        <source>Theme</source>
+        <translation>Design</translation>
+    </message>
+    <message>
+        <source>Standard</source>
+        <translation>Standard</translation>
+    </message>
+    <message>
+        <source>Warm</source>
+        <translation>Warm</translation>
+    </message>
+    <message>
+        <source>High contrast</source>
+        <translation>Hoher Kontrast</translation>
+    </message>
+    <message>
+        <source>Dim (dark only)</source>
+        <translation>Gedimmt (nur dunkel)</translation>
+    </message>
+    <message>
+        <source>Black (dark only)</source>
+        <translation>Schwarz (nur dunkel)</translation>
+    </message>
+    <message>
+        <source>High contrast raises all text to 7:1 against its background. Dim and Black change dark mode only.</source>
+        <translation>Hoher Kontrast hebt allen Text auf 7:1 gegenüber seinem Hintergrund an. Gedimmt und Schwarz ändern nur den dunklen Modus.</translation>
+    </message>
+    <message>
+        <source>Density</source>
+        <translation>Dichte</translation>
+    </message>
+    <message>
+        <source>Compact</source>
+        <translation>Kompakt</translation>
+    </message>
+    <message>
+        <source>Comfortable</source>
+        <translation>Normal</translation>
+    </message>
+    <message>
+        <source>Spacious</source>
+        <translation>Großzügig</translation>
+    </message>
+    <message>
+        <source>Reading column</source>
+        <translation>Lesespalte</translation>
+    </message>
+    <message>
+        <source>Narrow</source>
+        <translation>Schmal</translation>
+    </message>
+    <message>
+        <source>Medium</source>
+        <translation>Mittel</translation>
+    </message>
+    <message>
+        <source>Wide</source>
+        <translation>Breit</translation>
+    </message>
+    <message>
+        <source>Serif body text</source>
+        <translation>Fließtext mit Serifen</translation>
+    </message>
+    <message>
+        <source>Show the numbers</source>
+        <translation>Zahlen anzeigen</translation>
+    </message>
+    <message>
+        <source>Off, posts show no reply, boost or like counts. On a Nextcloud server this follows you to every app.</source>
+        <translation>Aus: Beiträge zeigen keine Zahlen für Antworten, Geteiltes oder Favoriten. Auf einem Nextcloud-Server gilt das in jeder App.</translation>
     </message>
     <message>
         <source>Reduce motion</source>
@@ -3527,6 +3686,10 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>API-Basis</translation>
     </message>
     <message>
+        <source>About This Server…</source>
+        <translation>Über diesen Server …</translation>
+    </message>
+    <message>
         <source>What this server supports</source>
         <translation>Was dieser Server unterstützt</translation>
     </message>
@@ -3656,6 +3819,66 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     <message>
         <source>Where your sign-in is kept</source>
         <translation>Wo deine Anmeldung gespeichert ist</translation>
+    </message>
+    <message>
+        <source>%1 KB</source>
+        <translation>%1 KB</translation>
+    </message>
+    <message>
+        <source>%1 MB</source>
+        <translation>%1 MB</translation>
+    </message>
+    <message>
+        <source>Posts and activities kept to open quickly</source>
+        <translation>Beiträge und Aktivitäten, für schnelles Öffnen gespeichert</translation>
+    </message>
+    <message>
+        <source>Pictures and previews</source>
+        <translation>Bilder und Vorschauen</translation>
+    </message>
+    <message>
+        <source>Both are copies of what is on your server. Clearing them frees the space; accounts, drafts and settings stay. Pictures are kept up to 300 MB.</source>
+        <translation>Beides sind Kopien dessen, was auf deinem Server liegt. Leeren gibt den Platz frei; Konten, Entwürfe und Einstellungen bleiben. Bilder werden bis 300 MB aufbewahrt.</translation>
+    </message>
+    <message>
+        <source>Clear cache</source>
+        <translation>Cache leeren</translation>
+    </message>
+    <message>
+        <source>Version %1</source>
+        <translation>Version %1</translation>
+    </message>
+    <message>
+        <source>Qt %1 · %2</source>
+        <translation>Qt %1 · %2</translation>
+    </message>
+    <message>
+        <source>Source code</source>
+        <translation>Quellcode</translation>
+    </message>
+    <message>
+        <source>Report an Issue</source>
+        <translation>Problem melden</translation>
+    </message>
+    <message>
+        <source>Keyboard Shortcuts</source>
+        <translation>Tastaturkurzbefehle</translation>
+    </message>
+    <message>
+        <source>Licences</source>
+        <translation>Lizenzen</translation>
+    </message>
+    <message>
+        <source>Aloha Social is free software under the MIT licence. It uses Qt and libmpv under the GNU LGPL, linked so you can replace them with your own builds.</source>
+        <translation>Aloha Social ist freie Software unter der MIT-Lizenz. Es nutzt Qt und libmpv unter der GNU LGPL, so eingebunden, dass du sie durch eigene Builds ersetzen kannst.</translation>
+    </message>
+    <message>
+        <source>Show the %1 licence</source>
+        <translation>Lizenz %1 anzeigen</translation>
+    </message>
+    <message>
+        <source>Licence text</source>
+        <translation>Lizenztext</translation>
     </message>
     <message>
         <source>Sign out of %1?</source>
@@ -5437,6 +5660,10 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     <message>
         <source>Saved</source>
         <translation>Gesichert</translation>
+    </message>
+    <message>
+        <source>Cache cleared</source>
+        <translation>Cache geleert</translation>
     </message>
     <message>
         <source>Link copied</source>

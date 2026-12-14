@@ -701,6 +701,45 @@ MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& q
         return {200, QJsonDocument(rules).toJson(QJsonDocument::Compact)};
     }
 
+    // G85 — About this server.
+    if (path == QLatin1String("/api/v1/instance/extended_description")) {
+        return {200, toJson(QJsonObject{
+                         {QStringLiteral("updated_at"), QStringLiteral("2026-11-01T10:00:00Z")},
+                         {QStringLiteral("content"),
+                          QStringLiteral("<p>A small server for friends and family.</p>")}})};
+    }
+    if (path == QLatin1String("/api/v1/instance/privacy_policy")) {
+        return {200, toJson(QJsonObject{
+                         {QStringLiteral("updated_at"), QStringLiteral("2026-10-01T10:00:00Z")},
+                         {QStringLiteral("content"), QStringLiteral("<p>We keep what you post.</p>")}})};
+    }
+    if (path == QLatin1String("/api/v1/instance/terms_of_service")) {
+        return {404, QByteArrayLiteral(R"({"error":"Record not found"})")};
+    }
+    if (path == QLatin1String("/api/v1/instance/peers")) {
+        return {200, QJsonDocument(QJsonArray{QStringLiteral("mastodon.social"),
+                                              QStringLiteral("pixelfed.social"),
+                                              QStringLiteral("other.example")})
+                         .toJson(QJsonDocument::Compact)};
+    }
+    if (path == QLatin1String("/api/v1/instance/activity")) {
+        QJsonArray weeks;
+        for (int w = 0; w < 4; ++w) {
+            weeks.append(QJsonObject{{QStringLiteral("week"), QString::number(1765000000 - w * 604800)},
+                                     {QStringLiteral("statuses"), QString::number(120 - w * 10)},
+                                     {QStringLiteral("logins"), QString::number(30 - w)},
+                                     {QStringLiteral("registrations"), QString::number(w)}});
+        }
+        return {200, QJsonDocument(weeks).toJson(QJsonDocument::Compact)};
+    }
+    if (path == QLatin1String("/api/v1/instance/domain_blocks")) {
+        return {200, QJsonDocument(QJsonArray{QJsonObject{
+                                       {QStringLiteral("domain"), QStringLiteral("spam.example")},
+                                       {QStringLiteral("severity"), QStringLiteral("suspend")},
+                                       {QStringLiteral("comment"), QStringLiteral("Spam")}}})
+                         .toJson(QJsonDocument::Compact)};
+    }
+
     // ---- Extension probes — 02 §3 ----------------------------------------
     const bool hasExtensions = flavour_ == Flavour::NextcloudRewritten
                             || flavour_ == Flavour::NextcloudNoRewrite

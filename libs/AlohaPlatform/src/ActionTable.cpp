@@ -95,8 +95,9 @@ const QList<ActionSpec>& ActionTable::all()
 
         make("help.shortcuts",  "Help", QT_TRANSLATE_NOOP("ActionTable", "Keyboard Shortcuts"), "", "?"),          // G02
         make("help.palette",    "Help", QT_TRANSLATE_NOOP("ActionTable", "Go to…"),          "Ctrl+K", "", true),     // G03
-        later(make("help.aboutServer", "Help", QT_TRANSLATE_NOOP("ActionTable", "About This Server"))),         // G85
-        later(make("help.issue", "Help", QT_TRANSLATE_NOOP("ActionTable", "Report an Issue"))),                 // G85
+        make("help.aboutServer", "Help", QT_TRANSLATE_NOOP("ActionTable", "About This Server"), "", "", true),    // G85
+        make("help.issue", "Help", QT_TRANSLATE_NOOP("ActionTable", "Report an Issue")),                          // G85
+        make("app.about", "Help", QT_TRANSLATE_NOOP("ActionTable", "About Aloha Social"), "", "", true),          // G85
     };
     return table;
 }

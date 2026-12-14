@@ -126,6 +126,14 @@ void SettingsController::load()
     colourScheme_ = settings.value(QStringLiteral("appearance/colourScheme"),
                                    QStringLiteral("system")).toString();
     systemColours_ = settings.value(QStringLiteral("appearance/systemColours"), true).toBool();
+    variant_ = settings.value(QStringLiteral("appearance/variant"), QStringLiteral("standard")).toString();
+    density_ = settings.value(QStringLiteral("appearance/density"), QStringLiteral("comfortable")).toString();
+    serif_ = settings.value(QStringLiteral("appearance/serif"), false).toBool();
+    showCounts_ = settings.value(QStringLiteral("appearance/showCounts"), true).toBool();
+    readingWidth_ = settings.value(QStringLiteral("appearance/readingWidth"), QStringLiteral("medium")).toString();
+    if (tokens_ != nullptr) {
+        tokens_->setVariantName(variant_);
+    }
     if (tokens_ != nullptr) {
         tokens_->setUseSystemColours(systemColours_);
     }
@@ -277,6 +285,65 @@ void SettingsController::setColourScheme(const QString& scheme)
     colourScheme_ = scheme;
     QSettings().setValue(QStringLiteral("appearance/colourScheme"), scheme);
     applyColourScheme();
+    Q_EMIT appearanceChanged();
+}
+
+void SettingsController::setThemeVariant(const QString& variant)
+{
+    static const QStringList known{QStringLiteral("standard"), QStringLiteral("warm"),
+                                   QStringLiteral("highContrast"), QStringLiteral("dim"),
+                                   QStringLiteral("black")};
+    if (!known.contains(variant) || variant == variant_) {
+        return;
+    }
+    variant_ = variant;
+    QSettings().setValue(QStringLiteral("appearance/variant"), variant);
+    if (tokens_ != nullptr) {
+        tokens_->setVariantName(variant);
+    }
+    Q_EMIT appearanceChanged();
+}
+
+void SettingsController::setDensity(const QString& density)
+{
+    if ((density != QLatin1String("compact") && density != QLatin1String("comfortable")
+         && density != QLatin1String("spacious")) || density == density_) {
+        return;
+    }
+    density_ = density;
+    QSettings().setValue(QStringLiteral("appearance/density"), density);
+    Q_EMIT appearanceChanged();
+}
+
+void SettingsController::setSerifBody(bool serif)
+{
+    if (serif == serif_) {
+        return;
+    }
+    serif_ = serif;
+    QSettings().setValue(QStringLiteral("appearance/serif"), serif);
+    Q_EMIT appearanceChanged();
+}
+
+void SettingsController::setShowCounts(bool show)
+{
+    if (show == showCounts_) {
+        return;
+    }
+    showCounts_ = show;
+    QSettings().setValue(QStringLiteral("appearance/showCounts"), show);
+    Q_EMIT appearanceChanged();
+    Q_EMIT showCountsEdited(show);
+}
+
+void SettingsController::setReadingWidth(const QString& width)
+{
+    if ((width != QLatin1String("narrow") && width != QLatin1String("medium")
+         && width != QLatin1String("wide")) || width == readingWidth_) {
+        return;
+    }
+    readingWidth_ = width;
+    QSettings().setValue(QStringLiteral("appearance/readingWidth"), width);
     Q_EMIT appearanceChanged();
 }
 

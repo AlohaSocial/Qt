@@ -38,7 +38,7 @@ Item {
             const d = stats.data
             for (const k in d) {
                 const v = d[k]
-                if (Array.isArray(v) && v.length > 0) {
+                if ((v !== null && typeof v === "object" && typeof v.length === "number") && v.length > 0) {
                     return { name: k, values: v.map((x) => typeof x === "number" ? x
                                                       : (x.count !== undefined ? x.count : (x.value || 0))) }
                 }
@@ -126,7 +126,7 @@ Item {
         function load() {
             const call = session.api("GET", "api/v1/annual_reports")
             call.finished.connect((ok, d) => {
-                if (ok) { year.reports = Array.isArray(d) ? d : (d.annual_reports || []); year.page = 0 }
+                if (ok) { year.reports = (typeof d.length === "number" && typeof d !== "string") ? Array.from(d) : Array.from(d.annual_reports || []); year.page = 0 }
             })
         }
         readonly property var current: year.reports.length > 0 ? year.reports[0] : null
@@ -206,7 +206,7 @@ Item {
         function load(statusId) {
             delivery.rows = []
             const call = session.api("GET", "api/v1/statuses/" + statusId + "/delivery")
-            call.finished.connect((ok, d) => { if (ok) delivery.rows = Array.isArray(d) ? d : (d.servers || d.deliveries || []) })
+            call.finished.connect((ok, d) => { if (ok) delivery.rows = (typeof d.length === "number" && typeof d !== "string") ? Array.from(d) : Array.from(d.servers || d.deliveries || []) })
         }
         parent: Overlay.overlay
         x: (parent.width - width) / 2

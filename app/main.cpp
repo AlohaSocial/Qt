@@ -48,6 +48,11 @@ Q_IMPORT_QML_PLUGIN(AlohaStylePlugin)
 #include <QFileOpenEvent>
 #include "aloha/platform/SingleInstance.h"
 #include "aloha/ui/IconProvider.h"
+#include "aloha/ui/ImageCache.h"
+#include "aloha/ui/AboutInfo.h"
+#ifdef ALOHA_WITH_MPV
+#include <mpv/client.h>
+#endif
 #include "aloha/ui/StylePalette.h"
 #include "aloha/ui/ThreadModel.h"
 #include "aloha/ui/TimelineModel.h"
@@ -326,7 +331,11 @@ int main(int argc, char* argv[])
         instance.listen();
     }
 
+    // G84 — images on disk between runs. Declared first: the factory has
+    // to outlive the engine.
+    aloha::ui::ImageCacheFactory imageCache;
     QQmlApplicationEngine engine;
+    engine.setNetworkAccessManagerFactory(&imageCache);
     engine.addImageProvider(QString::fromLatin1(aloha::media::BlurHashProvider::kId),
                             new aloha::media::BlurHashProvider);
     engine.addImageProvider(QString::fromLatin1(aloha::ui::IconProvider::kId), new aloha::ui::IconProvider);
@@ -347,6 +356,13 @@ int main(int argc, char* argv[])
     engine.rootContext()->setContextProperty(QStringLiteral("settings"),
                                              session.settings());
     engine.rootContext()->setContextProperty(QStringLiteral("desktop"), &desktop);
+#ifdef ALOHA_WITH_MPV
+    const unsigned long mpvApi = mpv_client_api_version();
+    aloha::ui::AboutInfo about(QStringLiteral("client API %1.%2").arg(mpvApi >> 16).arg(mpvApi & 0xffff));
+#else
+    aloha::ui::AboutInfo about;
+#endif
+    engine.rootContext()->setContextProperty(QStringLiteral("about"), &about);
     engine.rootContext()->setContextProperty(QStringLiteral("startupOpenMedia"),
                                              parser.isSet(mediaOption));
     engine.rootContext()->setContextProperty(

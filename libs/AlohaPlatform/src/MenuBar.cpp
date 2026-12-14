@@ -20,7 +20,7 @@ namespace {
 /// but English.
 QAction::MenuRole roleFor(const QString& id)
 {
-    if (id == QLatin1String("help.aboutServer")) {
+    if (id == QLatin1String("app.about")) {
         return QAction::AboutRole;
     }
     if (id == QLatin1String("app.settings")) {

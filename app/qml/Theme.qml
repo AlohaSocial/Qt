@@ -140,6 +140,24 @@ QtObject {
     readonly property real title3:      basePt * tokens.title3Ratio
     readonly property real title1:      basePt * tokens.title1Ratio
 
+    // G81 — the person's density, serif and numbers choices.
+    readonly property string density: typeof settings !== "undefined" && settings ? settings.density : "comfortable"
+    /// The vertical padding of a timeline row.
+    readonly property int rowPad: density === "compact" ? 10 : density === "spacious" ? 22 : 16
+    readonly property bool showCounts: typeof settings === "undefined" || !settings || settings.showCounts
+    readonly property bool serifBody: typeof settings !== "undefined" && settings ? settings.serifBody : false
+    /// A reading serif that is on this system: Charter and New York's
+    /// stand-ins on macOS, Georgia on Windows, Noto or DejaVu on Linux.
+    readonly property string serifFamily: {
+        const have = Qt.fontFamilies()
+        for (const f of ["Charter", "Iowan Old Style", "Georgia", "Noto Serif", "Source Serif 4",
+                         "Source Serif Pro", "DejaVu Serif", "Liberation Serif", "Times New Roman"]) {
+            if (have.indexOf(f) >= 0) return f
+        }
+        return "serif"
+    }
+    readonly property string bodyFamily: serifBody ? serifFamily : Qt.application.font.family
+
     readonly property int s1: 4
     readonly property int s2: 8
     readonly property int s3: 12

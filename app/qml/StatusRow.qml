@@ -118,7 +118,7 @@ Item {
     readonly property int dividerHeight: root.caughtUpAbove ? caughtUp.implicitHeight : 0
     implicitHeight: root.filterAction === "hide" ? 0
                   : root.filterFolded ? filterFold.implicitHeight + Theme.s3 * 2 + root.dividerHeight
-                  : layout.implicitHeight + Theme.s4 * 2 + root.dividerHeight
+                  : layout.implicitHeight + Theme.rowPad * 2 + root.dividerHeight
     width: ListView.view ? ListView.view.width : 600
 
     // One accessibility element for the whole row, as 12 §3 requires: the
@@ -234,7 +234,8 @@ Item {
         anchors {
             fill: parent
             margins: Theme.s4
-            topMargin: Theme.s4 + root.dividerHeight
+            topMargin: Theme.rowPad + root.dividerHeight
+            bottomMargin: Theme.rowPad
             leftMargin: Theme.s4 + root.threadIndent * root.indentStep
         }
         spacing: Theme.s2
@@ -376,7 +377,8 @@ Item {
                     wrapMode: Text.Wrap
                     color: Theme.label
                     font.pointSize: Theme.body
-                    lineHeight: 1.25
+                    font.family: Theme.bodyFamily
+                    lineHeight: Theme.serifBody ? 1.32 : 1.25
                     // 05 §5 — the parser resolved this at parse time; the
                     // session finds the row by its post, in whichever list
                     // holds it, and routes it: profile, tag, thread or
@@ -540,18 +542,18 @@ Item {
                     Accessible.role: Accessible.Grouping
 
                     ActionButton {
-                        icon: "reply"; glyph: "↩"; count: root.repliesCount
+                        icon: "reply"; glyph: "↩"; count: Theme.showCounts ? root.repliesCount : ""
                         description: qsTr("Reply")
                         onTriggered: root.app.reply(root.statusId)
                     }
                     ActionButton {
-                        icon: "boost"; glyph: "↻"; count: root.reblogsCount
+                        icon: "boost"; glyph: "↻"; count: Theme.showCounts ? root.reblogsCount : ""
                         active: root.reblogged; activeColor: Theme.boost
                         description: root.reblogged ? qsTr("Undo boost") : qsTr("Boost")
                         onTriggered: root.app.toggleBoost(root.statusId)
                     }
                     ActionButton {
-                        icon: "like"; activeIcon: "like-filled"; glyph: "★"; count: root.favouritesCount
+                        icon: "like"; activeIcon: "like-filled"; glyph: "★"; count: Theme.showCounts ? root.favouritesCount : ""
                         active: root.favourited; activeColor: Theme.favourite
                         description: root.favourited ? qsTr("Unlike") : qsTr("Like")
                         onTriggered: root.app.toggleFavourite(root.statusId)

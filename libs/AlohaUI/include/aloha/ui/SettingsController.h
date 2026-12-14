@@ -42,6 +42,15 @@ class SettingsController : public QObject {
     /// platform has a look of its own), or Aloha's own palette.
     Q_PROPERTY(bool systemColours READ systemColours WRITE setSystemColours
                    NOTIFY appearanceChanged)
+    /// G81 — the theme over the scheme: standard, warm, highContrast, dim,
+    /// black. Density of the timeline, serif body text, and whether like,
+    /// boost and reply counts show ("Show the numbers").
+    Q_PROPERTY(QString themeVariant READ themeVariant WRITE setThemeVariant NOTIFY appearanceChanged)
+    Q_PROPERTY(QString density READ density WRITE setDensity NOTIFY appearanceChanged)
+    Q_PROPERTY(bool serifBody READ serifBody WRITE setSerifBody NOTIFY appearanceChanged)
+    Q_PROPERTY(bool showCounts READ showCounts WRITE setShowCounts NOTIFY appearanceChanged)
+    /// G113 — how wide the reading column may grow: narrow, medium, wide.
+    Q_PROPERTY(QString readingWidth READ readingWidth WRITE setReadingWidth NOTIFY appearanceChanged)
 
     // Reading. 05 §4, 06 §9.
     Q_PROPERTY(bool alwaysExpandContentWarnings READ alwaysExpandContentWarnings
@@ -130,6 +139,16 @@ public:
     void setReduceMotion(bool);
     /// system · light · dark
     [[nodiscard]] QString colourScheme() const { return colourScheme_; }
+    [[nodiscard]] QString themeVariant() const { return variant_; }
+    void setThemeVariant(const QString&);
+    [[nodiscard]] QString density() const { return density_; }
+    void setDensity(const QString&);
+    [[nodiscard]] bool serifBody() const { return serif_; }
+    void setSerifBody(bool);
+    [[nodiscard]] bool showCounts() const { return showCounts_; }
+    void setShowCounts(bool);
+    [[nodiscard]] QString readingWidth() const { return readingWidth_; }
+    void setReadingWidth(const QString&);
     void setColourScheme(const QString&);
     [[nodiscard]] bool dark() const { return dark_; }
     [[nodiscard]] bool systemColours() const { return systemColours_; }
@@ -220,6 +239,9 @@ public:
     Q_INVOKABLE [[nodiscard]] static QList<int> pollIntervalChoices();
 
 Q_SIGNALS:
+    /// The person changed "Show the numbers" here: the session syncs it to
+    /// a Nextcloud server (G81 [NC]).
+    void showCountsEdited(bool show);
     void postingChanged();
     void appearanceChanged();
     void readingChanged();
@@ -241,6 +263,11 @@ private:
     models::ServerCapabilities capabilities_;
     QString accountId_;
     QString colourScheme_ = QStringLiteral("system");
+    QString variant_ = QStringLiteral("standard");
+    QString density_ = QStringLiteral("comfortable");
+    bool serif_ = false;
+    bool showCounts_ = true;
+    QString readingWidth_ = QStringLiteral("medium");
     Qt::ColorScheme systemScheme_ = Qt::ColorScheme::Unknown;
     bool dark_ = false;
     bool systemColours_ = true;
