@@ -381,6 +381,10 @@ void ComposerController::reset()
     threadParts_.clear();
     quoting_.clear();
     quotePolicy_ = QStringLiteral("public");
+    replyPolicy_.clear();
+    aiGenerated_ = false;
+    place_.clear();
+    postAs_.clear();
     completions_.clear();
     completionToken_.clear();
     Q_EMIT bodyChanged();
@@ -480,6 +484,19 @@ QJsonObject ComposerController::buildPayload() const
     }
     if (quotePolicy_ != QLatin1String("public")) {
         payload[u"quote_approval_policy"] = quotePolicy_;
+    }
+    // G56 — Nextcloud Social's own fields, sent only when chosen.
+    if (!replyPolicy_.isEmpty()) {
+        payload[u"reply_policy"] = replyPolicy_;
+    }
+    if (aiGenerated_) {
+        payload[u"ai_generated"] = true;
+    }
+    if (const int placeId = place_.value(QStringLiteral("id")).toInt(); placeId > 0) {
+        payload[u"place_id"] = placeId;
+    }
+    if (!postAs_.isEmpty()) {
+        payload[u"post_as"] = postAs_;
     }
 
     if (scheduledAt_.isValid()) {

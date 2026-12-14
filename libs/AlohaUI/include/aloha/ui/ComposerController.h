@@ -102,6 +102,13 @@ class ComposerController : public QObject {
     Q_PROPERTY(QVariantMap quoting READ quoting NOTIFY quoteChanged)
     /// G35 — who may quote this post: "public", "followers" or "nobody".
     Q_PROPERTY(QString quotePolicy READ quotePolicy WRITE setQuotePolicy NOTIFY quoteChanged)
+    /// G56 — Nextcloud Social: who may reply ("everyone", "followers",
+    /// "following", "mentioned", "nobody"; "" sends nothing), made with AI,
+    /// a place, and posting as a team.
+    Q_PROPERTY(QString replyPolicy READ replyPolicy WRITE setReplyPolicy NOTIFY extrasChanged)
+    Q_PROPERTY(bool aiGenerated READ aiGenerated WRITE setAiGenerated NOTIFY extrasChanged)
+    Q_PROPERTY(QVariantMap place READ place WRITE setPlace NOTIFY extrasChanged)
+    Q_PROPERTY(QString postAs READ postAs WRITE setPostAs NOTIFY extrasChanged)
 
 public:
     explicit ComposerController(network::ApiClient* client = nullptr,
@@ -235,6 +242,16 @@ public:
     /// G35 — a new post quoting `statusId`; opens the composer.
     Q_INVOKABLE void quote(const QString& statusId, const QString& authorName, const QString& excerpt);
     Q_INVOKABLE void clearQuote();
+    [[nodiscard]] QString replyPolicy() const { return replyPolicy_; }
+    void setReplyPolicy(const QString& v) { replyPolicy_ = v; Q_EMIT extrasChanged(); }
+    [[nodiscard]] bool aiGenerated() const { return aiGenerated_; }
+    void setAiGenerated(bool v) { aiGenerated_ = v; Q_EMIT extrasChanged(); }
+    [[nodiscard]] QVariantMap place() const { return place_; }
+    void setPlace(const QVariantMap& v) { place_ = v; Q_EMIT extrasChanged(); }
+    [[nodiscard]] QString postAs() const { return postAs_; }
+    void setPostAs(const QString& v) { postAs_ = v; Q_EMIT extrasChanged(); }
+    /// G56 — a GIF from the server's pack, by its slug, as an attachment.
+    Q_INVOKABLE void attachGif(const QString& slug, const QString& title);
 
     Q_INVOKABLE void refreshScheduled();
     Q_INVOKABLE void rescheduleScheduled(const QString& id, const QDateTime& when);
@@ -285,6 +302,7 @@ Q_SIGNALS:
     void openRequested();
     void notice(const QString& message);
     void quoteChanged();
+    void extrasChanged();
 
 private:
     void setPosting(bool, const QString& error = {});
@@ -354,6 +372,10 @@ private:
     QString defaultVisibility_ = QStringLiteral("public");
     QVariantMap quoting_;
     QString quotePolicy_ = QStringLiteral("public");
+    QString replyPolicy_;
+    bool aiGenerated_ = false;
+    QVariantMap place_;
+    QString postAs_;
     QString defaultLanguage_;
     bool defaultSensitive_ = false;
 };

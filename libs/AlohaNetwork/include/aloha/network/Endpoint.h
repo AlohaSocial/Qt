@@ -105,6 +105,8 @@ struct Endpoint {
     struct timelines {
         using Narrowing = TimelineNarrowing;
         static Endpoint home(Narrowing = {});
+        /// G13 — Nextcloud Social's "For you".
+        static Endpoint interests(Narrowing = {});
         static Endpoint pub(bool local, Narrowing = {});
         static Endpoint tag(const QString& name, Narrowing = {});
         static Endpoint list(const QString& listId, Narrowing = {});

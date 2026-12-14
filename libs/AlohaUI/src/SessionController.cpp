@@ -547,6 +547,9 @@ QString SessionController::timelineName() const
     if (source_ == QLatin1String("home")) {
         return tr("My Feed");
     }
+    if (source_ == QLatin1String("interests")) {
+        return tr("For you");
+    }
     return source_ == QLatin1String("local") ? tr("Local") : tr("Global");
 }
 
@@ -870,7 +873,7 @@ void SessionController::refreshInstance()
             accounts_->upsert(account_);
         }
         configureFeeds();
-        if (!capabilities_.feedSourceAvailable(source_, signedIn())) {
+        if (!FeedController::sourceAvailable(capabilities_, source_, signedIn())) {
             setSource(FeedController::resolveSource(capabilities_, signedIn(), {}));
         }
         Q_EMIT stateChanged();
@@ -1285,7 +1288,7 @@ void SessionController::showNewPosts()
 
 void SessionController::setSource(const QString& source)
 {
-    if (source == source_ || !capabilities_.feedSourceAvailable(source, signedIn())) {
+    if (source == source_ || !FeedController::sourceAvailable(capabilities_, source, signedIn())) {
         return;
     }
     settings_->setFeedSource(QStringLiteral("home"), source);

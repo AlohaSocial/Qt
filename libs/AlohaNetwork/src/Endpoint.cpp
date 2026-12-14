@@ -136,6 +136,13 @@ Endpoint Endpoint::timelines::home(Narrowing n)
     return e;
 }
 
+Endpoint Endpoint::timelines::interests(Narrowing n)
+{
+    Endpoint e = get(QStringLiteral("api/v1/timelines/interests"));
+    applyNarrowing(e, n);
+    return e;
+}
+
 Endpoint Endpoint::timelines::pub(bool local, Narrowing n)
 {
     Endpoint e = get(QStringLiteral("api/v1/timelines/public"));

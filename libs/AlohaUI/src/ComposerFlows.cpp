@@ -627,6 +627,27 @@ void ComposerController::setQuotePolicy(const QString& policy)
     }
 }
 
+void ComposerController::attachGif(const QString& slug, const QString& title)
+{
+    if (client_ == nullptr || slug.isEmpty() || attachments_ == nullptr) {
+        return;
+    }
+    network::Endpoint e;
+    e.method = network::Endpoint::Method::Post;
+    e.path = QStringLiteral("api/v1/media/from-gif");
+    e.withJsonBody(QJsonObject{{QStringLiteral("slug"), slug}});
+    client_->send(e).then(this, [this, title](const network::Result<network::Response>& r) {
+        if (!r) {
+            Q_EMIT notice(tr("Couldn't add the GIF"));
+            return;
+        }
+        const QJsonObject m = r->object();
+        attachments_->addExisting(m.value(u"id").toString(),
+                                  QUrl(m.value(u"preview_url").toString(m.value(u"url").toString())),
+                                  m.value(u"description").toString(title), true);
+    });
+}
+
 // -- Threads -------------------------------------------------------------------
 
 void ComposerController::setNumberThread(bool on)

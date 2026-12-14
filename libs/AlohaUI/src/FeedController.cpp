@@ -46,11 +46,13 @@ QVariantList FeedController::sourceChoicesFor(const models::ServerCapabilities& 
         {"local", tr("Local"), tr("Public posts from everybody on this server, newest first.")},
         {"federated", tr("Global"),
          tr("Public posts from other servers that reach this one, newest first.")},
+        {"interests", tr("For you"),
+         tr("Posts picked for you from what you read and like. You can tune or reset it in Settings.")},
     };
     QVariantList out;
     for (const auto& s : all) {
         const QString key = QString::fromLatin1(s.key);
-        if (caps.feedSourceAvailable(key, signedIn)) {
+        if (sourceAvailable(caps, key, signedIn)) {
             out.append(QVariantMap{{QStringLiteral("key"), key},
                                    {QStringLiteral("name"), s.name},
                                    {QStringLiteral("description"), s.description}});
@@ -62,7 +64,7 @@ QVariantList FeedController::sourceChoicesFor(const models::ServerCapabilities& 
 QString FeedController::resolveSource(const models::ServerCapabilities& caps, bool signedIn,
                                       const QString& preferred)
 {
-    if (!preferred.isEmpty() && caps.feedSourceAvailable(preferred, signedIn)) {
+    if (!preferred.isEmpty() && sourceAvailable(caps, preferred, signedIn)) {
         return preferred;
     }
     for (const QString& s : {QStringLiteral("home"), QStringLiteral("local"),
@@ -76,10 +78,20 @@ QString FeedController::resolveSource(const models::ServerCapabilities& caps, bo
     return QStringLiteral("federated");
 }
 
+bool FeedController::sourceAvailable(const models::ServerCapabilities& caps, const QString& key,
+                                     bool signedIn)
+{
+    // G13 — For you is Nextcloud Social's, and the reader's own.
+    if (key == QLatin1String("interests")) {
+        return signedIn && caps.isNextcloudSocial();
+    }
+    return caps.feedSourceAvailable(key, signedIn);
+}
+
 QString FeedController::sourceKey(const QString& source)
 {
-    if (source == QLatin1String("home")) {
-        return QStringLiteral("home");
+    if (source == QLatin1String("home") || source == QLatin1String("interests")) {
+        return source;
     }
     return source == QLatin1String("local") ? QStringLiteral("public:local")
                                             : QStringLiteral("public:federated");
@@ -89,6 +101,9 @@ Endpoint FeedController::sourceEndpoint(const QString& source, network::Timeline
 {
     if (source == QLatin1String("home")) {
         return Endpoint::timelines::home(n);
+    }
+    if (source == QLatin1String("interests")) {
+        return Endpoint::timelines::interests(n);
     }
     return Endpoint::timelines::pub(source == QLatin1String("local"), n);
 }

@@ -67,7 +67,8 @@ public:
                                                bool signedIn, const QString& preferred);
     /// The cache key part for a source: "home", "public:local",
     /// "public:federated".
-    [[nodiscard]] static QString sourceKey(const QString& source);
+    [[nodiscard]] static bool sourceAvailable(const models::ServerCapabilities&, const QString& key, bool signedIn);
+    static QString sourceKey(const QString& source);
     /// The route for a source, narrowed.
     [[nodiscard]] static network::Endpoint sourceEndpoint(const QString& source,
                                                           network::TimelineNarrowing = {});
