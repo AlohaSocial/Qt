@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: MIT
+import QtQuick
+import QtQuick.Layouts
+
+Item {
+    id: root
+    property string glyph: ""
+    property string label: ""
+    property bool   active: false
+    property color  activeColor: "white"
+    property string description: ""
+    signal triggered()
+
+    implicitWidth: 44
+    implicitHeight: column.implicitHeight
+
+    Accessible.role: Accessible.Button
+    Accessible.name: root.description
+    Accessible.onPressAction: root.triggered()
+
+    ColumnLayout {
+        id: column
+        anchors.centerIn: parent
+        spacing: 2
+        Rectangle {
+            Layout.alignment: Qt.AlignHCenter
+            width: 40; height: 40; radius: 20
+            color: Qt.rgba(0, 0, 0, hover.hovered ? 0.6 : 0.42)
+            border.color: Qt.rgba(1, 1, 1, 0.18)
+            Text {
+                anchors.centerIn: parent
+                text: root.glyph
+                color: root.active ? root.activeColor : "white"
+                font.pointSize: Theme.footnote
+            }
+        }
+        Text {
+            Layout.alignment: Qt.AlignHCenter
+            visible: root.label.length > 0
+            text: root.label
+            color: "white"
+            font.pointSize: Theme.caption
+        }
+    }
+
+    HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
+    TapHandler { onTapped: root.triggered() }
+}

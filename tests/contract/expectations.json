@@ -1,0 +1,155 @@
+{
+  "_comment": [
+    "What a correct decoder must produce for each fixture, written as data so",
+    "both clients can assert against the same statements rather than against",
+    "two readings of the same prose. Every entry names where its payload came",
+    "from, so a disagreement can be settled against the server rather than",
+    "against an opinion."
+  ],
+
+  "status-plain.json": {
+    "source": "StatusApiController::statusGet — the ordinary case.",
+    "kind": "status",
+    "expect": {
+      "id": "4211",
+      "language": "en",
+      "visibility": "public",
+      "favouritesCount": 5,
+      "attachmentCount": 0,
+      "isBoost": false,
+      "hasContentWarning": false,
+      "accountHandle": "alice",
+      "accountIsRemote": false,
+      "tagNames": ["qt"]
+    }
+  },
+
+  "status-numeric-ids.json": {
+    "source": "Nextcloud Social uses numeric nids; Mastodon uses snowflakes.",
+    "why": [
+      "04 §2 rule 4 — ids are strings, always. 9007199254740993 is 2^53+1 and",
+      "cannot round-trip through a double. A decoder that reads ids as a JSON",
+      "number loses the last digit here and silently addresses the wrong post.",
+      "The failure is invisible on every id below 2^53, which is all of them",
+      "on a small instance, so only a fixture like this catches it."
+    ],
+    "kind": "status",
+    "expect": {
+      "id": "9007199254740993",
+      "accountId": "9007199254740994"
+    }
+  },
+
+  "account-empty-avatar.json": {
+    "source": "Person::exportAsLocal() falls through to a possibly-empty value.",
+    "why": [
+      "04 §2 rule 2 — an empty avatar string means 'no image', never a decode",
+      "failure for the whole account. A strict URL decoder drops the account,",
+      "and the row it belonged to disappears from the timeline."
+    ],
+    "kind": "account",
+    "expect": {
+      "id": "23",
+      "hasAvatar": false,
+      "isRemote": true,
+      "locked": true,
+      "bestName": "carol",
+      "fieldCount": 2,
+      "verifiedFieldCount": 1
+    }
+  },
+
+  "status-poll-hidden.json": {
+    "source": "PollService — results hidden until the reader votes.",
+    "why": [
+      "05 §4 — every option's votes_count is null, so no share can be drawn.",
+      "A decoder that reads null as 0 makes the UI show '0%' beside every",
+      "answer, which is a claim the server never made."
+    ],
+    "kind": "status",
+    "expect": {
+      "hasPoll": true,
+      "pollId": "77",
+      "pollVoted": false,
+      "pollExpired": false,
+      "pollMultiple": false,
+      "pollOptionCount": 2,
+      "pollOptionsWithCounts": 0
+    }
+  },
+
+  "status-video-ladder.json": {
+    "source": "MediaApiController — /media/playlist/{nid} plus dislikes_count.",
+    "why": [
+      "06 §3 — hls_url is the local transcoding ladder and is preferred over",
+      "the progressive url when present. dislikes_count arrives on federated",
+      "PeerTube video and has no route to write one, so it is a count and",
+      "never a button."
+    ],
+    "kind": "status",
+    "expect": {
+      "attachmentCount": 1,
+      "attachmentKind": "video",
+      "hasHlsUrl": true,
+      "hasDescription": true,
+      "hasBlurhash": true,
+      "attachmentWidth": 1080,
+      "attachmentHeight": 1920,
+      "attachmentDuration": 14.2,
+      "hasDislikesCount": true
+    }
+  },
+
+  "timeline-with-one-bad-entity.json": {
+    "source": "Hand-built: the middle entry is missing everything.",
+    "why": [
+      "04 §2 rule 1 — a malformed entity must never fail its page. A page of",
+      "three with one bad entry shows two and counts one failure."
+    ],
+    "kind": "statusArray",
+    "expect": {
+      "decodedCount": 2,
+      "failureCount": 1,
+      "firstId": "1"
+    }
+  },
+
+  "instance-v2-nextcloud.json": {
+    "source": "InstanceService::getLocalInstance, /api/v2/instance.",
+    "why": [
+      "02 §3 — `urls` is an empty object, which is Nextcloud Social's",
+      "deliberate way of saying it has no streaming API. A client that reads",
+      "a missing key as 'unknown, try anyway' hangs on a connection that will",
+      "never open. Absent means absent, and the app polls.",
+      "The limits are read from here and never hardcoded."
+    ],
+    "kind": "instanceV2",
+    "expect": {
+      "title": "Example Cloud",
+      "hasStreamingUrl": false,
+      "translationEnabled": false,
+      "maxCharacters": 500,
+      "maxMediaAttachments": 4,
+      "imageSizeLimit": 10485760,
+      "videoSizeLimit": 41943040,
+      "maxPollOptions": 4,
+      "supportedMimeTypeCount": 3
+    }
+  },
+
+  "conversation.json": {
+    "source": "ConversationController — the direct-message inbox.",
+    "why": [
+      "05 §12 — a conversation is not a status. It carries participants, an",
+      "unread flag and a last message, and is ordered by that message."
+    ],
+    "kind": "conversation",
+    "expect": {
+      "id": "91",
+      "unread": true,
+      "participantCount": 1,
+      "hasLastStatus": true,
+      "lastStatusVisibility": "direct"
+    }
+  }
+}

@@ -1,0 +1,336 @@
+// SPDX-License-Identifier: MIT
+#include "aloha/ui/AttachmentModel.h"
+
+#include <QFileInfo>
+#include <QMimeDatabase>
+
+namespace aloha::ui {
+
+AttachmentModel::AttachmentModel(network::MediaUploader* uploader, QObject* parent)
+    : QAbstractListModel(parent)
+{
+    setUploader(uploader);
+}
+
+void AttachmentModel::setUploader(network::MediaUploader* uploader)
+{
+    if (uploader_ == uploader) {
+        return;
+    }
+    if (uploader_ != nullptr) {
+        // An attachment uploaded against the previous account's server has a
+        // media id that means nothing on this one.
+        disconnect(uploader_, nullptr, this, nullptr);
+        clear();
+    }
+    uploader_ = uploader;
+    if (uploader_ == nullptr) {
+        return;
+    }
+    connect(uploader_, &network::MediaUploader::progress, this,
+            [this](int handle, qint64 sent, qint64 total) {
+                const int row = indexOfHandle(handle);
+                if (row < 0 || total <= 0) {
+                    return;
+                }
+                rows_[row].progress =
+                    static_cast<double>(sent) / static_cast<double>(total);
+                touch(row);
+            });
+
+    connect(uploader_, &network::MediaUploader::finished, this,
+            [this](int handle, const network::UploadResult& result) {
+                const int row = indexOfHandle(handle);
+                if (row < 0) {
+                    return;
+                }
+                rows_[row].mediaId    = result.mediaId;
+                rows_[row].previewUrl = result.previewUrl.isEmpty() ? result.url
+                                                                    : result.previewUrl;
+                rows_[row].progress   = 1.0;
+                rows_[row].state = result.processing ? State::Processing : State::Ready;
+                touch(row);
+                Q_EMIT countChanged();   // `busy` and the ready-id list moved
+            });
+
+    connect(uploader_, &network::MediaUploader::processingFinished, this,
+            [this](const QString& mediaId, const QUrl& url) {
+                const int row = indexOfMediaId(mediaId);
+                if (row < 0) {
+                    return;
+                }
+                if (rows_[row].previewUrl.isEmpty()) {
+                    rows_[row].previewUrl = url;
+                }
+                rows_[row].state = State::Ready;
+                touch(row);
+                Q_EMIT countChanged();
+            });
+
+    connect(uploader_, &network::MediaUploader::failed, this,
+            [this](int handle, const QString& reason) {
+                const int row = indexOfHandle(handle);
+                if (row < 0) {
+                    // A refusal before the row existed: too large, wrong type,
+                    // not signed in. There is nothing in the tray to mark, so
+                    // the composer says it once.
+                    Q_EMIT rejected(reason);
+                    return;
+                }
+                rows_[row].state = State::Failed;
+                rows_[row].error = reason;
+                touch(row);
+                Q_EMIT countChanged();
+            });
+}
+
+int AttachmentModel::rowCount(const QModelIndex& parent) const
+{
+    return parent.isValid() ? 0 : static_cast<int>(rows_.size());
+}
+
+QVariant AttachmentModel::data(const QModelIndex& index, int role) const
+{
+    if (index.row() < 0 || index.row() >= rows_.size()) {
+        return {};
+    }
+    const Row& row = rows_.at(index.row());
+    switch (role) {
+    case MediaIdRole:     return row.mediaId;
+    case LocalPathRole:   return row.localFile;
+    case PreviewUrlRole:  return row.previewUrl;
+    case DescriptionRole: return row.description;
+    case StateRole:       return QVariant::fromValue(row.state);
+    case ProgressRole:    return row.progress;
+    case ErrorRole:       return row.error;
+    case IsVideoRole:     return row.isVideo;
+    case FileNameRole:
+        return row.localFile.isEmpty()
+                   ? QFileInfo(row.nextcloudPath).fileName()
+                   : QFileInfo(row.localFile.toLocalFile()).fileName();
+    default: return {};
+    }
+}
+
+QHash<int, QByteArray> AttachmentModel::roleNames() const
+{
+    return {
+        {MediaIdRole, "mediaId"},         {LocalPathRole, "localPath"},
+        {PreviewUrlRole, "previewUrl"},   {DescriptionRole, "description"},
+        {StateRole, "state"},             {ProgressRole, "progress"},
+        {ErrorRole, "error"},             {IsVideoRole, "isVideo"},
+        {FileNameRole, "fileName"},
+    };
+}
+
+void AttachmentModel::setMaxAttachments(int n)
+{
+    maxAttachments_ = std::max(1, n);
+}
+
+bool AttachmentModel::busy() const
+{
+    return std::any_of(rows_.cbegin(), rows_.cend(), [](const Row& row) {
+        return row.state == State::Uploading || row.state == State::Processing;
+    });
+}
+
+int AttachmentModel::missingDescriptions() const
+{
+    return static_cast<int>(std::count_if(
+        rows_.cbegin(), rows_.cend(), [](const Row& row) {
+            // A failed attachment is not going to be posted, so a missing
+            // description on one is not something to warn about.
+            return row.state != State::Failed && row.description.trimmed().isEmpty();
+        }));
+}
+
+QStringList AttachmentModel::readyMediaIds() const
+{
+    QStringList ids;
+    for (const Row& row : rows_) {
+        if (row.state == State::Ready && !row.mediaId.isEmpty()) {
+            ids.append(row.mediaId);
+        }
+    }
+    return ids;
+}
+
+int AttachmentModel::indexOfHandle(int handle) const
+{
+    for (qsizetype i = 0; i < rows_.size(); ++i) {
+        if (rows_.at(i).handle == handle) {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
+}
+
+int AttachmentModel::indexOfMediaId(const QString& mediaId) const
+{
+    for (qsizetype i = 0; i < rows_.size(); ++i) {
+        if (rows_.at(i).mediaId == mediaId) {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
+}
+
+void AttachmentModel::touch(int row)
+{
+    const QModelIndex idx = index(row, 0);
+    Q_EMIT dataChanged(idx, idx);
+}
+
+void AttachmentModel::attach(const QUrl& localFile)
+{
+    if (uploader_ == nullptr) {
+        Q_EMIT rejected(tr("Not connected to a server."));
+        return;
+    }
+    if (isFull()) {
+        Q_EMIT rejected(tr("This server takes at most %n attachment(s).", nullptr,
+                           maxAttachments_));
+        return;
+    }
+    // Checked before a row appears: a tray entry that vanishes a frame later
+    // reads as a bug, and the reason is more useful than the flicker.
+    const QString reason = uploader_->rejectionReason(localFile);
+    if (!reason.isEmpty()) {
+        Q_EMIT rejected(reason);
+        return;
+    }
+
+    Row row;
+    row.localFile = localFile;
+    const QString mime =
+        network::MediaUploader::mimeTypeFor(QFileInfo(localFile.toLocalFile()).fileName());
+    row.isVideo = mime.startsWith(QLatin1String("video/"));
+
+    beginInsertRows({}, static_cast<int>(rows_.size()), static_cast<int>(rows_.size()));
+    rows_.append(row);
+    endInsertRows();
+
+    // upload() can refuse before it returns, in which case its `failed`
+    // signal arrives with a handle this row does not have yet. A zero handle
+    // means exactly that, and the row is marked rather than left spinning.
+    const int handle = uploader_->upload(localFile, QString{});
+    if (handle == 0) {
+        rows_.last().state = State::Failed;
+        rows_.last().error = tr("The upload could not be started.");
+    } else {
+        rows_.last().handle = handle;
+    }
+    touch(static_cast<int>(rows_.size()) - 1);
+    Q_EMIT countChanged();
+}
+
+void AttachmentModel::attachNextcloudFile(const QString& path)
+{
+    if (uploader_ == nullptr) {
+        Q_EMIT rejected(tr("Not connected to a server."));
+        return;
+    }
+    if (isFull()) {
+        Q_EMIT rejected(tr("This server takes at most %n attachment(s).", nullptr,
+                           maxAttachments_));
+        return;
+    }
+    Row row;
+    row.nextcloudPath = path;
+    static const QMimeDatabase db;
+    row.isVideo = db.mimeTypeForFile(path, QMimeDatabase::MatchExtension)
+                      .name()
+                      .startsWith(QLatin1String("video/"));
+
+    beginInsertRows({}, static_cast<int>(rows_.size()), static_cast<int>(rows_.size()));
+    rows_.append(row);
+    endInsertRows();
+
+    const int handle = uploader_->uploadFromNextcloudFile(path, QString{});
+    if (handle == 0) {
+        rows_.last().state = State::Failed;
+        rows_.last().error = tr("The upload could not be started.");
+    } else {
+        rows_.last().handle = handle;
+    }
+    touch(static_cast<int>(rows_.size()) - 1);
+    Q_EMIT countChanged();
+}
+
+void AttachmentModel::remove(int row)
+{
+    if (row < 0 || row >= rows_.size()) {
+        return;
+    }
+    if (rows_.at(row).state == State::Uploading && uploader_ != nullptr) {
+        uploader_->cancel(rows_.at(row).handle);
+    }
+    beginRemoveRows({}, row, row);
+    rows_.removeAt(row);
+    endRemoveRows();
+    Q_EMIT countChanged();
+}
+
+void AttachmentModel::setDescription(int row, const QString& text)
+{
+    if (row < 0 || row >= rows_.size() || rows_.at(row).description == text) {
+        return;
+    }
+    rows_[row].description = text;
+    touch(row);
+    Q_EMIT countChanged();   // missingDescriptions moved
+
+    // Alt text can be edited after the upload and before the post, so it is
+    // pushed as it changes rather than held for the status payload — which
+    // does not carry it.
+    if (!rows_.at(row).mediaId.isEmpty() && uploader_ != nullptr) {
+        uploader_->updateDescription(rows_.at(row).mediaId, text);
+    }
+}
+
+void AttachmentModel::retry(int row)
+{
+    if (row < 0 || row >= rows_.size() || uploader_ == nullptr) {
+        return;
+    }
+    Row& entry = rows_[row];
+    if (entry.state != State::Failed) {
+        return;
+    }
+    entry.state    = State::Uploading;
+    entry.error.clear();
+    entry.progress = 0.0;
+    const int handle = entry.localFile.isEmpty()
+                           ? uploader_->uploadFromNextcloudFile(entry.nextcloudPath,
+                                                                entry.description)
+                           : uploader_->upload(entry.localFile, entry.description);
+    if (handle == 0) {
+        entry.state = State::Failed;
+        entry.error = tr("The upload could not be started.");
+    } else {
+        entry.handle = handle;
+    }
+    touch(row);
+    Q_EMIT countChanged();
+}
+
+void AttachmentModel::clear()
+{
+    if (rows_.isEmpty()) {
+        return;
+    }
+    if (uploader_ != nullptr) {
+        for (const Row& row : rows_) {
+            if (row.state == State::Uploading) {
+                uploader_->cancel(row.handle);
+            }
+        }
+    }
+    beginResetModel();
+    rows_.clear();
+    endResetModel();
+    Q_EMIT countChanged();
+}
+
+}  // namespace aloha::ui

@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+
+#include "aloha/models/Status.h"
+
+namespace aloha::models {
+
+/// One row of /api/v1/notifications (v1) or /api/v2/notifications (grouped).
+/// 05 §7: groups render as one row; mentions, polls, edits and moderation
+/// decisions never group.
+struct Notification {
+    QString id;               // v1 id, or v2 group_key
+    bool    isGroup = false;
+    NotificationKind kind = NotificationKind::Unknown;
+    QString kindRaw;
+    std::optional<QDateTime> createdAt;
+
+    int groupCount = 1;
+    QList<Account> sampleAccounts;   // v2: up to a handful; v1: exactly one
+    std::optional<Status> status;
+
+    [[nodiscard]] bool groupable() const;
+    [[nodiscard]] const Account* primaryAccount() const;
+
+    static Decoded<Notification> fromJson(const QJsonObject&);
+    static Decoded<Notification> fromGroupedJson(const QJsonObject& group,
+                                                 const QHash<QString, Account>& accounts,
+                                                 const QHash<QString, Status>& statuses);
+};
+
+struct NotificationPolicy {
+    QString forNotFollowing  = QStringLiteral("accept");
+    QString forNotFollowers  = QStringLiteral("accept");
+    QString forNewAccounts   = QStringLiteral("accept");
+    QString forPrivateMentions = QStringLiteral("accept");
+    QString forLimitedAccounts = QStringLiteral("accept");
+
+    static Decoded<NotificationPolicy> fromJson(const QJsonObject&);
+    [[nodiscard]] QJsonObject toJson() const;
+};
+
+struct NotificationRequest {
+    QString id;
+    Account account;
+    int     notificationsCount = 0;
+    std::optional<Status> lastStatus;
+
+    static Decoded<NotificationRequest> fromJson(const QJsonObject&);
+};
+
+struct Marker {
+    QString lastReadId;
+    int     version = 0;
+    std::optional<QDateTime> updatedAt;
+
+    static Decoded<Marker> fromJson(const QJsonObject&);
+};
+
+}  // namespace aloha::models

@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: MIT
+aloha_library(AlohaUI
+    SOURCES
+        src/TimelineModel.cpp
+        src/SampleData.cpp
+        src/SessionController.cpp
+        src/ChromeBridge.cpp
+        src/ThreadModel.cpp
+        src/ComposerController.cpp
+        src/AttachmentModel.cpp
+        src/AvatarIdentity.cpp
+        src/AccountListModel.cpp
+        src/ProfileController.cpp
+        src/SearchController.cpp
+        src/ModerationController.cpp
+        src/SettingsController.cpp
+        src/EndpointFeed.cpp
+        src/ConversationsModel.cpp
+        src/ListsModel.cpp
+        src/NotificationModel.cpp
+        src/FeedController.cpp
+        src/MediaActions.cpp
+    HEADERS
+        include/aloha/ui/TimelineModel.h
+        include/aloha/ui/SampleData.h
+        include/aloha/ui/SessionController.h
+        include/aloha/ui/ChromeBridge.h
+        include/aloha/ui/ThreadModel.h
+        include/aloha/ui/ComposerController.h
+        include/aloha/ui/AttachmentModel.h
+        include/aloha/ui/AvatarIdentity.h
+        include/aloha/ui/AccountListModel.h
+        include/aloha/ui/ProfileController.h
+        include/aloha/ui/SearchController.h
+        include/aloha/ui/ModerationController.h
+        include/aloha/ui/SettingsController.h
+        include/aloha/ui/EndpointFeed.h
+        include/aloha/ui/ConversationsModel.h
+        include/aloha/ui/ListsModel.h
+        include/aloha/ui/NotificationModel.h
+        include/aloha/ui/FeedController.h
+        include/aloha/ui/MediaActions.h
+    LINK AlohaModels AlohaHTML AlohaNetwork AlohaStore AlohaPlatform AlohaDesign AlohaIntelligence Qt6::Quick Qt6::Gui Qt6::Sql Qt6::Widgets)
+
+aloha_test(tst_AlohaUI
+    SOURCES tests/tst_Ui.cpp
+    LINK AlohaUI)

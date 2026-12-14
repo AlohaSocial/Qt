@@ -1,0 +1,261 @@
+# 08 — Notifications and sync
+
+## 1. The constraint, inverted
+
+The Apple app's document 08 opens with a constraint: Nextcloud Social serves no
+streaming API and no Web Push, so **polling is the baseline and the app is
+designed around polling being normal**. On a phone that is the whole story,
+because a phone's process does not stay alive.
+
+Here it is inverted. A desktop app runs for hours with a socket it can hold
+open, and on any server that offers streaming — real Mastodon today, Nextcloud
+Social when it grows one ([Apple 14 §4](../../Apple/docs/14-open-questions.md)
+item 3) — **live updates are the normal case and polling is the fallback**.
+
+Both paths are built, both are tested, and the app must be correct and pleasant
+on either. What it must never do is *look* the same on both: a person on a
+polling server should be able to tell, and [05 §11](05-core-ui.md) specifies the
+indicator that tells them.
+
+## 2. Two tiers
+
+```
+                 ┌──────────────────────────────────────┐
+  primary        │ Streaming  (urls.streaming_api set   │  → WebSocket, held open
+                 │             AND /health answers 200) │    while the app runs
+                 ├──────────────────────────────────────┤
+  fallback       │ Polling    (always, underneath)      │  → adaptive interval
+                 └──────────────────────────────────────┘
+```
+
+Tier selection is per account, from `ServerCapabilities.streamingUrl`, which is
+**probed rather than trusted** ([02 §3](02-server-api.md)) — a server that
+advertises a streaming URL its own reverse proxy will not upgrade is common
+enough in self-hosting that believing the advertisement would strand people on a
+dead socket.
+
+**The tiers compose; they do not replace each other.** With a socket open,
+polling continues at a long safety-net interval, because a WebSocket can be
+silently dead — an idle TCP connection through a NAT that has forgotten it looks
+exactly like a quiet timeline. This is the Apple app's rule for its streaming
+upgrade path, kept, and it is the reason the app does not go mute when a laptop
+wakes from sleep on a different network.
+
+The Apple app's two push tiers — Web Push to APNs, and the Nextcloud push proxy
+— are **absent**. Both terminate at APNs or FCM, neither has a desktop
+counterpart, and a desktop app does not need one because it is running. The
+`webPushVapidKey` capability is still read and stored, so a future headless or
+mobile target has it, and nothing subscribes.
+
+## 3. Sync modes
+
+One setting, five values, replacing the Apple app's four:
+
+| Mode | Streaming server | Polling-only server |
+|---|---|---|
+| **Live** (default where streaming exists) | Socket open; poll every 5 min as the safety net | Not offered |
+| **Frequent** | Socket open; poll every 5 min | Poll per the table below, halved |
+| **Normal** (default otherwise) | Socket open; poll every 10 min | Poll per the table below |
+| **Battery Saver** | Socket open only while the window is focused; poll every 30 min | Poll per the table below, doubled |
+| **Manual** | No socket, no poll. Refresh on demand only. | Same |
+
+### Polling intervals
+
+The Apple table, adapted — a desktop has no screen-off state and no Low Power
+Mode, but it does have window focus and a battery.
+
+| State | Active account | Other accounts |
+|---|---|---|
+| Window focused, interacting | 30 s | 180 s |
+| Window focused, idle > 2 min | 60 s | 300 s |
+| Window unfocused or minimised | 120 s | 600 s |
+| On battery | ×2 all intervals | ×2 |
+| System reports low power / power-saver | ×2 further | ×2 further |
+| Machine asleep | nothing; resume on wake, immediately | same |
+
+**Wake from sleep is an event, not an interval.** On resume the app: revalidates
+every socket (a `ping` with a 5-second deadline, then reconnect), issues one
+immediate unread-count poll per account, and refreshes the visible timeline. A
+laptop opened after four hours should be current before the person has focused
+the window.
+
+### What is polled
+
+Per tick, in priority order, with a budget of 3 requests per account:
+
+1. `GET /api/v2/notifications/unread_count` (or v1) — cheapest, drives the
+   badge.
+2. `GET /api/v1/timelines/home?min_id={newestCachedID}&limit=40` — only when the
+   Home mode is visible or was in the last 5 minutes.
+3. `GET /api/v2/notifications?min_id={newestCachedID}&limit=40` — only when step
+   1 reported a change.
+
+The currently-visible timeline is polled instead of Home when it differs. No
+other timeline is polled; they refresh on appear.
+
+### Backoff and etiquette
+
+Unchanged from [Apple 08 §3](../../Apple/docs/08-notifications-sync.md), and it
+matters more here, not less: a desktop client left open for a week against a
+small instance can generate a great deal of traffic if this is wrong.
+
+- Exponential backoff with full jitter on any failure, capped at 15 minutes.
+- On 429, honour `Retry-After`; absent it, back off and halve the frequency for
+  an hour.
+- A per-host token bucket shared across accounts, so five accounts on one small
+  instance behave like one.
+- All sync stops for an account in `needs_reauthentication`.
+- All sync stops when `QNetworkInformation` reports unreachable and resumes on
+  the reachability signal, **not on a timer**.
+
+## 4. Streaming
+
+`StreamingClient`, one `QWebSocket` per account, living on the account's
+network thread.
+
+### Connecting
+
+`GET {streamingUrl}/api/v1/streaming?stream=user`, token in the
+`Authorization` header ([02 §7](02-server-api.md)). Subscribed streams: `user`,
+plus `user:notification` where the server offers it. Public and hashtag streams
+are not subscribed — a mode that is not on screen does not need a socket.
+
+### Staying connected
+
+- **Heartbeat.** A `ping` every 30 s; no `pong` within 10 s closes the socket
+  and reconnects. Mastodon also sends a `:thump` comment frame, which resets the
+  receive deadline.
+- **Reconnect** with exponential backoff and full jitter: 1 s, 2 s, 4 s … capped
+  at 60 s. After **five** consecutive failures the account falls back to
+  polling, the [05 §11](05-core-ui.md) indicator appears, and the reason is
+  logged. A streaming re-probe runs at the next capability refresh.
+- **Reconnection is a gap, not a resume.** A socket that has been down has
+  missed events, and the app does not know how many. On reconnect it issues a
+  `min_id` fetch from the newest cached entry for the visible timeline and for
+  notifications, and applies the gap rules in [04 §3](04-data-model.md) — a full
+  page means a gap marker, not a silent join. **Treating a reconnect as a resume
+  is how a client grows invisible holes**, and it is the most likely way this
+  path goes wrong.
+- The socket closes on quit and on the account being signed out; it stays open
+  when the window is merely unfocused or minimised, except in Battery Saver.
+
+### Events
+
+| Event | Effect |
+|---|---|
+| `update` | Decode; insert into the home `timeline_entry` set; the "N new posts" pill counts it. **Never scrolls the list.** |
+| `delete` | Remove the `status` row and every `timeline_entry` pointing at it, in every mode. |
+| `status.update` | Replace the `status` row in place, keeping timeline positions, mark edited. |
+| `notification` | Insert; raise a desktop notification per §5; update the badge. |
+| `notifications_merged` | Refetch the grouped notifications head. |
+| `filters_changed` | Refetch filters and re-render; no timeline reload. |
+| anything else | Log at debug, ignore. |
+
+Every payload decodes through the same lossy decoders as a REST response
+([04 §2](04-data-model.md)). A malformed event is dropped and counted, never
+fatal — a socket that dies on one bad status is worse than one that skips it.
+
+**Rate.** A busy federated timeline can deliver several `update` events per
+second. Events are coalesced in a 250 ms window and applied as one batch of
+model insertions, so a lively timeline does not become a lively CPU.
+
+## 5. Desktop notifications
+
+The app raises its own from what streaming or polling finds, through
+`AlohaPlatform::NotificationService` ([01 §7](01-architecture.md)).
+
+| Platform | Backend | Notes |
+|---|---|---|
+| macOS | `UNUserNotificationCenter` | Requires a signed, bundled app; an unsigned development build silently gets nothing, which the dev docs say out loud. Actions and inline reply supported. |
+| Windows | WinRT `ToastNotification` | Requires an AUMID, registered by the MSIX manifest or by a Start Menu shortcut the installer writes. Actions and inline reply supported. |
+| Linux | `org.freedesktop.Notifications` over QtDBus | Actions where the daemon advertises `actions`; inline reply where it advertises `inline-reply` (GNOME does, several do not). Capabilities are queried once at startup and the UI offers only what is there. |
+| any | `QSystemTrayIcon::showMessage` | The fallback when the above is unavailable. No actions, no reply. |
+
+Behaviour, following [Apple 08 §5](../../Apple/docs/08-notifications-sync.md):
+
+- Categories: `mention`, `reply`, `favourite`, `reblog`, `follow`,
+  `follow_request`, `poll`, `status`, `update`, `moderation_warning`,
+  `severed_relationships`. Each individually toggleable per account.
+- Content: the author's display name and avatar from the image cache, the status
+  text truncated, and the account's handle in the body when more than one
+  account is signed in.
+- Grouping by conversation where the platform supports a thread identifier.
+- Urgency: normal for mentions and direct messages, low for favourites, boosts
+  and follows. On Linux this is the `urgency` hint; on Windows the toast
+  scenario; on macOS the interruption level.
+- Actions where available: Reply (with inline text), Favourite, Boost, Open.
+  Activating one routes through `RouteResolver` like any other entry point
+  ([09 §9](09-platforms-integrations.md)).
+- **Deduplicate ruthlessly.** A notification is raised at most once per
+  `server_id`; `notification.raised_locally` persists the fact across restarts.
+  Grouped (v2) notifications raise one desktop notification per group and
+  replace it in place as the group grows, using the same tag/identifier.
+- **Quiet hours**: a user-set window during which nothing is raised and the
+  badge still updates. It follows the system Do Not Disturb where the platform
+  exposes it, and the app's own window otherwise.
+- **Do not raise for what is on screen.** A mention that arrives while its
+  conversation is open and the window is focused updates the view and raises
+  nothing. This is a desktop-specific rule and it is the difference between
+  useful and irritating.
+- The badge is the unread **group** count where v2 is available, capped at 99 by
+  the server, and is drawn on the dock icon (macOS), the taskbar overlay
+  (Windows) and the launcher entry (Linux, where the desktop supports it) as
+  well as in the tray.
+
+## 6. What replaced background refresh
+
+The Apple app has `BGAppRefreshTask` and `BGProcessingTask` because iOS
+suspends it. Nothing here does.
+
+- **While running**, sync is continuous per §3.
+- **While not running**, nothing happens. There is no background service, no
+  launch agent, no scheduled task. An app that is not open does not notify, and
+  the app says so where it matters: the "Start at login" and "Close to tray"
+  settings in Settings → Desktop are the honest answer for a person who wants
+  notifications all day, and their description says exactly that.
+- **Maintenance** — cache sweeping, image cache eviction, the monthly `VACUUM`
+  — runs on the store thread 60 seconds after launch and after each successful
+  full refresh, budgeted per [04 §4](04-data-model.md) so it never stalls the
+  UI.
+
+Refusing to install a background service is a decision, not an omission. A
+fediverse client that runs a daemon to poll servers while the person is not
+using it is spending their battery and their instance's capacity on something
+they did not ask for.
+
+## 7. Markers and read state
+
+Unchanged from [Apple 08 §7](../../Apple/docs/08-notifications-sync.md).
+
+- `GET /api/v1/markers?timeline[]=home&timeline[]=notifications` on launch and
+  on window focus.
+- `POST /api/v1/markers` when the person scrolls past unread content, debounced
+  to at most once per 10 seconds and once on quit.
+- **A marker never moves backwards.** The server enforces it and so must the
+  client, so a laptop that is behind cannot un-read what a phone has read. With
+  the Apple app on the same account this is not hypothetical: the two clients
+  are each other's second device.
+- The marker drives the "N new posts" pill, the sidebar's unread dot, and the
+  badge.
+
+## 8. Sync correctness rules
+
+Unchanged from [Apple 08 §8](../../Apple/docs/08-notifications-sync.md), with
+one added for the socket.
+
+1. **Never insert a status into a timeline without an anchor.** Every fetch is
+   either `min_id` from the newest cached entry, `max_id` from the oldest, or a
+   cold load. Anything else risks an invisible gap.
+2. **A full page from a `min_id` fetch means there may be more** — insert a gap
+   marker rather than joining.
+3. **Deletions** remove the `status` row and every `timeline_entry` pointing at
+   it.
+4. **Edits** replace the row in place, keeping timeline positions, and mark it
+   edited.
+5. **Optimistic local actions** (favourite, boost, bookmark, follow) write
+   immediately, carry a pending flag, and are reconciled against the server's
+   response. A failure reverts and explains.
+6. **One refresh in flight per timeline key.** A second request coalesces onto
+   the first.
+7. **A streaming reconnect is a refresh with an anchor, never a resume.**
+   Rule 2 applies to what it returns. See §4.

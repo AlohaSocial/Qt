@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: MIT
+import QtQuick
+import QtQuick.Layouts
+
+// The explanatory line under a control. Secondary in colour but never
+// smaller than caption, because an explanation nobody can read is decoration.
+Text {
+    Layout.fillWidth: true
+    color: Theme.tertiaryLabel
+    font.pointSize: Theme.caption
+    wrapMode: Text.Wrap
+}

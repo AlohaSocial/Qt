@@ -1,0 +1,17 @@
+{
+  "id": 91,
+  "unread": true,
+  "accounts": [
+    { "id": 23, "username": "carol", "acct": "carol@remote.example",
+      "display_name": "Carol", "url": "https://remote.example/@carol" }
+  ],
+  "last_status": {
+    "id": 7300,
+    "created_at": "2026-09-25T11:00:00+00:00",
+    "content": "<p>Are you coming on Thursday?</p>",
+    "visibility": "direct",
+    "account": { "id": 23, "username": "carol", "acct": "carol@remote.example",
+                 "display_name": "Carol", "url": "https://remote.example/@carol" },
+    "media_attachments": []
+  }
+}

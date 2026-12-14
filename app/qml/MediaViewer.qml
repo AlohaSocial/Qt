@@ -1,0 +1,206 @@
+// SPDX-License-Identifier: MIT
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import Aloha.Media
+
+// 06 §8 — one component, used from every mode and from the thread view. It
+// takes a list of attachments and a start index, and knows nothing about
+// which mode opened it.
+Item {
+    id: root
+    anchors.fill: parent
+    visible: open
+    focus: open
+
+    property bool open: false
+    property var attachments: []
+    property int index: 0
+    property string authorName: ""
+
+    readonly property var current: attachments.length > 0
+                                   ? attachments[Math.max(0, Math.min(index, attachments.length - 1))]
+                                   : null
+
+    function show(list, startIndex, author) {
+        attachments = list || []
+        index = startIndex || 0
+        authorName = author || ""
+        open = attachments.length > 0
+        zoom = 1
+        panX = 0; panY = 0
+        forceActiveFocus()
+    }
+    function close() { open = false; altVisible = false }
+    function next() { if (index < attachments.length - 1) { index++; reset() } }
+    function previous() { if (index > 0) { index--; reset() } }
+    function reset() { zoom = 1; panX = 0; panY = 0; altVisible = false }
+
+    property real zoom: 1
+    property real panX: 0
+    property real panY: 0
+    property bool altVisible: false
+    readonly property real maxZoom: 5
+
+    // 06 §8 — arrows move, space plays, +/- zoom, 0 fits, escape dismisses.
+    Keys.onPressed: (event) => {
+        switch (event.key) {
+        case Qt.Key_Escape: close(); break
+        case Qt.Key_Left:   previous(); break
+        case Qt.Key_Right:  next(); break
+        case Qt.Key_Plus: case Qt.Key_Equal:
+            zoom = Math.min(maxZoom, zoom * 1.25); break
+        case Qt.Key_Minus:
+            zoom = Math.max(1, zoom / 1.25); if (zoom === 1) reset(); break
+        case Qt.Key_0: reset(); break
+        default: return
+        }
+        event.accepted = true
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        color: Qt.rgba(0, 0, 0, 0.92 * backdrop)
+        property real backdrop: 1
+        // Drag to dismiss, with interactive scaling and backdrop fade.
+        Behavior on backdrop {
+            enabled: !Theme.reduceMotion
+            NumberAnimation { duration: Theme.fast }
+        }
+        TapHandler { onTapped: root.close() }
+    }
+
+    Item {
+        id: stage
+        anchors.fill: parent
+        anchors.margins: Theme.s5
+
+        Loader {
+            anchors.fill: parent
+            active: root.current !== null && !root.current.isVideo
+            visible: active
+            sourceComponent: Image {
+                source: root.current ? root.current.url : ""
+                fillMode: Image.PreserveAspectFit
+                asynchronous: true
+                scale: root.zoom
+                x: root.panX
+                y: root.panY
+                Behavior on scale {
+                    enabled: !Theme.reduceMotion
+                    NumberAnimation { duration: Theme.fast }
+                }
+            }
+        }
+
+        // Video inside the viewer uses the same player as the modes do.
+        Loader {
+            anchors.fill: parent
+            active: root.current !== null && root.current.isVideo
+            visible: active
+            sourceComponent: MpvPlayer {
+                source: root.current ? root.current.url : ""
+                muted: false
+                loop: false
+                Component.onCompleted: play()
+            }
+        }
+
+        // Pinch and wheel to zoom, pan when zoomed, double-click to toggle.
+        WheelHandler {
+            target: null
+            onWheel: (event) => {
+                root.zoom = Math.max(1, Math.min(root.maxZoom,
+                                                 root.zoom + event.angleDelta.y / 600))
+                if (root.zoom === 1) { root.panX = 0; root.panY = 0 }
+            }
+        }
+        DragHandler {
+            enabled: root.zoom > 1
+            onTranslationChanged: (delta) => {
+                root.panX += delta.x
+                root.panY += delta.y
+            }
+        }
+        TapHandler {
+            onDoubleTapped: root.zoom = root.zoom > 1 ? 1 : 2.5
+        }
+    }
+
+    // Header: index, author, and the actions.
+    RowLayout {
+        anchors { left: parent.left; right: parent.right; top: parent.top
+                  margins: Theme.s4 }
+        spacing: Theme.s3
+
+        Text {
+            visible: root.attachments.length > 1
+            text: (root.index + 1) + " / " + root.attachments.length
+            color: "white"
+            font.pointSize: Theme.footnote
+        }
+        Text {
+            Layout.fillWidth: true
+            text: root.authorName
+            color: Qt.rgba(1, 1, 1, 0.75)
+            font.pointSize: Theme.footnote
+            elide: Text.ElideRight
+        }
+
+        // 06 §8 — an ALT badge on any attachment carrying a description.
+        // Where one is missing the badge is absent, never a fake one.
+        ViewerButton {
+            visible: root.current !== null && root.current.description.length > 0
+            label: qsTr("ALT")
+            onTriggered: root.altVisible = !root.altVisible
+        }
+        ViewerButton {
+            label: qsTr("Copy link")
+            onTriggered: if (root.current) mediaActions.copyLink(root.current.url)
+        }
+        ViewerButton {
+            label: qsTr("Save…")
+            onTriggered: if (root.current) mediaActions.saveAs(root.current.url)
+        }
+        ViewerButton {
+            label: qsTr("Open")
+            onTriggered: if (root.current) Qt.openUrlExternally(root.current.url)
+        }
+        ViewerButton { label: "✕"; onTriggered: root.close() }
+    }
+
+    // The description, shown on demand rather than over the picture.
+    Rectangle {
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom
+                  margins: Theme.s4 }
+        visible: root.altVisible && root.current !== null
+                 && root.current.description.length > 0
+        height: altText.implicitHeight + Theme.s4
+        radius: Theme.radius
+        color: Qt.rgba(0, 0, 0, 0.8)
+        Text {
+            id: altText
+            anchors { fill: parent; margins: Theme.s3 }
+            text: root.current ? root.current.description : ""
+            color: "white"
+            font.pointSize: Theme.footnote
+            wrapMode: Text.Wrap
+        }
+    }
+
+    // Edge affordances for moving between a status's attachments.
+    ViewerButton {
+        anchors { left: parent.left; verticalCenter: parent.verticalCenter
+                  margins: Theme.s4 }
+        visible: root.index > 0
+        label: "‹"
+        onTriggered: root.previous()
+    }
+    ViewerButton {
+        anchors { right: parent.right; verticalCenter: parent.verticalCenter
+                  margins: Theme.s4 }
+        visible: root.index < root.attachments.length - 1
+        label: "›"
+        onTriggered: root.next()
+    }
+}

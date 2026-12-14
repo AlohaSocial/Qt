@@ -1,0 +1,252 @@
+# 09 — Platforms and system integrations
+
+Everything here is reached through `AlohaPlatform`'s interfaces
+([01 §7](01-architecture.md)). Every one has a null implementation, so the app
+runs where a service is missing and the corresponding setting is shown disabled
+with the reason rather than as a broken control.
+
+## 1. macOS
+
+Minimum 14.0, universal binary (arm64 + x86_64), hardened runtime, notarised.
+
+- **Native menu bar** via `QMenuBar` — the full menu set in
+  [05 §9](05-core-ui.md), with standard menu roles set explicitly so About,
+  Settings, Services, Hide and Quit land in the application menu in every
+  language.
+- **Unified title bar**: the toolbar merges into the title area
+  (`NSWindow` `titlebarAppearsTransparent` and `.unifiedCompact`), the sidebar
+  gets `NSVisualEffectView`-weight vibrancy behind it.
+- **Multiple windows**, `⌘N`, full window restoration, the Window menu listing
+  them, and the standard `⌘\`` cycle.
+- **Menu bar extra** (optional, off by default): the tray presence in §4,
+  rendered as an `NSStatusItem` with a template image so it follows the menu
+  bar's appearance.
+- **Dock**: badge with the unread group count, dock menu (New Post, the account
+  list, Recent windows), and `NSDockTile` progress during a media upload.
+- **Services menu**: "Post to Aloha Social" for selected text and images,
+  declared in `Info.plist` as `NSServices` and handled through `RouteResolver`.
+- **Now Playing** for Audio mode via `MPNowPlayingInfoCenter` and
+  `MPRemoteCommandCenter`, so the Control Centre widget and the media keys work.
+- **Sandboxed.** Entitlements: `com.apple.security.network.client`,
+  `files.user-selected.read-write`, `device.camera`, `device.audio-input`. No
+  `network.server` entitlement is needed for the OAuth loopback listener, which
+  binds `127.0.0.1` — verified in testing, and noted here because it looks like
+  it should.
+- **Not** `aps-environment`. There is no push here; see
+  [08 §6](08-notifications-sync.md).
+
+## 2. Windows
+
+Minimum Windows 11 22H2.
+
+- **In-window menu bar** under the title bar, from the same shortcut table.
+- **Mica** backdrop behind the chrome where the compositor provides it
+  (`DwmSetWindowAttribute` with `DWMSBT_MAINWINDOW`), falling back to a solid
+  surface. Content never sits on Mica.
+- **Native caption buttons** and snap-layout support, which means the maximise
+  button must be a real caption button and not a drawn one — the snap flyout
+  hit-tests the system button.
+- **AUMID** `com.nextcloud.AlohaSocial`, set with
+  `SetCurrentProcessExplicitAppUserModelID` at startup and matched by the
+  installer's Start Menu shortcut. Without it, toasts do not appear and taskbar
+  pinning behaves oddly, and both failures are silent.
+- **Toast notifications** with actions and inline reply.
+- **Taskbar**: overlay icon for the unread badge, `ITaskbarList3::SetProgressValue`
+  during uploads, and a jump list (New Post, the account list).
+- **System Media Transport Controls** for Audio mode, so the media keys and the
+  volume flyout work.
+- **File associations and "Open with"** from the MSIX manifest, or the registry
+  for the NSIS build.
+- **Single instance** via a named mutex; a second launch forwards its
+  command-line to the first over a local socket and exits.
+
+## 3. Linux
+
+Minimum glibc 2.35 / Flatpak runtime 24.08. X11 and Wayland, with Wayland the
+default where the session offers it.
+
+- **In-window menu bar**, exported over DBusMenu (`com.canonical.dbusmenu`)
+  where a global-menu shell is present, so Unity, KDE's global menu and
+  GNOME extensions get a real menu bar.
+- **Client-side decorations** with a header bar at Adwaita weight, and
+  server-side decorations honoured where the compositor insists on them
+  (`Qt::FramelessWindowHint` is not forced).
+- **Notifications** over `org.freedesktop.Notifications`, with the daemon's
+  capabilities queried once at startup — actions and inline reply are offered
+  only where advertised.
+- **Tray** via `QSystemTrayIcon`, which Qt implements over StatusNotifierItem
+  where available. GNOME without an extension has no tray at all: the app
+  detects the absence, tells the person once in Settings → Desktop, and hides
+  the tray settings rather than offering a control that does nothing.
+- **MPRIS 2** (`org.mpris.MediaPlayer2.AlohaSocial`) for Audio mode — the full
+  `Player` interface including `Metadata`, `PlaybackStatus`, seek and the
+  transport methods, so every desktop's media applet and every media-key daemon
+  works without a special case.
+- **Portals** where sandboxed: `org.freedesktop.portal.FileChooser` for the file
+  dialogs, `…​.OpenURI` for links, `…​.Background` for autostart,
+  `…​.Settings` for the colour scheme. Qt routes most of these automatically
+  through its XDG portal platform theme; the ones it does not are in
+  `AlohaPlatform`.
+- **Wayland limitations, stated rather than worked around**: no global hotkey
+  without the (not yet widely available) GlobalShortcuts portal, and no window
+  positioning. Both settings are shown disabled with the reason. The app does
+  not fall back to X11 to get them.
+- **Single instance** via a `QLocalServer` under `$XDG_RUNTIME_DIR`.
+- **`.desktop` and AppStream metadata** shipped and validated in CI, with
+  `MimeType` for the image and video types the composer accepts, and
+  `x-scheme-handler/alohasocial` plus `x-scheme-handler/web+ap`.
+
+## 4. The tray presence
+
+The desktop's answer to widgets, the dock badge and Live Activities, all three
+of which are Apple-only. Off by default on macOS (where the dock already
+carries the badge), on by default on Windows and Linux.
+
+The icon shows the unread group count as a badge. Clicking it opens a
+**popover**, not a menu: a real QML panel, 380 px wide, showing
+
+- the account switcher at the top,
+- the notifications list — the same model and the same delegates as the main
+  window's, so there is one notification surface and not two that can disagree
+  ([05 §7](05-core-ui.md)),
+- any upload in progress, with per-file progress and a cancel,
+- and a compose field at the bottom that opens the full composer on focus.
+
+Right-clicking gives a plain menu: New Post, Open Aloha Social, the per-account
+unread counts, Pause notifications for an hour, Quit.
+
+**Close to tray** is a setting, default on for Windows and Linux and absent on
+macOS, where closing the last window is expected to leave the app running
+anyway. The first time a window is closed with the setting on, the app says
+where it went — once, and never again.
+
+## 5. Autostart
+
+`AlohaPlatform::AutostartService`: `SMAppService` on macOS, the `Run` registry
+key on Windows, an XDG autostart `.desktop` (or the Background portal in a
+Flatpak) on Linux.
+
+Off by default. The setting's description says plainly what it buys — "Aloha
+Social will start when you log in, so notifications arrive all day" — because
+that is the only reason to want it, and a person who does not want notifications
+all day should not turn it on. Starting at login starts the app **to the tray**,
+without a window, unless the person has chosen otherwise.
+
+## 6. System media integration
+
+`AlohaPlatform::NowPlayingService`, driven by `AudioPlayer`
+([06 §7](06-media-modes.md)).
+
+| | macOS | Windows | Linux |
+|---|---|---|---|
+| Metadata | `MPNowPlayingInfoCenter` | `SystemMediaTransportControls.DisplayUpdater` | MPRIS `Metadata` |
+| Transport | `MPRemoteCommandCenter` | `ButtonPressed` | MPRIS `Player` methods |
+| Position | `MPNowPlayingInfoPropertyElapsedPlaybackTime` | `SMTCTimelineProperties` | MPRIS `Position` + `Seeked` |
+
+Title from the status body's first line, artist from the author, artwork from
+the attachment preview or the author's avatar, delivered as a file path or a
+stream depending on what the platform wants. Hardware media keys work through
+the same interface, and a setting turns the whole thing off for a person who
+does not want this app answering their play button.
+
+Video playback does **not** register as Now Playing — a video with a window is
+not the thing a media key should control, and registering it would make Aloha
+Social steal the play button from a music player during a 40-second clip.
+
+## 7. Sharing in and out
+
+The Apple share extension has no cross-platform analogue. Four things replace
+it, and together they cover what it did:
+
+1. **File handler registration.** The app registers as an opener for the image
+   and video MIME types the composer accepts, so "Open with → Aloha Social"
+   from any file manager opens a composer with the files attached.
+   `CFBundleDocumentTypes` on macOS, the MSIX manifest or registry on Windows,
+   `MimeType` in the `.desktop` on Linux.
+2. **Drag and drop**, into the composer and onto the app's dock/taskbar icon or
+   its window. Dropping onto a closed app's icon launches it into a composer.
+3. **Clipboard**, with `Ctrl/⌘V` in the composer taking text, image data, file
+   URLs and HTML.
+4. **A global compose hotkey**, default unset, configurable in
+   Settings → Desktop. `RegisterEventHotKey` on macOS, `RegisterHotKey` on
+   Windows, `XGrabKey` on X11, the GlobalShortcuts portal on Wayland where
+   present and unavailable-with-a-reason where not.
+
+Sharing **out** is `Copy Link`, `Open in Browser`, and the platform share sheet
+where one exists — `NSSharingServicePicker` on macOS, the Windows share charm
+via `DataTransferManager`, and on Linux nothing, because there is nothing.
+Where there is no share sheet the menu item is absent, not disabled.
+
+## 8. Scripting and automation
+
+The Apple app has App Intents and Shortcuts. Two things replace them, and both
+are simpler than what they replace.
+
+### A command-line interface
+
+The same binary, with arguments. A second invocation forwards to the running
+instance and exits ([§1–3](#1-macos), single instance).
+
+```
+aloha-social --compose "text"  [--visibility public|unlisted|private|direct]
+                               [--attach FILE]... [--account HANDLE]
+aloha-social --open URL                 # any fediverse URL, resolved per §9
+aloha-social --timeline MODE[:SOURCE]
+aloha-social --search QUERY
+aloha-social --quit
+```
+
+Every one produces a `Route` and goes through `RouteResolver`. This is what
+makes the app scriptable from a shell, from a window manager keybinding, from
+Automator, from AutoHotkey, and from anything else that can run a program.
+
+### A D-Bus interface (Linux)
+
+`com.nextcloud.AlohaSocial` on the session bus, with `org.freedesktop.Application`
+(`Activate`, `Open`, `ActivateAction`) so desktop actions work, plus a small
+`Compose`/`OpenRoute`/`UnreadCount` interface on the same names as the CLI.
+
+On macOS an AppleScript dictionary would be the equivalent and is **not** in
+1.0: the CLI covers the same ground, and a scripting dictionary is a surface
+that has to be maintained forever. Noted in [14 §2](14-open-questions.md).
+
+## 9. Links and routing
+
+Unchanged in philosophy from
+[Apple 09 §10](../../Apple/docs/09-platforms-integrations.md), and the central
+rule is the one that matters most in a fediverse client:
+
+> **Any fediverse URL opened from anywhere is resolved through
+> `GET /api/v2/search?q={url}&resolve=true` on the active account's server**, so
+> a remote post opens with the reading account's relationship state and action
+> buttons that work. This is the single most valuable link behaviour in a client
+> of this kind and it must be the default.
+
+- Custom scheme `alohasocial://`, registered on all three platforms:
+  ```
+  alohasocial://oauth-callback?code=…&state=…     (fallback; see 03 §4)
+  alohasocial://timeline/{mode}/{source}
+  alohasocial://status/{accountID}/{statusID}
+  alohasocial://profile/{accountID}/{handle}
+  alohasocial://tag/{name}
+  alohasocial://compose?text=…&visibility=…&in_reply_to=…
+  alohasocial://search?q=…
+  ```
+- `web+ap://` is also registered, which is the fediverse's own proposed scheme
+  and which some servers emit.
+- The app associates with **no web domain**. It cannot claim other people's
+  domains, and it does not try.
+- Where resolution fails, the URL opens in the browser with an explanation.
+- In-app links to `@handle@host` and `#tag` route internally, resolved against
+  the status's `mentions`/`tags` arrays first and `/api/v2/search` second.
+- `RouteResolver` is the one place any of this is parsed. Scheme, CLI argument,
+  D-Bus call, notification activation, tray action, drag-and-drop, clipboard —
+  every entry point produces a `Route` and goes through it.
+
+## 10. What is not here
+
+For completeness, and so that nobody spends a week looking for it: there is no
+widget, no Shortcut, no Handoff, no Spotlight index, no Live Activity, no share
+extension, no watch app, no TV app and no push. Each is an Apple platform
+feature with no worthwhile counterpart on these three, and each is accounted for
+in [00 §7](00-overview.md) with what took its place.

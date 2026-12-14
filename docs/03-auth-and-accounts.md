@@ -1,0 +1,349 @@
+# 03 — Authentication and accounts
+
+## 1. The problem this solves
+
+Unchanged from [Apple 03 §1](../../Apple/docs/03-auth-and-accounts.md), and it
+is still the single most important thing to get right.
+
+Mastodon's client protocol has no way to be told about a non-root API base.
+Nextcloud Social registers its routes under the app prefix, so they live at
+`https://<host>/index.php/apps/social/api/v1/…` unless an administrator has
+applied the Apache or nginx rules from Nextcloud Social's PR #2250. Those rules
+are administrator-configured and many instances will not have them.
+
+**Aloha Social probes for the API base and stores it per account.** It is the
+difference between "works with my Nextcloud" and "doesn't".
+
+## 2. API base discovery
+
+Identical to [Apple 03 §2](../../Apple/docs/03-auth-and-accounts.md): the same
+normalisation, the same six candidates in the same order, concurrent probes with
+a 5-second per-candidate timeout and a 10-second total budget, lowest-numbered
+success wins, nodeinfo cross-check at the true domain root, the stored base used
+for every subsequent request, and re-probe at most once per hour on a 404 from a
+route that should exist.
+
+| # | Candidate |
+|---|---|
+| 1 | `https://<host>/` |
+| 2 | `https://<host>/index.php/apps/social/` |
+| 3 | `https://<host>/apps/social/` |
+| 4 | `https://<host><typed path>/` |
+| 5 | `https://<host><typed path>/index.php/apps/social/` |
+| 6 | user-entered override |
+
+Implementation notes specific to Qt:
+
+- The six probes run as one `QCoro::Task` awaiting a `QList<QCoro::Task<…>>`;
+  the first success **does not** cancel the others, because a lower-numbered
+  candidate may still win. All are awaited, then the lowest-numbered success is
+  taken.
+- Each probe uses a short-lived `QNetworkAccessManager` with redirects set to
+  `SameOriginRedirectPolicy`. A cross-origin redirect during discovery is
+  treated as a failure: a server that bounces the probe elsewhere is not a
+  server this app can safely build an API base from.
+- `QSslConfiguration` is left at Qt's defaults. An instance with an invalid
+  certificate fails discovery and the sign-in screen says so plainly. There is
+  no "trust anyway" affordance and adding one requires amending
+  [11 §3](11-safety-privacy-distribution.md).
+
+### WebFinger
+
+Unchanged: `https://<host>/.well-known/webfinger?resource=acct:user@host`,
+served at the true root regardless of the rewrite, used to resolve a handle
+before falling back to `/api/v2/search?resolve=true`.
+
+### Failure UI
+
+Unchanged in substance from Apple, adapted to a desktop window. The sign-in
+sheet shows what was tried, in plain language, with three actions: **Try
+again**, **Enter API address manually**, and **Copy server setup instructions**
+— the last copies the Apache/nginx snippet from Nextcloud Social's own
+documentation to the clipboard so the person can hand it to whoever runs the
+server.
+
+This is a genuine outcome for a self-hoster and must not read like a crash.
+
+## 3. Advanced: manual base override
+
+Unchanged. A single "API address" field behind a disclosure, pre-filled with the
+best candidate found, normalised to end in `/`, stored with the account,
+editable later, documented as unsupported.
+
+## 4. OAuth 2 with PKCE
+
+The flow is [Apple 03 §4](../../Apple/docs/03-auth-and-accounts.md)'s flow. What
+changes is **how the browser is opened and how the redirect comes back**, and
+that change is not cosmetic.
+
+### The redirect problem
+
+`ASWebAuthenticationSession` gave the Apple app a system-owned browser and a
+guaranteed callback into a custom URL scheme. Neither exists here:
+
+- Qt has no equivalent, and embedding a web view would mean shipping
+  `QtWebEngine` — a Chromium, 150 MB, and a browser that would not carry the
+  person's existing Nextcloud session, which is the whole point of doing this
+  in their own browser.
+- Custom URL schemes work on macOS (`CFBundleURLTypes`) and Windows (registry)
+  but are unreliable on Linux, where they depend on a `.desktop` file being
+  installed and the desktop environment honouring it — which a portable
+  AppImage cannot assume.
+
+So the app follows **RFC 8252 (OAuth 2.0 for Native Apps)** and uses a
+**loopback redirect**, with the custom scheme as a fallback.
+
+### Redirect URIs
+
+Registration sends both, newline-separated in the single `redirect_uris` field —
+Nextcloud Social splits on newlines and Mastodon accepts a space-separated list;
+the client sends `\n` and treats a 422 as a signal to retry with one URI:
+
+```
+http://127.0.0.1:41337/oauth-callback
+http://127.0.0.1:41338/oauth-callback
+http://127.0.0.1:41339/oauth-callback
+http://127.0.0.1:41340/oauth-callback
+http://127.0.0.1:41341/oauth-callback
+alohasocial://oauth-callback
+```
+
+Five fixed loopback ports rather than an ephemeral one, because the
+authorisation server requires an **exact** `redirect_uri` match and the app row
+is registered once per host and cached. At sign-in the app binds the first free
+port in the range on `127.0.0.1` only, and uses that URI.
+
+- If all five are occupied, it falls back to `alohasocial://oauth-callback`.
+- If the server refuses `http://127.0.0.1` URIs at registration — some
+  implementations reject non-TLS redirects without special-casing loopback,
+  which RFC 8252 §7.3 says they must not — the app registers with the custom
+  scheme alone and uses it. Flagged in [14 §3](14-open-questions.md) as
+  something to verify against a real instance.
+
+The loopback server is a `QTcpServer` that accepts exactly one request, responds
+with a small self-contained HTML page saying the person can close the tab and
+return to Aloha Social, and closes. It binds to `QHostAddress::LocalHost`,
+never `Any`, and shuts down after 5 minutes whatever happens.
+
+### Flow
+
+1. **Discover** `GET {base}.well-known/oauth-authorization-server` where
+   available; use its `authorization_endpoint`, `token_endpoint`,
+   `revocation_endpoint` and `code_challenge_methods_supported`. Fall back to
+   `{base}oauth/authorize`, `{base}oauth/token`, `{base}oauth/revoke` and assume
+   `S256`.
+
+2. **Register** once per instance host:
+   ```
+   POST {base}api/v1/apps
+     client_name    = "Aloha Social"
+     redirect_uris  = <the list above, newline-separated>
+     scopes         = "read write follow push"
+     website        = "https://github.com/nextcloud/aloha-social"
+   ```
+   Cache `client_id`/`client_secret` **per instance host** in the credential
+   store and reuse them for every subsequent account on that host. Re-register
+   on a 401 from the token endpoint.
+
+   Nextcloud Social stores authorisations in a table of their own, so one
+   registered app holds many tokens: a second person signing in does not revoke
+   the first, and revoking one does not sign everybody out. This app relies on
+   that.
+
+3. **Authorise** by opening the system browser with `QDesktopServices::openUrl`:
+   ```
+   GET {authorization_endpoint}
+     ?response_type=code
+     &client_id=…
+     &redirect_uri=http://127.0.0.1:41337/oauth-callback
+     &scope=read+write+follow+push
+     &state=<32 random bytes, base64url>
+     &code_challenge=<S256(verifier)>
+     &code_challenge_method=S256
+   ```
+   The **system browser, not a private session** — the same reasoning as the
+   Apple app's `prefersEphemeralWebBrowserSession = false`. An existing
+   Nextcloud session in the person's own browser is the difference between one
+   click and typing a password.
+
+   The verifier is 64 bytes from `QRandomGenerator::system()`, base64url with no
+   padding. The challenge is `QCryptographicHash::Sha256` of the verifier's
+   **ASCII bytes**, base64url with no padding. `state` is compared in constant
+   time on return, and a mismatch aborts without an exchange.
+
+4. **Exchange**:
+   ```
+   POST {token_endpoint}
+     grant_type    = authorization_code
+     code          = …
+     client_id     = …
+     client_secret = …
+     redirect_uri  = <the same URI, byte-identical>
+     code_verifier = …
+   ```
+   **No `scope` parameter.** RFC 6749 §4.1.3 has none, and Nextcloud Social
+   refuses requests that send one against a stale app row. A code is spent in
+   the same statement that writes the token, so a duplicated exchange fails
+   safely — never retry an exchange automatically.
+
+5. **Verify** with `GET {base}api/v1/accounts/verify_credentials` for the account
+   entity and `GET {base}api/v1/apps/verify_credentials` to confirm the token
+   names this app.
+
+6. **Store** and run capability detection.
+
+### Scopes
+
+`read write follow push`, always. Unchanged from Apple, including the reasoning:
+`push` costs nothing on a server without Web Push and is needed on one with it,
+and the coarse grants cover every granular scope Nextcloud Social checks.
+
+### Revocation
+
+Signing out calls `POST {revocation_endpoint}` with `client_id`,
+`client_secret` and `token`, then deletes everything local for that account:
+credential-store entries, SQLite rows, cached media, drafts. A revocation
+failure does not block local sign-out and is retried once on next launch.
+
+## 5. Token storage
+
+Tokens, client ids and client secrets go to the **OS credential store** through
+QtKeychain:
+
+| Platform | Store | Notes |
+|---|---|---|
+| macOS | Keychain, `kSecClassGenericPassword` | `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, set explicitly. **`ThisDeviceOnly` is deliberate** — tokens must not sync to iCloud Keychain or ride an encrypted backup to another machine. |
+| Windows | Credential Manager, generic credential | Encrypted per-user by DPAPI. Does not roam. |
+| Linux | libsecret (`org.freedesktop.secrets`), falling back to KWallet | Locked with the login keyring. |
+
+- Service `com.nextcloud.AlohaSocial.token`, key `<accountUuid>` — never the
+  handle, which can change.
+- **Linux has a real failure mode Apple does not**: a headless session, a
+  container, or a desktop with no Secret Service provider. QtKeychain reports
+  it, and the app then says, once and plainly, that it cannot store the sign-in
+  securely on this system, and offers to keep it for this session only —
+  in memory, gone on quit. It does **not** silently fall back to a file. See
+  [11 §3](11-safety-privacy-distribution.md).
+- Non-secret account metadata — handle, display name, avatar URL, API base,
+  capabilities — lives in SQLite, not the credential store.
+- Nothing that contains a token, code or verifier is ever logged. The network
+  logging category redacts `Authorization`, `client_secret`, `code`,
+  `code_verifier` and `access_token` unconditionally, in the formatter, so a
+  new call site cannot leak by forgetting.
+
+## 6. Multi-account
+
+Unchanged from [Apple 03 §6](../../Apple/docs/03-auth-and-accounts.md):
+
+- Unlimited accounts, any mix of servers, keyed by a client-generated UUID. The
+  same handle on two servers, or two accounts on one, are distinct.
+- Every row, cache entry and draft carries `account_id`. There is no global
+  timeline table.
+- Exactly one **active account** per window in 1.0 — and here that is per
+  *window*, not per app: a desktop can show two accounts side by side, and
+  refusing to would be perverse. Each window has its own active account and its
+  own navigation stack; the app's default for a new window is the last active
+  account.
+- Switching must be instantaneous from cache: the new account's cached home
+  timeline paints before any network call.
+- Per-account settings: default visibility, default language, default sensitive,
+  expand-media policy, autoplay, notification preferences, which modes appear
+  and in what order.
+- Sync runs for **every** signed-in account, not only the visible one, so the
+  unread badge is accurate. Inactive accounts get a longer interval and, where
+  streaming is available, still get a socket — see
+  [08 §3](08-notifications-sync.md).
+- An account whose token is revoked stays in the list, marked, with its cache
+  intact, until the person removes it or signs in again.
+
+## 7. Per-platform authentication
+
+There is none. All three platforms use the same loopback flow, the same system
+browser and the same code path. The Apple app's tvOS out-of-band dance and
+watchOS credential transfer have no counterpart here and no target that needs
+them.
+
+## 8. Connecting the Nextcloud underneath
+
+Optional, and unchanged in mechanism from
+[Apple 14 §7](../../Apple/docs/14-open-questions.md).
+
+A Social token is issued by Social's own authorisation server and is **not a
+Nextcloud session**, so WebDAV and the OCS APIs refuse it. **Login Flow v2**
+(`POST {root}/index.php/login/v2`, then poll the endpoint it answers with) grants
+a Nextcloud **app password**; the person approves it in their own browser, so
+this app never sees a password.
+
+Offered in Settings → Nextcloud, skippable, revoked on disconnect
+(`DELETE /ocs/v2.php/core/apppassword`). A plain Mastodon answers 404 to the
+first call, reported as "this isn't a Nextcloud" rather than as a failure.
+
+It unlocks two things here:
+
+1. **Files browsing** in the composer — `PROPFIND` with `Depth: 1` against
+   `/remote.php/dav/files/{loginName}/`, parsed with `QXmlStreamReader`,
+   thumbnails from `/index.php/core/preview`. [07 §6](07-composer.md).
+2. **The server's theming colour** — `GET /ocs/v2.php/cloud/capabilities`, which
+   is public and needs no connection, but is more reliable with one.
+   [05 §3](05-core-ui.md).
+
+It does **not** unlock push. The Apple app's third use — Nextcloud's APNs push
+proxy — has no desktop counterpart: the proxy terminates at APNs and FCM. A
+desktop app holds its own socket instead. See
+[08 §6](08-notifications-sync.md).
+
+## 9. Reading the Nextcloud Desktop client's accounts
+
+A desktop-only affordance, and the one place this app knows another app exists.
+
+The Nextcloud Desktop client stores its configured accounts in an INI file:
+
+| Platform | Path |
+|---|---|
+| macOS | `~/Library/Preferences/Nextcloud/nextcloud.cfg` |
+| Windows | `%APPDATA%\Nextcloud\nextcloud.cfg` |
+| Linux | `$XDG_CONFIG_HOME/Nextcloud/nextcloud.cfg` |
+
+Read with `QSettings(path, QSettings::IniFormat)` at first launch only, on a
+worker thread, with failure silent. From the `[Accounts]` section the app takes
+**`N\url` and `N\dav_user` and nothing else**:
+
+- **Never** `N\authType`, `N\credentials/*`, any token, or any password. There
+  is nothing in this for the app to reuse — the credential is a Nextcloud app
+  password and Social needs its own OAuth grant regardless — so reading one
+  would be taking something for no purpose, which is the definition of
+  overreach.
+- The result is a list of server URLs, shown on the empty sign-in screen as
+  "Servers you already use", each a button that pre-fills the field and starts
+  discovery. Normal OAuth follows.
+- One line under the list says where they came from, and a switch in
+  Settings → Privacy turns the lookup off permanently.
+- No Nextcloud Desktop installed, an unreadable file, or an empty section: the
+  section is absent. Never an error.
+
+This is worth the 40 lines it costs. The single hardest step in onboarding a
+self-hosted fediverse client is knowing what to type, and on a machine running
+Nextcloud Desktop the answer is already on disk.
+
+## 10. Sign-in screen
+
+One screen, three states, as [Apple 03 §8](../../Apple/docs/03-auth-and-accounts.md),
+presented as a window rather than a sheet.
+
+**Empty:** a single field, "Your server", placeholder `cloud.example.com`.
+Below it, one line: "Aloha Social works with Nextcloud Social, Mastodon, and any
+server that speaks the Mastodon API." Below that, a link: "What is Nextcloud
+Social?" And, where §9 found any, the **Servers you already use** list.
+
+**Probing:** the field is disabled, an indeterminate progress indicator, and the
+candidate currently being tried in small text. This is honest about what is
+happening and makes the 10-second budget feel intentional rather than slow.
+
+**Found:** the instance's thumbnail, title, short description, user count, and
+its rules if it has any (`/api/v1/instance/rules`). A "Sign in" button that opens
+the system browser, and a line telling the person that is what will happen —
+a window losing focus to a browser is startling when unannounced.
+
+`registrations` is always false on Nextcloud Social, since an account there is a
+Nextcloud account, so there is no "Create account" button; only a link to the
+instance's own sign-up or information page.

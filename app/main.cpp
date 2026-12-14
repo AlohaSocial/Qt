@@ -1,0 +1,217 @@
+// SPDX-License-Identifier: MIT
+
+// 01 §7 — QApplication rather than QGuiApplication, solely so QMenuBar
+// produces a real macOS menu bar, QSystemTrayIcon works, and the file dialogs
+// are the system's. No QWidget is ever shown.
+
+#include <QApplication>
+#include <QCommandLineParser>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQuickStyle>
+#include <QSurfaceFormat>
+#include <QQuickWindow>
+#include <QTimer>
+
+#include "aloha/design/DesignTokens.h"
+#include "aloha/media/BlurHashProvider.h"
+#include "aloha/media/MpvPlayer.h"
+#include "aloha/platform/MenuBar.h"
+#include "aloha/ui/ChromeBridge.h"
+#include "aloha/ui/SampleData.h"
+#include "aloha/ui/ComposerController.h"
+#include "aloha/ui/MediaActions.h"
+#include "aloha/ui/NotificationModel.h"
+#include "aloha/ui/SessionController.h"
+#include "aloha/ui/ThreadModel.h"
+#include "aloha/ui/TimelineModel.h"
+
+int main(int argc, char* argv[])
+{
+    // 01 §8 — forced before the application object is constructed. libmpv's
+    // render context offers OPENGL and SW, and the OpenGL path is the only
+    // hardware one available uniformly across the three platforms.
+    // Backend is selectable while the vibrancy question is settled:
+    // OpenGL is what libmpv's render API needs, Metal is what a translucent
+    // window needs on macOS.
+    if (qEnvironmentVariableIntValue("ALOHA_METAL") != 0) {
+        QQuickWindow::setGraphicsApi(QSGRendererInterface::Metal);
+    } else {
+        QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
+    }
+
+    // A translucent QQuickWindow needs an alpha channel in the surface
+    // format, requested before any window is created. Without it the window
+    // composites against black however transparent its clear colour is —
+    // which is what the first vibrancy attempt actually hit.
+    {
+        QSurfaceFormat format = QSurfaceFormat::defaultFormat();
+        format.setAlphaBufferSize(8);
+        QSurfaceFormat::setDefaultFormat(format);
+    }
+
+    // Native glyph rendering blits CoreText's subpixel-antialiased output
+    // straight into the backing store, which on a translucent surface lands
+    // as opaque white boxes with colour-fringed text. Distance-field text
+    // composites correctly against alpha and is what a vibrant window needs.
+    QQuickWindow::setTextRenderType(QQuickWindow::QtTextRendering);
+
+    QApplication app(argc, argv);
+    // 05 §2 — the content layer wears Aloha's own look on all three
+    // platforms, so its controls must be customizable. The native macOS
+    // style refuses customization (and ships a webp busy indicator the
+    // default image plugins cannot read); the chrome adapts separately.
+    QQuickStyle::setStyle(QStringLiteral("Basic"));
+    QCoreApplication::setOrganizationName(QStringLiteral("Nextcloud"));
+    QCoreApplication::setApplicationName(QStringLiteral("Aloha Social"));
+    QCoreApplication::setApplicationVersion(QStringLiteral("0.1.0"));
+
+    aloha::ui::TimelineModel timelineModel;
+    timelineModel.setStatuses(aloha::ui::sampleTimeline());
+
+    aloha::ui::ThreadModel threadModel;
+    aloha::ui::ComposerController composer(nullptr);
+    aloha::ui::NotificationModel notificationModel;
+    // 05 §3 — the design tokens are the single definition of every semantic
+    // role. Theme.qml binds to these rather than holding literals, so the
+    // contrast guarantees in 12 §3 are asserted by tst_AlohaDesign.
+    aloha::design::DesignTokens tokens;
+    aloha::ui::SessionController session(&timelineModel, &threadModel, &composer,
+                                         &notificationModel, &tokens);
+
+    // 05 §9 — native on macOS, in-window elsewhere, identical in content.
+    aloha::platform::MenuBar menuBar;
+    menuBar.build();
+
+    aloha::ui::ChromeBridge chrome;
+    chrome.setNativeMenuBar(menuBar.isNative());
+
+    // 13 Phase 0 — MpvPlayer carries QML_ELEMENT but AlohaMedia is a plain
+    // static library rather than a QML module, so the type is registered
+    // here. Folding it into a proper Aloha.Media module is Phase 5 work.
+    qmlRegisterType<aloha::media::MpvPlayer>("Aloha.Media", 1, 0, "MpvPlayer");
+
+    // 12 §2 — the screen tour. The window grabs itself rather than relying on
+    // an OS screen-capture permission, which CI does not have either. The
+    // pixel assertions the theme tests need read these files.
+    QCommandLineParser parser;
+    QCommandLineOption shotOption(QStringLiteral("screenshot"),
+                                  QStringLiteral("Render one frame to <file> and exit."),
+                                  QStringLiteral("file"));
+    QCommandLineOption connectOption(QStringLiteral("connect"),
+                                     QStringLiteral("Connect to <server> at launch."),
+                                     QStringLiteral("server"));
+    QCommandLineOption mediaOption(QStringLiteral("open-media"),
+                                   QStringLiteral("Open the first post's media "
+                                                  "in the viewer once loaded."));
+    QCommandLineOption modeOption(QStringLiteral("mode"),
+                                  QStringLiteral("Open mode <n> at launch "
+                                                 "(0 Home, 1 Notifications, "
+                                                 "2 Photos, 3 Video, 4 Shorts, "
+                                                 "5 Audio)."),
+                                  QStringLiteral("n"));
+    QCommandLineOption threadOption(QStringLiteral("open-first-thread"),
+                                    QStringLiteral("Open the first post's thread "
+                                                   "once connected."));
+    QCommandLineOption gateOption(QStringLiteral("mpv-gate"),
+                                  QStringLiteral("Run the Phase 0 video gate on <file>."),
+                                  QStringLiteral("video"));
+    parser.addOption(shotOption);
+    parser.addOption(gateOption);
+    parser.addOption(connectOption);
+    parser.addOption(threadOption);
+    parser.addOption(modeOption);
+    parser.addOption(mediaOption);
+    parser.addHelpOption();
+    parser.parse(app.arguments());
+
+    QQmlApplicationEngine engine;
+    engine.addImageProvider(QString::fromLatin1(aloha::media::BlurHashProvider::kId),
+                            new aloha::media::BlurHashProvider);
+    engine.rootContext()->setContextProperty(QStringLiteral("timelineModel"),
+                                             &timelineModel);
+    engine.rootContext()->setContextProperty(QStringLiteral("session"), &session);
+    engine.rootContext()->setContextProperty(QStringLiteral("threadModel"),
+                                             &threadModel);
+    engine.rootContext()->setContextProperty(QStringLiteral("composer"), &composer);
+    engine.rootContext()->setContextProperty(QStringLiteral("notificationModel"),
+                                             &notificationModel);
+    aloha::ui::MediaActions mediaActions(session.networkAccessManager());
+    engine.rootContext()->setContextProperty(QStringLiteral("mediaActions"),
+                                             &mediaActions);
+    engine.rootContext()->setContextProperty(QStringLiteral("chrome"), &chrome);
+    engine.rootContext()->setContextProperty(QStringLiteral("tokens"), &tokens);
+    engine.rootContext()->setContextProperty(QStringLiteral("settings"),
+                                             session.settings());
+    engine.rootContext()->setContextProperty(QStringLiteral("startupOpenMedia"),
+                                             parser.isSet(mediaOption));
+    engine.rootContext()->setContextProperty(
+        QStringLiteral("startupMode"),
+        parser.isSet(modeOption) ? parser.value(modeOption).toInt() : 0);
+
+    QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed,
+                     &app, [] { QCoreApplication::exit(1); },
+                     Qt::QueuedConnection);
+
+    if (parser.isSet(connectOption)) {
+        const QString server = parser.value(connectOption);
+        QTimer::singleShot(0, &session, [&session, server] {
+            session.connectToServer(server);
+        });
+    }
+
+    if (parser.isSet(threadOption)) {
+        QObject::connect(&session, &aloha::ui::SessionController::stateChanged,
+                         &session, [&session, &timelineModel] {
+            static bool opened = false;
+            // Only once the server is actually reachable: firing on the
+            // sample data asks a server that has not been chosen yet.
+            if (!opened && session.connected() && timelineModel.rowCount() > 0) {
+                opened = true;
+                session.openThread(timelineModel.statusIdAt(0));
+            }
+        });
+    }
+
+    if (parser.isSet(gateOption)) {
+        engine.rootContext()->setContextProperty(
+            QStringLiteral("gateVideoSource"),
+            QUrl::fromLocalFile(parser.value(gateOption)).toString());
+        engine.loadFromModule("Aloha", "GateWindow");
+    } else {
+        engine.loadFromModule("Aloha", "Main");
+    }
+
+
+    if (parser.isSet(shotOption)) {
+        const QString path = parser.value(shotOption);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        if (window == nullptr) {
+            return 1;
+        }
+        // Grab after the scene graph has actually painted once; grabbing on
+        // the first frame catches an unpopulated ListView.
+        const int settleMs = parser.isSet(connectOption) ? 9000 : 1200;
+        QTimer::singleShot(settleMs, &app, [window, path] {
+            const QImage frame = window->grabWindow();
+            const bool ok = !frame.isNull() && frame.save(path);
+            QCoreApplication::exit(ok ? 0 : 1);
+        });
+    }
+
+    // 05 §2 — the chrome is applied while the window exists but is still
+    // hidden. Changing the style mask after Qt has computed its content
+    // geometry leaves the content inset by the title-bar height, with an
+    // unpainted band above it; the QML therefore starts invisible.
+    for (QObject* root : engine.rootObjects()) {
+        if (auto* window = qobject_cast<QQuickWindow*>(root)) {
+            // Shown first: replacing the NSWindow's contentView before Qt has
+            // shown the window leaves Qt unable to order it on screen at all
+            // — the process runs with zero windows.
+            window->show();
+            chrome.applyTo(window);
+        }
+    }
+
+    return app.exec();
+}

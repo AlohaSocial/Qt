@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: MIT
+import QtQuick
+
+// Initials on a stable per-account hue are drawn first, so the same person is
+// the same colour every time and a row never waits on the network to lay out.
+// The real avatar fades in over them.
+Rectangle {
+    id: root
+    property string initials: "?"
+    property int hue: 0
+    property int size: 44
+    property url source
+
+    implicitWidth: size
+    implicitHeight: size
+    radius: size / 2
+    color: Qt.hsla(hue / 360, Theme.dark ? 0.35 : 0.45,
+                   Theme.dark ? 0.32 : 0.72, 1.0)
+
+    Text {
+        anchors.centerIn: parent
+        text: root.initials
+        color: Theme.dark ? "#f6efea" : "#3a2b22"
+        font.pointSize: Theme.footnote
+        font.bold: true
+        visible: avatar.status !== Image.Ready
+    }
+
+    Image {
+        id: avatar
+        anchors.fill: parent
+        source: root.source
+        asynchronous: true
+        cache: true
+        fillMode: Image.PreserveAspectCrop
+        sourceSize.width: Math.round(root.size * Screen.devicePixelRatio)
+        sourceSize.height: Math.round(root.size * Screen.devicePixelRatio)
+        opacity: status === Image.Ready ? 1 : 0
+        visible: opacity > 0
+        layer.enabled: status === Image.Ready
+        layer.effect: null
+        Behavior on opacity {
+            enabled: !Theme.reduceMotion
+            NumberAnimation { duration: Theme.fast }
+        }
+    }
+
+    // Clip the avatar to the circle without an effect shader.
+    clip: true
+}

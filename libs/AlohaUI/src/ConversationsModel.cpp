@@ -1,0 +1,227 @@
+// SPDX-License-Identifier: MIT
+#include "aloha/ui/ConversationsModel.h"
+
+#include "aloha/ui/AvatarIdentity.h"
+
+#include <QJsonArray>
+
+namespace aloha::ui {
+
+QString relativeTime(const QDateTime&, const QDateTime&);   // TimelineModel.cpp
+
+ConversationsModel::ConversationsModel(QObject* parent) : QAbstractListModel(parent) {}
+
+void ConversationsModel::setClient(network::ApiClient* client)
+{
+    client_ = client;
+    clear();
+}
+
+int ConversationsModel::rowCount(const QModelIndex& parent) const
+{
+    return parent.isValid() ? 0 : static_cast<int>(rows_.size());
+}
+
+int ConversationsModel::unreadCount() const
+{
+    return static_cast<int>(std::count_if(rows_.cbegin(), rows_.cend(),
+                                          [](const Row& r) { return r.unread; }));
+}
+
+QVariant ConversationsModel::data(const QModelIndex& index, int role) const
+{
+    if (index.row() < 0 || index.row() >= rows_.size()) {
+        return {};
+    }
+    const Row& row = rows_.at(index.row());
+    switch (role) {
+    case IdRole: return row.id;
+    case ParticipantsRole: {
+        QStringList names;
+        for (const models::Account& account : row.participants) {
+            names.append(account.bestName());
+        }
+        // A conversation with nobody in it is the server telling us the other
+        // participant is gone; naming it rather than drawing a blank row.
+        return names.isEmpty() ? tr("Nobody") : names.join(QStringLiteral(", "));
+    }
+    case ParticipantHandlesRole: {
+        QStringList handles;
+        for (const models::Account& account : row.participants) {
+            handles.append(u'@' + account.acct);
+        }
+        return handles.join(QStringLiteral(" "));
+    }
+    case AvatarInitialsRole: return row.initials;
+    case AvatarHueRole:      return row.hue;
+    case AvatarUrlRole:
+        return row.participants.isEmpty() || !row.participants.first().avatar
+                   ? QString()
+                   : row.participants.first().avatar->toString();
+    case LastMessageRole:  return row.excerpt;
+    case LastStatusIdRole: return row.lastStatus ? row.lastStatus->id : QString();
+    case TimeAgoRole:
+        return row.lastStatus && row.lastStatus->createdAt
+                   ? relativeTime(*row.lastStatus->createdAt,
+                                  QDateTime::currentDateTimeUtc())
+                   : QString();
+    case UnreadRole: return row.unread;
+    default:         return {};
+    }
+}
+
+QHash<int, QByteArray> ConversationsModel::roleNames() const
+{
+    return {
+        {IdRole, "conversationId"},
+        {ParticipantsRole, "participants"},
+        {ParticipantHandlesRole, "participantHandles"},
+        {AvatarInitialsRole, "avatarInitials"},
+        {AvatarHueRole, "avatarHue"},
+        {AvatarUrlRole, "avatarUrl"},
+        {LastMessageRole, "lastMessage"},
+        {LastStatusIdRole, "lastStatusId"},
+        {TimeAgoRole, "timeAgo"},
+        {UnreadRole, "unread"},
+    };
+}
+
+void ConversationsModel::setState(bool loading, const QString& error)
+{
+    loading_ = loading;
+    error_ = error;
+    Q_EMIT stateChanged();
+}
+
+void ConversationsModel::clear()
+{
+    if (rows_.isEmpty()) {
+        setState(false, {});
+        return;
+    }
+    beginResetModel();
+    rows_.clear();
+    endResetModel();
+    setState(false, {});
+    Q_EMIT countChanged();
+}
+
+void ConversationsModel::refresh()
+{
+    if (client_ == nullptr || !client_->hasToken() || loading_) {
+        return;
+    }
+    setState(true, {});
+    network::Endpoint endpoint = network::Endpoint::timelines::conversations();
+    endpoint.paged(40);
+
+    client_->send(endpoint).then(this, [this](const network::Result<network::Response>& r) {
+        if (!r) {
+            setState(false, r.error().serverMessage.isEmpty()
+                                ? r.error().toString()
+                                : r.error().serverMessage);
+            return;
+        }
+        QList<Row> parsed;
+        for (const QJsonValue& value : r->array()) {
+            const QJsonObject object = models::readObject(value);
+            Row row;
+            row.id     = models::readId(object.value(u"id"));
+            row.unread = models::readBool(object.value(u"unread"));
+            row.participants = models::lossyArray<models::Account>(
+                models::readArray(object.value(u"accounts")));
+
+            if (const QJsonObject last = models::readObject(object.value(u"last_status"));
+                !last.isEmpty()) {
+                if (auto status = models::Status::fromJson(last)) {
+                    row.lastStatus = std::move(status.value());
+                    row.excerpt =
+                        html::Parser::parseStatus(*row.lastStatus).plain.simplified();
+                }
+            }
+            if (!row.participants.isEmpty()) {
+                row.initials = avatarInitials(row.participants.first());
+                row.hue      = avatarHue(row.participants.first());
+            } else {
+                row.initials = QStringLiteral("?");
+            }
+            if (row.id.isEmpty()) {
+                continue;   // 04 §2 rule 1 — drop the row, not the page
+            }
+            parsed.append(std::move(row));
+        }
+
+        beginResetModel();
+        rows_ = std::move(parsed);
+        endResetModel();
+        setState(false, {});
+        Q_EMIT countChanged();
+    });
+}
+
+void ConversationsModel::markRead(int row)
+{
+    if (row < 0 || row >= rows_.size() || client_ == nullptr || !rows_.at(row).unread) {
+        return;
+    }
+    const QString id = rows_.at(row).id;
+    rows_[row].unread = false;
+    const QModelIndex idx = index(row, 0);
+    Q_EMIT dataChanged(idx, idx);
+    Q_EMIT countChanged();
+
+    // The row is already marked. A failure means the badge comes back on
+    // the next refresh, which is the right outcome — but it is still worth
+    // saying, rather than dropping the future on the floor.
+    client_->send(network::Endpoint::timelines::markConversationRead(id))
+        .then(this, [this](const network::Result<network::Response>& r) {
+            if (!r) {
+                setState(false, r.error().serverMessage.isEmpty()
+                                    ? r.error().toString()
+                                    : r.error().serverMessage);
+            }
+        });
+}
+
+void ConversationsModel::remove(int row)
+{
+    if (row < 0 || row >= rows_.size() || client_ == nullptr) {
+        return;
+    }
+    const QString id = rows_.at(row).id;
+    beginRemoveRows({}, row, row);
+    rows_.removeAt(row);
+    endRemoveRows();
+    Q_EMIT countChanged();
+
+    client_->send(network::Endpoint::timelines::removeConversation(id))
+        .then(this, [this](const network::Result<network::Response>& r) {
+            if (!r) {
+                // Put it back by re-reading rather than by guessing what was
+                // there: the list may have moved underneath.
+                refresh();
+            }
+        });
+}
+
+QString ConversationsModel::lastStatusIdAt(int row) const
+{
+    if (row < 0 || row >= rows_.size() || !rows_.at(row).lastStatus) {
+        return {};
+    }
+    return rows_.at(row).lastStatus->id;
+}
+
+QString ConversationsModel::replyHandlesAt(int row) const
+{
+    if (row < 0 || row >= rows_.size()) {
+        return {};
+    }
+    QStringList handles;
+    for (const models::Account& account : rows_.at(row).participants) {
+        handles.append(u'@' + account.acct);
+    }
+    return handles.join(u' ');
+}
+
+}  // namespace aloha::ui

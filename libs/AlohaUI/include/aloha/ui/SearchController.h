@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+
+// 05 §8 — one field, three kinds of result, and a discovery surface behind it
+// when the field is empty. Search is debounced rather than fired per
+// keystroke: /api/v2/search with resolve=true can hit the network twice on a
+// remote handle, and typing "@alice@example.social" would do it nineteen times.
+
+#include "aloha/models/Status.h"
+#include "aloha/network/ApiClient.h"
+#include "aloha/ui/AccountListModel.h"
+#include "aloha/ui/TimelineModel.h"
+
+#include <QAbstractListModel>
+#include <QObject>
+#include <QTimer>
+
+namespace aloha::ui {
+
+/// Hashtags, as both a search result and a trend. 05 §8 — Nextcloud Social's
+/// history carries a single bucket and `accounts` is always 0, so no
+/// sparkline is drawn and no participant count is claimed.
+class TagListModel : public QAbstractListModel {
+    Q_OBJECT
+    Q_PROPERTY(int count READ rowCount NOTIFY countChanged)
+
+public:
+    enum Role {
+        NameRole = Qt::UserRole + 1,
+        UrlRole,
+        UsesRole,
+        UsesTextRole,
+        FollowingRole,
+        PlottableRole,
+    };
+
+    explicit TagListModel(QObject* parent = nullptr);
+
+    [[nodiscard]] int rowCount(const QModelIndex& = {}) const override;
+    [[nodiscard]] QVariant data(const QModelIndex&, int role) const override;
+    [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
+
+    void setTags(QList<models::Tag>);
+    void clear();
+    Q_INVOKABLE [[nodiscard]] QString nameAt(int row) const;
+
+Q_SIGNALS:
+    void countChanged();
+
+private:
+    QList<models::Tag> tags_;
+};
+
+class SearchController : public QObject {
+    Q_OBJECT
+
+    Q_PROPERTY(QString query READ query WRITE setQuery NOTIFY queryChanged)
+    Q_PROPERTY(bool searching READ searching NOTIFY stateChanged)
+    Q_PROPERTY(QString error READ error NOTIFY stateChanged)
+    Q_PROPERTY(bool hasResults READ hasResults NOTIFY stateChanged)
+    /// True while the field is empty: the pane shows trends and suggestions
+    /// rather than an empty result list.
+    Q_PROPERTY(bool showingDiscovery READ showingDiscovery NOTIFY queryChanged)
+
+    Q_PROPERTY(AccountListModel* accounts READ accounts CONSTANT)
+    Q_PROPERTY(TagListModel* tags READ tags CONSTANT)
+    Q_PROPERTY(TimelineModel* statuses READ statuses CONSTANT)
+    Q_PROPERTY(TagListModel* trendingTags READ trendingTags CONSTANT)
+    Q_PROPERTY(AccountListModel* suggestions READ suggestions CONSTANT)
+    Q_PROPERTY(bool discoveryAvailable READ discoveryAvailable NOTIFY stateChanged)
+
+public:
+    explicit SearchController(QObject* parent = nullptr);
+
+    void setClient(network::ApiClient*);
+    void setSignedIn(bool);
+
+    [[nodiscard]] QString query() const { return query_; }
+    void setQuery(const QString&);
+    [[nodiscard]] bool searching() const { return searching_; }
+    [[nodiscard]] QString error() const { return error_; }
+    [[nodiscard]] bool hasResults() const;
+    [[nodiscard]] bool showingDiscovery() const { return query_.trimmed().isEmpty(); }
+    [[nodiscard]] bool discoveryAvailable() const { return discoveryAvailable_; }
+
+    [[nodiscard]] AccountListModel* accounts() { return &accounts_; }
+    [[nodiscard]] TagListModel* tags() { return &tags_; }
+    [[nodiscard]] TimelineModel* statuses() { return &statuses_; }
+    [[nodiscard]] TagListModel* trendingTags() { return &trendingTags_; }
+    [[nodiscard]] AccountListModel* suggestions() { return &suggestions_; }
+
+    /// Skips the debounce — the Return key means now.
+    Q_INVOKABLE void searchNow();
+    Q_INVOKABLE void clear();
+    /// 05 §8 — trends and suggestions, loaded once per session rather than
+    /// on every visit to an empty field.
+    Q_INVOKABLE void loadDiscovery();
+
+Q_SIGNALS:
+    void queryChanged();
+    void stateChanged();
+    /// A query that is plainly a hashtag or a handle routes straight there
+    /// rather than through a result list with one row in it.
+    void hashtagRequested(const QString& tag);
+
+private:
+    void runSearch();
+    void setState(bool searching, const QString& error);
+
+    network::ApiClient* client_ = nullptr;
+    QTimer debounce_;
+    QString query_;
+    QString lastRun_;
+    AccountListModel accounts_;
+    TagListModel tags_;
+    TimelineModel statuses_;
+    TagListModel trendingTags_;
+    AccountListModel suggestions_;
+    QString error_;
+    bool searching_ = false;
+    bool signedIn_ = false;
+    bool discoveryLoaded_ = false;
+    bool discoveryAvailable_ = false;
+};
+
+}  // namespace aloha::ui

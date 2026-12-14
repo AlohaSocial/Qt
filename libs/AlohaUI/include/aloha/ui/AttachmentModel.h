@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+
+// 07 §4 — the composer's attachment tray. Each attachment is uploaded on its
+// own and can fail on its own: one file the server refuses must not take the
+// draft, the other three attachments, or the text with it.
+
+#include "aloha/network/MediaUploader.h"
+
+#include <QAbstractListModel>
+#include <QUrl>
+
+namespace aloha::ui {
+
+class AttachmentModel : public QAbstractListModel {
+    Q_OBJECT
+    Q_PROPERTY(int count READ rowCount NOTIFY countChanged)
+    Q_PROPERTY(bool busy READ busy NOTIFY countChanged)
+    /// 07 §4 / 10 §6 — the pre-post warning. This app cannot generate alt
+    /// text, so the one thing it can do is make sure nobody forgets the
+    /// field exists.
+    Q_PROPERTY(int missingDescriptions READ missingDescriptions NOTIFY countChanged)
+
+public:
+    enum class State { Uploading, Processing, Ready, Failed };
+    Q_ENUM(State)
+
+    enum Role {
+        MediaIdRole = Qt::UserRole + 1,
+        LocalPathRole,
+        PreviewUrlRole,
+        DescriptionRole,
+        StateRole,
+        ProgressRole,
+        ErrorRole,
+        IsVideoRole,
+        FileNameRole,
+    };
+
+    explicit AttachmentModel(network::MediaUploader* uploader,
+                             QObject* parent = nullptr);
+
+    /// The session owns the uploader and hands it over once the account
+    /// exists. The model outlives the swap because QML binds to it through a
+    /// CONSTANT property; replacing the object instead would leave every
+    /// binding pointing at a deleted one.
+    void setUploader(network::MediaUploader*);
+
+    [[nodiscard]] int rowCount(const QModelIndex& = {}) const override;
+    [[nodiscard]] QVariant data(const QModelIndex&, int role) const override;
+    [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
+
+    /// 02 §3 — the cap is the server's, read at runtime.
+    void setMaxAttachments(int);
+    [[nodiscard]] int maxAttachments() const { return maxAttachments_; }
+    [[nodiscard]] bool isFull() const { return rows_.size() >= maxAttachments_; }
+    /// True while any attachment is still uploading or transcoding. Posting
+    /// is blocked until they all settle, because a media_id the server has
+    /// not finished with is a 422.
+    [[nodiscard]] bool busy() const;
+    [[nodiscard]] int missingDescriptions() const;
+    /// The ids to send with the status, in tray order.
+    [[nodiscard]] QStringList readyMediaIds() const;
+
+    Q_INVOKABLE void attach(const QUrl& localFile);
+    /// 07 §6 — a file already on the Nextcloud, copied server-side.
+    Q_INVOKABLE void attachNextcloudFile(const QString& path);
+    Q_INVOKABLE void remove(int row);
+    Q_INVOKABLE void setDescription(int row, const QString& text);
+    Q_INVOKABLE void retry(int row);
+    void clear();
+
+Q_SIGNALS:
+    void countChanged();
+    /// A refusal that happened before anything was uploaded — too many
+    /// attachments, a file too large, a type the server will not take.
+    void rejected(const QString& reason);
+
+private:
+    struct Row {
+        int     handle = 0;
+        QString mediaId;
+        QUrl    localFile;
+        QString nextcloudPath;
+        QUrl    previewUrl;
+        QString description;
+        QString error;
+        State   state = State::Uploading;
+        double  progress = 0.0;
+        bool    isVideo = false;
+    };
+
+    [[nodiscard]] int indexOfHandle(int handle) const;
+    [[nodiscard]] int indexOfMediaId(const QString& mediaId) const;
+    void touch(int row);
+
+    network::MediaUploader* uploader_ = nullptr;
+    QList<Row> rows_;
+    int maxAttachments_ = 4;
+};
+
+}  // namespace aloha::ui

@@ -1,0 +1,28 @@
+{
+  "domain": "cloud.example",
+  "title": "Example Cloud",
+  "version": "4.4.0",
+  "source_url": "https://github.com/nextcloud/social",
+  "description": "A Nextcloud Social instance.",
+  "usage": { "users": { "active_month": 12 } },
+  "urls": {},
+  "configuration": {
+    "statuses": {
+      "max_characters": 500,
+      "max_media_attachments": 4,
+      "characters_reserved_per_url": 23
+    },
+    "media_attachments": {
+      "supported_mime_types": ["image/jpeg", "image/png", "video/mp4"],
+      "image_size_limit": 10485760,
+      "video_size_limit": 41943040
+    },
+    "polls": {
+      "max_options": 4,
+      "max_characters_per_option": 50,
+      "min_expiration": 300,
+      "max_expiration": 2629746
+    },
+    "translation": { "enabled": false }
+  }
+}

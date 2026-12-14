@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: MIT
+cmake_minimum_required(VERSION 3.28)
+
+project(AlohaSocial
+    VERSION 0.1.0
+    DESCRIPTION "A fediverse client for macOS, Windows and Linux"
+    LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_INCLUDE_CURRENT_DIR ON)
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+
+list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake)
+
+include(AlohaWarnings)
+
+option(ALOHA_BUILD_TESTS "Build the test suites" ON)
+option(ALOHA_WITH_MPV     "Build the libmpv video backend" ON)
+
+find_package(Qt6 6.7 REQUIRED COMPONENTS
+    OpenGL
+    Sql
+    Core Gui Network Sql Qml Quick QuickControls2 Svg WebSockets Widgets)
+
+if(ALOHA_BUILD_TESTS)
+    find_package(Qt6 REQUIRED COMPONENTS Test)
+    enable_testing()
+endif()
+
+qt_standard_project_setup(REQUIRES 6.7)
+
+# 01 §3 — the dependency graph is a DAG and the link order below is it.
+add_subdirectory(libs/AlohaModels)
+add_subdirectory(libs/AlohaHTML)
+add_subdirectory(libs/AlohaPlatform)
+add_subdirectory(libs/AlohaNetwork)
+add_subdirectory(libs/AlohaStore)
+add_subdirectory(libs/AlohaMedia)
+add_subdirectory(libs/AlohaIntelligence)
+add_subdirectory(libs/AlohaDesign)
+add_subdirectory(libs/AlohaUI)
+add_subdirectory(app)
+
+if(ALOHA_BUILD_TESTS)
+    add_subdirectory(tests)
+endif()

@@ -1,0 +1,538 @@
+// SPDX-License-Identifier: MIT
+// NOTE: JSON fixtures below escape the solidus (https:\/\/) because moc
+// mis-lexes "//" inside a raw string literal as a comment start and silently
+// drops the enclosing class. JSON treats \/ as /, so the decoded value is
+// unchanged. See 12 §2.
+//
+// 12 §2 — wire-type decoding, including the known-malformed cases: empty
+// avatar, absent poll, meta as [], ids as numbers and as strings.
+
+#include <QTest>
+
+#include "aloha/models/ContentClassifier.h"
+#include "aloha/models/Filter.h"
+#include "aloha/models/Instance.h"
+#include "aloha/models/Nextcloud.h"
+#include "aloha/models/Notification.h"
+#include "aloha/models/Relationship.h"
+#include "aloha/models/ServerCapabilities.h"
+#include "aloha/models/Status.h"
+
+#include <QJsonDocument>
+
+using namespace aloha::models;
+
+namespace {
+
+QJsonObject obj(const char* json)
+{
+    QJsonParseError err{};
+    const QJsonDocument doc = QJsonDocument::fromJson(QByteArray(json), &err);
+    Q_ASSERT(err.error == QJsonParseError::NoError);
+    return doc.object();
+}
+
+QJsonArray arr(const char* json)
+{
+    return QJsonDocument::fromJson(QByteArray(json)).array();
+}
+
+const char* kMinimalAccount = R"({"id":"1","username":"alice","acct":"alice"})";
+
+QJsonObject statusWith(const QString& extra)
+{
+    const QString json = QStringLiteral(
+        R"({"id":"99","uri":"https:\/\/e/1","content":"<p>hi</p>",)"
+        R"("account":{"id":"1","username":"alice","acct":"alice"}%1})")
+        .arg(extra.isEmpty() ? QString() : QStringLiteral(",") + extra);
+    return QJsonDocument::fromJson(json.toUtf8()).object();
+}
+
+}  // namespace
+
+class TestDecoding : public QObject {
+    Q_OBJECT
+
+private slots:
+    // ---- Rule 4: ids are strings, always, from strings or numbers --------
+
+    void idsDecodeFromStringAndNumber()
+    {
+        QCOMPARE(readId(QJsonValue(QStringLiteral("abc"))), QStringLiteral("abc"));
+        QCOMPARE(readId(QJsonValue(42)), QStringLiteral("42"));
+        QCOMPARE(readId(QJsonValue(QJsonValue::Null)), QString());
+        // A Mastodon snowflake arrives as a string and must survive intact;
+        // parsing it as an integer would truncate it.
+        const QString snowflake = QStringLiteral("109252111866949271");
+        QCOMPARE(readId(QJsonValue(snowflake)), snowflake);
+    }
+
+    void numericNidDecodesWithoutScientificNotation()
+    {
+        // Nextcloud Social uses numeric nids. QString::number on a double
+        // defaults to 'g' and would render 1e+06 for a seven-digit id.
+        QCOMPARE(readId(QJsonValue(1000000)), QStringLiteral("1000000"));
+    }
+
+    // ---- Rule 2: empty avatar is absence, not failure -------------------
+
+    void emptyAvatarIsAbsentNotFatal()
+    {
+        const auto a = Account::fromJson(obj(
+            R"({"id":"1","username":"alice","acct":"alice","avatar":"","header":""})"));
+        QVERIFY(a.has_value());
+        QVERIFY(!a->avatar.has_value());
+        QVERIFY(!a->header.has_value());
+        QCOMPARE(a->username, QStringLiteral("alice"));
+    }
+
+    void accountWithoutIdFails()
+    {
+        const auto a = Account::fromJson(obj(R"({"username":"alice"})"));
+        QVERIFY(!a.has_value());
+        QCOMPARE(a.error().pointer, QStringLiteral("/id"));
+    }
+
+    void displayNameFallsBackToUsername()
+    {
+        const auto a = Account::fromJson(obj(kMinimalAccount));
+        QVERIFY(a.has_value());
+        QCOMPARE(a->bestName(), QStringLiteral("alice"));
+    }
+
+    void handleCarriesHostForRemoteAccounts()
+    {
+        const auto local = Account::fromJson(obj(kMinimalAccount));
+        QCOMPARE(local->handleWithHost(QStringLiteral("home.example")),
+                 QStringLiteral("alice@home.example"));
+        QCOMPARE(local->host(QStringLiteral("home.example")),
+                 QStringLiteral("home.example"));
+
+        const auto remote = Account::fromJson(
+            obj(R"({"id":"2","username":"bob","acct":"bob@remote.example"})"));
+        QVERIFY(remote->isRemote());
+        QCOMPARE(remote->handleWithHost(QStringLiteral("home.example")),
+                 QStringLiteral("bob@remote.example"));
+        QCOMPARE(remote->host(QStringLiteral("home.example")),
+                 QStringLiteral("remote.example"));
+    }
+
+    // ---- Rule 1: a malformed entity never fails its page ----------------
+
+    void lossyArrayKeepsTheGoodElements()
+    {
+        // Nineteen of twenty, as 04 §2 rule 1 requires.
+        QJsonArray page;
+        for (int i = 0; i < 19; ++i) {
+            page.append(statusWith(QString()));
+        }
+        page.append(obj(R"({"uri":"no-id-here"})"));   // the bad one
+
+        int failures = 0;
+        const QList<Status> statuses = lossyArray<Status>(page, &failures);
+        QCOMPARE(statuses.size(), 19);
+        QCOMPARE(failures, 1);
+    }
+
+    void lossyArrayCountsEveryFailure()
+    {
+        int failures = 0;
+        const auto out = lossyArray<Account>(arr(R"([{"x":1},{"y":2}])"), &failures);
+        QVERIFY(out.isEmpty());
+        QCOMPARE(failures, 2);
+    }
+
+    // ---- Rule 2: meta as [] and absent poll -----------------------------
+
+    void metaAsArrayDecodesAsEmptyRatherThanFailing()
+    {
+        const auto a = MediaAttachment::fromJson(obj(
+            R"({"id":"7","type":"image","url":"https:\/\/e/i.jpg","meta":[]})"));
+        QVERIFY(a.has_value());
+        QCOMPARE(a->kind, AttachmentKind::Image);
+        QVERIFY(!a->original.width.has_value());
+    }
+
+    void absentAndNullPollBothMeanNoPoll()
+    {
+        const auto absent = Status::fromJson(statusWith(QString()));
+        QVERIFY(absent.has_value());
+        QVERIFY(!absent->poll.has_value());
+
+        const auto null = Status::fromJson(statusWith(QStringLiteral(R"("poll":null)")));
+        QVERIFY(null.has_value());
+        QVERIFY(!null->poll.has_value());
+    }
+
+    void pollWithHiddenTotalsDecodes()
+    {
+        const auto p = Poll::fromJson(obj(
+            R"({"id":"3","votes_count":0,"voters_count":null,
+                "options":[{"title":"a","votes_count":null},
+                           {"title":"b","votes_count":null}]})"));
+        QVERIFY(p.has_value());
+        QCOMPARE(p->options.size(), 2);
+        QVERIFY(!p->options[0].votesCount.has_value());
+        QVERIFY(!p->votersCount.has_value());
+    }
+
+    // ---- Rule 3: unknown enum cases ------------------------------------
+
+    void unknownEnumsDecodeToUnknownAndKeepTheRawString()
+    {
+        const auto s = Status::fromJson(
+            statusWith(QStringLiteral(R"("visibility":"cosmic")")));
+        QVERIFY(s.has_value());
+        QCOMPARE(s->visibility, Visibility::Unknown);
+        QCOMPARE(s->visibilityRaw, QStringLiteral("cosmic"));
+
+        const auto n = Notification::fromJson(obj(
+            R"({"id":"5","type":"something_new","created_at":"2026-01-01T00:00:00Z",
+                "account":{"id":"1","username":"a","acct":"a"}})"));
+        QVERIFY(n.has_value());
+        QCOMPARE(n->kind, NotificationKind::Unknown);
+        QCOMPARE(n->kindRaw, QStringLiteral("something_new"));
+    }
+
+    void knownEnumsRoundTrip()
+    {
+        for (const auto v : {Visibility::Public, Visibility::Unlisted,
+                             Visibility::Private, Visibility::Direct}) {
+            QCOMPARE(visibilityFromString(visibilityToString(v)), v);
+        }
+        for (const auto k : {AttachmentKind::Image, AttachmentKind::Gifv,
+                             AttachmentKind::Video, AttachmentKind::Audio}) {
+            QCOMPARE(attachmentKindFromString(attachmentKindToString(k)), k);
+        }
+        for (const auto c : {ContentKind::Text, ContentKind::Photo, ContentKind::Video,
+                             ContentKind::Short, ContentKind::Audio, ContentKind::News}) {
+            QCOMPARE(contentKindFromString(contentKindToString(c)), c);
+        }
+    }
+
+    // ---- Rule 5: dates -------------------------------------------------
+
+    void datesDecodeInEveryDocumentedForm()
+    {
+        QVERIFY(readDateTime(QJsonValue(QStringLiteral("2026-01-02T03:04:05.678Z"))));
+        QVERIFY(readDateTime(QJsonValue(QStringLiteral("2026-01-02T03:04:05Z"))));
+        // /api/v1/instance/activity keys weeks by unix seconds as a string.
+        const auto unix = readDateTime(QJsonValue(QStringLiteral("1767330245")));
+        QVERIFY(unix.has_value());
+        QCOMPARE(unix->toSecsSinceEpoch(), 1767330245LL);
+        QVERIFY(!readDateTime(QJsonValue(QStringLiteral(""))));
+        QVERIFY(!readDateTime(QJsonValue(QJsonValue::Null)));
+    }
+
+    // ---- Boosts ---------------------------------------------------------
+
+    void boostCarriesItsTargetAndDisplaysIt()
+    {
+        const QString inner = QStringLiteral(
+            R"("reblog":{"id":"1","uri":"https:\/\/e/1","content":"<p>original</p>",)"
+            R"("account":{"id":"2","username":"bob","acct":"bob"}})");
+        const auto s = Status::fromJson(statusWith(inner));
+        QVERIFY(s.has_value());
+        QVERIFY(s->isBoost());
+        QCOMPARE(s->displayed().content, QStringLiteral("<p>original</p>"));
+        QCOMPARE(s->displayed().account.username, QStringLiteral("bob"));
+        // The booster is still reachable.
+        QCOMPARE(s->account.username, QStringLiteral("alice"));
+    }
+
+    void boostWithUndecodableTargetDegradesToAPlainRow()
+    {
+        const auto s = Status::fromJson(
+            statusWith(QStringLiteral(R"("reblog":{"uri":"broken"})")));
+        QVERIFY(s.has_value());     // the page survives
+        QVERIFY(!s->isBoost());
+    }
+
+    // ---- ContentClassifier: 06 §4 --------------------------------------
+
+    void classifiesTextAndPhoto()
+    {
+        QCOMPARE(ContentClassifier::classify(*Status::fromJson(statusWith(QString()))).kind,
+                 ContentKind::Text);
+
+        const auto photo = Status::fromJson(statusWith(QStringLiteral(
+            R"("media_attachments":[{"id":"1","type":"image","url":"https:\/\/e/a.jpg"}])")));
+        QCOMPARE(ContentClassifier::classify(*photo).kind, ContentKind::Photo);
+    }
+
+    void classifiesShortByAspectAndDuration()
+    {
+        // Portrait, 30 s: a short.
+        const auto shortVid = Status::fromJson(statusWith(QStringLiteral(
+            R"("media_attachments":[{"id":"1","type":"video","url":"https:\/\/e/v.mp4",)"
+            R"("meta":{"original":{"width":720,"height":1280,"duration":30}}}])")));
+        const auto r = ContentClassifier::classify(*shortVid);
+        QCOMPARE(r.kind, ContentKind::Short);
+        QVERIFY(!r.deferred);
+
+        // Landscape, 30 s: promoted by the ≤60 s override.
+        const auto wideShort = Status::fromJson(statusWith(QStringLiteral(
+            R"("media_attachments":[{"id":"1","type":"video","url":"https:\/\/e/v.mp4",)"
+            R"("meta":{"original":{"width":1920,"height":1080,"duration":30}}}])")));
+        QCOMPARE(ContentClassifier::classify(*wideShort).kind, ContentKind::Short);
+
+        // Landscape, 10 minutes: a video.
+        const auto longVid = Status::fromJson(statusWith(QStringLiteral(
+            R"("media_attachments":[{"id":"1","type":"video","url":"https:\/\/e/v.mp4",)"
+            R"("meta":{"original":{"width":1920,"height":1080,"duration":600}}}])")));
+        QCOMPARE(ContentClassifier::classify(*longVid).kind, ContentKind::Video);
+
+        // Portrait but 4 minutes: over the 180 s ceiling, so a video.
+        const auto tallLong = Status::fromJson(statusWith(QStringLiteral(
+            R"("media_attachments":[{"id":"1","type":"video","url":"https:\/\/e/v.mp4",)"
+            R"("meta":{"original":{"width":720,"height":1280,"duration":240}}}])")));
+        QCOMPARE(ContentClassifier::classify(*tallLong).kind, ContentKind::Video);
+    }
+
+    void missingMetaDefersRatherThanGuessing()
+    {
+        const auto s = Status::fromJson(statusWith(QStringLiteral(
+            R"("media_attachments":[{"id":"1","type":"video","url":"https:\/\/e/v.mp4"}])")));
+        const auto r = ContentClassifier::classify(*s);
+        QCOMPARE(r.kind, ContentKind::Video);   // provisionally excluded
+        QVERIFY(r.deferred);
+
+        // …and reclassifies once the player reports real dimensions.
+        QCOMPARE(ContentClassifier::reclassify(*s, 720, 1280, 20), ContentKind::Short);
+        QCOMPARE(ContentClassifier::reclassify(*s, 1920, 1080, 900), ContentKind::Video);
+    }
+
+    void shortTagPromotesButDoesNotOverrideTheDurationCeiling()
+    {
+        const auto tagged = Status::fromJson(statusWith(QStringLiteral(
+            R"("tags":[{"name":"shorts","url":"https:\/\/e/t"}],)"
+            R"("media_attachments":[{"id":"1","type":"video","url":"https:\/\/e/v.mp4",)"
+            R"("meta":{"original":{"width":1920,"height":1080,"duration":120}}}])")));
+        QCOMPARE(ContentClassifier::classify(*tagged).kind, ContentKind::Short);
+
+        // A tagged 20-minute video is not a short.
+        const auto taggedLong = Status::fromJson(statusWith(QStringLiteral(
+            R"("tags":[{"name":"shorts","url":"https:\/\/e/t"}],)"
+            R"("media_attachments":[{"id":"1","type":"video","url":"https:\/\/e/v.mp4",)"
+            R"("meta":{"original":{"width":1920,"height":1080,"duration":1200}}}])")));
+        QCOMPARE(ContentClassifier::classify(*taggedLong).kind, ContentKind::Video);
+    }
+
+    void audioWinsOverACoverImage()
+    {
+        const auto s = Status::fromJson(statusWith(QStringLiteral(
+            R"("media_attachments":[{"id":"1","type":"audio","url":"https:\/\/e/a.mp3"},)"
+            R"({"id":"2","type":"image","url":"https:\/\/e/cover.jpg"}])")));
+        QCOMPARE(ContentClassifier::classify(*s).kind, ContentKind::Audio);
+    }
+
+    void severalVideosIsAVideoPostNotAShort()
+    {
+        const auto s = Status::fromJson(statusWith(QStringLiteral(
+            R"("media_attachments":[)"
+            R"({"id":"1","type":"video","url":"https:\/\/e/1.mp4","meta":{"original":{"width":720,"height":1280,"duration":10}}},)"
+            R"({"id":"2","type":"video","url":"https:\/\/e/2.mp4","meta":{"original":{"width":720,"height":1280,"duration":10}}}])")));
+        QCOMPARE(ContentClassifier::classify(*s).kind, ContentKind::Video);
+    }
+
+    void classifiesTheBoostedStatusNotTheBoost()
+    {
+        const QString inner = QStringLiteral(
+            R"("reblog":{"id":"1","uri":"https:\/\/e/1","content":"",)"
+            R"("account":{"id":"2","username":"bob","acct":"bob"},)"
+            R"("media_attachments":[{"id":"9","type":"image","url":"https:\/\/e/a.jpg"}]})");
+        const auto s = Status::fromJson(statusWith(inner));
+        QCOMPARE(ContentClassifier::classify(*s).kind, ContentKind::Photo);
+    }
+
+    // ---- Instance and limits -------------------------------------------
+
+    void instanceV2ReadsLimitsAndTheEmptySignals()
+    {
+        const auto i = Instance::fromJsonV2(obj(R"({
+            "domain":"cloud.example","title":"Example","version":"29.0",
+            "vapid_key":"",
+            "configuration":{
+                "urls":{},
+                "statuses":{"max_characters":5000,"max_media_attachments":10,
+                            "characters_reserved_per_url":23},
+                "media_attachments":{"image_size_limit":10485760,
+                                     "video_size_limit":2147483648,
+                                     "supported_mime_types":["image/jpeg","video/mp4"]},
+                "translation":{"enabled":true}}})"));
+        QVERIFY(i.has_value());
+        QCOMPARE(i->limits.maxCharacters, 5000);
+        QCOMPARE(i->limits.maxMediaAttachments, 10);
+        QCOMPARE(i->limits.videoSizeLimit, 2147483648LL);
+        QCOMPARE(i->limits.supportedMimeTypes.size(), 2);
+        QVERIFY(i->translationEnabled);
+        // 08 §1 — "" and {} are the server saying no push and no streaming.
+        QVERIFY(!i->vapidKey.has_value());
+        QVERIFY(!i->streamingApi.has_value());
+    }
+
+    void instanceV1StatsAsArrayDoesNotBreakDecoding()
+    {
+        const auto i = Instance::fromJsonV1(obj(
+            R"({"uri":"e.example","title":"E","stats":[],"urls":[]})"));
+        QVERIFY(i.has_value());
+        QCOMPARE(i->userCount, 0);
+    }
+
+    void serverLimitsRoundTripThroughJson()
+    {
+        ServerLimits l;
+        l.maxCharacters = 5000;
+        l.videoSizeLimit = 2147483648LL;
+        l.supportedMimeTypes = {QStringLiteral("image/png")};
+        const ServerLimits back = ServerLimits::fromJson(l.toJson());
+        QCOMPARE(back.maxCharacters, 5000);
+        QCOMPARE(back.videoSizeLimit, 2147483648LL);
+        QCOMPARE(back.supportedMimeTypes, l.supportedMimeTypes);
+    }
+
+    // ---- Capabilities ---------------------------------------------------
+
+    void capabilitiesRoundTripAndDefaultToAbsent()
+    {
+        ServerCapabilities c;
+        // The governing rule: unknown means absent.
+        QVERIFY(!c.onlyVideoFilter);
+        QVERIFY(!c.stories);
+        QVERIFY(!c.supportsMode(FeedMode::News));   // hidden, not broken
+        QVERIFY(c.supportsMode(FeedMode::Video));   // degrades to client-side
+
+        c.softwareName = QStringLiteral("Nextcloud Social");
+        c.onlyVideoFilter = true;
+        c.streamingUrl = QUrl(QStringLiteral("wss://e.example"));
+        c.translationLanguages.insert(QStringLiteral("en"), {QStringLiteral("de")});
+        QVERIFY(c.isNextcloudSocial());
+
+        const ServerCapabilities back = ServerCapabilities::fromJson(c.toJson());
+        QVERIFY(back.onlyVideoFilter);
+        QCOMPARE(back.streamingUrl->toString(), QStringLiteral("wss://e.example"));
+        QCOMPARE(back.translationLanguages.value(QStringLiteral("en")),
+                 QStringList{QStringLiteral("de")});
+    }
+
+    // ---- Filters: 04 §6 -------------------------------------------------
+
+    void filterMatchingHonoursWholeWord()
+    {
+        auto f = FilterV2::fromJson(obj(R"({
+            "id":"1","title":"spoilers","filter_action":"hide",
+            "context":["home","public"],
+            "keywords":[{"id":"1","keyword":"cat","whole_word":true}]})"));
+        QVERIFY(f.has_value());
+        QCOMPARE(f->action, FilterAction::Hide);
+        QVERIFY(f->appliesIn(FilterContext::HomeTimeline));
+        QVERIFY(!f->appliesIn(FilterContext::Thread));
+        QVERIFY(f->matches(QStringLiteral("look at that cat")));
+        QVERIFY(!f->matches(QStringLiteral("concatenate")));   // whole word
+    }
+
+    void filterSubstringMatchesInsideWords()
+    {
+        auto f = FilterV2::fromJson(obj(R"({
+            "id":"1","title":"t","filter_action":"warn","context":["home"],
+            "keywords":[{"id":"1","keyword":"cat","whole_word":false}]})"));
+        QVERIFY(f->matches(QStringLiteral("concatenate")));
+    }
+
+    void expiredFiltersAreRecognised()
+    {
+        const QDateTime now = QDateTime::currentDateTimeUtc();
+        auto f = FilterV2::fromJson(obj(R"({
+            "id":"1","title":"t","filter_action":"hide","context":["home"],
+            "expires_at":"2020-01-01T00:00:00Z","keywords":[]})"));
+        QVERIFY(f->isExpired(now));
+
+        auto noExpiry = FilterV2::fromJson(obj(R"({
+            "id":"2","title":"t","filter_action":"hide","context":["home"],
+            "expires_at":null,"keywords":[]})"));
+        QVERIFY(!noExpiry->isExpired(now));
+    }
+
+    // ---- Nextcloud extensions -------------------------------------------
+
+    void watchPositionMirrorsTheServersForgettingRules()
+    {
+        WatchPosition w;
+        w.duration = 100;
+
+        w.position = 5;    // under 10 s watched: the server drops it
+        QVERIFY(!w.isContinuable());
+
+        w.position = 50;
+        QVERIFY(w.isContinuable());
+        QCOMPARE(w.fraction(), 0.5);
+
+        w.position = 96;   // past 95 %: forgotten
+        QVERIFY(!w.isContinuable());
+    }
+
+    void storyExpiryIsCappedAtTwentyFourHours()
+    {
+        const QDateTime created = QDateTime::currentDateTimeUtc();
+        Story s;
+        s.createdAt = created;
+        // A server offering 48 hours does not get to keep it that long.
+        s.expiresAt = created.addSecs(48 * 60 * 60);
+        QCOMPARE(s.effectiveExpiry(), created.addSecs(Story::kMaxLifetimeSeconds));
+
+        s.expiresAt = created.addSecs(3600);
+        QCOMPARE(s.effectiveExpiry(), created.addSecs(3600));
+        QVERIFY(!s.isExpired(created));
+        QVERIFY(s.isExpired(created.addSecs(7200)));
+    }
+
+    void storyDurationIsClampedToTheServersBounds()
+    {
+        const auto tooLong = Story::fromJson(obj(
+            R"({"id":"1","media_url":"https:\/\/e/s.jpg","duration":99,
+                "account":{"id":"1","username":"a","acct":"a"}})"));
+        QCOMPARE(tooLong->durationSeconds, Story::kMaxDuration);
+
+        const auto tooShort = Story::fromJson(obj(
+            R"({"id":"2","media_url":"https:\/\/e/s.jpg","duration":1,
+                "account":{"id":"1","username":"a","acct":"a"}})"));
+        QCOMPARE(tooShort->durationSeconds, Story::kMinDuration);
+    }
+
+    // ---- Grouped notifications: 05 §7 -----------------------------------
+
+    void groupedNotificationsResolveOutOfBandAccounts()
+    {
+        QHash<QString, Account> accounts;
+        accounts.insert(QStringLiteral("1"), *Account::fromJson(obj(kMinimalAccount)));
+        accounts.insert(QStringLiteral("2"), *Account::fromJson(
+            obj(R"({"id":"2","username":"bob","acct":"bob"})")));
+
+        const auto n = Notification::fromGroupedJson(
+            obj(R"({"group_key":"favourite-99","type":"favourite",
+                    "notifications_count":36,
+                    "sample_account_ids":["1","2"]})"),
+            accounts, {});
+        QVERIFY(n.has_value());
+        QVERIFY(n->isGroup);
+        QCOMPARE(n->groupCount, 36);
+        QCOMPARE(n->sampleAccounts.size(), 2);
+        QVERIFY(n->groupable());
+    }
+
+    void mentionsAndPollsNeverGroup()
+    {
+        Notification n;
+        for (const auto k : {NotificationKind::Mention, NotificationKind::Poll,
+                             NotificationKind::Update,
+                             NotificationKind::ModerationWarning}) {
+            n.kind = k;
+            QVERIFY2(!n.groupable(), qPrintable(notificationKindToString(k)));
+        }
+        n.kind = NotificationKind::Favourite;
+        QVERIFY(n.groupable());
+    }
+};
+
+QTEST_GUILESS_MAIN(TestDecoding)
+#include "tst_Decoding.moc"

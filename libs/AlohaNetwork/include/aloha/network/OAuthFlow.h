@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+
+// 03 §4 — authorisation-code grant with PKCE, through the person's own
+// browser and back over a loopback redirect.
+
+#include "aloha/network/ApiClient.h"
+#include "aloha/network/LoopbackReceiver.h"
+#include "aloha/network/Pkce.h"
+
+#include <QObject>
+
+namespace aloha::network {
+
+struct ClientRegistration {
+    QString clientId;
+    QString clientSecret;
+    QString redirectUri;
+
+    [[nodiscard]] bool isValid() const
+    {
+        return !clientId.isEmpty() && !redirectUri.isEmpty();
+    }
+    [[nodiscard]] QJsonObject toJson() const;
+    static ClientRegistration fromJson(const QJsonObject&);
+};
+
+struct AuthorisationServer {
+    QUrl authorizationEndpoint;
+    QUrl tokenEndpoint;
+    QUrl revocationEndpoint;
+
+    /// 03 §4 — falls back to {base}oauth/{authorize,token,revoke} and assumes
+    /// S256 where the server publishes no metadata.
+    static AuthorisationServer defaultsFor(const QUrl& apiBase);
+    static AuthorisationServer fromMetadata(const QJsonObject&, const QUrl& apiBase);
+};
+
+class OAuthFlow : public QObject {
+    Q_OBJECT
+
+public:
+    static constexpr auto kClientName = "Aloha Social";
+    static constexpr auto kScopes     = "read write follow push";
+    static constexpr auto kWebsite    = "https://github.com/nextcloud/aloha-social";
+
+    explicit OAuthFlow(ApiClient* client, QObject* parent = nullptr);
+
+    /// Registers the app if needed, opens the browser, waits for the
+    /// redirect, exchanges the code, and verifies the token.
+    void start(const QUrl& apiBase, const QString& instanceHost);
+    void cancel();
+
+    [[nodiscard]] bool isRunning() const { return running_; }
+
+Q_SIGNALS:
+    /// The URL the person's own browser was sent to. Surfaced so the UI can
+    /// offer it as copyable text when the browser does not open.
+    void browserOpened(const QUrl& authorizeUrl);
+    void succeeded(const QString& accessToken, const models::Account& account,
+                   const ClientRegistration&);
+    void failed(const QString& message);
+
+private:
+    void registerClient(const QUrl& apiBase, const QString& host);
+    void authorise();
+    void exchange(const QUrl& callback);
+
+    ApiClient* client_ = nullptr;
+    LoopbackReceiver* receiver_ = nullptr;
+
+    QUrl apiBase_;
+    QString host_;
+    AuthorisationServer endpoints_;
+    ClientRegistration registration_;
+    Pkce pkce_;
+    QString state_;
+    QString redirectUri_;
+    bool running_ = false;
+};
+
+}  // namespace aloha::network

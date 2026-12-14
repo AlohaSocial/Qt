@@ -1,0 +1,517 @@
+# 05 — Core UI
+
+## 1. Structure
+
+Six modes, one layout, three chromes.
+
+Every window is a **three-column split**: sidebar, content, detail. There is no
+compact variant — a desktop window narrower than the two-column threshold
+collapses the detail column into a pushed stack within content, and narrower
+still hides the sidebar behind a toggle, but the phone's tab bar has no
+counterpart here and is not built.
+
+- **Sidebar**: the search field at the top, as the web app has it; then the
+  modes; then Direct messages and Discover; then Lists, My interests and
+  Subscriptions; the account drawer at the bottom.
+- **Account drawer**: My profile, **Activities**, Follow requests, Liked posts,
+  Bookmarks, Archived posts, Statistics, Blocking, Settings, and the other
+  accounts to switch to.
+
+  Activities lives here rather than in the sidebar above: the sidebar is feeds —
+  things to read — and Activities is about you, like everything else in the
+  drawer. It is the one row that answers "what happened to me", so it sits
+  directly under the profile it happened to. ([Apple 05 §1](../../Apple/docs/05-core-ui.md).)
+- **Content**: the selected timeline.
+- **Detail**: the selected status's thread, a profile, or the media viewer.
+
+**Windows are first-class on all three platforms.** `Ctrl/⌘N` opens a new window
+on the current route, `Ctrl/⌘⇧N` a new composer window. Each window has its own
+navigation stacks, its own active account, and its own restored geometry. The
+Apple app gave this to the Mac alone; there is no reason Windows and Linux
+should not have it.
+
+Navigation state is a serialisable `Route` per column
+([01 §5](01-architecture.md)), which gives state restoration and deep-linking
+from one mechanism.
+
+## 2. The three chromes
+
+The decision this document turns on: **the content layer is identical
+everywhere; the chrome follows local convention.**
+
+What "content layer" means, precisely: the timeline row, the thread, profiles,
+notifications, search, all six modes, the composer, the media viewer, settings
+panes. One QML tree, no platform branching, no per-OS visual variants. A
+screenshot of a timeline taken on Windows and one taken on macOS differ only in
+their fonts and their scrollbars.
+
+What "chrome" means: the window frame, the menu bar, the sidebar's styling and
+selection treatment, the toolbar, the shape and weight of buttons and fields,
+the scrollbar, focus rings, and the modifier key in every shortcut.
+
+```
+Shell.qml
+├── chrome: Loader → MacChrome.qml | WindowsChrome.qml | LinuxChrome.qml
+│     · window frame, menu bar, toolbar, sidebar styling, control style
+└── content: ContentLayer.qml              ← identical on all three
+      · Sidebar, TimelineView, DetailStack, Composer, MediaViewer
+```
+
+`Aloha.Design` exposes a `Chrome` singleton whose values the chrome loader sets
+once at startup: `Chrome.controlStyle`, `Chrome.cornerRadius`,
+`Chrome.sidebarSelection`, `Chrome.primaryModifier`, `Chrome.titleBarStyle`,
+`Chrome.scrollBarPolicy`, `Chrome.focusRing`. The content layer reads them and
+never asks which OS it is on.
+
+| | macOS | Windows | Linux |
+|---|---|---|---|
+| Window frame | System translucent title bar with the title hidden; content below it | Mica backdrop where composited; system caption buttons | CSD with a GTK/Adwaita-weight header bar; SSD honoured where the compositor insists |
+| Menu bar | **Native**, via `QMenuBar` — the full menu set in §9 | In-window QML `MenuBar` under the title bar | In-window QML `MenuBar`; exported over DBusMenu where a global menu exists |
+ Fluent pill with the 3 px leading accent bar | Adwaita/Breeze flat fill, square-ish corners |
+| Control style | `QtQuick.Controls.macOS` metrics; 6 px radii | Fluent metrics; 4 px radii | Adwaita metrics; 6 px radii, flatter |
+| Scrollbars | Overlay, fade out | Overlay by default, expand on hover | Overlay, with a setting for always-visible |
+| Primary modifier | `⌘` | `Ctrl` | `Ctrl` |
+| Close button | Closes the window; the app stays in the menu bar if the tray is on | Minimises to tray where the tray setting is on, else quits | Same as Windows |
+
+| Sidebar selection | Rounded translucent fill over `NSVisualEffectView` sidebar material |
+
+> **The macOS chrome, and what it took.** The sidebar is
+> `NSVisualEffectView` sidebar material with the content running under the
+> title bar, as Mail does. Four things had to be true together, and each was
+> wrong once:
+>
+> 1. **An alpha channel in the surface format**, requested through
+>    `QSurfaceFormat::setDefaultFormat` before any window exists. Without it a
+>    translucent window composites against black however transparent its clear
+>    colour is.
+> 2. **The effect view must be the window's `contentView`**, with Qt's own
+>    view reparented into it. Adding it as a subview of Qt's view puts the
+>    material in *front* of everything Qt draws, because a subview is drawn
+>    over its parent — `positioned:NSWindowBelow` only orders siblings.
+> 3. **The chrome must be applied after `QWindow::show()`.** Replacing the
+>    `contentView` before Qt has shown the window leaves Qt unable to order it
+>    on screen at all: the process runs with zero windows and no error.
+> 4. **Translucent fills must be premultiplied by the QML.** Qt hands
+>    CoreAnimation straight alpha, which reads it as `src + dst*(1-a)` and
+>    saturates bright fills to white. `Theme.translucent()` premultiplies, and
+>    is identity when vibrancy is off.
+>
+> `NSWindowStyleMaskFullSizeContentView` is set, because with a clear window
+> background the title bar has nothing to paint and vanishes, taking the
+> traffic lights' backdrop with it. The material fills that band instead, and
+> `ChromeMetrics::titleBarInset` keeps the sidebar's contents clear of the
+> traffic lights.
+>
+> Everything above is macOS-only and lives in `AlohaPlatform`. Windows and
+> Linux get the null chrome until their own is written.
+
+Three chromes is a real cost — three sets of metrics to design, three to keep
+from drifting. It is paid because an app that looks like a Mac app on Windows
+reads as a port, and this one should not. The cost is bounded by the rule that
+**a chrome may not change a layout**: no chrome moves a column, changes a row's
+structure, or hides a control. If a difference would require that, it is not a
+chrome difference and it does not happen.
+
+## 3. Visual identity
+
+Aloha Social has its own look, and it is the same look on all three platforms.
+
+### Direction
+
+Warm, high-contrast, content-forward. The chrome recedes; media and text do not
+compete with it. Where the platform has a material — macOS vibrancy, Windows
+Mica — it is used as the platform intends, behind chrome only, never behind
+content. No custom blur stacks, no reimplemented title bars.
+
+### Colour
+
+- **Semantic roles only in QML**: `Aloha.background`, `.surface`,
+  `.surfaceRaised`, `.separator`, `.label`, `.secondaryLabel`, `.tertiaryLabel`,
+  `.accent`, `.accentMuted`, `.destructive`, `.boost`, `.favourite`,
+  `.bookmark`, `.mention`, `.hashtag`. **Never a literal colour in a view** —
+  asserted in CI by a grep gate, because it is the rule that decays first.
+- Every role defined for light, dark, increased-contrast light and
+  increased-contrast dark. Defined once in `Aloha.Design` as a JSON token file
+  compiled into the binary, not scattered across QML.
+- The accent is a warm coral-to-amber; boost is green, favourite is amber,
+  bookmark is violet — distinct at the smallest size a badge is drawn and
+  distinguishable under the common colour-vision deficiencies, verified by the
+  contrast test in [12 §5](12-conventions-quality.md).
+- **Themes**: System, Warm Light, Warm Dark, High Contrast Light, High Contrast
+  Dark, Dim, Black, plus a custom theme with a user-chosen accent. Themes change
+  colour roles only, never layout, never the type scale, never the chrome.
+- System theme follows `QGuiApplication::styleHints()->colorScheme()`, which Qt
+  wires to the macOS appearance, the Windows apps-theme registry value and the
+  XDG `org.freedesktop.appearance color-scheme` portal.
+
+### The accent colour
+
+**The server's, not a preference.** Unchanged from
+[Apple 05 §2](../../Apple/docs/05-core-ui.md), including the reasoning and the
+arithmetic:
+
+Read from Nextcloud's own `theming` capability — `GET /ocs/v2.php/cloud/capabilities`
+at the Nextcloud root, which is public and which the Social API does not
+duplicate. An administrator who has themed their Nextcloud has already chosen
+the colour their people know that server by; asking again in here gets two
+answers to one question.
+
+The colour is taken as an intention rather than used raw. Nextcloud publishes
+the primary darkened for a light background and lightened for a dark one; the
+app picks the right one per scheme, then checks it against *its* ground — which
+is not the one Nextcloud computed against — and walks the lightness until it
+reaches 4.5:1. Hue and saturation are held, because those are what make it
+their colour. Nextcloud's own default blue needs this: it is 4.0:1 on the app's
+light ground. A colour that still cannot be rescued is declined and the app's
+accent stays, because an unreadable accent is worse than one that is not quite
+theirs.
+
+`onAccent` follows the same rule, measured against the *adjusted* colour, and
+prefers the server's `color-text` only where that passes too. Boost green,
+favourite amber and bookmark violet never move: they carry meaning.
+
+A plain Mastodon, and a Nextcloud with the Theming app off, leave the app's own
+warm accent in place.
+
+### Typography
+
+This is where the desktop most visibly diverges, because there is no Dynamic
+Type.
+
+- **Face**: the platform UI font by default — SF on macOS, Segoe UI Variable on
+  Windows, the desktop's configured font on Linux — read from
+  `QGuiApplication::font()`. **Inter** is bundled and offered as an alternative
+  for the person who wants the three platforms to match, and a serif option
+  (**Source Serif 4**, OFL) is offered for status body text as a reading
+  preference, as on Apple.
+- **Scale**: a named scale in `Aloha.Design` — `caption`, `footnote`,
+  `subheadline`, `body`, `headline`, `title3`, `title2`, `title1`,
+  `largeTitle` — expressed as multipliers of a base size, never as fixed points
+  in a view.
+- **Base size** is `max(platformDefault, 13pt)` × `textScale`, where `textScale`
+  comes from:
+  1. the app's own **Text size** setting, a slider from 0.8× to 2.0× in nine
+     steps, which is the primary control and the one the UI points at;
+  2. multiplied by the OS scale where the OS has one —
+     `UISettings.TextScaleFactor` on Windows, `text-scaling-factor` on GNOME,
+     nothing on macOS (which scales by display resolution instead, and Qt
+     already honours that).
+
+  **This is weaker than Dynamic Type and the specification says so rather than
+  pretending otherwise.** Dynamic Type is a system-wide contract that every
+  Apple app honours; here the app provides its own control and respects the OS
+  where the OS has an opinion. Every layout must still reflow rather than
+  truncate at 2.0×, and [12 §3](12-conventions-quality.md) tests it.
+- Line spacing is separately adjustable, −1 to +3 steps, applied on top.
+
+### Motion
+
+Every animation is gated on `Aloha.Design.reduceMotion`, which is true when the
+OS says so — `NSWorkspace.accessibilityDisplayShouldReduceMotion` on macOS, the
+`ANIMATIONS` system parameter on Windows, `gtk-enable-animations` /
+`org.gnome.desktop.interface enable-animations` on Linux — or when the app's own
+switch is on. Reduce Motion replaces slides and scales with cross-fades and
+disables the Shorts auto-advance animation.
+
+## 4. Timeline
+
+The most-used screen. It must be fast and it must never lie about ordering.
+
+### The row
+
+```
+┌───────────────────────────────────────────────┐
+│ ⟳ Boosted by Alice                            │  ← context line, only when present
+│ ┌──┐  Display Name  @handle@host  ·  2h  ···  │
+│ │AV│  ┌─────────────────────────────────────┐ │
+│ └──┘  │ Content warning: election talk      │ │  ← only when spoiler_text
+│       ├─────────────────────────────────────┤ │
+│       │ Body text, parsed rich text, with   │ │
+│       │ mentions and #hashtags routed       │ │
+│       │ in-app and custom emoji inline.     │ │
+│       └─────────────────────────────────────┘ │
+│       ┌─────────────────────────────────────┐ │
+│       │        media / poll / card          │ │
+│       └─────────────────────────────────────┘ │
+│       ↩ 3     ⟳ 12     ★ 40     🔖     ···    │
+└───────────────────────────────────────────────┘
+```
+
+Rules, unchanged from [Apple 05 §3](../../Apple/docs/05-core-ui.md):
+
+- **The context line** carries boost attribution, reply attribution, pin markers
+  and filter warnings. One line, never two.
+- **Handles show the host** when it differs from the reading account's host.
+- **Content warnings collapse the body and the media**, both; the disclosure
+  state is per-status and remembered for the session only.
+- **Sensitive media** obeys the account's `reading:expand:media` preference:
+  `show_all` renders it, `default` blurs it with the blurhash and one click
+  reveals, `hide_all` does not draw it at all.
+- **Counts** are hidden when zero, and the action row is a single accessibility
+  group with per-action actions.
+- **Context menu** on right-click — the desktop's long-press — with every
+  action: Share, Copy Link, Open in Browser, Translate, Report, Mute
+  Conversation, and for own posts Edit, Delete, Delete & Redraft, Pin.
+- **Hover** reveals the action row's less-used members on a dense row, and
+  never moves anything. A control that appears on hover must already occupy its
+  space.
+
+Swipe actions have no desktop equivalent and are replaced by **middle-click to
+boost** (configurable, off by default) and by the context menu. The Settings
+pane's "Swipe actions" section becomes "Quick actions": which two actions are
+drawn inline on a row at Comfortable density and above.
+
+### Performance requirements
+
+- A C++ `QAbstractListModel` behind a QML `ListView` with `reuseItems: true`.
+  Row delegates are `Item`s with static structure; every conditional part is a
+  `Loader` with `active:` bound, never a `Component` recreated per change.
+- **No JavaScript in a delegate's hot path.** Formatting — relative times,
+  compact counts, the StyledText string — is computed in C++ and exposed as a
+  role. A delegate that calls a JS function per binding evaluation is a dropped
+  frame at 120 Hz.
+- Rich text parsed off the GUI thread and cached by content hash; a row that
+  scrolls into view with an uncached parse renders its plain-text projection for
+  one frame and upgrades — never blocks.
+- Images requested at the exact target size; blurhash placeholder painted
+  immediately; **no layout shift** when the real image arrives (aspect from
+  `meta.original.aspect`, or the blurhash's own dimensions, or 4:3).
+- `cacheBuffer` set to roughly two screens; media prefetch for the next 10 rows,
+  cancelled on scroll-direction change.
+- Target: the display's refresh rate sustained, no frame over 8 ms.
+
+### Loading and refresh
+
+- Paints from cache instantly. Refresh is implicit on appear (if older than
+  60 s) and explicit on `Ctrl/⌘R` or the toolbar button. There is no pull to
+  refresh; a mouse wheel overscroll is not a gesture.
+- **New content arriving above the current scroll position never moves it.**
+  Instead a floating "N new posts" pill appears; clicking it scrolls to top and
+  inserts. This is a hard requirement, and with streaming on it is exercised
+  constantly rather than once a minute.
+- "Load more" gap rows as in [04 §3](04-data-model.md).
+- Infinite scroll pages on `next` from the `Link` header, triggered 10 rows from
+  the end, one request in flight at a time.
+- **Remember position across launches** per timeline, restored only if the
+  cached entry is still present.
+
+### Keyboard
+
+The web app's keys, with the web app's guard: they fire only while the list has
+keyboard focus, so a letter typed into the search field or the composer is a
+letter.
+
+Unlike the Apple app, this applies on **all three platforms**, because all three
+have a keyboard and none of them has the iOS focusable-container problem that
+confined it to the Mac.
+
+| Key | Action |
+|---|---|
+| `J` / `K` | Move a focus ring through the posts, scrolling it into view |
+| `L` or `F` | Favourite the focused post |
+| `B` | Boost |
+| `R` | Reply |
+| `O` or `Return` | Open |
+| `X` | Toggle the content warning |
+| `?` | Show the shortcut list |
+| `Ctrl/⌘1`–`Ctrl/⌘6` | Switch mode |
+| `Ctrl/⌘N` | New post · `Ctrl/⌘⇧N` new window |
+| `Ctrl/⌘F` | Search · `Ctrl/⌘R` refresh · `Ctrl/⌘,` settings |
+| `Ctrl/⌘Return` | Post, from anywhere in the composer |
+| `Esc` | Back, or dismiss |
+
+The list is generated from one table shared by the menu bar, the shortcut
+overlay and the Settings → About page, so a shortcut cannot be documented
+without existing or exist undocumented.
+
+## 5. Thread view
+
+Unchanged from [Apple 05 §4](../../Apple/docs/05-core-ui.md).
+
+- Fetches `/api/v1/statuses/{id}/context`; ancestors above, the focused status
+  enlarged in the middle, descendants below as an indented tree.
+- The focused status scrolls to a stable position on open, with ancestors
+  already laid out above it — no jump. On a desktop this means the detail
+  column's `ListView` positions with `ListView.Contain` after the ancestors
+  have been measured, never during.
+- Indentation capped at 5 levels with a thread line; deeper replies collapse
+  behind "Show N more replies".
+- Edit history (`/history`) from the status's menu when `edited_at` is set,
+  shown as a diff between versions.
+- Favourited-by / boosted-by / quotes / reactions are pushed views.
+
+## 6. Profile
+
+Unchanged from [Apple 05 §5](../../Apple/docs/05-core-ui.md).
+
+- Header image, avatar, display name with custom emoji, handle, bot badge, join
+  date, fields table with verified-link checkmarks, note, counts, relationship
+  state.
+- Relationship controls: Follow / Unfollow / Cancel request, a **bell** for post
+  notifications, a **hide boosts** switch (Nextcloud Social honours `reblogs` on
+  `POST /accounts/{id}/follow` and enforces it in the timeline query, not by
+  filtering a page), Add to list, Mention, Direct message, Block, Mute (with
+  duration and "also mute notifications"), Report, Block domain, Add note.
+- Tabs: Posts · Posts & Replies · Media · Videos · Collections · Stories, the
+  last two where the server has them.
+- Own profile adds Edit profile (`PATCH /accounts/update_credentials`).
+  **A Nextcloud with an external identity backend (LDAP, SAML) answers 422 for
+  name and avatar**; the UI shows that as "Your server manages your name and
+  picture", never as a failure.
+
+## 7. Notifications
+
+Unchanged from [Apple 05 §6](../../Apple/docs/05-core-ui.md): v2 grouped where
+`capabilities.groupedNotifications`, v1 otherwise; groups as one row with a
+stacked avatar row; mentions, polls, edits and moderation decisions never group;
+filter chips across the top backed by `types`/`exclude_types`; unread count from
+`/api/v2/notifications/unread_count`; the read marker via `POST /api/v1/markers`
+and **markers never move backwards**; the policy screen with its five decisions
+and the footnote that on Nextcloud Social **`drop` behaves as `filter`**; the
+requests inbox with per-sender Accept/Dismiss and bulk actions.
+
+What the desktop adds: the notifications list is also the **tray popover's**
+content ([09 §4](09-platforms-integrations.md)), rendered from the same model,
+so there is one notification surface and not two that can disagree.
+
+## 8. Search and Explore
+
+Unchanged from [Apple 05 §7](../../Apple/docs/05-core-ui.md), with the search
+field living permanently at the top of the sidebar rather than in a pushed
+screen.
+
+- **Search** — `/api/v2/search` with `type` narrowing, `resolve=true` when the
+  query looks like a URL or a handle. Three sections: Accounts, Hashtags, Posts.
+  Recent searches stored locally and clearable.
+  `/api/v1/accounts/search` for the composer's `@` autocomplete, since no other
+  route substitutes for it.
+- **Explore** — trending hashtags with the period selector the server supports
+  (`1h`, `12h`, `1d`, `3d`, `10d`), trending posts, trending links, suggested
+  accounts (dismissible), the directory.
+  Nextcloud Social's `Tag.history` carries a single bucket and `accounts` is
+  always `0` — **do not draw a sparkline from one point** or claim a participant
+  count. Show uses only.
+- **Other servers' directories** (`/api/v1/directories`) as an extra section
+  where the capability is present.
+- **The directory** — this instance's own, opted-in accounts only, ordered by
+  most recently active or joined, with a footer that says nobody appears without
+  opting in.
+- **The follow constellation** — the `/api/v1/follow_graph` walk drawn rather
+  than listed: you in the middle, everybody the walk found on rings around you,
+  each star sized by how many of your follows follow them. Deterministic
+  golden-angle placement rather than a physics simulation, because the same
+  graph has to draw the same way twice, or dragging it becomes a way of losing
+  somebody you had just spotted. Capped at 24 stars. A per-device switch, off by
+  default.
+
+  Drawn with a QML `Canvas`-free implementation: a repeater of `Item`s over a
+  `ShapeRenderer` for the rings. It must remain interactive at 24 stars with
+  hover, which rules out re-rendering a canvas per frame.
+
+### Messages
+
+Unchanged: a new message opens on **mutual follows**
+(`/api/v1.1/direct/compose/mutuals`) rather than an empty search field, because
+most messages go to somebody already followed and making a person search for
+them first is a step that answers its own question. Search is underneath, and
+the section does not appear on a server without the route.
+
+A conversation can be deleted and the whole list marked read. Deleting takes the
+conversation off the list and leaves the messages alone on both sides — a later
+message brings it back — which the row says, because "delete" reads stronger
+than what it does.
+
+## 9. The menu bar
+
+Native on macOS, in-window elsewhere, identical in content. Every item carries
+its shortcut from the one shortcut table, and every item is enabled or disabled
+from the same state the corresponding control uses.
+
+| Menu | Items |
+|---|---|
+| **File** | New Post · New Window · Open Link… · Open Draft… · Attach from Nextcloud… · Close Window · Quit |
+| **Edit** | Undo · Redo · Cut · Copy · Paste · Paste and Match Style · Select All · Find… |
+| **View** | Home / Photos / Video / Shorts / News / Audio · Notifications · Explore · Density (Compact/Comfortable/Spacious) · Text Size · Theme · Toggle Sidebar · Enter Full Screen |
+| **Post** | Reply · Boost · Favourite · Bookmark · Translate · Copy Link · Open in Browser · Report · Mute Conversation · Edit · Delete |
+| **Account** | Switch to… · My Profile · Activities · Follow Requests · Add Account… · Sign Out |
+| **Window** | Minimise · Zoom · Bring All to Front (macOS) · the open-window list |
+| **Help** | Aloha Social Help · Keyboard Shortcuts · About This Server · Release Notes · Report an Issue |
+
+On macOS the application menu additionally carries About, Settings (`⌘,`),
+Services, Hide and Quit, which `QMenuBar` places automatically from the standard
+menu roles. Those roles must be set explicitly — Qt's heuristic placement by
+title is locale-dependent and wrong in translation.
+
+## 10. Settings
+
+Grouped and searchable, in its own window on macOS (`⌘,`, as macOS expects) and
+as a modal pane within the main window on Windows and Linux (`Ctrl,`).
+
+The sections are [Apple 05 §9](../../Apple/docs/05-core-ui.md)'s, with the
+platform-specific deltas marked:
+
+- **Accounts** — list, add, reorder, sign out, per-account settings.
+- **Appearance** — theme, accent, **text size**, line spacing, serif body, font
+  (platform / Inter), avatar shape, density, show/hide counts.
+- **Modes** — which modes appear and in what order.
+- **Timeline** — default timeline on launch, restore position, show boosts, show
+  replies, quick actions, middle-click action, "N new posts" pill.
+- **Media** — autoplay video (on by default, every network), loop shorts, start
+  muted, sensitive-media policy, image cache ceiling, **hardware decoding**
+  (auto / on / off, because a bad driver is a real thing on Linux and Windows).
+- **Composer** — default visibility, default language, default sensitive, always
+  show the content-warning field, confirm before posting, thread numbering.
+- **Notifications** — per-type toggles, **desktop notification style**, quiet
+  hours, the server-side policy screen, the requests inbox, the sync mode
+  (Live / Frequent / Normal / Battery Saver / Manual, [08 §3](08-notifications-sync.md)).
+- **Translation** — the server-translation toggles. [10](10-ai-features.md).
+- **Filters** — v2 filter management. **v2 only**: a filter of three words is
+  three ids in v1 and one in v2, and an editor that mixed the two would delete
+  the wrong row. Keywords edited in place with `keywords_attributes[n][…]`,
+  removals sent with `_destroy`. Saving refreshes the local store so a new
+  filter takes effect over cached content immediately.
+- **Sound** — a tick on a like, a breath of air on a post, a two-note chime for
+  a direct message. Device-local, never sent to the server, off until turned on.
+  (The Apple section is "Sound & touch"; there is no haptics here.)
+- **Desktop** *(new)* — start at login, close to tray, tray icon style
+  (colour / monochrome), global compose hotkey, default window on launch,
+  hardware media keys, single-instance behaviour. [09](09-platforms-integrations.md).
+- **Nextcloud** *(new placement)* — Login Flow v2 connection, Files browsing,
+  disconnect. [03 §8](03-auth-and-accounts.md).
+- **Moderation** — the moderator's screens, where the account is an
+  administrator. [11 §6](11-safety-privacy-distribution.md).
+- **Privacy & Safety** — blocked accounts, muted accounts, blocked domains,
+  the Nextcloud Desktop account lookup switch, data & storage, clear cache.
+- **Your year** — the annual report over `/api/v1/annual_reports`: an archetype
+  in a sentence, a month-by-month chart of posts and arrivals, the hashtags, and
+  the three posts that travelled furthest. Nextcloud Social serves this and its
+  own web client has no page for it. `generate` is still called before reading.
+- **Updates** *(new)* — channel, check now, automatic checks. Hidden entirely in
+  a Flatpak, an MSIX or a Homebrew install, where the platform updates the app.
+  [11 §7](11-safety-privacy-distribution.md).
+- **About** — version, licences, source link, the keyboard shortcuts, the
+  server's privacy policy and terms (`/instance/privacy_policy`,
+  `/instance/terms_of_service`, both of which 404 where the administrator has
+  published none — the row is then hidden, not shown broken), and **About this
+  server**: the weekly activity series, the instances it has heard of, and the
+  servers it refuses where the administrator publishes that list. Each of the
+  three can legitimately answer with nothing, so each hides itself rather than
+  showing a broken row.
+
+## 11. Empty, error and offline states
+
+Unchanged from [Apple 05 §10](../../Apple/docs/05-core-ui.md). Every list has
+three non-default states and each is designed, not a spinner:
+
+- **Empty** — an illustration-free, one-line explanation and, where possible, a
+  primary action ("Follow some people", "Find your first server").
+- **Error** — what failed, in plain language, with Retry. Never a status code
+  alone. A 422's message is shown verbatim after a lead-in.
+- **Offline** — cached content plus a persistent inline strip, not a blocking
+  overlay. Actions taken offline queue and say so.
+
+One desktop addition: **disconnected** is distinct from offline. When the
+machine has a network but the streaming socket has dropped and polling has taken
+over, the sidebar shows a small, quiet indicator and the Notifications header
+says "Live updates unavailable — checking every N minutes". A person who can see
+the difference will not report the second as the first.

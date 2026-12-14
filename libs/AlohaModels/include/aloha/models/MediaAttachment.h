@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+
+#include "aloha/models/Enums.h"
+#include "aloha/models/Json.h"
+
+namespace aloha::models {
+
+/// meta.original / meta.small. Nextcloud Social fills this only for what it
+/// probed, so every field is optional and the Shorts classifier has a deferred
+/// path for when they are absent — see 06 §4.
+struct MediaMeta {
+    std::optional<int>    width;
+    std::optional<int>    height;
+    std::optional<double> aspect;
+    std::optional<double> duration;   // seconds, video and audio
+    std::optional<double> frameRate;
+    std::optional<int>    bitrate;
+
+    [[nodiscard]] std::optional<double> effectiveAspect() const;
+
+    static MediaMeta fromJson(const QJsonObject&);
+    [[nodiscard]] QJsonObject toJson() const;
+};
+
+struct MediaAttachment {
+    QString        id;
+    AttachmentKind kind = AttachmentKind::Unknown;
+    QString        kindRaw;           // 04 §2 rule 3: the raw string survives
+    QUrl           url;
+    std::optional<QUrl> previewUrl;   // for a video, its poster frame
+    std::optional<QUrl> remoteUrl;
+    std::optional<QUrl> textUrl;
+
+    /// 06 §3 source ladder step 1 — the local transcoding ladder's master
+    /// playlist, present only where the administrator enabled video_ladder
+    /// and the job has run. Adaptive, so always preferred.
+    std::optional<QUrl> hlsUrl;
+
+    QString description;              // alt text; travels as ActivityPub `name`
+    QString blurhash;
+
+    MediaMeta original;
+    MediaMeta small;
+
+    [[nodiscard]] bool hasDescription() const { return !description.trimmed().isEmpty(); }
+    [[nodiscard]] bool isVisual() const;
+
+    static Decoded<MediaAttachment> fromJson(const QJsonObject&);
+    [[nodiscard]] QJsonObject toJson() const;
+};
+
+}  // namespace aloha::models

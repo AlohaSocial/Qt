@@ -1,0 +1,711 @@
+// SPDX-License-Identifier: MIT
+// 12 §2 — Link header parsing, API base discovery, OAuth/PKCE, capability
+// detection, and the eight mock-server configurations.
+//
+// URLs are ordinary escaped literals, not raw strings: moc mis-lexes "//"
+// inside a raw string literal. See 12 §2.
+
+#include <QTest>
+#include <QTemporaryFile>
+#include <QJsonObject>
+#include <QJsonDocument>
+#include <QJsonArray>
+#include <QDir>
+#include <QEventLoop>
+#include <QFutureWatcher>
+#include <QSignalSpy>
+#include <QTcpSocket>
+#include <QTimer>
+#include <QUrlQuery>
+
+#include "aloha/network/ApiClient.h"
+#include "aloha/network/Endpoint.h"
+#include "aloha/network/MediaUploader.h"
+#include "aloha/network/StreamingClient.h"
+#include "aloha/network/LinkHeader.h"
+#include "aloha/network/LoopbackReceiver.h"
+#include "aloha/network/Pkce.h"
+#include "aloha/network/ServerProbe.h"
+#include "aloha/network/testing/MockServer.h"
+
+using namespace aloha::network;
+using namespace aloha::network::testing;
+
+namespace {
+
+template <typename T>
+T await(QFuture<T> future, int timeoutMs = 5000)
+{
+    if (!future.isFinished()) {
+        QEventLoop loop;
+        QFutureWatcher<T> watcher;
+        QObject::connect(&watcher, &QFutureWatcherBase::finished, &loop,
+                         &QEventLoop::quit);
+        watcher.setFuture(future);
+        QTimer::singleShot(timeoutMs, &loop, &QEventLoop::quit);
+        loop.exec();
+    }
+    return future.result();
+}
+
+}  // namespace
+
+class TestNetwork : public QObject {
+    Q_OBJECT
+
+private slots:
+    // ---- Link header: 02 §4 ---------------------------------------------
+
+    void parsesBothRelations()
+    {
+        const auto link = LinkHeader::parse(
+            "<https://e.example/api/v1/timelines/home?limit=20&max_id=41>; rel=\"next\", "
+            "<https://e.example/api/v1/timelines/home?limit=20&min_id=60>; rel=\"prev\"");
+        QVERIFY(link.next.has_value());
+        QVERIFY(link.prev.has_value());
+        QCOMPARE(QUrlQuery(*link.next).queryItemValue(QStringLiteral("max_id")),
+                 QStringLiteral("41"));
+        QCOMPARE(QUrlQuery(*link.prev).queryItemValue(QStringLiteral("min_id")),
+                 QStringLiteral("60"));
+    }
+
+    void filtersSurviveIntoTheCursor()
+    {
+        // This is why 02 §4 says follow the URL rather than rebuilding it:
+        // only_video paging is free precisely because the server put it back.
+        const auto link = LinkHeader::parse(
+            "<https://e.example/api/v1/timelines/home?only_video=true&max_id=9>; rel=\"next\"");
+        QVERIFY(link.next.has_value());
+        QCOMPARE(QUrlQuery(*link.next).queryItemValue(QStringLiteral("only_video")),
+                 QStringLiteral("true"));
+    }
+
+    void handlesSingleRelAndUnquotedAndSpaced()
+    {
+        QVERIFY(LinkHeader::parse("<https://e.example/a>; rel=\"next\"").next.has_value());
+        QVERIFY(LinkHeader::parse("<https://e.example/a>; rel=next").next.has_value());
+        QVERIFY(LinkHeader::parse("  <https://e.example/a> ;  rel = \"next\" ")
+                    .next.has_value());
+        // A rel with several space-separated tokens.
+        QVERIFY(LinkHeader::parse("<https://e.example/a>; rel=\"noopener next\"")
+                    .next.has_value());
+    }
+
+    void absentAndMalformedAreEmptyNotFatal()
+    {
+        QVERIFY(LinkHeader::parse("").isEmpty());
+        QVERIFY(LinkHeader::parse("garbage").isEmpty());
+        QVERIFY(LinkHeader::parse("<unterminated; rel=\"next\"").isEmpty());
+        QVERIFY(LinkHeader::parse("<https://e.example/a>").isEmpty());  // no rel
+        // A malformed first entry must not lose a well-formed second.
+        const auto mixed =
+            LinkHeader::parse("garbage, <https://e.example/b>; rel=\"prev\"");
+        QVERIFY(mixed.prev.has_value());
+    }
+
+    void shortPageIsTheLastPage()
+    {
+        Paginated<int> page;
+        page.items = {1, 2, 3};
+        QVERIFY(page.looksLikeLastPage(20));
+        QVERIFY(!page.looksLikeLastPage(3));
+    }
+
+    // ---- PKCE: 03 §4 ------------------------------------------------------
+
+    void pkceMatchesRfc7636TestVector()
+    {
+        // RFC 7636 appendix B.
+        const QString verifier =
+            QStringLiteral("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk");
+        QCOMPARE(Pkce::challengeFor(verifier),
+                 QStringLiteral("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"));
+    }
+
+    void generatedVerifiersAreUrlSafeAndUnique()
+    {
+        const Pkce a = Pkce::generate();
+        const Pkce b = Pkce::generate();
+        QVERIFY(a.verifier != b.verifier);
+        QCOMPARE(a.method, QStringLiteral("S256"));
+        for (const QChar c : a.verifier + a.challenge) {
+            QVERIFY2(c.isLetterOrNumber() || c == u'-' || c == u'_',
+                     "verifier and challenge must be base64url with no padding");
+        }
+        QCOMPARE(Pkce::challengeFor(a.verifier), a.challenge);
+    }
+
+    void stateComparisonIsConstantTimeAndCorrect()
+    {
+        const QString s = Pkce::generateState();
+        QVERIFY(Pkce::constantTimeEquals(s, s));
+        QVERIFY(!Pkce::constantTimeEquals(s, s + u'x'));
+        QVERIFY(!Pkce::constantTimeEquals(QStringLiteral("abc"), QStringLiteral("abd")));
+        QVERIFY(!Pkce::constantTimeEquals(QString(), QStringLiteral("a")));
+    }
+
+    // ---- Endpoints: 02 §6 -------------------------------------------------
+
+    void endpointsResolveAgainstANonRootBase()
+    {
+        // The whole reason 03 §2 exists: a base that is not the root must
+        // concatenate rather than replace.
+        const QUrl base(QStringLiteral("https://cloud.example/index.php/apps/social/"));
+        QCOMPARE(Endpoint::timelines::home().resolve(base).toString(),
+                 QStringLiteral("https://cloud.example/index.php/apps/social/"
+                                "api/v1/timelines/home"));
+        QCOMPARE(Endpoint::statuses::favourite(QStringLiteral("7"), true)
+                     .resolve(base).toString(),
+                 QStringLiteral("https://cloud.example/index.php/apps/social/"
+                                "api/v1/statuses/7/favourite"));
+    }
+
+    void narrowingIsOnlySentWhenAskedFor()
+    {
+        QVERIFY(!Endpoint::timelines::home().resolve(QUrl(QStringLiteral("https://e/")))
+                     .toString().contains(QStringLiteral("only_video")));
+        QVERIFY(Endpoint::timelines::home({.onlyVideo = true})
+                    .resolve(QUrl(QStringLiteral("https://e/")))
+                    .toString().contains(QStringLiteral("only_video=true")));
+    }
+
+    void pagingClampsToTheServersCap()
+    {
+        // 02 §4 — default 20, cap 50.
+        Endpoint e = Endpoint::timelines::home();
+        e.paged(500);
+        QCOMPARE(e.query.queryItemValue(QStringLiteral("limit")), QStringLiteral("50"));
+        Endpoint f = Endpoint::timelines::home();
+        f.paged(0);
+        QCOMPARE(f.query.queryItemValue(QStringLiteral("limit")), QStringLiteral("1"));
+    }
+
+    void unfollowAndUnfavouriteUseTheirOwnRoutes()
+    {
+        const QUrl base(QStringLiteral("https://e/"));
+        QVERIFY(Endpoint::statuses::favourite(QStringLiteral("1"), false)
+                    .resolve(base).toString().endsWith(QStringLiteral("/unfavourite")));
+        QVERIFY(Endpoint::statuses::reblog(QStringLiteral("1"), false)
+                    .resolve(base).toString().endsWith(QStringLiteral("/unreblog")));
+    }
+
+    // ---- Loopback redirect: 03 §4 ----------------------------------------
+
+    void redirectUriListCoversTheWholePortRangePlusTheScheme()
+    {
+        const QStringList uris = LoopbackReceiver::candidateRedirectUris();
+        QCOMPARE(uris.size(), LoopbackReceiver::kLastPort
+                                  - LoopbackReceiver::kFirstPort + 1 + 1);
+        QVERIFY(uris.first().startsWith(QStringLiteral("http://127.0.0.1:41337/")));
+        QCOMPARE(uris.last(), LoopbackReceiver::customSchemeRedirectUri());
+    }
+
+    void loopbackBindsLoopbackOnlyAndDeliversTheCallback()
+    {
+        LoopbackReceiver receiver;
+        const auto redirect = receiver.listen();
+        QVERIFY(redirect.has_value());
+        QCOMPARE(redirect->host(), QStringLiteral("127.0.0.1"));
+
+        QSignalSpy spy(&receiver, &LoopbackReceiver::redirectReceived);
+        QTcpSocket client;
+        client.connectToHost(QHostAddress::LocalHost,
+                             static_cast<quint16>(redirect->port()));
+        QVERIFY(client.waitForConnected(2000));
+        client.write("GET /oauth-callback?code=abc&state=xyz HTTP/1.1\r\n"
+                     "Host: 127.0.0.1\r\n\r\n");
+        QVERIFY(client.waitForBytesWritten(2000));
+        QVERIFY(spy.wait(3000));
+
+        const QUrl callback = spy.first().first().toUrl();
+        const QUrlQuery query(callback);
+        QCOMPARE(query.queryItemValue(QStringLiteral("code")), QStringLiteral("abc"));
+        QCOMPARE(query.queryItemValue(QStringLiteral("state")), QStringLiteral("xyz"));
+    }
+
+    // ---- API base discovery: 03 §2 ---------------------------------------
+
+    void normalisesEveryDocumentedInputShape()
+    {
+        const QString expected = QStringLiteral("cloud.example");
+        QCOMPARE(ServerProbe::normaliseInput(QStringLiteral("cloud.example")), expected);
+        QCOMPARE(ServerProbe::normaliseInput(QStringLiteral("https://cloud.example/")),
+                 expected);
+        QCOMPARE(ServerProbe::normaliseInput(QStringLiteral("  CLOUD.example  ")),
+                 expected);
+        QCOMPARE(ServerProbe::normaliseInput(QStringLiteral("@alice@cloud.example")),
+                 expected);
+        QCOMPARE(ServerProbe::normaliseInput(QStringLiteral("alice@cloud.example")),
+                 expected);
+        QCOMPARE(ServerProbe::normaliseInput(QStringLiteral("cloud.example/nextcloud")),
+                 QStringLiteral("cloud.example/nextcloud"));
+        QVERIFY(ServerProbe::normaliseInput(QStringLiteral("not a host")).isEmpty());
+        QVERIFY(ServerProbe::normaliseInput(QString()).isEmpty());
+    }
+
+    void candidatesAreOrderedRootFirst()
+    {
+        const QList<QUrl> c = ServerProbe::candidatesFor(QStringLiteral("cloud.example"));
+        QCOMPARE(c.size(), 3);
+        QCOMPARE(c.at(0).toString(), QStringLiteral("https://cloud.example/"));
+        QCOMPARE(c.at(1).toString(),
+                 QStringLiteral("https://cloud.example/index.php/apps/social/"));
+        QCOMPARE(c.at(2).toString(), QStringLiteral("https://cloud.example/apps/social/"));
+
+        // A typed path adds the subdirectory pair.
+        const QList<QUrl> withPath =
+            ServerProbe::candidatesFor(QStringLiteral("cloud.example/nc"));
+        QCOMPARE(withPath.size(), 5);
+        QCOMPARE(withPath.at(3).toString(), QStringLiteral("https://cloud.example/nc/"));
+        QCOMPARE(withPath.at(4).toString(),
+                 QStringLiteral("https://cloud.example/nc/index.php/apps/social/"));
+    }
+
+    void discoversTheRootWhenTheRewriteIsApplied()
+    {
+        MockServer server(MockServer::Flavour::NextcloudRewritten);
+        ServerProbe probe(&server);
+        const auto result = await(probe.discover(QStringLiteral("cloud.example")));
+        QVERIFY(result.has_value());
+        QCOMPARE(result->apiBase, server.expectedApiBase());
+        QCOMPARE(result->instance.limits.maxCharacters, 5000);
+    }
+
+    /// 12 §2 / 13 Phase 1 — the most important test in the suite.
+    void discoversTheAppPrefixWhenTheRewriteIsMissing()
+    {
+        MockServer server(MockServer::Flavour::NextcloudNoRewrite);
+        ServerProbe probe(&server);
+        const auto result = await(probe.discover(QStringLiteral("cloud.example")));
+        QVERIFY2(result.has_value(), "discovery must succeed without the rewrite rules");
+        QCOMPARE(result->apiBase.toString(),
+                 QStringLiteral("https://cloud.example/index.php/apps/social/"));
+        QCOMPARE(result->instance.limits.maxCharacters, 5000);
+    }
+
+    void discoversStockMastodonFromTheSameBuild()
+    {
+        MockServer server(MockServer::Flavour::Mastodon43);
+        ServerProbe probe(&server);
+        const auto result = await(probe.discover(QStringLiteral("cloud.example")));
+        QVERIFY(result.has_value());
+        QCOMPARE(result->apiBase.toString(), QStringLiteral("https://cloud.example/"));
+        QCOMPARE(result->instance.limits.maxCharacters, 500);
+    }
+
+    void discoveryFailureReportsWhatItTried()
+    {
+        MockServer server(MockServer::Flavour::NextcloudNoRewrite);
+        ServerProbe probe(&server);
+        // A host the mock refuses entirely.
+        const auto result = await(probe.discover(QStringLiteral("elsewhere.example")));
+        QVERIFY(!result.has_value());
+        QVERIFY(!result.error().serverMessage.isEmpty());
+    }
+
+    // ---- Capability detection: 02 §3 -------------------------------------
+
+    void unknownCapabilitiesAreTreatedAsAbsent()
+    {
+        MockServer server(MockServer::Flavour::NoExtensions);
+        ServerProbe probe(&server);
+        const auto discovered = await(probe.discover(QStringLiteral("cloud.example")));
+        QVERIFY(discovered.has_value());
+        const auto caps = await(
+            probe.detectCapabilities(discovered->apiBase, discovered->instance));
+        QVERIFY(caps.has_value());
+        QVERIFY(!caps->stories);
+        QVERIFY(!caps->collections);
+        QVERIFY(!caps->watchPositions);
+        QVERIFY(!caps->onlyVideoFilter);
+        // 06 §9 rule 3 — News is hidden rather than broken.
+        QVERIFY(!caps->supportsMode(aloha::models::FeedMode::News));
+        QVERIFY(caps->supportsMode(aloha::models::FeedMode::Video));
+    }
+
+    void nextcloudExtensionsAreDetected()
+    {
+        MockServer server(MockServer::Flavour::NextcloudRewritten);
+        ServerProbe probe(&server);
+        const auto discovered = await(probe.discover(QStringLiteral("cloud.example")));
+        const auto caps = await(
+            probe.detectCapabilities(discovered->apiBase, discovered->instance));
+        QVERIFY(caps.has_value());
+        QCOMPARE(caps->softwareName, QStringLiteral("nextcloud social"));
+        QVERIFY(caps->isNextcloudSocial());
+        QVERIFY(caps->stories);
+        QVERIFY(caps->collections);
+        QVERIFY(caps->watchPositions);
+        QVERIFY(caps->onlyVideoFilter);
+        QVERIFY(caps->supportsMode(aloha::models::FeedMode::News));
+    }
+
+    /// 02 §3 — streaming is probed rather than trusted.
+    void advertisedButBrokenStreamingIsNotBelieved()
+    {
+        MockServer working(MockServer::Flavour::StreamingWorking);
+        ServerProbe probeOk(&working);
+        const auto ok = await(probeOk.discover(QStringLiteral("cloud.example")));
+        const auto okCaps = await(
+            probeOk.detectCapabilities(ok->apiBase, ok->instance));
+        QVERIFY(okCaps->streamingUrl.has_value());
+
+        MockServer broken(MockServer::Flavour::StreamingBroken);
+        ServerProbe probeBad(&broken);
+        const auto bad = await(probeBad.discover(QStringLiteral("cloud.example")));
+        QVERIFY(bad->instance.streamingApi.has_value());   // the server said yes
+        const auto badCaps = await(
+            probeBad.detectCapabilities(bad->apiBase, bad->instance));
+        QVERIFY2(!badCaps->streamingUrl.has_value(),
+                 "a streaming URL whose /health refuses must not be believed");
+    }
+
+    void emptyVapidKeyMeansNoPush()
+    {
+        MockServer server(MockServer::Flavour::NextcloudRewritten);
+        ServerProbe probe(&server);
+        const auto discovered = await(probe.discover(QStringLiteral("cloud.example")));
+        QVERIFY(!discovered->instance.vapidKey.has_value());
+    }
+
+    // ---- Client behaviour -------------------------------------------------
+
+    void timelinePagesDecodeAndCarryTheirCursor()
+    {
+        MockServer server(MockServer::Flavour::NextcloudRewritten);
+        ApiClient client;
+        client.setNetworkAccessManager(&server);
+        client.setApiBase(server.expectedApiBase());
+
+        const auto page = await(client.statuses(Endpoint::timelines::home()));
+        QVERIFY(page.has_value());
+        QCOMPARE(page->items.size(), 20);
+        QCOMPARE(page->decodeFailures, 0);
+        QVERIFY(page->next.has_value());
+        QCOMPARE(page->items.first().account.username, QStringLiteral("alice"));
+    }
+
+    void aMalformedStatusDoesNotFailItsPage()
+    {
+        MockServer server(MockServer::Flavour::MalformedEntities);
+        ApiClient client;
+        client.setNetworkAccessManager(&server);
+        client.setApiBase(server.expectedApiBase());
+
+        const auto page = await(client.statuses(Endpoint::timelines::home()));
+        QVERIFY(page.has_value());
+        QCOMPARE(page->items.size(), 19);
+        QCOMPARE(page->decodeFailures, 1);
+    }
+
+    void emptyAvatarSurvivesTheWholeRoundTrip()
+    {
+        MockServer server(MockServer::Flavour::NextcloudRewritten);
+        ApiClient client;
+        client.setNetworkAccessManager(&server);
+        client.setApiBase(server.expectedApiBase());
+        const auto me = await(client.account(Endpoint::accounts::verifyCredentials()));
+        QVERIFY(me.has_value());
+        QVERIFY(!me->avatar.has_value());
+        QCOMPARE(me->username, QStringLiteral("alice"));
+    }
+
+    void rateLimitingSurfacesRetryAfter()
+    {
+        MockServer server(MockServer::Flavour::RateLimited);
+        ApiClient client;
+        client.setNetworkAccessManager(&server);
+        client.setApiBase(server.expectedApiBase());
+
+        await(client.send(Endpoint::instance::v2()));
+        await(client.send(Endpoint::instance::v2()));
+        const auto third = await(client.send(Endpoint::instance::v2()));
+        QVERIFY(!third.has_value());
+        QCOMPARE(third.error().kind, ApiError::Kind::RateLimited);
+        QVERIFY(third.error().retryAfter.has_value());
+        QVERIFY(third.error().isRetryable());
+    }
+
+    void unauthorisedIsReportedOnceAndRequiresReauthentication()
+    {
+        ApiError e = ApiError::http(401, QStringLiteral("The access token is invalid"));
+        QVERIFY(e.requiresReauthentication());
+        QVERIFY(!e.isRetryable());
+        QCOMPARE(e.serverMessage, QStringLiteral("The access token is invalid"));
+    }
+
+    void notFoundSuggestsAReprobe()
+    {
+        QVERIFY(ApiError::http(404).suggestsReprobe());
+        QVERIFY(!ApiError::http(500).suggestsReprobe());
+        QVERIFY(ApiError::http(500).isRetryable());
+        QVERIFY(!ApiError::http(422).isRetryable());
+    }
+
+    void noRequestEverReachesAForeignHost()
+    {
+        // 06 §3 / 11 §3 — reading a post must not announce the reader to a
+        // server they never chose to talk to.
+        MockServer server(MockServer::Flavour::NextcloudRewritten);
+        ApiClient client;
+        client.setNetworkAccessManager(&server);
+        client.setApiBase(server.expectedApiBase());
+        await(client.statuses(Endpoint::timelines::home()));
+        await(client.send(Endpoint::instance::v2()));
+
+        for (const QString& url : server.requestLog()) {
+            QVERIFY2(QUrl(url).host() == server.host(),
+                     qPrintable(QStringLiteral("unexpected host: %1").arg(url)));
+        }
+    }
+
+
+    // ---- The routes added for the feature surfaces ------------------------
+
+    void everyRouteResolvesUnderTheApiBase()
+    {
+        // 03 §2 — the base ends in '/' and no path begins with one, so
+        // resolve() concatenates. A path with a leading slash silently
+        // escapes the /index.php/apps/social/ prefix and 404s only on the
+        // servers without rewrite rules, which is the worst place to find it.
+        const QUrl base(QStringLiteral("https://cloud.example/index.php/apps/social/"));
+        const QList<Endpoint> routes{
+            Endpoint::timelines::bookmarks(),
+            Endpoint::timelines::favourites(),
+            Endpoint::timelines::conversations(),
+            Endpoint::polls::vote(QStringLiteral("1"), {0}),
+            Endpoint::reactions::react(QStringLiteral("1"), QStringLiteral("x")),
+            Endpoint::quotes::of(QStringLiteral("1")),
+            Endpoint::accounts::followers(QStringLiteral("1")),
+            Endpoint::accounts::following(QStringLiteral("1")),
+            Endpoint::moderation::blocks(),
+            Endpoint::moderation::report(QStringLiteral("1"), {}, {}, false,
+                                         QStringLiteral("spam"), {}),
+            Endpoint::lists::all(),
+            Endpoint::lists::create(QStringLiteral("t"), QStringLiteral("list"), false),
+            Endpoint::discovery::trendingTags(),
+            Endpoint::discovery::suggestions(20),
+            Endpoint::scheduled::all(),
+            Endpoint::stories::carousel(),
+            Endpoint::misc::followRequests(),
+            Endpoint::misc::mediaStatus(QStringLiteral("1")),
+        };
+        for (const Endpoint& route : routes) {
+            QVERIFY2(!route.path.startsWith(u'/'),
+                     qPrintable(QStringLiteral("leading slash: ") + route.path));
+            const QString resolved = route.resolve(base).toString();
+            QVERIFY2(resolved.startsWith(base.toString()),
+                     qPrintable(QStringLiteral("escaped the base: ") + resolved));
+        }
+    }
+
+    void pollVotesTravelAsRepeatedFormItems()
+    {
+        // Mastodon and Nextcloud Social both take choices[] repeated, and a
+        // comma-joined value is silently read as a single choice "0,2".
+        const Endpoint vote = Endpoint::polls::vote(QStringLiteral("7"), {0, 2});
+        QCOMPARE(vote.methodName(), QByteArrayLiteral("POST"));
+        const QString body = QString::fromUtf8(vote.body);
+        QCOMPARE(body.count(QStringLiteral("choices[]")), 2);
+        QVERIFY(body.contains(QStringLiteral("choices[]=0")));
+        QVERIFY(body.contains(QStringLiteral("choices[]=2")));
+    }
+
+    void ruleIdsRideOnlyWithAViolation()
+    {
+        const QJsonObject spam = QJsonDocument::fromJson(
+            Endpoint::moderation::report(QStringLiteral("1"), {}, QStringLiteral("x"),
+                                         false, QStringLiteral("spam"),
+                                         {QStringLiteral("3")}).body).object();
+        QVERIFY(!spam.contains(u"rule_ids"));
+
+        const QJsonObject violation = QJsonDocument::fromJson(
+            Endpoint::moderation::report(QStringLiteral("1"),
+                                         {QStringLiteral("9")}, QStringLiteral("x"),
+                                         true, QStringLiteral("violation"),
+                                         {QStringLiteral("3")}).body).object();
+        QCOMPARE(violation.value(u"rule_ids").toArray().size(), 1);
+        QCOMPARE(violation.value(u"status_ids").toArray().size(), 1);
+        QVERIFY(violation.value(u"forward").toBool());
+    }
+
+    void storyDurationIsClampedClientSide()
+    {
+        // 06 §6 — the promise of the feature is that the thing goes away, so
+        // the bounds are enforced here as well as by the server.
+        auto durationOf = [](int requested) {
+            const QUrlQuery form(QString::fromUtf8(
+                Endpoint::stories::create(QStringLiteral("m1"), QString{},
+                                          requested).body));
+            return form.queryItemValue(QStringLiteral("duration")).toInt();
+        };
+        QCOMPARE(durationOf(1), 3);
+        QCOMPARE(durationOf(5), 5);
+        QCOMPARE(durationOf(600), 30);
+    }
+
+    void pagingIsClampedToTheServersCap()
+    {
+        // 02 §4 — the cap is 50 and asking for more is silently clamped by
+        // the server, so the request stays honest about what it wants.
+        Endpoint endpoint = Endpoint::timelines::bookmarks();
+        endpoint.paged(500);
+        QCOMPARE(endpoint.query.queryItemValue(QStringLiteral("limit")),
+                 QStringLiteral("50"));
+    }
+
+    // ---- Streaming: 08 §2 -------------------------------------------------
+
+    void aServerWithoutStreamingIsUnavailableAndSilent()
+    {
+        // This is the expected state against Nextcloud Social, which returns
+        // an empty `urls` object precisely so a client stops asking. Nothing
+        // must be scheduled, and nothing must be reported as an error.
+        StreamingClient streaming;
+        aloha::models::ServerCapabilities capabilities;   // no streamingUrl
+        streaming.configure(capabilities, QStringLiteral("token"));
+        QVERIFY(streaming.unavailable());
+        QVERIFY(!streaming.connected());
+
+        streaming.start();
+        QVERIFY(streaming.unavailable());
+        // The wording matters: this is not an error and is never shown as one.
+        QVERIFY(!streaming.stateText().isEmpty());
+        QVERIFY(!streaming.stateText().contains(QStringLiteral("error"),
+                                                Qt::CaseInsensitive));
+    }
+
+    void anEmptyStreamingUrlCountsAsAbsent()
+    {
+        // instance.urls.streaming_api == "" is how the absence is spelled on
+        // the wire, and an empty QUrl is not the same as no QUrl.
+        StreamingClient streaming;
+        aloha::models::ServerCapabilities capabilities;
+        capabilities.streamingUrl = QUrl();
+        streaming.configure(capabilities, QStringLiteral("token"));
+        streaming.start();
+        QVERIFY(streaming.unavailable());
+    }
+
+    void backoffIsExponentialAndCapped()
+    {
+        // A server that is down gets one attempt a minute from each client,
+        // not one a second from all of them.
+        QCOMPARE(StreamingClient::backoffFor(0).count(), 1000);
+        QCOMPARE(StreamingClient::backoffFor(1).count(), 2000);
+        QCOMPARE(StreamingClient::backoffFor(4).count(), 16000);
+        QCOMPARE(StreamingClient::backoffFor(20).count(), 60000);
+        QCOMPARE(StreamingClient::backoffFor(-5).count(), 1000);
+    }
+
+    void streamNamesMatchTheWireProtocol()
+    {
+        QCOMPARE(StreamingClient::streamName(StreamingClient::Stream::User),
+                 QStringLiteral("user"));
+        QCOMPARE(StreamingClient::streamName(
+                     StreamingClient::Stream::UserNotification),
+                 QStringLiteral("user:notification"));
+        QCOMPARE(StreamingClient::streamName(StreamingClient::Stream::PublicLocal),
+                 QStringLiteral("public:local"));
+    }
+
+    // ---- Media upload: 07 §4 ----------------------------------------------
+
+    void aMissingFileIsRefusedBeforeTheNetwork()
+    {
+        MediaUploader uploader(nullptr);
+        QVERIFY(!uploader.rejectionReason(
+                            QUrl::fromLocalFile(QStringLiteral("/nope.png")))
+                     .isEmpty());
+    }
+
+    void aFileOverTheServersLimitIsRefusedWithBothNumbers()
+    {
+        QTemporaryFile file;
+        QVERIFY(file.open());
+        file.write(QByteArray(4096, 'x'));
+        file.flush();
+
+        ApiClient client;
+        MediaUploader uploader(&client);
+        aloha::models::ServerLimits limits;
+        limits.imageSizeLimit = 1024;
+        uploader.setLimits(limits);
+
+        // The file has no extension, so it is judged by the image limit.
+        const QString reason =
+            uploader.rejectionReason(QUrl::fromLocalFile(file.fileName()));
+        QVERIFY(!reason.isEmpty());
+        // Both sizes, because "too large" without a number is unactionable.
+        QVERIFY(reason.contains(QStringLiteral("kB")));
+    }
+
+    void anUnsupportedTypeIsRefusedOnlyWhenTheServerSaidWhatItTakes()
+    {
+        QTemporaryFile file(QDir::tempPath() + QStringLiteral("/XXXXXX.png"));
+        QVERIFY(file.open());
+        file.write(QByteArray(16, 'x'));
+        file.flush();
+
+        ApiClient client;
+        MediaUploader uploader(&client);
+
+        // 02 §3 — an empty list means the server did not say, and a
+        // capability that cannot be determined is treated as absent: we send
+        // it and let the server judge.
+        aloha::models::ServerLimits silent;
+        uploader.setLimits(silent);
+        QVERIFY(uploader.rejectionReason(QUrl::fromLocalFile(file.fileName()))
+                    .isEmpty());
+
+        aloha::models::ServerLimits picky;
+        picky.supportedMimeTypes = {QStringLiteral("image/jpeg")};
+        uploader.setLimits(picky);
+        QVERIFY(!uploader.rejectionReason(QUrl::fromLocalFile(file.fileName()))
+                     .isEmpty());
+    }
+
+    void uploadingWithoutATokenFailsRatherThanSilentlyDoingNothing()
+    {
+        ApiClient client;
+        MediaUploader uploader(&client);
+        QSignalSpy failures(&uploader, &MediaUploader::failed);
+        QCOMPARE(uploader.upload(QUrl::fromLocalFile(QStringLiteral("/nope.png")), {}),
+                 0);
+        QCOMPARE(failures.count(), 1);
+    }
+
+    void mimeTypesComeFromTheSuffix()
+    {
+        QCOMPARE(MediaUploader::mimeTypeFor(QStringLiteral("cat.png")),
+                 QStringLiteral("image/png"));
+        QCOMPARE(MediaUploader::mimeTypeFor(QStringLiteral("clip.mp4")),
+                 QStringLiteral("video/mp4"));
+        // Unknown falls back rather than throwing: the server re-sniffs and
+        // a 422 with its own message is the right failure.
+        QCOMPARE(MediaUploader::mimeTypeFor(QStringLiteral("thing.qqq")),
+                 QStringLiteral("application/octet-stream"));
+    }
+
+    void idempotencyKeyTravelsAsAHeaderNotAQueryItem()
+    {
+        MockServer server(MockServer::Flavour::NextcloudRewritten);
+        ApiClient client;
+        client.setNetworkAccessManager(&server);
+        client.setApiBase(server.expectedApiBase());
+
+        QJsonObject payload;
+        payload[u"status"] = QStringLiteral("hello");
+        await(client.send(Endpoint::statuses::create(
+            payload, QStringLiteral("11111111-2222-3333-4444-555555555555"))));
+
+        QVERIFY(!server.requestLog().isEmpty());
+        for (const QString& url : server.requestLog()) {
+            QVERIFY2(!url.contains(QStringLiteral("__idempotency")),
+                     "the idempotency marker must be stripped from the URL");
+        }
+    }
+};
+
+QTEST_MAIN(TestNetwork)
+#include "tst_Network.moc"

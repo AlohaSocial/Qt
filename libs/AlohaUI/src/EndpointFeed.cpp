@@ -1,0 +1,145 @@
+// SPDX-License-Identifier: MIT
+#include "aloha/ui/EndpointFeed.h"
+
+namespace aloha::ui {
+
+namespace {
+constexpr int kPageSize = 40;
+}
+
+EndpointFeed::EndpointFeed(QObject* parent) : QObject(parent) {}
+
+void EndpointFeed::setClient(network::ApiClient* client)
+{
+    client_ = client;
+    close();
+}
+
+void EndpointFeed::setState(bool loading, const QString& error)
+{
+    loading_ = loading;
+    error_ = error;
+    Q_EMIT stateChanged();
+}
+
+void EndpointFeed::show(const network::Endpoint& endpoint, const QString& title,
+                        const QString& subtitle)
+{
+    source_ = endpoint;
+    title_ = title;
+    subtitle_ = subtitle;
+    open_ = true;
+    exhausted_ = false;
+    nextCursor_.clear();
+    model_.setStatuses({});
+    Q_EMIT stateChanged();
+    fetch(true);
+}
+
+void EndpointFeed::showBookmarks()
+{
+    show(network::Endpoint::timelines::bookmarks(), tr("Bookmarks"),
+         // 05 §10 — worth saying once: a bookmark is private and a favourite
+         // is not, and people conflate them.
+         tr("Private to you."));
+}
+
+void EndpointFeed::showFavourites()
+{
+    show(network::Endpoint::timelines::favourites(), tr("Favourites"),
+         tr("Posts you favourited. The author can see this."));
+}
+
+void EndpointFeed::showHashtag(const QString& tag)
+{
+    QString name = tag;
+    while (name.startsWith(u'#')) {
+        name.remove(0, 1);
+    }
+    if (name.isEmpty()) {
+        return;
+    }
+    show(network::Endpoint::timelines::tag(name), u'#' + name);
+}
+
+void EndpointFeed::showList(const QString& listId, const QString& listTitle)
+{
+    if (listId.isEmpty()) {
+        return;
+    }
+    show(network::Endpoint::timelines::list(listId), listTitle);
+}
+
+void EndpointFeed::close()
+{
+    if (!open_) {
+        return;
+    }
+    open_ = false;
+    title_.clear();
+    subtitle_.clear();
+    nextCursor_.clear();
+    exhausted_ = false;
+    model_.setStatuses({});
+    setState(false, {});
+}
+
+void EndpointFeed::refresh()
+{
+    if (open_) {
+        nextCursor_.clear();
+        exhausted_ = false;
+        fetch(true);
+    }
+}
+
+void EndpointFeed::loadOlder()
+{
+    if (open_ && !exhausted_) {
+        fetch(false);
+    }
+}
+
+void EndpointFeed::fetch(bool atHead)
+{
+    if (client_ == nullptr || fetching_) {
+        return;
+    }
+    if (!atHead && nextCursor_.isEmpty()) {
+        return;
+    }
+    fetching_ = true;
+    setState(true, {});
+
+    auto handle = [this, atHead](
+                      const network::Result<network::Paginated<models::Status>>& r) {
+        fetching_ = false;
+        if (!r) {
+            setState(false, r.error().serverMessage.isEmpty()
+                                ? r.error().toString()
+                                : r.error().serverMessage);
+            return;
+        }
+        nextCursor_ = r->next.value_or(QUrl{});
+        // 02 §4 — /bookmarks and /favourites page by their own internal ids
+        // and expose them only in the Link header, so the absence of one is
+        // the only reliable end-of-list signal here.
+        exhausted_ = nextCursor_.isEmpty();
+        if (atHead) {
+            model_.setStatuses(r->items);
+        } else {
+            model_.appendStatuses(r->items);
+        }
+        setState(false, {});
+    };
+
+    if (atHead) {
+        network::Endpoint page = source_;
+        page.paged(kPageSize);
+        client_->statuses(page).then(this, handle);
+    } else {
+        client_->statuses(nextCursor_).then(this, handle);
+    }
+}
+
+}  // namespace aloha::ui

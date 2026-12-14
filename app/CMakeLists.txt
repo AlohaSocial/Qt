@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: MIT
+qt_add_executable(alohasocial MACOSX_BUNDLE main.cpp)
+
+# The QML files live in qml/ on disk but must be served at the module ROOT.
+# A file inside a subdirectory of its own module implicitly imports that
+# subdirectory, which exposes its siblings as plain composite types and
+# bypasses the qmldir — so a `singleton` declaration there is ignored and
+# Theme resolves as a type rather than an instance. QT_RESOURCE_ALIAS puts
+# each file at the module root, where the qmldir applies.
+set(ALOHA_QML
+    Main.qml
+    GateWindow.qml
+    MpvGate.qml
+    ConnectBar.qml
+    RemoteImage.qml
+    ThreadPane.qml
+    ComposerWindow.qml
+    NotificationPane.qml
+    PhotosMode.qml
+    VideoMode.qml
+    ShortsMode.qml
+    ShortsRailButton.qml
+    MediaViewer.qml
+    ViewerButton.qml
+    AudioMode.qml
+    ModeToolbar.qml
+    FeedEmptyState.qml
+    Theme.qml
+    Sidebar.qml
+    StatusRow.qml
+    Avatar.qml
+    ActionButton.qml
+    AccountRow.qml
+    SearchPane.qml
+    SearchSection.qml
+    TagRow.qml
+    ProfilePane.qml
+    ProfileCount.qml
+    SettingsWindow.qml
+    SettingsPage.qml
+    SettingsLabel.qml
+    SettingsHint.qml
+    SettingsSeparator.qml
+    ReportSheet.qml
+    ConversationsPane.qml
+    ListsPane.qml
+    SavedFeedPane.qml
+    AttachmentTray.qml
+    PollEditor.qml
+    PollView.qml
+    SidebarLink.qml)
+
+foreach(f IN LISTS ALOHA_QML)
+    set_source_files_properties(qml/${f} PROPERTIES QT_RESOURCE_ALIAS ${f})
+    list(APPEND ALOHA_QML_PATHS qml/${f})
+endforeach()
+
+set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+
+qt_add_qml_module(alohasocial
+    URI Aloha
+    VERSION 1.0
+    QML_FILES ${ALOHA_QML_PATHS})
+
+target_link_libraries(alohasocial PRIVATE
+    AlohaUI AlohaModels AlohaHTML AlohaNetwork AlohaMedia AlohaPlatform
+    AlohaDesign AlohaIntelligence
+    Qt6::Quick Qt6::QuickControls2 Qt6::Widgets)
+
+aloha_set_warnings(alohasocial)
+
+set_target_properties(alohasocial PROPERTIES
+    MACOSX_BUNDLE_BUNDLE_NAME "Aloha Social"
+    MACOSX_BUNDLE_GUI_IDENTIFIER com.nextcloud.AlohaSocial
+    MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION})

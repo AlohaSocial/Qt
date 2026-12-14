@@ -1,0 +1,537 @@
+// SPDX-License-Identifier: MIT
+// 12 §2 — timeline merge: gap insertion, gap closing, no-duplicate insertion,
+// position stability, deletion propagation. Plus the destructive migration
+// path, which is the safety net for everything else.
+
+#include <QTest>
+#include <QSignalSpy>
+#include <QSqlQuery>
+#include <QTemporaryDir>
+
+#include "aloha/store/AccountRepository.h"
+#include "aloha/store/Database.h"
+#include "aloha/store/TimelineRepository.h"
+
+using namespace aloha::store;
+using namespace aloha::models;
+
+namespace {
+
+const QString kAccount  = QStringLiteral("acct-uuid");
+const QString kTimeline = QStringLiteral("home");
+
+/// Ids ascend with recency, as both Mastodon snowflakes and Nextcloud nids do.
+Status makeStatus(int id, const QString& body = {})
+{
+    Status s;
+    s.id  = QString::number(1000 + id);
+    s.uri = QStringLiteral("https://e.example/s/%1").arg(id);
+    s.createdAt = QDateTime::currentDateTimeUtc().addSecs(-id * 60);
+    s.content = body.isEmpty()
+                    ? QStringLiteral("<p>Status %1</p>").arg(id)
+                    : body;
+    s.visibilityRaw = QStringLiteral("public");
+    s.account.id = QStringLiteral("1");
+    s.account.username = QStringLiteral("alice");
+    s.account.acct = QStringLiteral("alice");
+    return s;
+}
+
+QList<Status> range(int from, int to)
+{
+    QList<Status> out;
+    for (int i = from; i >= to; --i) {   // newest first, as a page arrives
+        out.append(makeStatus(i));
+    }
+    return out;
+}
+
+}  // namespace
+
+class TestStore : public QObject {
+    Q_OBJECT
+
+private:
+    QTemporaryDir dir_;
+    std::unique_ptr<Database> db_;
+    std::unique_ptr<TimelineRepository> repo_;
+
+    void seedAccount()
+    {
+        QSqlQuery q(db_->connection());
+        q.prepare(QStringLiteral(
+            "INSERT INTO account (id, instance_host, api_base, handle, added_at) "
+            "VALUES (?,?,?,?,?)"));
+        q.addBindValue(kAccount);
+        q.addBindValue(QStringLiteral("e.example"));
+        q.addBindValue(QStringLiteral("https://e.example/"));
+        q.addBindValue(QStringLiteral("alice@e.example"));
+        q.addBindValue(QDateTime::currentSecsSinceEpoch());
+        QVERIFY(q.exec());
+    }
+
+private slots:
+    void init()
+    {
+        db_ = std::make_unique<Database>(
+            dir_.filePath(QStringLiteral("t-%1.sqlite")
+                              .arg(QDateTime::currentMSecsSinceEpoch())));
+        QString error;
+        QVERIFY2(db_->open(&error), qPrintable(error));
+        repo_ = std::make_unique<TimelineRepository>(*db_);
+        seedAccount();
+    }
+
+    void cleanup()
+    {
+        repo_.reset();
+        db_.reset();
+    }
+
+    // ---- Schema ----------------------------------------------------------
+
+    void schemaIsCreatedAndVersioned()
+    {
+        QCOMPARE(db_->schemaVersion(), Database::kSchemaVersion);
+        QVERIFY(!db_->wasRecreated());
+    }
+
+    void walIsEnabled()
+    {
+        QSqlQuery q(db_->connection());
+        QVERIFY(q.exec(QStringLiteral("PRAGMA journal_mode")));
+        QVERIFY(q.next());
+        QCOMPARE(q.value(0).toString().toLower(), QStringLiteral("wal"));
+    }
+
+    void migratingTwiceIsANoOp()
+    {
+        QString error;
+        QVERIFY2(db_->open(&error), qPrintable(error));
+        QCOMPARE(db_->schemaVersion(), Database::kSchemaVersion);
+        QSqlQuery q(db_->connection());
+        q.exec(QStringLiteral("SELECT COUNT(*) FROM schema_meta"));
+        QVERIFY(q.next());
+        QCOMPARE(q.value(0).toInt(), 1);
+    }
+
+    // ---- Merge and ordering ---------------------------------------------
+
+    void aColdLoadStoresEveryRowNewestFirst()
+    {
+        const auto result = repo_->merge(kAccount, kTimeline, range(10, 1), true, false);
+        QCOMPARE(result.inserted, 10);
+        QVERIFY(!result.gapInserted);
+
+        const auto rows = repo_->rows(kAccount, kTimeline);
+        QCOMPARE(rows.size(), 10);
+        // Newest first, and positions strictly descending.
+        QCOMPARE(rows.first().statusId, makeStatus(10).id);
+        QCOMPARE(rows.last().statusId, makeStatus(1).id);
+        for (int i = 1; i < rows.size(); ++i) {
+            QVERIFY(rows[i - 1].position > rows[i].position);
+        }
+    }
+
+    void reMergingTheSamePageInsertsNoDuplicates()
+    {
+        repo_->merge(kAccount, kTimeline, range(10, 1), true, false);
+        const auto second = repo_->merge(kAccount, kTimeline, range(10, 1), true, false);
+        QCOMPARE(second.inserted, 0);
+        QCOMPARE(repo_->count(kAccount, kTimeline), 10);
+    }
+
+    void newerRowsSortAboveTheExistingCache()
+    {
+        repo_->merge(kAccount, kTimeline, range(5, 1), true, false);
+        repo_->merge(kAccount, kTimeline, range(8, 6), true, false);
+
+        const auto rows = repo_->rows(kAccount, kTimeline);
+        QCOMPARE(rows.size(), 8);
+        QCOMPARE(rows.first().statusId, makeStatus(8).id);
+        QCOMPARE(rows.at(2).statusId, makeStatus(6).id);
+        QCOMPARE(rows.at(3).statusId, makeStatus(5).id);
+    }
+
+    void anchorsReportTheNewestAndOldestCachedIds()
+    {
+        repo_->merge(kAccount, kTimeline, range(9, 3), true, false);
+        QCOMPARE(repo_->newestId(kAccount, kTimeline), makeStatus(9).id);
+        QCOMPARE(repo_->oldestId(kAccount, kTimeline), makeStatus(3).id);
+    }
+
+    void pagingBackwardsAppendsBelow()
+    {
+        repo_->merge(kAccount, kTimeline, range(10, 6), true, false);
+        repo_->merge(kAccount, kTimeline, range(5, 1), false, false);
+
+        const auto rows = repo_->rows(kAccount, kTimeline);
+        QCOMPARE(rows.size(), 10);
+        QCOMPARE(rows.first().statusId, makeStatus(10).id);
+        QCOMPARE(rows.last().statusId, makeStatus(1).id);
+        QVERIFY(!repo_->hasGap(kAccount, kTimeline));
+    }
+
+    // ---- The gap rule: 04 §3, 08 §8 rule 2 -------------------------------
+
+    void aFullPageDisjointFromTheCacheInsertsAGap()
+    {
+        // Cached 1..5, then a refresh returns a *full* page of 20..16 —
+        // everything between 15 and 6 is missing and the client cannot know
+        // how much. Joining them silently would produce invisible holes.
+        repo_->merge(kAccount, kTimeline, range(5, 1), true, false);
+        const auto result =
+            repo_->merge(kAccount, kTimeline, range(20, 16), true, /*pageWasFull=*/true);
+
+        QVERIFY2(result.gapInserted, "a disjoint full page must insert a gap marker");
+        QVERIFY(repo_->hasGap(kAccount, kTimeline));
+
+        const auto rows = repo_->rows(kAccount, kTimeline);
+        // The marker sits between the new page and the old cache.
+        int gapIndex = -1;
+        for (int i = 0; i < rows.size(); ++i) {
+            if (rows[i].isGapMarker) {
+                gapIndex = i;
+            }
+        }
+        QVERIFY(gapIndex > 0);
+        QCOMPARE(rows.at(gapIndex - 1).statusId, makeStatus(16).id);
+        QCOMPARE(rows.at(gapIndex + 1).statusId, makeStatus(5).id);
+    }
+
+    void aPartialPageNeverInsertsAGap()
+    {
+        // A page shorter than the limit is the last one — there is nothing
+        // beyond it to be missing.
+        repo_->merge(kAccount, kTimeline, range(5, 1), true, false);
+        const auto result =
+            repo_->merge(kAccount, kTimeline, range(20, 16), true, /*pageWasFull=*/false);
+        QVERIFY(!result.gapInserted);
+        QVERIFY(!repo_->hasGap(kAccount, kTimeline));
+    }
+
+    void anOverlappingPageNeverInsertsAGap()
+    {
+        // The page reaches back into what is already cached, so the ranges
+        // are contiguous and joining them is correct.
+        repo_->merge(kAccount, kTimeline, range(10, 1), true, false);
+        const auto result =
+            repo_->merge(kAccount, kTimeline, range(14, 8), true, /*pageWasFull=*/true);
+        QVERIFY(!result.gapInserted);
+        QVERIFY(!repo_->hasGap(kAccount, kTimeline));
+    }
+
+    void aColdCacheNeverInsertsAGap()
+    {
+        const auto result =
+            repo_->merge(kAccount, kTimeline, range(20, 1), true, /*pageWasFull=*/true);
+        QVERIFY(!result.gapInserted);
+    }
+
+    void closingAGapRemovesTheMarker()
+    {
+        repo_->merge(kAccount, kTimeline, range(5, 1), true, false);
+        repo_->merge(kAccount, kTimeline, range(20, 16), true, true);
+        QVERIFY(repo_->hasGap(kAccount, kTimeline));
+
+        // Paging inward fills the hole; the marker is then cleared by id.
+        repo_->merge(kAccount, kTimeline, range(15, 6), false, false);
+        const QString marker = QStringLiteral("gap:%1").arg(makeStatus(16).id);
+        QVERIFY(repo_->clearGap(kAccount, kTimeline, marker));
+        QVERIFY(!repo_->hasGap(kAccount, kTimeline));
+        QCOMPARE(repo_->count(kAccount, kTimeline), 20);
+    }
+
+    // ---- Statuses --------------------------------------------------------
+
+    void statusRoundTripsThroughTheStore()
+    {
+        Status s = makeStatus(1, QStringLiteral(
+            "<p>hello <strong>world</strong> &amp; friends</p>"));
+        s.favourited = true;
+        s.favouritesCount = 7;
+        s.spoilerText = QStringLiteral("cw");
+        s.sensitive = true;
+        repo_->merge(kAccount, kTimeline, {s}, true, false);
+
+        const auto back = repo_->status(kAccount, s.id);
+        QVERIFY(back.has_value());
+        QCOMPARE(back->content, s.content);
+        QCOMPARE(back->favourited, true);
+        QCOMPARE(back->favouritesCount, 7);
+        QCOMPARE(back->spoilerText, QStringLiteral("cw"));
+        QVERIFY(back->sensitive);
+        QCOMPARE(back->account.username, QStringLiteral("alice"));
+    }
+
+    void plainTextIsDerivedAtWriteTime()
+    {
+        // 04 §1 — deriving it anywhere else would mean two parsers that can
+        // disagree.
+        Status s = makeStatus(1, QStringLiteral(
+            "<p>hello <strong>world</strong> &amp; friends</p>"));
+        repo_->merge(kAccount, kTimeline, {s}, true, false);
+
+        QSqlQuery q(db_->connection());
+        q.prepare(QStringLiteral(
+            "SELECT plain_text FROM status WHERE account_id = ? AND server_id = ?"));
+        q.addBindValue(kAccount);
+        q.addBindValue(s.id);
+        QVERIFY(q.exec());
+        QVERIFY(q.next());
+        QCOMPARE(q.value(0).toString(), QStringLiteral("hello world & friends"));
+    }
+
+    void aBoostStoresItsTargetAsAStatusInItsOwnRight()
+    {
+        Status inner = makeStatus(2, QStringLiteral("<p>original</p>"));
+        Status boost = makeStatus(3);
+        boost.reblog = std::make_shared<const Status>(inner);
+        repo_->merge(kAccount, kTimeline, {boost}, true, false);
+
+        QVERIFY(repo_->status(kAccount, boost.id).has_value());
+        QVERIFY2(repo_->status(kAccount, inner.id).has_value(),
+                 "a status appears in several timelines and must be stored once");
+    }
+
+    void contentKindIsClassifiedOnInsert()
+    {
+        Status s = makeStatus(1);
+        MediaAttachment video;
+        video.id = QStringLiteral("m1");
+        video.kind = AttachmentKind::Video;
+        video.kindRaw = QStringLiteral("video");
+        video.original.width = 720;
+        video.original.height = 1280;
+        video.original.duration = 24;
+        s.attachments = {video};
+        repo_->merge(kAccount, kTimeline, {s}, true, false);
+
+        QSqlQuery q(db_->connection());
+        q.prepare(QStringLiteral(
+            "SELECT content_kind FROM status WHERE account_id = ? AND server_id = ?"));
+        q.addBindValue(kAccount);
+        q.addBindValue(s.id);
+        q.exec();
+        QVERIFY(q.next());
+        QCOMPARE(q.value(0).toString(), QStringLiteral("short"));
+    }
+
+    // ---- Deletions and interactions --------------------------------------
+
+    void deletingAStatusRemovesEveryEntryPointingAtIt()
+    {
+        // 08 §8 rule 3 — in every timeline, not just the visible one.
+        repo_->merge(kAccount, kTimeline, range(3, 1), true, false);
+        repo_->merge(kAccount, QStringLiteral("mode:photos:home"), range(3, 1),
+                     true, false);
+        const QString victim = makeStatus(2).id;
+
+        QCOMPARE(repo_->removeStatus(kAccount, victim), 2);
+        QCOMPARE(repo_->count(kAccount, kTimeline), 2);
+        QCOMPARE(repo_->count(kAccount, QStringLiteral("mode:photos:home")), 2);
+        QVERIFY(!repo_->status(kAccount, victim).has_value());
+    }
+
+    void optimisticInteractionsWriteImmediately()
+    {
+        Status s = makeStatus(1);
+        s.favouritesCount = 4;
+        repo_->merge(kAccount, kTimeline, {s}, true, false);
+
+        QVERIFY(repo_->setInteraction(kAccount, s.id,
+                                      QStringLiteral("favourited"), true, +1));
+        auto after = repo_->status(kAccount, s.id);
+        QVERIFY(after->favourited);
+        QCOMPARE(after->favouritesCount, 5);
+
+        // And roll back cleanly when the server refuses.
+        QVERIFY(repo_->setInteraction(kAccount, s.id,
+                                      QStringLiteral("favourited"), false, -1));
+        after = repo_->status(kAccount, s.id);
+        QVERIFY(!after->favourited);
+        QCOMPARE(after->favouritesCount, 4);
+    }
+
+    void aCounterNeverGoesNegative()
+    {
+        Status s = makeStatus(1);
+        s.favouritesCount = 0;
+        repo_->merge(kAccount, kTimeline, {s}, true, false);
+        repo_->setInteraction(kAccount, s.id, QStringLiteral("favourited"), false, -1);
+        QCOMPARE(repo_->status(kAccount, s.id)->favouritesCount, 0);
+    }
+
+    void anUnvettedColumnNameIsRefused()
+    {
+        // The column is interpolated into SQL, so it is checked against an
+        // allow-list rather than trusted.
+        QVERIFY(!repo_->setInteraction(kAccount, QStringLiteral("1"),
+                                       QStringLiteral("1=1; DROP TABLE status--"),
+                                       true, 0));
+    }
+
+    void changeSignalsFire()
+    {
+        QSignalSpy spy(repo_.get(), &TimelineRepository::timelineChanged);
+        repo_->merge(kAccount, kTimeline, range(3, 1), true, false);
+        QCOMPARE(spy.count(), 1);
+        QCOMPARE(spy.first().at(1).toString(), kTimeline);
+    }
+
+    // ---- The destructive path: 04 §5 -------------------------------------
+
+    void clearingCachedContentKeepsAccountsAndDrafts()
+    {
+        repo_->merge(kAccount, kTimeline, range(5, 1), true, false);
+        QSqlQuery draft(db_->connection());
+        draft.prepare(QStringLiteral(
+            "INSERT INTO draft (id, account_id, body, updated_at) VALUES (?,?,?,?)"));
+        draft.addBindValue(QStringLiteral("d1"));
+        draft.addBindValue(kAccount);
+        draft.addBindValue(QStringLiteral("unsent"));
+        draft.addBindValue(QDateTime::currentSecsSinceEpoch());
+        QVERIFY(draft.exec());
+
+        QVERIFY(db_->clearCachedContent());
+
+        QCOMPARE(repo_->count(kAccount, kTimeline), 0);
+
+        QSqlQuery check(db_->connection());
+        check.exec(QStringLiteral("SELECT COUNT(*) FROM account"));
+        QVERIFY(check.next());
+        QCOMPARE(check.value(0).toInt(), 1);
+
+        check.exec(QStringLiteral("SELECT COUNT(*) FROM draft"));
+        QVERIFY(check.next());
+        QCOMPARE(check.value(0).toInt(), 1);
+    }
+
+    // ---- Accounts: 03 §6 -------------------------------------------------
+
+    void accountsAreKeyedByUuidNotHandle()
+    {
+        AccountRepository repo(*db_);
+        const int before = repo.all().size();   // init() seeds one
+        StoredAccount a;
+        a.instanceHost = QStringLiteral("cloud.example");
+        a.apiBase      = QUrl(QStringLiteral("https://cloud.example/"));
+        a.handle       = QStringLiteral("alice@cloud.example");
+        a.displayName  = QStringLiteral("Alice");
+        const QString id = repo.upsert(a);
+        QVERIFY(!id.isEmpty());
+        QVERIFY(!QUuid::fromString(id).isNull());
+
+        // The same identity signing in again updates rather than duplicating.
+        a.displayName = QStringLiteral("Alice Renamed");
+        QCOMPARE(repo.upsert(a), id);
+        QCOMPARE(repo.all().size(), before + 1);
+        QCOMPARE(repo.byId(id)->displayName, QStringLiteral("Alice Renamed"));
+    }
+
+    void theSameHandleOnTwoServersAreDistinctAccounts()
+    {
+        AccountRepository repo(*db_);
+        const int before = repo.all().size();
+        StoredAccount a;
+        a.instanceHost = QStringLiteral("one.example");
+        a.apiBase      = QUrl(QStringLiteral("https://one.example/"));
+        a.handle       = QStringLiteral("alice@one.example");
+        StoredAccount b = a;
+        b.instanceHost = QStringLiteral("two.example");
+        b.apiBase      = QUrl(QStringLiteral("https://two.example/"));
+        b.handle       = QStringLiteral("alice@two.example");
+
+        const QString idA = repo.upsert(a);
+        const QString idB = repo.upsert(b);
+        QVERIFY(idA != idB);
+        QCOMPARE(repo.all().size(), before + 2);
+    }
+
+    void capabilitiesRoundTripWithTheAccount()
+    {
+        AccountRepository repo(*db_);
+        StoredAccount a;
+        a.instanceHost = QStringLiteral("cloud.example");
+        a.apiBase      = QUrl(QStringLiteral("https://cloud.example/"));
+        a.handle       = QStringLiteral("alice@cloud.example");
+        a.capabilities.softwareName    = QStringLiteral("nextcloud social");
+        a.capabilities.onlyVideoFilter = true;
+        a.capabilities.stories         = true;
+        const QString id = repo.upsert(a);
+
+        const auto back = repo.byId(id);
+        QVERIFY(back.has_value());
+        QVERIFY(back->capabilities.isNextcloudSocial());
+        QVERIFY(back->capabilities.onlyVideoFilter);
+        QVERIFY(back->capabilities.stories);
+    }
+
+    void removingAnAccountTakesItsCachedContentWithIt()
+    {
+        AccountRepository repo(*db_);
+        StoredAccount a;
+        a.instanceHost = QStringLiteral("cloud.example");
+        a.apiBase      = QUrl(QStringLiteral("https://cloud.example/"));
+        a.handle       = QStringLiteral("alice@cloud.example");
+        const QString id = repo.upsert(a);
+
+        repo_->merge(id, kTimeline, range(3, 1), true, false);
+        QCOMPARE(repo_->count(id, kTimeline), 3);
+
+        QVERIFY(repo.remove(id));
+        QCOMPARE(repo_->count(id, kTimeline), 0);
+        QVERIFY(!repo.byId(id).has_value());
+    }
+
+    void anAccountCanBeMarkedForReauthenticationWithoutLosingItsCache()
+    {
+        // 03 §6 — a revoked token leaves the account in the list, marked,
+        // with its cache intact.
+        AccountRepository repo(*db_);
+        StoredAccount a;
+        a.instanceHost = QStringLiteral("cloud.example");
+        a.apiBase      = QUrl(QStringLiteral("https://cloud.example/"));
+        a.handle       = QStringLiteral("alice@cloud.example");
+        const QString id = repo.upsert(a);
+        repo_->merge(id, kTimeline, range(2, 1), true, false);
+
+        QVERIFY(repo.setNeedsReauthentication(id, true));
+        QVERIFY(repo.byId(id)->needsReauthentication);
+        QCOMPARE(repo_->count(id, kTimeline), 2);
+    }
+
+    void thePublicPseudoAccountIsNotListedAsASignedInAccount()
+    {
+        AccountRepository repo(*db_);
+        QSqlQuery q(db_->connection());
+        q.prepare(QStringLiteral(
+            "INSERT INTO account (id, instance_host, api_base, handle, added_at) "
+            "VALUES ('local-public','','','public',0)"));
+        QVERIFY(q.exec());
+        // The seeded test account is real and is listed; the pseudo-account
+        // used for anonymous reading is not.
+        for (const StoredAccount& a : repo.all()) {
+            QVERIFY2(a.handle != QStringLiteral("public"),
+                     "the anonymous pseudo-account must not appear in the list");
+        }
+    }
+
+    void aCorruptFileIsMovedAsideRatherThanAborting()
+    {
+        const QString path = dir_.filePath(QStringLiteral("corrupt.sqlite"));
+        {
+            QFile f(path);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write("this is definitely not a SQLite database, not even close");
+        }
+        Database broken(path);
+        QString error;
+        // It must come up working rather than refusing to start.
+        QVERIFY2(broken.open(&error), qPrintable(error));
+        QCOMPARE(broken.schemaVersion(), Database::kSchemaVersion);
+    }
+};
+
+QTEST_MAIN(TestStore)
+#include "tst_Store.moc"

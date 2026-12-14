@@ -1,0 +1,21 @@
+{
+  "id": 23,
+  "username": "carol",
+  "acct": "carol@remote.example",
+  "display_name": "",
+  "note": "<p>Elsewhere.</p>",
+  "url": "https://remote.example/@carol",
+  "avatar": "",
+  "avatar_static": "",
+  "header": "",
+  "locked": true,
+  "bot": false,
+  "followers_count": 3,
+  "following_count": 9,
+  "statuses_count": 12,
+  "fields": [
+    { "name": "Site", "value": "<a href=\"https://carol.example\">carol.example</a>",
+      "verified_at": "2026-01-05T10:00:00+00:00" },
+    { "name": "Pronouns", "value": "they/them", "verified_at": null }
+  ]
+}

@@ -1,0 +1,340 @@
+// SPDX-License-Identifier: MIT
+#include "aloha/ui/SettingsController.h"
+
+#include "aloha/design/DesignTokens.h"
+#include "aloha/intelligence/ServerTranslationService.h"
+#include "aloha/intelligence/TranslationService.h"
+
+#include <QSettings>
+#include <QVariantMap>
+
+namespace aloha::ui {
+
+SettingsController::SettingsController(design::DesignTokens* tokens, QObject* parent)
+    : QObject(parent), tokens_(tokens)
+{
+    load();
+}
+
+QString SettingsController::scopedKey(const QString& key) const
+{
+    // Appearance is the person's and follows them between accounts; reading,
+    // sync and translation are the account's. The caller picks by passing a
+    // key with or without a leading "account/".
+    if (!key.startsWith(QLatin1String("account/"))) {
+        return key;
+    }
+    return QStringLiteral("accounts/%1/%2")
+        .arg(accountId_.isEmpty() ? QStringLiteral("default") : accountId_,
+             key.mid(QStringLiteral("account/").size()));
+}
+
+void SettingsController::store(const QString& key, const QVariant& value) const
+{
+    QSettings().setValue(scopedKey(key), value);
+}
+
+void SettingsController::load()
+{
+    QSettings settings;
+    colourScheme_ = settings.value(QStringLiteral("appearance/colourScheme"),
+                                   QStringLiteral("system")).toString();
+    reduceMotion_ = settings.value(QStringLiteral("appearance/reduceMotion"), false)
+                        .toBool();
+
+    expandCWs_ = settings.value(scopedKey(QStringLiteral("account/expandCWs")), false)
+                     .toBool();
+    showSensitive_ =
+        settings.value(scopedKey(QStringLiteral("account/showSensitive")), false)
+            .toBool();
+    autoplay_ = settings.value(scopedKey(QStringLiteral("account/autoplay")), true)
+                    .toBool();
+    confirmBoost_ =
+        settings.value(scopedKey(QStringLiteral("account/confirmBoost")), false).toBool();
+    pollInterval_ =
+        settings.value(scopedKey(QStringLiteral("account/pollInterval")), 90).toInt();
+    desktopNotifications_ =
+        settings.value(scopedKey(QStringLiteral("account/desktopNotifications")), true)
+            .toBool();
+    // 10 §2 — off until switched on, per account. The default is false and
+    // stays false on a server that cannot translate anyway.
+    translationEnabled_ =
+        settings.value(scopedKey(QStringLiteral("account/translation")), false).toBool();
+
+    if (translation_ != nullptr) {
+        translation_->setEnabled(translationEnabled_ && translationAvailable());
+    }
+}
+
+void SettingsController::setAccountId(const QString& id)
+{
+    if (accountId_ == id) {
+        return;
+    }
+    accountId_ = id;
+    load();
+    Q_EMIT readingChanged();
+    Q_EMIT syncChanged();
+    Q_EMIT translationChanged();
+}
+
+void SettingsController::setCapabilities(const models::ServerCapabilities& caps)
+{
+    capabilities_ = caps;
+    if (translation_ != nullptr) {
+        translation_->setCapabilities(caps);
+        // 10 §3 — availability is the administrator's decision, so a stored
+        // "on" against a server with no provider stays stored but inert.
+        translation_->setEnabled(translationEnabled_ && translationAvailable());
+    }
+    Q_EMIT serverChanged();
+    Q_EMIT syncChanged();
+    Q_EMIT translationChanged();
+}
+
+void SettingsController::setStreamingClient(network::StreamingClient* client)
+{
+    streaming_ = client;
+    if (streaming_ != nullptr) {
+        connect(streaming_, &network::StreamingClient::stateChanged, this,
+                &SettingsController::syncChanged);
+    }
+    Q_EMIT syncChanged();
+}
+
+void SettingsController::setTranslationService(
+    intelligence::ServerTranslationService* service)
+{
+    translation_ = service;
+    if (translation_ != nullptr) {
+        translation_->setCapabilities(capabilities_);
+        translation_->setEnabled(translationEnabled_ && translationAvailable());
+    }
+    Q_EMIT translationChanged();
+}
+
+// ---- Appearance -----------------------------------------------------------
+
+double SettingsController::textScale() const
+{
+    return tokens_ != nullptr ? tokens_->textScale() : 1.0;
+}
+
+void SettingsController::setTextScale(double scale)
+{
+    if (tokens_ == nullptr) {
+        return;
+    }
+    tokens_->setTextScale(scale);
+    Q_EMIT appearanceChanged();
+}
+
+void SettingsController::setReduceMotion(bool value)
+{
+    if (reduceMotion_ == value) {
+        return;
+    }
+    reduceMotion_ = value;
+    QSettings().setValue(QStringLiteral("appearance/reduceMotion"), value);
+    Q_EMIT appearanceChanged();
+}
+
+void SettingsController::setColourScheme(const QString& scheme)
+{
+    if (scheme != QLatin1String("system") && scheme != QLatin1String("light")
+        && scheme != QLatin1String("dark")) {
+        return;
+    }
+    if (colourScheme_ == scheme) {
+        return;
+    }
+    colourScheme_ = scheme;
+    QSettings().setValue(QStringLiteral("appearance/colourScheme"), scheme);
+    Q_EMIT appearanceChanged();
+}
+
+// ---- Reading --------------------------------------------------------------
+
+void SettingsController::setAlwaysExpandContentWarnings(bool value)
+{
+    if (expandCWs_ == value) {
+        return;
+    }
+    expandCWs_ = value;
+    store(QStringLiteral("account/expandCWs"), value);
+    Q_EMIT readingChanged();
+}
+
+void SettingsController::setAlwaysShowSensitiveMedia(bool value)
+{
+    if (showSensitive_ == value) {
+        return;
+    }
+    showSensitive_ = value;
+    store(QStringLiteral("account/showSensitive"), value);
+    Q_EMIT readingChanged();
+}
+
+void SettingsController::setAutoplayVideo(bool value)
+{
+    if (autoplay_ == value) {
+        return;
+    }
+    autoplay_ = value;
+    store(QStringLiteral("account/autoplay"), value);
+    Q_EMIT readingChanged();
+}
+
+void SettingsController::setConfirmBeforeBoosting(bool value)
+{
+    if (confirmBoost_ == value) {
+        return;
+    }
+    confirmBoost_ = value;
+    store(QStringLiteral("account/confirmBoost"), value);
+    Q_EMIT readingChanged();
+}
+
+// ---- Sync. 08 §2. ---------------------------------------------------------
+
+QList<int> SettingsController::pollIntervalChoices() { return {30, 60, 90, 180, 300}; }
+
+bool SettingsController::streamingAvailable() const
+{
+    return capabilities_.streamingUrl.has_value()
+        && !capabilities_.streamingUrl->isEmpty();
+}
+
+QString SettingsController::syncSummary() const
+{
+    if (!streamingAvailable()) {
+        // The honest sentence. Nextcloud Social returns an empty `urls`
+        // object precisely so a client can say this rather than spin.
+        return tr("This server does not offer live updates, so Aloha checks "
+                  "for new posts every %n second(s). It also has no push "
+                  "notifications, so nothing arrives while the app is closed.",
+                  nullptr, pollInterval_);
+    }
+    if (streaming_ != nullptr && streaming_->connected()) {
+        return tr("Connected for live updates. Aloha also checks every %n "
+                  "second(s) in case the connection drops.", nullptr, pollInterval_);
+    }
+    return tr("This server offers live updates, but the connection is not up "
+              "right now. Checking every %n second(s) instead.", nullptr,
+              pollInterval_);
+}
+
+void SettingsController::setPollIntervalSeconds(int seconds)
+{
+    // Clamped to the offered set rather than accepting anything: a 5-second
+    // poll is how an account gets rate-limited off its own server.
+    const QList<int> choices = pollIntervalChoices();
+    const int chosen = choices.contains(seconds) ? seconds : 90;
+    if (pollInterval_ == chosen) {
+        return;
+    }
+    pollInterval_ = chosen;
+    store(QStringLiteral("account/pollInterval"), chosen);
+    Q_EMIT syncChanged();
+}
+
+void SettingsController::setDesktopNotifications(bool value)
+{
+    if (desktopNotifications_ == value) {
+        return;
+    }
+    desktopNotifications_ = value;
+    store(QStringLiteral("account/desktopNotifications"), value);
+    Q_EMIT syncChanged();
+}
+
+// ---- Translation. 10 §2, §3. ----------------------------------------------
+
+bool SettingsController::translationAvailable() const
+{
+    return intelligence::TranslationService::isAvailable(capabilities_);
+}
+
+void SettingsController::setTranslationEnabled(bool value)
+{
+    if (translationEnabled_ == value) {
+        return;
+    }
+    translationEnabled_ = value;
+    store(QStringLiteral("account/translation"), value);
+    if (translation_ != nullptr) {
+        translation_->setEnabled(value && translationAvailable());
+    }
+    Q_EMIT translationChanged();
+}
+
+// ---- Server ---------------------------------------------------------------
+
+QString SettingsController::serverSoftware() const
+{
+    if (capabilities_.softwareName.isEmpty()) {
+        return tr("Unknown");
+    }
+    return capabilities_.softwareVersion.isEmpty()
+               ? capabilities_.softwareName
+               : QStringLiteral("%1 %2").arg(capabilities_.softwareName,
+                                             capabilities_.softwareVersion);
+}
+
+QVariantList SettingsController::capabilityRows() const
+{
+    auto row = [](const QString& name, bool present, const QString& note = {}) {
+        return QVariantMap{{QStringLiteral("name"), name},
+                           {QStringLiteral("present"), present},
+                           {QStringLiteral("note"), note}};
+    };
+
+    QVariantList rows;
+    rows.append(row(tr("Live updates (streaming)"), streamingAvailable(),
+                    streamingAvailable()
+                        ? QString()
+                        : tr("Not offered by this server — Aloha polls instead.")));
+    rows.append(row(tr("Push notifications"),
+                    capabilities_.webPushVapidKey.has_value(),
+                    capabilities_.webPushVapidKey.has_value()
+                        ? tr("Advertised, but this desktop app does not "
+                             "register for it — see docs/08 §6.")
+                        : tr("Not offered by this server.")));
+    rows.append(row(tr("Grouped notifications"), capabilities_.groupedNotifications));
+    rows.append(row(tr("Notification policy"), capabilities_.notificationPolicy));
+    rows.append(row(tr("Filters (v2)"), capabilities_.filtersV2));
+    rows.append(row(tr("Edit history"), capabilities_.editHistory));
+    rows.append(row(tr("Translation"), capabilities_.translation,
+                    capabilities_.translation && capabilities_.translationLanguages.isEmpty()
+                        ? tr("Advertised, but no language pairs were offered.")
+                        : QString()));
+    rows.append(row(tr("Photos mode"), capabilities_.onlyMediaFilter));
+    rows.append(row(tr("Video mode"), capabilities_.onlyVideoFilter));
+    rows.append(row(tr("News mode"), capabilities_.onlyNewsFilter));
+    rows.append(row(tr("Adaptive video (HLS)"), capabilities_.hlsLadder));
+    rows.append(row(tr("Resume where you left off"), capabilities_.watchPositions));
+    rows.append(row(tr("Stories"), capabilities_.stories));
+    rows.append(row(tr("Collections"), capabilities_.collections));
+    rows.append(row(tr("Emoji reactions"), capabilities_.emojiReactions));
+    rows.append(row(tr("Quote posts"), capabilities_.quotePosts));
+    rows.append(row(tr("Attach from Nextcloud Files"),
+                    capabilities_.mediaFromNextcloudFiles));
+    return rows;
+}
+
+QString SettingsController::privacyStatement() const
+{
+    // 10 §5, verbatim. This string is load-bearing: any change that would
+    // make it false requires docs/10 §5 to change first, in the same commit.
+    return tr(
+        "Aloha Social has no AI features that run on this computer, and sends "
+        "nothing to any AI service. Your posts, drafts, images and threads are "
+        "not sent to Aloha Social, to Nextcloud, to Anthropic, to OpenAI, or to "
+        "any other company.\n\n"
+        "The one exception is Translate. When you press it, that post's text "
+        "goes to your own server's translation provider — the one your server's "
+        "administrator chose — and nowhere else. Nothing else you write is ever "
+        "sent anywhere except to the server you posted it to.");
+}
+
+}  // namespace aloha::ui
