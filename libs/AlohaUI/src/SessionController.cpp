@@ -133,6 +133,10 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
         connect(thread_, &ThreadModel::countChanged, this,
                 &SessionController::actionsChanged);
     }
+    connect(&profile_, &ProfileController::changed, this,
+            &SessionController::actionsChanged);
+    connect(&saved_, &EndpointFeed::stateChanged, this,
+            &SessionController::actionsChanged);
 
     profile_.setClient(client_);
     search_.setClient(client_);
@@ -701,6 +705,7 @@ void SessionController::openThread(const QString& statusId)
     if (thread_ == nullptr || statusId.isEmpty()) {
         return;
     }
+    openThreadId_ = statusId;
     // Paint from what is already known before asking the server, so the
     // thread appears immediately and fills in — 01 §6.
     std::optional<models::Status> focused;
@@ -714,6 +719,9 @@ void SessionController::openThread(const QString& statusId)
 
     client_->send(network::Endpoint::statuses::context(statusId))
         .then(this, [this, statusId, focused](const network::Result<network::Response>& r) {
+            if (openThreadId_ != statusId) {
+                return;   // closed, or another thread opened since
+            }
             if (!r) {
                 thread_->setError(r.error().serverMessage.isEmpty()
                                       ? r.error().toString()
@@ -734,8 +742,11 @@ void SessionController::openThread(const QString& statusId)
             // Not cached — fetch the focused status itself before rendering,
             // rather than showing a thread with a hole in the middle.
             client_->status(network::Endpoint::statuses::fetch(statusId))
-                .then(this, [this, ancestors, descendants](
+                .then(this, [this, statusId, ancestors, descendants](
                                 const network::Result<models::Status>& s) {
+                    if (openThreadId_ != statusId) {
+                        return;
+                    }
                     if (!s) {
                         thread_->setError(s.error().toString());
                         return;
@@ -748,6 +759,7 @@ void SessionController::openThread(const QString& statusId)
 
 void SessionController::closeThread()
 {
+    openThreadId_.clear();
     if (thread_ != nullptr) {
         thread_->clear();
     }
@@ -984,6 +996,11 @@ bool SessionController::actionEnabled(const QString& actionId) const
     }
     if (actionId == QLatin1String("view.refresh")) {
         return connected();
+    }
+    if (actionId == QLatin1String("view.back")) {
+        // Something in the detail column to go back from.
+        return profile_.open() || saved_.open()
+            || (thread_ != nullptr && !thread_->focusedStatusId().isEmpty());
     }
     if (actionId == QLatin1String("view.notifications")) {
         return signedIn();   // as the sidebar's Activities row

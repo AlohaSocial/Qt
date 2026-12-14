@@ -109,6 +109,7 @@ void ProfileController::openAccount(const QString& accountId)
     if (accountId.isEmpty() || client_ == nullptr) {
         return;
     }
+    Q_EMIT opened();
     if (open_ && account_.id == accountId) {
         return;   // already here; re-fetching would only blank the view
     }
@@ -141,6 +142,7 @@ void ProfileController::openHandle(const QString& handle)
     if (query.isEmpty()) {
         return;
     }
+    Q_EMIT opened();
     open_ = true;
     setLoading(true);
 

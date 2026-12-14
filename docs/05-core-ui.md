@@ -447,11 +447,16 @@ shown and dead. The table keeps it, marked with the gap that brings it back.
 |---|---|---|
 | **File** | New Post · Open Link… · Close Window · Quit | New Window (G09) · Drafts… (G47) |
 | **Edit** | Undo · Redo · Cut · Copy · Paste · Select All (sent to the focused text field) · Find… · Settings… | |
-| **View** | My Feed · Photos · Videos · Shorts · Audio (`Ctrl/⌘1`–`6`) · Activities (`Ctrl/⌘0`) · Refresh (the list on screen) · Toggle Sidebar | News (G23) |
+| **View** | My Feed · Photos · Videos · Shorts · Audio (`Ctrl/⌘1`–`6`) · Activities (`Ctrl/⌘0`) · Refresh (the list on screen) · Toggle Sidebar · Back (`Ctrl/⌘[`) | News (G23) |
 | **Post** | Reply · Boost · Like · Bookmark · Translate · Copy Link · Open in Browser · Report Post… — on the post open in the thread pane | Open (G02) |
 | **Account** | My Profile · Sign Out… (asks first) | Follow Requests (G64) · Add Account… (G04) |
 | **Window** | Minimise · Zoom | |
 | **Help** | — (not shown) | Keyboard Shortcuts (G02) · About This Server, Report an Issue (G85) |
+
+The detail column shows the most recently opened of a thread, a profile and a
+saved feed, with the others underneath; Back and `Esc` close the one on top.
+A post opened from a profile therefore appears over it, and closing it returns
+to the profile.
 
 Off macOS the parentless `QMenuBar` is never shown, so the window draws the
 same menus from `MenuBar::entries()`. One owner per key: the keys the menu

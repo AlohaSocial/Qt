@@ -33,6 +33,7 @@ void EndpointFeed::show(const network::Endpoint& endpoint, const QString& title,
     nextCursor_.clear();
     model_.setStatuses({});
     Q_EMIT stateChanged();
+    Q_EMIT opened();
     fetch(true);
 }
 

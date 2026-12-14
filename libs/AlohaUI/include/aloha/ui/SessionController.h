@@ -317,6 +317,9 @@ private:
     /// Bumped by every link lookup, so a slow answer for an earlier click
     /// is dropped rather than opening something nobody is waiting for.
     int linkLookup_ = 0;
+    /// The thread asked for last; an answer for any other — or after the
+    /// thread was closed — is dropped rather than reopening it.
+    QString openThreadId_;
     std::function<void(const QUrl&)> openExternal_;
     bool storeAvailable_ = false;
     QString storeError_;

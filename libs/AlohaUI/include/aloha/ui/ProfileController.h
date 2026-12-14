@@ -127,6 +127,9 @@ public:
 
 Q_SIGNALS:
     void changed();
+    /// A profile was asked for, even the one already showing: the shell
+    /// brings the profile to the front of the detail column.
+    void opened();
     void relationshipChanged();
     void tabChanged();
     void peopleChanged();

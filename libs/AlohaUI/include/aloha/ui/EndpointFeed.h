@@ -51,6 +51,8 @@ public:
 
 Q_SIGNALS:
     void stateChanged();
+    /// A feed was asked for: the shell brings it to the front.
+    void opened();
 
 private:
     void fetch(bool atHead);

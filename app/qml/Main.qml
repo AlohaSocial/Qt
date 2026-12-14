@@ -62,6 +62,57 @@ ApplicationWindow {
         }
     }
 
+    // 05 §1 — the detail column shows the most recently opened of a thread,
+    // a profile and a saved feed; the others wait underneath. Back (and
+    // Escape) closes the one on top and shows the one below — so a post
+    // opened from a profile appears over it, and closing it returns there.
+    property var detailStack: []
+    readonly property string detailTop:
+        detailStack.length > 0 ? detailStack[detailStack.length - 1] : ""
+    property string shownThread: ""
+
+    function setDetailOpen(kind, open) {
+        const rest = window.detailStack.filter((k) => k !== kind)
+        window.detailStack = open ? rest.concat([kind]) : rest
+    }
+    function goBack() {
+        if (window.detailTop === "thread") {
+            window.app.closeThread()
+        } else if (window.detailTop === "profile") {
+            if (window.app.profile.peopleOpen) {
+                window.app.profile.closePeople()
+            } else {
+                window.app.profile.close()
+            }
+        } else if (window.detailTop === "saved") {
+            window.app.saved.close()
+        }
+    }
+    Connections {
+        target: threadModel
+        function onCountChanged() {
+            const id = threadModel.focusedStatusId
+            if (id !== window.shownThread) {
+                window.shownThread = id
+                window.setDetailOpen("thread", id.length > 0)
+            }
+        }
+    }
+    Connections {
+        target: window.app.profile
+        function onOpened() { window.setDetailOpen("profile", true) }
+        function onChanged() {
+            if (!window.app.profile.open) window.setDetailOpen("profile", false)
+        }
+    }
+    Connections {
+        target: window.app.saved
+        function onOpened() { window.setDetailOpen("saved", true) }
+        function onStateChanged() {
+            if (!window.app.saved.open) window.setDetailOpen("saved", false)
+        }
+    }
+
     /// Whatever the menu bar asked for that the session did not handle (it
     /// does the Post menu and My Profile; main.cpp does editing, the window
     /// and quitting).
@@ -84,6 +135,7 @@ ApplicationWindow {
         case "view.audio":        sidebar.currentMode = 5; break
         case "view.refresh":      window.refreshCurrentMode(); break
         case "view.sidebar":      window.sidebarHidden = !window.sidebarHidden; break
+        case "view.back":         window.goBack(); break
         case "account.signOut":   signOutConfirm.open(); break
         }
     }
@@ -384,17 +436,7 @@ ApplicationWindow {
         // ambiguous and neither fires.
         sequence: "Esc"
         enabled: !window.app.breakReminder.showing
-        onActivated: {
-            if (window.app.profile.peopleOpen) {
-                window.app.profile.closePeople()
-            } else if (window.app.profile.open) {
-                window.app.profile.close()
-            } else if (window.app.saved.open) {
-                window.app.saved.close()
-            } else {
-                window.app.closeThread()
-            }
-        }
+        onActivated: window.goBack()
     }
 
     RowLayout {
@@ -666,32 +708,33 @@ ApplicationWindow {
         // The detail column: the selected status's thread, a profile, or the
         // media viewer.
         Rectangle {
-            Layout.preferredWidth: window.app.profile.open || window.app.saved.open
-                                   ? 380 : 320
+            Layout.preferredWidth: window.detailTop === "profile"
+                                   || window.detailTop === "saved" ? 380 : 320
             Layout.fillHeight: true
-            visible: window.wide || window.app.profile.open || window.app.saved.open
+            visible: window.wide || window.detailTop === "profile"
+                     || window.detailTop === "saved"
             color: Theme.background
             Rectangle {
                 anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
                 width: 1
                 color: Theme.separator
             }
-            // 05 §1 — the detail column holds one of three things. A
-            // profile or a saved feed takes it over while open, because a
-            // thread and a profile side by side in 320 px is neither.
+            // 05 §1 — the detail column holds one of three things, the
+            // most recently opened on top, because a thread and a profile
+            // side by side in 320 px is neither.
             ThreadPane {
                 anchors.fill: parent
-                visible: !window.app.profile.open && !window.app.saved.open
+                visible: window.detailTop === "thread" || window.detailTop === ""
             }
             ProfilePane {
                 anchors.fill: parent
-                visible: window.app.profile.open
+                visible: window.detailTop === "profile"
                 onOpenStatus: (id) => window.app.openThread(id)
                 onOpenMedia: (a, i, who) => mediaViewer.show(a, i, who)
             }
             SavedFeedPane {
                 anchors.fill: parent
-                visible: window.app.saved.open && !window.app.profile.open
+                visible: window.detailTop === "saved"
                 onOpenStatus: (id) => window.app.openThread(id)
                 onOpenMedia: (a, i, who) => mediaViewer.show(a, i, who)
             }

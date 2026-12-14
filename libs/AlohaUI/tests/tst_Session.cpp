@@ -252,6 +252,18 @@ private slots:
         QCOMPARE(thread_->focusedStatus()->favourited, true);
     }
 
+    void aClosedThreadStaysClosed()
+    {
+        // Back while the context is still loading must not bring it back.
+        startSignedIn();
+        session_->openThread(timeline_->statusIdAt(2));
+        QVERIFY(!thread_->focusedStatusId().isEmpty());   // painted from cache
+        session_->closeThread();
+        QTest::qWait(50);
+        QVERIFY(thread_->focusedStatusId().isEmpty());
+        QCOMPARE(thread_->rowCount(), 0);
+    }
+
     void aFailedActionIsPutBackAndSaysWhy()
     {
         startSignedIn();
@@ -460,6 +472,7 @@ private slots:
         session_->openThread(id);
         QTRY_COMPARE(thread_->focusedStatusId(), id);
         QVERIFY(session_->actionEnabled(QStringLiteral("post.favourite")));
+        QVERIFY(session_->actionEnabled(QStringLiteral("view.back")));
         QVERIFY(session_->performAction(QStringLiteral("post.favourite")));
         QTRY_COMPARE(posts(QStringLiteral("/statuses/%1/favourite").arg(id)), 1);
         QVERIFY(session_->performAction(QStringLiteral("post.bookmark")));
@@ -491,6 +504,7 @@ private slots:
             QStringLiteral("view.photos"), QStringLiteral("view.video"),
             QStringLiteral("view.shorts"), QStringLiteral("view.audio"),
             QStringLiteral("view.refresh"), QStringLiteral("view.sidebar"),
+            QStringLiteral("view.back"),
             QStringLiteral("account.signOut")};
         const QStringList standard{
             QStringLiteral("edit.undo"), QStringLiteral("edit.redo"),
@@ -566,6 +580,7 @@ private slots:
         QVERIFY(!session_->actionEnabled(QStringLiteral("account.signOut")));
         QVERIFY(!session_->actionEnabled(QStringLiteral("view.notifications")));
         QVERIFY(session_->actionEnabled(QStringLiteral("view.sidebar")));
+        QVERIFY(!session_->actionEnabled(QStringLiteral("view.back")));   // nothing open
     }
 
     void myProfileOpensTheReadersOwnProfile()

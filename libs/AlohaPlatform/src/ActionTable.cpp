@@ -65,6 +65,7 @@ const QList<ActionSpec>& ActionTable::all()
         make("view.notifications", "View", "Activities",   "Ctrl+0", "", true),
         make("view.refresh",    "View", "Refresh",         "Ctrl+R", "", true),
         make("view.sidebar",    "View", "Toggle Sidebar",  "Ctrl+Shift+S", "", true),
+        make("view.back",       "View", "Back",            "Ctrl+["),
 
         // 05 §9 — the Post menu acts on the post open in the thread pane,
         // until timelines have a focused row of their own (G02).
