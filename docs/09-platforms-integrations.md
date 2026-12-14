@@ -23,6 +23,7 @@ Minimum 14.0, universal binary (arm64 + x86_64), hardened runtime, notarised.
   bar's appearance.
 - **Dock**: badge with the unread group count, dock menu (New Post, the account
   list, Recent windows), and `NSDockTile` progress during a media upload.
+  *As built:* the badge and a Dock menu of New Post and Activities (§4).
 - **Services menu**: "Post to Aloha Social" for selected text and images,
   declared in `Info.plist` as `NSServices` and handled through `RouteResolver`.
 - **Now Playing** for Audio mode via `MPNowPlayingInfoCenter` and
@@ -120,6 +121,35 @@ macOS, where closing the last window is expected to leave the app running
 anyway. The first time a window is closed with the setting on, the app says
 where it went — once, and never again.
 
+*As built* (Batch 4, G66; `TrayService`, `DesktopController`, `TrayPopover.qml`):
+- The icon is a drawn five-petal flower — a template image on macOS, the
+  brand's warm colour elsewhere — with a small dot while anything is unread
+  and "Aloha Social, 3 unread" as its tooltip. Off by default on macOS, on
+  elsewhere; hidden, with a sentence in Settings → Desktop, where the desktop
+  has no tray.
+- A click opens the popover, 380 px, beside the icon and kept on its screen:
+  "Activities" with the unread count and the account's handle, New Post, the
+  newest six activities (the same model and `NotificationRow`), Apple's
+  "What's happening?" field that opens the composer, then All Activities and
+  Direct messages, and a "⋯" menu with the pause and Quit (on macOS the icon
+  has no right-click menu, because an `NSStatusItem` with a menu never sends
+  the click the popover needs). It closes when it loses focus. Not built: the
+  account switcher (one account until G04), uploads in progress.
+- The right-click menu (Windows, Linux): New Post · Open Aloha Social · "3
+  unread activities" (opens Activities) · Pause Notifications for an Hour /
+  Resume Notifications · Quit Aloha Social.
+- **Close to tray** (Windows, Linux; on by default, and only while the icon is
+  shown): closing the window hides it, and the first time the tray says "Aloha
+  Social is still running". On macOS closing the window always hides it, as
+  Apple's app does, and a click on the Dock icon brings it back; Quit is ⌘Q.
+  Qt's quit-on-last-window is off everywhere: Main.qml decides.
+- The Dock menu (macOS): New Post, Activities. The Dock badge and the taskbar
+  overlay show the unread count (99+ above 99). Not built: the account list in
+  the Dock menu, upload progress on the Dock tile or taskbar, the jump list.
+- Unverified: none of this has been seen on a real screen — the popover and
+  the settings were rendered offscreen; the native status item, the Dock
+  badge, the Windows and Linux trays have not been run.
+
 ## 5. Autostart
 
 `AlohaPlatform::AutostartService`: `SMAppService` on macOS, the `Run` registry
@@ -131,6 +161,21 @@ Social will start when you log in, so notifications arrive all day" — because
 that is the only reason to want it, and a person who does not want notifications
 all day should not turn it on. Starting at login starts the app **to the tray**,
 without a window, unless the person has chosen otherwise.
+
+*As built* (Batch 4, G116): Settings → Desktop → **Open at login**, with
+Apple's words ("Aloha Social starts when you log in, so notifications arrive
+without opening it first."). macOS registers the app with
+`SMAppService.mainAppService` — only an installed `.app` can be one; a pending
+approval shows "Allow Aloha Social in Login Items to finish." and "Open Login
+Items…". macOS gives no way to tell a login launch from another, so the window
+opens as usual there. Windows writes `"…\alohasocial.exe" --background` under
+`HKCU\…\CurrentVersion\Run\AlohaSocial`; Linux writes
+`~/.config/autostart/com.nextcloud.AlohaSocial.desktop` with the same argument
+(the AppImage's path when run from one). `--background` starts with no window
+when the tray icon is shown. The Flatpak's Background portal is not written
+(the setting is shown disabled with the reason). Only the macOS path is
+compiled, and nothing was registered on the developer's Mac: the tests check
+the file and the registry value in a temporary directory.
 
 ## 6. System media integration
 

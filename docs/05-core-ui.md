@@ -464,6 +464,25 @@ only on All). Rows newer than the read marker are tinted and bold, with "You're
 caught up" under the last; see [08 §7](08-notifications-sync.md). The filter
 chips' labels are still untranslated literals.
 
+*As built* (Batch 4, G67/G64): `NotificationRow` is the one row, used here
+and in the tray popover. The avatar opens the person; the row opens the post,
+or the person where there is none (a follow, a request, a sign-up); a v2 group
+of more than one says "Show all 4 others" and opens "Everyone in this
+activity" (`/api/v2/notifications/:group_key/accounts`, in the Liked by
+dialog); a mention's row has a menu (right-click, or "⋯" on hover) with Mute
+conversation / Unmute conversation. Rows sit under the web app's day sections,
+Today · This week · Earlier (the web app's "New" heading is not drawn: the
+tint and "You're caught up" already mark it). Nextcloud Social's own kinds
+(short reactions and replies, photo tags, the year in review, the Bluesky
+kinds) have the web app's summaries. A poll inserts, moves and changes rows
+rather than resetting the list, and the list stays where the reader is unless
+they were at the top. **Follow requests** wait above the rows on All and
+Follows, as on the web: "2 people ask to follow you", each with Accept and
+Reject; an answer takes the person off at once and puts them back, with
+"Failed to accept the follow request", if the server refuses. The list is read
+at sign-in, when Activities opens, and when a new request arrives in a poll.
+Activities counts as read only while its window is focused.
+
 What the desktop adds: the notifications list is also the **tray popover's**
 content ([09 §4](09-platforms-integrations.md)), rendered from the same model,
 so there is one notification surface and not two that can disagree.
@@ -531,7 +550,7 @@ shown and dead. The table keeps it, marked with the gap that brings it back.
 | **Edit** | Undo · Redo · Cut · Copy · Paste · Select All (sent to the focused text field) · Find… · Settings… | |
 | **View** | My Feed · Photos · Videos · Shorts · News (`Ctrl/⌘1`–`5`; each enabled while its feed is in the sidebar) · Activities (`Ctrl/⌘0`) · Refresh (the list on screen) · Toggle Sidebar · Back (`Ctrl/⌘[`) | Audio (G22) |
 | **Post** | Reply · Boost · Like · Bookmark · Translate · Copy Link · Copy Text · Open in Browser · Delete Post… (own posts; asks first) · Report Post… — on the post open in the thread pane | Open (G02) |
-| **Account** | My Profile · Sign Out… (asks first) | Follow Requests (G64) · Add Account… (G04) |
+| **Account** | My Profile · Follow Requests (opens Activities, where they wait) · Sign Out… (asks first) | Add Account… (G04) |
 | **Window** | Minimise · Zoom | |
 | **Help** | — (not shown) | Keyboard Shortcuts (G02) · About This Server, Report an Issue (G85) |
 
@@ -590,6 +609,14 @@ platform-specific deltas marked:
 - **Notifications** — per-type toggles, **desktop notification style**, quiet
   hours, the server-side policy screen, the requests inbox, the sync mode
   (Live / Frequent / Normal / Battery Saver / Manual, [08 §3](08-notifications-sync.md)).
+  *As built* (Batch 4, G65): a **Notifications** tab — "Show desktop
+  notifications" (per account), "Tell me about" with eight kinds (Mentions and
+  replies, Follows and follow requests, Likes, Boosts, Polls, New posts, Edits,
+  Notices from your server; per account), Quiet hours from/to in whole hours
+  (the person's, not the account's; off, 22:00–07:00 when turned on), and
+  "Pause notifications for an hour" / "Resume now". Desktop notification
+  style, the policy screen, the requests inbox, the digest and the sync mode
+  are not built; the poll interval stays on the Sync tab.
 - **Translation** — the server-translation toggles. [10](10-ai-features.md).
 - **Filters** — v2 filter management. **v2 only**: a filter of three words is
   three ids in v1 and one in v2, and an editor that mixed the two would delete
@@ -602,6 +629,12 @@ platform-specific deltas marked:
 - **Desktop** *(new)* — start at login, close to tray, tray icon style
   (colour / monochrome), global compose hotkey, default window on launch,
   hardware media keys, single-instance behaviour. [09](09-platforms-integrations.md).
+
+  *As built* (Batch 4, G66/G116): "Show in menu bar" (macOS) or "Show in the
+  system tray", "Keep running in the tray when the window is closed" (not on
+  macOS, where the tab says instead that closing the last window keeps the app
+  running), and "Open at login" with Apple's words, the Login Items approval
+  and the reason where it cannot be offered. The rest is not built.
 - **Nextcloud** *(new placement)* — Login Flow v2 connection, Files browsing,
   disconnect. [03 §8](03-auth-and-accounts.md).
 - **Moderation** — the moderator's screens, where the account is an

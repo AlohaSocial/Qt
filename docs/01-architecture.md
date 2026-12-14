@@ -404,10 +404,27 @@ The interfaces, and their per-OS implementations:
 | `SystemTextScale` | none (returns 1.0) | `UISettings.TextScaleFactor` | `org.gnome.desktop.interface text-scaling-factor` / Qt font DPI |
 | `DesktopClientConfig` | reads Nextcloud Desktop's `nextcloud.cfg` | same | same |
 
-*As built,* of these only `CredentialStore` and the menu bar (`MenuBar`,
+*As built,* of these `CredentialStore` and the menu bar (`MenuBar`,
 `ActionTable`) exist, plus `WindowChrome` and `ShareService` — the share sheet
 behind a post's Share… item: `NSSharingServicePicker` on macOS, the null
 implementation elsewhere (Windows' `DataTransferManager` is not written yet).
+
+Batch 4 added four, each a `QObject` (or plain class) with a `create()` that
+picks the platform's implementation and a null one beside it:
+
+| Interface | macOS | Windows | Linux |
+|---|---|---|---|
+| `NotificationService` | `UNUserNotificationCenter` (.mm), only inside a bundle | `QSystemTrayIcon::showMessage` (no WinRT toast yet) | `org.freedesktop.Notifications` over QtDBus, the tray where no daemon answers |
+| `TrayService` | `QSystemTrayIcon` (an `NSStatusItem`, template icon) | `QSystemTrayIcon` | `QSystemTrayIcon` |
+| `BadgeService` (the table's `TaskbarProgress`, badge only) | `NSDockTile.badgeLabel` and `QMenu::setAsDockMenu` (.mm) | `ITaskbarList3::SetOverlayIcon` | `com.canonical.Unity.LauncherEntry` |
+| `AutostartService` | `SMAppService.mainAppService` (.mm) | the `Run` key, through `QSettings` | an XDG autostart `.desktop` |
+
+Only the macOS and shared code has been compiled; the Windows and Linux
+implementations are written against their APIs and wait for a build on those
+systems. `XdgAutostart` and `RegistryAutostart` are plain writers built on
+every platform, so the tests check the file and the value anywhere.
+`AlohaUI::DesktopController` (`desktop` in QML) is the only user of all four,
+and the tests give it fakes.
 
 Every interface has a **null implementation** that compiles and does nothing, so
 the app runs on a platform where a service is unavailable — a Wayland session

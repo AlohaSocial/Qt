@@ -135,6 +135,7 @@ they are about the server's data rather than the client's language:
 | Idempotency | Same key on retry, new key on content change. |
 | Image adjustments | The shader and the CPU path agree to within one level per channel over a reference image, for all eight filters ([07 §4](07-composer.md)). |
 | Database migrations | Every version to every later version, plus the destructive path, plus opening a corrupt file. |
+| Desktop notifications and presence | `tst_AlohaDesktop`: every rule of `DesktopNotifier` (marker, once per id, grown groups, backlog, stale, off, on screen, quiet hours, pause, the summary, words and targets), the model's insert-not-reset, a click's target, the badge, the tray menu, close to tray, follow requests and their failure, everyone in a group, and the login entries written to a temporary directory. Every platform service is a fake, so no notification, icon or login item reaches the person's system. |
 | Post actions, links, sign-out | `tst_AlohaSession` drives `SessionController` against the mock: every action reaches the right route with the post's own id from every list and is put back on failure; a link is sent to the browser or resolved and opened; sign-out revokes the token; a 401 marks the account rather than signing it out; every visible menu item has a handler. Its credential store is in memory and its settings and cache are isolated, so it never touches the person's own. |
 
 ### Mock server
@@ -167,6 +168,10 @@ three kinds of reply), no network at all (`setOffline`), `timelines_access`,
 markers (stored, or 404), notifications paged by id (v1 and v2, with an
 unread count that follows the marker, or 404) and announcements (served,
 dismissed, reacted to, or 404). `tst_AlohaTimeline` drives all of it.
+
+Batch 4 added: a kind per notification (a follow or a request carries no
+post), a `created_at`, v2 groups with their accounts, and follow requests with
+authorize and reject (or a 500). `tst_AlohaDesktop` drives them.
 
 Every configuration must produce a working app in the integration tests.
 **The no-rewrite configuration is still the most important test in the suite.**

@@ -208,6 +208,45 @@ Behaviour, following [Apple 08 §5](../../Apple/docs/08-notifications-sync.md):
   (Windows) and the launcher entry (Linux, where the desktop supports it) as
   well as in the tray.
 
+*As built* (Batch 4, G65; `DesktopNotifier`, `DesktopController`):
+- Every first page of notifications the session reads — a poll, a refresh,
+  the socket's nudge — is offered to `DesktopNotifier::decide`, a pure
+  function, before reading it on screen moves the marker.
+- **Nothing is decided before the server's notifications marker is known**,
+  and nothing at or below it is raised (read elsewhere is not news; Android's
+  rule). Nothing created before this computer signed in to the account, and
+  nothing older than 12 hours, is raised: they are settled silently, so a
+  first sign-in or a long night is not a burst (Apple's rule).
+- Raised at most once per id (the group key in v2), kept in
+  `notification.raised_locally` with the group's size, pruned after 30 days;
+  a group that grew is raised again under the same key, replacing it.
+- Switched off — all ("Show desktop notifications") or the kind — and **on
+  screen** (Activities, or the post's thread, in the focused window) are
+  settled silently. Quiet hours and **Pause notifications for an hour** hold
+  instead: what is still unread when they end is raised then. The badge counts
+  throughout. Filtered notifications and the policy act on the server, which
+  leaves them out of the page.
+- More than four at once become one: "6 new activities", opening Activities.
+- Title: the row's summary. Body: the post's text (its content warning, when
+  it has one), at most 200 characters; for a follow, the handle. Urgent
+  (sound, active interruption, urgency 1): mentions, follow requests,
+  moderation warnings; everything else quiet. Thread: the post's id.
+- A click opens the post (it paints at once from Activities), the person for
+  a follow, or Activities for a follow request and for the summary.
+- Not built: Reply / Like / Boost actions on the notification, the digest,
+  Android's "Get notifications from", the account's handle as a subtitle
+  (one account until G04), following the system's Do Not Disturb, withdrawing
+  a notification once read, and a filtered Activities list still decides only
+  from the page it reads.
+- **macOS needs a bundle.** A bare executable (the test binaries, a
+  developer's `bin/alohasocial` without its `.app`) gets no
+  `UNUserNotificationCenter` at all, and Settings says so. The `.app` the
+  build makes is only ad-hoc signed by the linker; whether macOS delivers to
+  it has not been tried (no notification was posted on the developer's Mac).
+  Permission is asked the first time one is about to be shown.
+- The badge (Dock, taskbar overlay, launcher entry, and a dot on the tray
+  icon) is the unread count while signed in, 0 otherwise.
+
 ## 6. What replaced background refresh
 
 The Apple app has `BGAppRefreshTask` and `BGProcessingTask` because iOS
@@ -264,6 +303,9 @@ Unchanged from [Apple 08 §7](../../Apple/docs/08-notifications-sync.md).
   Apple's fallback: the badge counts the loaded rows above the marker.
 - Nothing moves the notifications marker until the server's has been read, so a
   phone's newer marker is never overwritten unseen.
+- Batch 4: Activities reads its rows only while its window is **focused**
+  (Batch 3 used "visible"), so a window left open behind others still raises
+  desktop notifications and keeps the badge.
 
 ## 8. Sync correctness rules
 

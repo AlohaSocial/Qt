@@ -146,6 +146,13 @@ Settings → Privacy & Safety → Data & Storage, all clearable there. The log i
 capped at 10 MB with one rotation and never contains a token, a code, a verifier
 or a post's content ([12 §7](12-conventions-quality.md)).
 
+*As built* (Batch 4): the cache also keeps which notifications were raised as
+desktop notifications (id, kind, time, group size — no content), dropped after
+30 days and with the account. "Open at login" writes outside the app's own
+locations only when turned on — a Login Item on macOS, a `Run` value on
+Windows, `~/.config/autostart/com.nextcloud.AlohaSocial.desktop` on Linux —
+and removes it when turned off. Signing out does not turn it off.
+
 ## 4. Content rating and what the stores need
 
 The app shows content from servers it does not control, and every listing says
