@@ -25,6 +25,7 @@
 #include "aloha/ui/EndpointFeed.h"
 #include "aloha/ui/FeedController.h"
 #include "aloha/ui/ListsModel.h"
+#include "aloha/ui/ChatController.h"
 #include "aloha/ui/FiltersController.h"
 #include "aloha/ui/NotificationPolicyController.h"
 #include "aloha/ui/ModerationController.h"
@@ -90,6 +91,8 @@ class SessionController : public QObject {
     Q_PROPERTY(QVariantMap currentTag READ currentTag NOTIFY tagsChanged)
     Q_PROPERTY(QStringList followedTags READ followedTags NOTIFY tagsChanged)
     Q_PROPERTY(ConversationsModel* conversations READ conversations CONSTANT)
+    /// G70 — the conversation open as a chat.
+    Q_PROPERTY(ChatController* chat READ chat CONSTANT)
     Q_PROPERTY(ListsModel* lists READ lists CONSTANT)
     /// 05 §12 — the break reminder. One clock for the app; its limit is the
     /// active account's own choice, handed over on every account change.
@@ -223,6 +226,7 @@ public:
     [[nodiscard]] SettingsController* settings() { return settings_; }
     [[nodiscard]] EndpointFeed* saved() { return &saved_; }
     [[nodiscard]] ConversationsModel* conversations() { return &conversations_; }
+    [[nodiscard]] ChatController* chat() { return &chat_; }
     [[nodiscard]] ListsModel* lists() { return &lists_; }
     [[nodiscard]] BreakReminderClock* breakReminder() { return breakReminder_; }
     [[nodiscard]] BreakReminderPreference* breakReminderPreference()
@@ -649,6 +653,7 @@ private:
     QStringList followedTags_;
     EndpointFeed saved_;
     ConversationsModel conversations_;
+    ChatController chat_;
     ListsModel lists_;
     EditHistoryModel editHistory_;
     AccountListModel interactions_;

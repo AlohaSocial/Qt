@@ -51,6 +51,8 @@ public:
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void markRead(int row);
     Q_INVOKABLE void remove(int row);
+    /// G70 — every conversation read, here and on the server.
+    Q_INVOKABLE void markAllRead();
     Q_INVOKABLE [[nodiscard]] QString lastStatusIdAt(int row) const;
     /// The handles to pre-fill a reply with, so replying to a group
     /// conversation does not silently drop half the participants.

@@ -11,6 +11,9 @@ Item {
     id: root
 
     readonly property var conversations: session.conversations
+    readonly property var chat: session.chat
+    /// G70 — Unread or All.
+    property bool unreadOnly: false
 
     signal openStatus(string statusId)
     signal replyTo(string handles)
@@ -35,8 +38,152 @@ Item {
             }
         }
 
+        // G70 — Unread / All, Mark all read, and a new message.
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.margins: Theme.s2
+            visible: !root.chat.open && session.signedIn
+            spacing: Theme.s1
+            Button { text: qsTr("All"); flat: true; checkable: true; checked: !root.unreadOnly
+                     onClicked: root.unreadOnly = false }
+            Button { text: qsTr("Unread (%1)").arg(root.conversations.unreadCount); flat: true
+                     checkable: true; checked: root.unreadOnly; onClicked: root.unreadOnly = true }
+            Item { Layout.fillWidth: true }
+            Button { text: qsTr("Mark all read"); flat: true
+                     enabled: root.conversations.unreadCount > 0
+                     onClicked: root.conversations.markAllRead() }
+            Button { text: qsTr("New message"); highlighted: true; onClicked: newMessage.openDialog() }
+        }
+
+        // G70 — the chat: the conversation's messages, mine on the right,
+        // and a box to answer in.
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            visible: root.chat.open
+            spacing: 0
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.margins: Theme.s2
+                ToolButton {
+                    text: "‹"
+                    contentItem: Icon { name: "back"; fallback: "‹"; size: 16; color: Theme.label }
+                    Accessible.name: qsTr("Back to messages")
+                    onClicked: { root.chat.close(); root.conversations.refresh() }
+                }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+                    Text { Layout.fillWidth: true; text: root.chat.title; color: Theme.label
+                           font.pointSize: Theme.footnote; font.bold: true; elide: Text.ElideRight }
+                    Text { Layout.fillWidth: true; text: root.chat.handles; color: Theme.tertiaryLabel
+                           font.pointSize: Theme.caption; elide: Text.ElideRight }
+                }
+                BusyIndicator { running: root.chat.loading; visible: running
+                                implicitWidth: 18; implicitHeight: 18 }
+            }
+            ListView {
+                id: chatList
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                spacing: Theme.s2
+                model: root.chat.messages
+                onCountChanged: positionViewAtEnd()
+                ScrollBar.vertical: ScrollBar {}
+                delegate: Item {
+                    id: bubble
+                    required property var modelData
+                    width: ListView.view.width
+                    implicitHeight: bubbleBox.implicitHeight + Theme.s1
+                    Rectangle {
+                        id: bubbleBox
+                        anchors { right: bubble.modelData.mine ? parent.right : undefined
+                                  left: bubble.modelData.mine ? undefined : parent.left
+                                  rightMargin: Theme.s3; leftMargin: Theme.s3 }
+                        width: Math.min(bubble.width * 0.75,
+                                        Math.max(measure.implicitWidth, meta.implicitWidth) + Theme.s3 * 2 + 2)
+                        // The text's own width, unwrapped: a short message
+                        // makes a narrow bubble.
+                        Text {
+                            id: measure
+                            visible: false
+                            text: bubble.modelData.styled
+                            textFormat: Text.RichText
+                            font.pointSize: Theme.body
+                        }
+                        implicitHeight: bubbleColumn.implicitHeight + Theme.s2 * 2
+                        radius: 14
+                        color: bubble.modelData.mine ? Theme.accent : Theme.surfaceRaised
+                        ColumnLayout {
+                            id: bubbleColumn
+                            anchors { fill: parent; margins: Theme.s2; leftMargin: Theme.s3; rightMargin: Theme.s3 }
+                            spacing: 2
+                            Text {
+                                id: bubbleText
+                                Layout.fillWidth: true
+                                text: bubble.modelData.styled
+                                textFormat: Text.RichText
+                                wrapMode: Text.Wrap
+                                color: bubble.modelData.mine ? "#ffffff" : Theme.label
+                                linkColor: bubble.modelData.mine ? "#ffffff" : Theme.accent
+                                font.pointSize: Theme.body
+                                onLinkActivated: (link) => session.activateLink(link, "url")
+                            }
+                            Text {
+                                id: meta
+                                text: (bubble.modelData.mine ? "" : bubble.modelData.author + " · ")
+                                      + bubble.modelData.time
+                                      + (bubble.modelData.media > 0 ? " · " + qsTr("%n attachment(s)", "", bubble.modelData.media) : "")
+                                color: bubble.modelData.mine ? Qt.rgba(1, 1, 1, 0.8) : Theme.tertiaryLabel
+                                font.pointSize: Theme.caption
+                            }
+                        }
+                        Accessible.role: Accessible.StaticText
+                        Accessible.name: (bubble.modelData.mine ? qsTr("You") : bubble.modelData.author)
+                                         + ": " + bubble.modelData.plain
+                    }
+                }
+            }
+            Text {
+                Layout.fillWidth: true
+                Layout.leftMargin: Theme.s3
+                visible: root.chat.error.length > 0
+                text: root.chat.error
+                color: Theme.destructive
+                font.pointSize: Theme.caption
+                wrapMode: Text.Wrap
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.margins: Theme.s2
+                TextArea {
+                    id: messageField
+                    Layout.fillWidth: true
+                    verticalAlignment: TextEdit.AlignTop
+                    placeholderText: qsTr("Message")
+                    wrapMode: TextEdit.Wrap
+                    Keys.onReturnPressed: (event) => {
+                        if (event.modifiers & Qt.ShiftModifier) {
+                            event.accepted = false
+                        } else {
+                            root.chat.send(messageField.text); messageField.clear(); event.accepted = true
+                        }
+                    }
+                    Accessible.name: qsTr("Message")
+                }
+                Button {
+                    text: qsTr("Send")
+                    highlighted: true
+                    enabled: messageField.text.trim().length > 0 && !root.chat.sending
+                    onClicked: { root.chat.send(messageField.text); messageField.clear() }
+                }
+            }
+        }
+
         ListView {
             id: list
+            visible: !root.chat.open
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
@@ -57,6 +204,8 @@ Item {
                 required property string lastStatusId
                 required property string timeAgo
                 required property bool unread
+                visible: !root.unreadOnly || row.unread
+                height: visible ? implicitHeight : 0
 
                 width: list.width
                 implicitHeight: layout.implicitHeight + Theme.s3 * 2
@@ -67,11 +216,11 @@ Item {
 
                 HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
                 TapHandler {
+                    // G70 — the conversation opens as a chat.
                     onTapped: {
                         root.conversations.markRead(row.index)
-                        if (row.lastStatusId.length > 0) {
-                            root.openStatus(row.lastStatusId)
-                        }
+                        root.chat.openConversation(row.participants, row.participantHandles,
+                                                   row.lastStatusId)
                     }
                 }
 
@@ -173,4 +322,71 @@ Item {
     }
 
     Component.onCompleted: root.conversations.refresh()
+
+    // G70 — a new message: whom to, then the chat.
+    Dialog {
+        id: newMessage
+        anchors.centerIn: parent
+        width: Math.min(root.width - 24, 420)
+        modal: true
+        title: qsTr("New message")
+        standardButtons: Dialog.Cancel | Dialog.Ok
+        property var chosen: []
+        function openDialog() {
+            newMessage.chosen = []
+            recipientField.clear()
+            newMessage.open()
+            recipientField.forceActiveFocus()
+        }
+        Component.onCompleted: standardButton(Dialog.Ok).text = qsTr("Write")
+        onAccepted: if (newMessage.chosen.length > 0) {
+            root.chat.startNew(newMessage.chosen.map((r) => r.handle).join(" "),
+                               newMessage.chosen.map((r) => r.name).join(", "))
+        }
+        ColumnLayout {
+            width: newMessage.availableWidth
+            spacing: Theme.s2
+            Flow {
+                Layout.fillWidth: true
+                spacing: Theme.s1
+                Repeater {
+                    model: newMessage.chosen
+                    delegate: Button {
+                        required property var modelData
+                        required property int index
+                        text: modelData.name + "  ✕"
+                        flat: true
+                        onClicked: { const c = newMessage.chosen.slice(); c.splice(index, 1)
+                                     newMessage.chosen = c }
+                    }
+                }
+            }
+            TextField {
+                id: recipientField
+                Layout.fillWidth: true
+                placeholderText: qsTr("To…")
+                onTextEdited: recipientTimer.restart()
+                Timer { id: recipientTimer; interval: 250
+                        onTriggered: root.chat.searchRecipients(recipientField.text) }
+                Accessible.name: qsTr("Recipients")
+            }
+            Repeater {
+                model: recipientField.text.length > 0 ? root.chat.recipientResults : []
+                delegate: ItemDelegate {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    text: modelData.name + "  " + modelData.handle
+                    onClicked: { newMessage.chosen = newMessage.chosen.concat([modelData])
+                                 recipientField.clear() }
+                }
+            }
+            Text {
+                Layout.fillWidth: true
+                text: qsTr("Direct messages are not encrypted.")
+                color: Theme.tertiaryLabel
+                font.pointSize: Theme.caption
+                wrapMode: Text.Wrap
+            }
+        }
+    }
 }

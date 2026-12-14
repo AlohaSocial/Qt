@@ -117,6 +117,8 @@ struct Endpoint {
         static Endpoint conversations();
         static Endpoint markConversationRead(const QString& id);
         static Endpoint removeConversation(const QString& id);
+        /// G70
+        static Endpoint markAllConversationsRead();
     };
 
     // -- Statuses -----------------------------------------------------------

@@ -166,6 +166,8 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
     lists_.setClient(client_);
     filters_.setClient(client_);
     notificationPolicy_.setClient(client_);
+    // G70 — a message sent from the chat shows in the inbox at once.
+    connect(&chat_, &ChatController::sent, &conversations_, &ConversationsModel::refresh);
     connect(&notificationPolicy_, &NotificationPolicyController::accepted, this,
             [this] { refreshNotifications(); });
     // G93 — blocked or muted along with a report: their posts leave every
@@ -436,9 +438,11 @@ void SessionController::rewireForAccount()
         composer_->setLimits(capabilities_.limits);
         composer_->setSignedIn(signedIn());
         composer_->setDrafts(drafts_.get(), signedIn() ? accountId_ : QString());
+        chat_.setClient(client_, signedIn() ? account_.serverAccountId : QString());
         if (signedIn()) {
             filters_.refresh();
             notificationPolicy_.refresh();
+            conversations_.refresh();
         } else {
             filters_.clear();
             notificationPolicy_.clear();
@@ -2306,6 +2310,10 @@ constexpr int kNotificationPage = 40;
 
 void SessionController::refreshNotifications()
 {
+    // G70 — the Direct messages badge keeps up with the same poll.
+    if (signedIn()) {
+        conversations_.refresh();
+    }
     if (notifications_ == nullptr || !signedIn()) {
         return;
     }

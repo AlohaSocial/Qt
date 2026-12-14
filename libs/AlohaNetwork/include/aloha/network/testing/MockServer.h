@@ -104,6 +104,8 @@ public:
     void setOffline(bool offline) { offline_ = offline; }
     /// G69 — this many filtered notification requests, from strangers.
     void setFilteredRequests(int count);
+    /// G70 — single posts and their threads come back as direct messages.
+    void setDirectMessages(bool on) { directMessages_ = on; }
     /// Mastodon 4.4's configuration.timelines_access.live_feeds.
     void setLiveFeedsAccess(const QString& local, const QString& remote)
     {
@@ -257,6 +259,7 @@ private:
     mutable QStringList followedTags_{QStringLiteral("photography")};
     mutable QJsonObject policy_;
     mutable QJsonArray filteredRequests_;
+    bool directMessages_ = false;
     mutable QJsonArray lists_;
     mutable QMap<QString, QStringList> listMembers_;
     [[nodiscard]] QByteArray worldPage(const QUrlQuery&) const;

@@ -824,6 +824,11 @@ Endpoint Endpoint::timelines::markConversationRead(const QString& id)
     return post(QStringLiteral("api/v1/conversations/%1/read").arg(id));
 }
 
+Endpoint Endpoint::timelines::markAllConversationsRead()
+{
+    return post(QStringLiteral("api/v1/conversations/read_all"));
+}
+
 Endpoint Endpoint::timelines::removeConversation(const QString& id)
 {
     return del(QStringLiteral("api/v1/conversations/%1").arg(id));

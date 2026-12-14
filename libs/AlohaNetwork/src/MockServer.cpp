@@ -779,7 +779,31 @@ MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& q
         return createStatus(body);
     }
     if (path.startsWith(QLatin1String("/api/v1/statuses/"))) {
-        return statusRoute(path, op, body);
+        Route route = statusRoute(path, op, body);
+        if (directMessages_ && route.status == 200) {
+            // Every post in the answer becomes a direct one.
+            QJsonDocument doc = QJsonDocument::fromJson(route.body);
+            const auto direct = [](QJsonObject s) {
+                s[u"visibility"] = QStringLiteral("direct");
+                return s;
+            };
+            if (doc.isObject()) {
+                QJsonObject o = doc.object();
+                if (o.contains(u"ancestors")) {
+                    for (const char* key : {"ancestors", "descendants"}) {
+                        QJsonArray list;
+                        for (const QJsonValue& v : o.value(QString::fromLatin1(key)).toArray()) {
+                            list.append(direct(v.toObject()));
+                        }
+                        o[QString::fromLatin1(key)] = list;
+                    }
+                } else {
+                    o = direct(o);
+                }
+                route.body = QJsonDocument(o).toJson(QJsonDocument::Compact);
+            }
+        }
+        return route;
     }
     if (path.startsWith(QLatin1String("/api/v1/polls/")) && op == GetOperation
         && path.count(u'/') == 4) {

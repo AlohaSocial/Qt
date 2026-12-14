@@ -1341,6 +1341,26 @@ private slots:
         search->clearRecentSearches();
         QVERIFY(search->recentSearches().isEmpty());
     }
+
+    // ---- Batch 9: direct messages ------------------------------------------
+
+    void aConversationOpensAsAChat()
+    {
+        server_->setDirectMessages(true);
+        startSignedIn();
+        ChatController* chat = session_->chat();
+        chat->openConversation(QStringLiteral("Bob"), QStringLiteral("@bob@other.example"),
+                               QStringLiteral("7"));
+        QTRY_VERIFY(!chat->loading() && !chat->messages().isEmpty());
+        server_->clearLog();
+        chat->send(QStringLiteral("See you there"));
+        QTRY_COMPARE(server_->requestsTo("POST", QStringLiteral("/api/v1/statuses")).size(), 1);
+        const QJsonObject sent = QJsonDocument::fromJson(
+            server_->requestsTo("POST", QStringLiteral("/api/v1/statuses")).first().body).object();
+        QCOMPARE(sent.value(u"visibility").toString(), QStringLiteral("direct"));
+        QVERIFY(sent.value(u"status").toString().startsWith(QStringLiteral("@bob@other.example")));
+        QVERIFY(!sent.value(u"in_reply_to_id").toString().isEmpty());
+    }
 };
 
 QTEST_MAIN(TestSession)

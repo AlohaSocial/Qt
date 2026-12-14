@@ -43,7 +43,7 @@ Rectangle {
         { name: qsTr("Shorts"),        icon: "shorts", glyph: "↓", badge: false, signedIn: false, feed: "shorts" },
         { name: qsTr("Audio"),         icon: "audio", glyph: "♪", badge: false, signedIn: false, feed: "audio" },
         { name: qsTr("Search"),        icon: "search", glyph: "⌕", badge: false, signedIn: false, feed: "" },
-        { name: qsTr("Direct messages"), icon: "messages", glyph: "✉", badge: false, signedIn: true, feed: "" },
+        { name: qsTr("Direct messages"), icon: "messages", glyph: "✉", badge: true, signedIn: true, feed: "" },
         { name: qsTr("Lists"),         icon: "lists", glyph: "☰", badge: false, signedIn: true,  feed: "" },
         { name: qsTr("News"),          icon: "news", glyph: "▤", badge: false, signedIn: false, feed: "news" },
         { name: qsTr("Discover"),      icon: "globe", glyph: "◍", badge: false, signedIn: false, feed: "" }
@@ -234,7 +234,11 @@ Rectangle {
                         // 05 §7 — the unread count, capped at 99 by the
                         // server, sits on the row it belongs to.
                         Rectangle {
-                            visible: (modeRow.mode.badge === true) && notificationModel.unread > 0
+                            // G70 — Direct messages counts its unread conversations.
+                            readonly property int count: modeRow.modeIndex === root.messagesMode
+                                                         ? session.conversations.unreadCount
+                                                         : notificationModel.unread
+                            visible: (modeRow.mode.badge === true) && count > 0
                             implicitWidth: Math.max(16, badgeText.implicitWidth + 8)
                             implicitHeight: 16
                             radius: 8
@@ -242,7 +246,7 @@ Rectangle {
                             Text {
                                 id: badgeText
                                 anchors.centerIn: parent
-                                text: notificationModel.unread
+                                text: parent.count
                                 color: Theme.dark ? "#241d19" : "#ffffff"
                                 font.pointSize: Theme.caption
                                 font.bold: true

@@ -166,6 +166,22 @@ void ConversationsModel::refresh()
     });
 }
 
+void ConversationsModel::markAllRead()
+{
+    if (client_ == nullptr) {
+        return;
+    }
+    for (int row = 0; row < rows_.size(); ++row) {
+        rows_[row].unread = false;
+    }
+    if (!rows_.isEmpty()) {
+        Q_EMIT dataChanged(index(0, 0), index(static_cast<int>(rows_.size()) - 1, 0));
+    }
+    Q_EMIT countChanged();
+    client_->send(network::Endpoint::timelines::markAllConversationsRead())
+        .then(this, [](const network::Result<network::Response>&) {});
+}
+
 void ConversationsModel::markRead(int row)
 {
     if (row < 0 || row >= rows_.size() || client_ == nullptr || !rows_.at(row).unread) {
