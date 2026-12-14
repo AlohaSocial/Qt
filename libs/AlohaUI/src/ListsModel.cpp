@@ -52,6 +52,8 @@ void ListsModel::setState(bool loading, const QString& error)
 
 void ListsModel::clear()
 {
+    // A page on its way for the previous account is dropped.
+    ++generation_;
     if (!rows_.isEmpty()) {
         beginResetModel();
         rows_.clear();
@@ -67,8 +69,12 @@ void ListsModel::refresh()
         return;
     }
     setState(true, {});
+    const int generation = generation_;
     client_->send(network::Endpoint::lists::all())
-        .then(this, [this](const network::Result<network::Response>& r) {
+        .then(this, [this, generation](const network::Result<network::Response>& r) {
+            if (generation != generation_) {
+                return;
+            }
             if (!r) {
                 // 02 §3 — a 404 means this server has no lists, which is not
                 // an error to show. Anything else is.

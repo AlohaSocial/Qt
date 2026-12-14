@@ -41,6 +41,18 @@ private slots:
         QCOMPARE(english_.translate(context, "%n minutes", nullptr, 20),
                  QStringLiteral("%n minutes"));
     }
+
+    void batchFivePluralsHaveASingular()
+    {
+        QCOMPARE(english_.translate("aloha::ui::SignInController", "%Ln people", nullptr, 1),
+                 QStringLiteral("%Ln person"));
+        QCOMPARE(english_.translate("aloha::ui::ProfileController",
+                                    "Followed by %1 and %n other(s) you follow", nullptr, 1),
+                 QStringLiteral("Followed by %1 and %n other you follow"));
+        QCOMPARE(english_.translate("aloha::ui::ProfileController",
+                                    "Followed by %1 and %n other(s) you follow", nullptr, 3),
+                 QStringLiteral("Followed by %1 and %n others you follow"));
+    }
 };
 
 QTEST_GUILESS_MAIN(TestCatalog)

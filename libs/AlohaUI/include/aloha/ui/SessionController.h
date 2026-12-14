@@ -14,6 +14,7 @@
 #include "aloha/store/Database.h"
 #include "aloha/store/TimelineRepository.h"
 #include "aloha/ui/AccountListModel.h"
+#include "aloha/ui/AccountsModel.h"
 #include "aloha/ui/AnnouncementsModel.h"
 #include "aloha/ui/BreakReminderClock.h"
 #include "aloha/ui/BreakReminderPreference.h"
@@ -26,8 +27,11 @@
 #include "aloha/ui/ModerationController.h"
 #include "aloha/ui/NotificationModel.h"
 #include "aloha/ui/ProfileController.h"
+#include "aloha/ui/ProfileEditor.h"
+#include "aloha/ui/SafetyPledge.h"
 #include "aloha/ui/SearchController.h"
 #include "aloha/ui/SettingsController.h"
+#include "aloha/ui/SignInController.h"
 #include "aloha/ui/ThreadModel.h"
 #include "aloha/ui/TimelineModel.h"
 
@@ -149,6 +153,22 @@ class SessionController : public QObject {
     Q_PROPERTY(AccountListModel* followRequests READ followRequests CONSTANT)
     Q_PROPERTY(int followRequestCount READ followRequestCount NOTIFY followRequestsChanged)
 
+    // ---- Batch 5: accounts and profiles. -----------------------------------
+    /// G04 — every account on this computer, the active one marked.
+    Q_PROPERTY(AccountsModel* accounts READ accounts CONSTANT)
+    /// G06 — the sign-in screen: the first account, another one, or an
+    /// expired one again.
+    Q_PROPERTY(SignInController* signInFlow READ signInFlow CONSTANT)
+    /// G95 — "Before you start".
+    Q_PROPERTY(SafetyPledge* pledge READ pledge CONSTANT)
+    /// G58 — Edit profile.
+    Q_PROPERTY(ProfileEditor* profileEditor READ profileEditor CONSTANT)
+    Q_PROPERTY(QString avatarUrl READ avatarUrl NOTIFY stateChanged)
+    /// Signed in, or expired: an account is showing.
+    Q_PROPERTY(bool hasAccount READ hasAccount NOTIFY stateChanged)
+    /// The last My Feed refresh was refused (not offline): the reason.
+    Q_PROPERTY(QString timelineError READ timelineError NOTIFY timelineStateChanged)
+
 public:
     enum class State { Idle, Probing, Connected, Failed, SigningIn };
     Q_ENUM(State)
@@ -171,7 +191,7 @@ public:
     /// it just does not survive a restart, and the UI says so.
     [[nodiscard]] bool storeAvailable() const { return storeAvailable_; }
     [[nodiscard]] bool signedIn() const { return !token_.isEmpty(); }
-    [[nodiscard]] bool signingIn() const { return state_ == State::SigningIn; }
+    [[nodiscard]] bool signingIn() const;
     [[nodiscard]] QString handle() const { return account_.handle; }
     [[nodiscard]] QString displayName() const { return account_.displayName; }
     /// "Home" when signed in, "Federated" when reading anonymously — the two
@@ -222,6 +242,38 @@ public:
     [[nodiscard]] bool notificationsVisible() const { return notificationsVisible_; }
     void setNotificationsVisible(bool);
     [[nodiscard]] AccountListModel* followRequests() { return &followRequests_; }
+    [[nodiscard]] AccountsModel* accounts() { return &accountsModel_; }
+    [[nodiscard]] SignInController* signInFlow() { return signInFlow_; }
+    [[nodiscard]] SafetyPledge* pledge() { return &pledge_; }
+    [[nodiscard]] ProfileEditor* profileEditor() { return &profileEditor_; }
+    [[nodiscard]] QString avatarUrl() const { return account_.avatarUrl; }
+    [[nodiscard]] bool hasAccount() const { return signedIn() || expired_; }
+    [[nodiscard]] QString timelineError() const { return timelineError_; }
+
+    // ---- G04: several accounts. -------------------------------------------
+    /// Shows another account: its cached My Feed at once, then a refresh.
+    /// What the previous one had open closes; its read marker is sent.
+    Q_INVOKABLE void switchAccount(const QString& localId);
+    /// ⌃⌘1–9 (Ctrl+Shift+1–9 off macOS): the account at that row.
+    Q_INVOKABLE void switchToAccountAt(int row);
+    /// Asks first: removeAccountConfirmationRequested.
+    Q_INVOKABLE void requestRemoveAccount(const QString& localId);
+    /// Signs an account out: its sign-in is revoked on its server and
+    /// everything this computer kept for it — token, cache, settings — is
+    /// deleted. Removing the one showing shows the next, or the sign-in
+    /// screen when it was the last.
+    Q_INVOKABLE void removeAccount(const QString& localId);
+    /// G04 — an expired account (the one showing when empty) through its
+    /// own server's approval page again; the shell shows the sign-in.
+    Q_INVOKABLE void signInAgain(const QString& localId = {});
+    /// Account → Add Account…: the sign-in screen, for another account.
+    /// The one showing stays until the new one has signed in.
+    Q_INVOKABLE void addAccount();
+    /// G06 — reads the server the sign-in screen found without signing in.
+    Q_INVOKABLE void lookAround();
+    /// Where a finished sign-in lands: the account is added (or, signed in
+    /// again, updated) and shown.
+    void adoptSignIn(const SignInResult&);
     [[nodiscard]] int followRequestCount() const { return followRequests_.rowCount(); }
 
     // ---- What the desktop integration reads (G65, G66, G114). ------------
@@ -355,6 +407,14 @@ public:
     /// list and the cache rather than waiting for a refresh.
     Q_INVOKABLE void blockAccount(const QString& accountId);
     Q_INVOKABLE void muteAccount(const QString& accountId);
+    /// G60 — the mute dialog's choices: for how long (0 = until unmuted)
+    /// and whether their notifications go too ("Hide them from Activities
+    /// too").
+    Q_INVOKABLE void muteAccountFor(const QString& accountId, int durationSeconds,
+                                    bool notifications);
+    /// G60 — from a profile: ask first, as from a post.
+    Q_INVOKABLE void requestBlockAccount(const QString& accountId, const QString& name);
+    Q_INVOKABLE void requestMuteAccount(const QString& accountId, const QString& name);
 
     /// 05 §9 — the menu bar's actions that are not the shell's own: the Post
     /// menu acts on the post open in the thread pane. Returns false for an
@@ -442,6 +502,12 @@ Q_SIGNALS:
     /// The server's notifications marker is now known.
     void notificationsMarkerLoaded();
     void followRequestsChanged();
+    /// G04 — another account is showing now: whatever a window remembers
+    /// per account (the modes it has loaded) starts over.
+    void accountSwitched();
+    /// The shell shows the sign-in screen over the window.
+    void signInRequested();
+    void removeAccountConfirmationRequested(const QString& localId, const QString& handle);
 
 private:
     void setState(State, const QString& text);
@@ -452,6 +518,15 @@ private:
 
     void adoptAccount(const store::StoredAccount&, const QString& token);
     void restoreLastAccount();
+    /// G04 — shows a stored account: its token from the credential store
+    /// (or `token` when given), its settings, its cache. Expired when the
+    /// token is missing or the row is marked.
+    void activate(const store::StoredAccount&, const std::optional<QString>& token = {});
+    /// Closes everything the account showing has open, before another is
+    /// shown or none is.
+    void leaveAccount();
+    /// No account left: the sign-in screen.
+    void showNoAccount();
     /// Called on every account change: hands the new client to everything
     /// that holds one, so nothing is left pointing at the previous server.
     void rewireForAccount();
@@ -479,7 +554,8 @@ private:
     /// The post as the server has it now, written into every list and the
     /// cache — fresh counts, the posting app, a later edit.
     void adoptFreshStatus(const models::Status&);
-    void moderateAccount(const QString& accountId, bool block);
+    void moderateAccount(const QString& accountId, bool block, int durationSeconds = 0,
+                         bool notifications = true);
     /// A poll as the server answered it, in every list and the cache.
     void adoptPoll(const models::Poll&);
     /// Sets the composer up as a reply. `draft` replaces its body when set.
@@ -489,7 +565,9 @@ private:
     /// sign-in.
     void handleAuthenticationFailure();
     void expireSession();
-    void revokeToken(const QString& instanceHost, const QString& token);
+    /// 03 §4 — against the account's own server, which need not be the
+    /// one showing.
+    void revokeToken(const QUrl& apiBase, const QString& instanceHost, const QString& token);
     /// The source's cache key, and the state that goes with the source.
     void applySource(const QString& source);
     /// Head posts just merged: held behind the pill when the reader is not
@@ -515,7 +593,7 @@ private:
     std::unique_ptr<store::Database> db_;
     std::unique_ptr<store::TimelineRepository> repo_;
     std::unique_ptr<store::AccountRepository> accounts_;
-    network::OAuthFlow* oauth_ = nullptr;
+    SignInController* signInFlow_ = nullptr;
     network::MediaUploader* uploader_ = nullptr;
     network::StreamingClient* streaming_ = nullptr;
     intelligence::ServerTranslationService* translation_ = nullptr;
@@ -524,6 +602,11 @@ private:
     BreakReminderClock* breakReminder_ = nullptr;
     BreakReminderPreference* breakReminderPreference_ = nullptr;
     ProfileController profile_;
+    ProfileEditor profileEditor_;
+    AccountsModel accountsModel_;
+    SafetyPledge pledge_;
+    QString timelineError_;
+    bool signingInShown_ = false;
     SearchController search_;
     ModerationController moderation_;
     EndpointFeed saved_;

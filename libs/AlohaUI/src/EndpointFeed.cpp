@@ -29,6 +29,8 @@ void EndpointFeed::show(const network::Endpoint& endpoint, const QString& title,
     title_ = title;
     subtitle_ = subtitle;
     open_ = true;
+    ++generation_;
+    fetching_ = false;
     exhausted_ = false;
     nextCursor_.clear();
     model_.setStatuses({});
@@ -77,6 +79,8 @@ void EndpointFeed::close()
         return;
     }
     open_ = false;
+    ++generation_;
+    fetching_ = false;
     title_.clear();
     subtitle_.clear();
     nextCursor_.clear();
@@ -112,8 +116,12 @@ void EndpointFeed::fetch(bool atHead)
     fetching_ = true;
     setState(true, {});
 
-    auto handle = [this, atHead](
+    const int generation = generation_;
+    auto handle = [this, atHead, generation](
                       const network::Result<network::Paginated<models::Status>>& r) {
+        if (generation != generation_) {
+            return;   // closed, or another list, since
+        }
         fetching_ = false;
         if (!r) {
             setState(false, r.error().serverMessage.isEmpty()

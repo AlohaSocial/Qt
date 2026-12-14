@@ -203,12 +203,14 @@ private slots:
         startSignedIn();
         session_->openProfile(QStringLiteral("1"));
         TimelineModel* profile = session_->profile()->timeline();
-        QTRY_VERIFY(profile->rowCount() > 0);
-        const QString id = profile->statusIdAt(0);
+        // G59 — the two pinned posts come first, then the account's own.
+        QTRY_VERIFY(profile->rowCount() > 2);
+        QCOMPARE(profile->statusIdAt(0), QStringLiteral("450"));
+        const QString id = profile->statusIdAt(2);
         QCOMPARE(id, QStringLiteral("401"));
 
         session_->toggleBoost(id);
-        QVERIFY(profile->isRebloggedAt(0));
+        QVERIFY(profile->isRebloggedAt(2));
         QTRY_COMPARE(posts(QStringLiteral("/statuses/401/reblog")), 1);
     }
 
@@ -520,7 +522,8 @@ private slots:
         start();
         for (const platform::ActionSpec& spec : platform::ActionTable::visible()) {
             const bool session = spec.id.startsWith(QLatin1String("post."))
-                              || spec.id == QLatin1String("account.profile");
+                              || spec.id == QLatin1String("account.profile")
+                              || spec.id == QLatin1String("account.add");
             QVERIFY2(session || shell.contains(spec.id) || standard.contains(spec.id),
                      qPrintable(spec.id));
             if (session) {
@@ -531,11 +534,10 @@ private slots:
 
     void menuItemsWithoutAFeatureAreHidden()
     {
-        // Each comes back with its gap: G09, G47, G22, G02, G04, G85.
+        // Each comes back with its gap: G09, G47, G22, G02, G85.
         const QStringList later{
             QStringLiteral("file.newWindow"), QStringLiteral("file.drafts"),
             QStringLiteral("view.audio"), QStringLiteral("post.open"),
-            QStringLiteral("account.add"),
             QStringLiteral("help.shortcuts"), QStringLiteral("help.aboutServer"),
             QStringLiteral("help.issue")};
         QStringList hidden;

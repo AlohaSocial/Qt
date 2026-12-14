@@ -67,6 +67,7 @@ private:
     QString error_;
     bool loading_ = false;
     bool available_ = false;
+    int generation_ = 0;
 };
 
 }  // namespace aloha::ui

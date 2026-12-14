@@ -184,18 +184,17 @@ void OAuthFlow::authorise()
         const auto bound = receiver_->listen();
         redirectUri_ = bound ? bound->toString()
                              : LoopbackReceiver::customSchemeRedirectUri();
+        // Connected once, with the receiver: Qt::UniqueConnection cannot
+        // tell two lambdas apart and asserts when asked to.
+        connect(receiver_, &LoopbackReceiver::redirectReceived, this, &OAuthFlow::exchange);
+        connect(receiver_, &LoopbackReceiver::failed, this, [this](const QString& why) {
+            running_ = false;
+            Q_EMIT failed(why);
+        });
     }
     if (redirectUri_.isEmpty()) {
         redirectUri_ = registration_.redirectUri;
     }
-
-    connect(receiver_, &LoopbackReceiver::redirectReceived, this, &OAuthFlow::exchange,
-            Qt::UniqueConnection);
-    connect(receiver_, &LoopbackReceiver::failed, this,
-            [this](const QString& why) {
-                running_ = false;
-                Q_EMIT failed(why);
-            }, Qt::UniqueConnection);
 
     QUrlQuery query;
     query.addQueryItem(QStringLiteral("response_type"), QStringLiteral("code"));

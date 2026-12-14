@@ -95,6 +95,8 @@ void ConversationsModel::setState(bool loading, const QString& error)
 
 void ConversationsModel::clear()
 {
+    // A page on its way for the previous account is dropped.
+    ++generation_;
     if (rows_.isEmpty()) {
         setState(false, {});
         return;
@@ -115,7 +117,12 @@ void ConversationsModel::refresh()
     network::Endpoint endpoint = network::Endpoint::timelines::conversations();
     endpoint.paged(40);
 
-    client_->send(endpoint).then(this, [this](const network::Result<network::Response>& r) {
+    const int generation = generation_;
+    client_->send(endpoint).then(this, [this, generation](
+                                           const network::Result<network::Response>& r) {
+        if (generation != generation_) {
+            return;
+        }
         if (!r) {
             setState(false, r.error().serverMessage.isEmpty()
                                 ? r.error().toString()

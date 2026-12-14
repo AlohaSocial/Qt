@@ -27,6 +27,10 @@ aloha_library(AlohaUI
         src/DesktopNotifier.cpp
         src/DesktopController.cpp
         src/BreakReminderPreference.cpp
+        src/AccountsModel.cpp
+        src/SafetyPledge.cpp
+        src/SignInController.cpp
+        src/ProfileEditor.cpp
     HEADERS
         include/aloha/ui/TimelineModel.h
         include/aloha/ui/SampleData.h
@@ -54,6 +58,10 @@ aloha_library(AlohaUI
         include/aloha/ui/DesktopNotifier.h
         include/aloha/ui/DesktopController.h
         include/aloha/ui/BreakReminderPreference.h
+        include/aloha/ui/AccountsModel.h
+        include/aloha/ui/SafetyPledge.h
+        include/aloha/ui/SignInController.h
+        include/aloha/ui/ProfileEditor.h
     LINK AlohaModels AlohaHTML AlohaNetwork AlohaStore AlohaPlatform AlohaDesign AlohaIntelligence Qt6::Quick Qt6::Gui Qt6::Sql Qt6::Widgets)
 
 aloha_test(tst_AlohaUI
@@ -94,3 +102,13 @@ endif()
 aloha_test(tst_AlohaBreakReminderPreference
     SOURCES tests/tst_BreakReminderPreference.cpp
     LINK AlohaUI)
+
+aloha_test(tst_AlohaAccounts
+    SOURCES tests/tst_Accounts.cpp
+    LINK AlohaUI)
+if(TARGET tst_AlohaAccounts)
+    # Offscreen, an in-memory credential store and a URL handler for http(s):
+    # no keychain entry, clipboard or browser tab of the person is reached.
+    set_tests_properties(tst_AlohaAccounts PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()

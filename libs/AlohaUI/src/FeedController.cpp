@@ -99,8 +99,11 @@ QVariantList FeedController::sourceChoices() const
 void FeedController::configure(const models::ServerCapabilities& caps,
                                store::TimelineRepository* repo,
                                const QString& accountId, bool signedIn,
-                               const QString& preferredSource)
+                               const QString& preferredSource, bool frozen)
 {
+    ++generation_;
+    fetching_ = false;
+    frozen_ = frozen;
     capabilities_ = caps;
     repo_         = repo;
     accountId_    = accountId;
@@ -143,6 +146,8 @@ void FeedController::setSource(const QString& source)
 
 void FeedController::clear()
 {
+    ++generation_;
+    fetching_ = false;
     model_.setStatuses({});
     setState(false, {});
 }
@@ -181,16 +186,30 @@ Endpoint FeedController::buildEndpoint(bool atHead) const
 
 void FeedController::refresh()
 {
-    if (available_) {
+    if (frozen_) {
+        showCache();
+    } else if (available_) {
         fetchPage(true);
     }
 }
 
 void FeedController::loadOlder()
 {
-    if (available_) {
+    if (available_ && !frozen_) {
         fetchPage(false);
     }
+}
+
+void FeedController::showCache()
+{
+    QList<TimelineModel::Entry> entries;
+    if (repo_ != nullptr) {
+        for (models::Status& s : repo_->statuses(accountId_, timelineKey_, 200)) {
+            entries.append({QString(), std::move(s)});
+        }
+    }
+    model_.setEntries(entries);
+    setState(false, {});
 }
 
 void FeedController::fetchPage(bool atHead)
@@ -210,10 +229,11 @@ void FeedController::runOverFetch(bool atHead, const QUrl& cursor, int pagesSoFa
                             && mode_ != FeedMode::Home;
 
     const QString key = timelineKey_;
-    auto handle = [this, atHead, pagesSoFar, collected, key](
+    const int generation = generation_;
+    auto handle = [this, atHead, pagesSoFar, collected, key, generation](
                       const network::Result<network::Paginated<models::Status>>& r) mutable {
-        if (key != timelineKey_) {
-            return;   // the source changed while this page was on its way
+        if (key != timelineKey_ || generation != generation_) {
+            return;   // the source or the account changed while it was on its way
         }
         if (!r) {
             fetching_ = false;

@@ -69,6 +69,7 @@ private:
     bool loading_ = false;
     bool exhausted_ = false;
     bool fetching_ = false;
+    int generation_ = 0;
 };
 
 }  // namespace aloha::ui

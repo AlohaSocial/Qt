@@ -45,9 +45,11 @@ public:
     /// `preferredSource` is the reader's last choice for this mode; one
     /// that is not available (My Feed signed out, a feed the server
     /// switched off) falls back to the first that is.
+    /// `frozen`: an expired sign-in — the mode shows its cache and asks
+    /// the server nothing, which without a token would read it as a guest.
     void configure(const models::ServerCapabilities&, store::TimelineRepository*,
                    const QString& accountId, bool signedIn,
-                   const QString& preferredSource = {});
+                   const QString& preferredSource = {}, bool frozen = false);
     void clear();
 
     [[nodiscard]] QString source() const { return source_; }
@@ -86,6 +88,8 @@ private:
     [[nodiscard]] network::Endpoint buildEndpoint(bool atHead) const;
     void publish(QList<models::Status>, bool atHead, bool pageWasFull);
     void setState(bool loading, const QString& text);
+    /// What the cache holds for the source, shown without a request.
+    void showCache();
 
     models::FeedMode mode_;
     network::ApiClient* client_ = nullptr;
@@ -101,6 +105,10 @@ private:
     bool sparse_ = false;
     bool signedIn_ = false;
     bool fetching_ = false;
+    bool frozen_ = false;
+    /// Bumped by configure() and clear(): a page for the previous account
+    /// or source is dropped rather than cached under this one.
+    int generation_ = 0;
 };
 
 }  // namespace aloha::ui

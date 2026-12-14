@@ -192,4 +192,26 @@
         </translation>
     </message>
 </context>
+<context>
+    <name>aloha::ui::SignInController</name>
+    <message numerus="yes">
+        <source>%Ln people</source>
+        <extracomment>On the server&apos;s card in the sign-in screen: how many people use it.</extracomment>
+        <translation>
+            <numerusform>%Ln person</numerusform>
+            <numerusform>%Ln people</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>aloha::ui::ProfileController</name>
+    <message numerus="yes">
+        <source>Followed by %1 and %n other(s) you follow</source>
+        <extracomment>A profile&apos;s header. %1 is two names; %n how many more of the people the reader follows also follow this account.</extracomment>
+        <translation>
+            <numerusform>Followed by %1 and %n other you follow</numerusform>
+            <numerusform>Followed by %1 and %n others you follow</numerusform>
+        </translation>
+    </message>
+</context>
 </TS>

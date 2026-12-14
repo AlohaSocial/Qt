@@ -69,7 +69,7 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
         client_->setNetworkAccessManager(network);
     }
     probe_  = new ServerProbe(client_->networkAccessManager(), this);
-    oauth_  = new network::OAuthFlow(client_, this);
+    signInFlow_ = new SignInController(client_->networkAccessManager(), this);
     uploader_ = new network::MediaUploader(client_, this);
     streaming_ = new network::StreamingClient(this);
     translation_ = new intelligence::ServerTranslationService(client_, this);
@@ -172,6 +172,7 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
 
     connect(&profile_, &ProfileController::actionFailed, this,
             &SessionController::toast);
+    connect(&profile_, &ProfileController::actionDone, this, &SessionController::toast);
     connect(&moderation_, &ModerationController::failed, this,
             &SessionController::toast);
     connect(&lists_, &ListsModel::failed, this, &SessionController::toast);
@@ -197,22 +198,36 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
                 });
     }
 
-    connect(oauth_, &network::OAuthFlow::failed, this, [this](const QString& why) {
-        setState(State::Connected, why);
+    // G06 — a sign-in finishing, whichever account it was for.
+    connect(signInFlow_, &SignInController::succeeded, this, &SessionController::adoptSignIn);
+    // The break reminder waits, and the banner's button says "Waiting…",
+    // while the browser is out.
+    connect(signInFlow_, &SignInController::changed, this, [this] {
+        const bool now = signingIn();
+        if (now != signingInShown_) {
+            signingInShown_ = now;
+            Q_EMIT stateChanged();
+        }
     });
-    connect(oauth_, &network::OAuthFlow::succeeded, this,
-            [this](const QString& token, const models::Account& me,
-                   const network::ClientRegistration&) {
-                store::StoredAccount stored;
-                stored.instanceHost    = apiBase_.host();
-                stored.apiBase         = apiBase_;
-                stored.handle          = me.handleWithHost(apiBase_.host());
-                stored.displayName     = me.bestName();
-                stored.avatarUrl       = me.avatar ? me.avatar->toString() : QString();
-                stored.serverAccountId = me.id;
-                stored.capabilities    = capabilities_;
-                adoptAccount(stored, token);
-            });
+    // G04 — the account list follows the repository.
+    if (accounts_) {
+        connect(accounts_.get(), &store::AccountRepository::accountsChanged, this,
+                [this] { accountsModel_.reload(accounts_.get()); });
+        accountsModel_.reload(accounts_.get());
+    }
+    // G58 — a saved profile is the account's name and picture everywhere.
+    profileEditor_.setClient(client_);
+    connect(&profileEditor_, &ProfileEditor::saved, this, [this](const models::Account& me) {
+        account_.displayName = me.bestName();
+        account_.avatarUrl = me.avatar ? me.avatar->toString() : QString();
+        if (accounts_ && !account_.id.isEmpty()) {
+            accounts_->upsert(account_);
+        }
+        if (profile_.isSelf()) {
+            profile_.reload();
+        }
+        Q_EMIT stateChanged();
+    });
 
     for (const models::FeedMode mode :
          {models::FeedMode::Photos, models::FeedMode::Video,
@@ -266,8 +281,11 @@ FeedController* SessionController::feed(models::FeedMode mode)
 void SessionController::configureFeeds()
 {
     for (FeedController* feed : std::as_const(feeds_)) {
-        feed->configure(capabilities_, repo_.get(), accountId_, signedIn(),
-                        settings_->feedSource(models::feedModeToString(feed->mode())));
+        // An expired account's modes keep their cache and fetch nothing:
+        // asked now, they would read the public timeline as a guest.
+        feed->configure(capabilities_, repo_.get(), accountId_, signedIn() || expired_,
+                        settings_->feedSource(models::feedModeToString(feed->mode())),
+                        expired_);
     }
 }
 
@@ -341,7 +359,11 @@ void SessionController::rewireForAccount()
     moderation_.setServerRules(serverRules_);
     profile_.setRepository(repo_.get(), accountId_);
     profile_.setSelfAccountId(account_.serverAccountId);
+    profile_.setCapabilities(capabilities_, signedIn());
+    profile_.setHomeHost(account_.instanceHost);
     profile_.close();
+    profileEditor_.close();
+    timelineError_.clear();
     search_.setSignedIn(signedIn());
     search_.clear();
     saved_.close();
@@ -442,35 +464,55 @@ QString SessionController::credentialStore() const
 void SessionController::adoptAccount(const store::StoredAccount& stored,
                                      const QString& token)
 {
-    account_ = stored;
-    token_   = token;
+    store::StoredAccount row = stored;
     // A fresh sign-in is the answer to an expired one; the row upserted
     // below carries needs_reauthentication = false.
-    expired_ = false;
-    account_.needsReauthentication = false;
-
+    row.needsReauthentication = false;
     if (accounts_) {
-        account_.id = accounts_->upsert(account_);
+        // The same identity signing in again updates its row (by handle),
+        // keeping its id, its cache and its settings.
+        if (const auto existing = accounts_->byHandle(row.instanceHost, row.handle)) {
+            row.id = existing->id;
+            row.sortIndex = existing->sortIndex;
+        } else {
+            // A new account goes to the end of the list.
+            int last = -1;
+            for (const store::StoredAccount& a : accounts_->all()) {
+                last = std::max(last, a.sortIndex);
+            }
+            row.sortIndex = last + 1;
+        }
+        row.id = accounts_->upsert(row);
     }
-    if (!account_.id.isEmpty()) {
+    if (!row.id.isEmpty()) {
         platform::CredentialStore::instance().store(
-            QString::fromLatin1(platform::CredentialStore::kTokenService),
-            account_.id, token);
-        QSettings().setValue(QStringLiteral("session/lastAccountId"), account_.id);
-        accountId_ = account_.id;
+            QString::fromLatin1(platform::CredentialStore::kTokenService), row.id, token);
+        if (accounts_) {
+            if (const auto fresh = accounts_->byId(row.id)) {
+                row = *fresh;
+            }
+        }
     }
-    client_->setApiBase(account_.apiBase);
-    client_->setAccessToken(token);
-    capabilities_ = account_.capabilities;
+    activate(row, token);
+}
 
-    setState(State::Connected, tr("Signed in as %1").arg(account_.handle));
-    rewireForAccount();
-    loadFromCache();
-    loadMarkers();
-    fetch(true);
-    refreshNotifications();
-    conversations_.refresh();
-    announcements_.refresh();
+void SessionController::adoptSignIn(const SignInResult& result)
+{
+    store::StoredAccount stored;
+    stored.instanceHost    = result.apiBase.host();
+    stored.apiBase         = result.apiBase;
+    stored.handle          = result.account.handleWithHost(result.apiBase.host());
+    stored.displayName     = result.account.bestName();
+    stored.avatarUrl       = result.account.avatar ? result.account.avatar->toString() : QString();
+    stored.serverAccountId = result.account.id;
+    stored.capabilities    = result.capabilities;
+    serverRules_ = result.rules;
+    adoptAccount(stored, result.token);
+    // The server's own name, as its card showed it.
+    if (!result.serverTitle.isEmpty()) {
+        serverName_ = result.serverTitle;
+        Q_EMIT stateChanged();
+    }
 }
 
 void SessionController::restoreLastAccount()
@@ -480,40 +522,91 @@ void SessionController::restoreLastAccount()
     }
     const QString lastId =
         QSettings().value(QStringLiteral("session/lastAccountId")).toString();
-    if (lastId.isEmpty()) {
-        return;
+    std::optional<store::StoredAccount> stored;
+    if (!lastId.isEmpty()) {
+        stored = accounts_->byId(lastId);
     }
-    const auto stored = accounts_->byId(lastId);
+    // 03 §6 — the last one shown, or else the first in the list.
     if (!stored || !stored->isValid()) {
-        return;
+        const auto all = accounts_->all();
+        if (all.isEmpty()) {
+            return;
+        }
+        stored = all.first();
     }
-    const auto token = platform::CredentialStore::instance().retrieve(
-        QString::fromLatin1(platform::CredentialStore::kTokenService), lastId);
-    account_     = *stored;
-    accountId_   = stored->id;
-    apiBase_     = stored->apiBase;
-    serverName_  = stored->instanceHost;
-    capabilities_ = stored->capabilities;
-    client_->setApiBase(stored->apiBase);
-    if (!token) {
+    activate(*stored);
+}
+
+void SessionController::leaveAccount()
+{
+    // A read marker waiting to be sent goes while the sign-in still works.
+    flushMarkers();
+    stopSync();
+    openThreadId_.clear();
+    if (thread_ != nullptr) {
+        thread_->clear();
+    }
+    // What is on screen is the next account's cache or nothing: never the
+    // previous account's posts under another name.
+    model_->setStatuses({});
+    for (FeedController* feed : std::as_const(feeds_)) {
+        feed->clear();
+    }
+    if (notifications_ != nullptr) {
+        notifications_->setNotifications({});
+        notifications_->setUnread(0);
+    }
+    quotesRequested_.clear();
+    ++linkLookup_;
+    moderation_.cancelReport();
+    translation_->clearCache();
+}
+
+void SessionController::activate(const store::StoredAccount& stored,
+                                 const std::optional<QString>& givenToken)
+{
+    const bool switching = !account_.id.isEmpty() && account_.id != stored.id;
+    if (switching || connected()) {
+        leaveAccount();
+    }
+    const auto token = givenToken ? givenToken
+                                  : platform::CredentialStore::instance().retrieve(
+                                        QString::fromLatin1(platform::CredentialStore::kTokenService),
+                                        stored.id);
+    account_      = stored;
+    accountId_    = stored.id.isEmpty() ? QStringLiteral("local-public") : stored.id;
+    apiBase_      = stored.apiBase;
+    serverName_   = stored.instanceHost;
+    capabilities_ = stored.capabilities;
+    attempted_.clear();
+    client_->setApiBase(stored.apiBase);
+    if (!stored.id.isEmpty()) {
+        QSettings().setValue(QStringLiteral("session/lastAccountId"), stored.id);
+    }
+    accountsModel_.setActiveId(stored.id);
+
+    if (!token || token->isEmpty() || stored.needsReauthentication) {
         // The row survives with its cache intact and is marked, rather than
         // being deleted — 03 §6. Its posts stay on screen and the shell
         // offers to sign in again.
-        accounts_->setNeedsReauthentication(lastId, true);
+        token_.clear();
+        client_->setAccessToken({});
+        if (accounts_ && !stored.needsReauthentication && !stored.id.isEmpty()) {
+            accounts_->setNeedsReauthentication(stored.id, true);
+        }
         account_.needsReauthentication = true;
         expired_ = true;
-        // What is on screen is this account's cache or nothing: never the
-        // sample posts under a real account's name.
-        model_->setStatuses({});
         setState(State::Connected, tr("Your sign-in has expired"));
         rewireForAccount();
         loadFromCache();
+        Q_EMIT accountSwitched();
         return;
     }
-    token_       = *token;
+    token_   = *token;
+    expired_ = false;
     client_->setAccessToken(*token);
 
-    setState(State::Connected, tr("Signed in as %1").arg(stored->handle));
+    setState(State::Connected, tr("Signed in as %1").arg(stored.handle));
     rewireForAccount();
     loadFromCache();
     loadMarkers();
@@ -522,6 +615,126 @@ void SessionController::restoreLastAccount()
     conversations_.refresh();
     announcements_.refresh();
     refreshInstance();
+    Q_EMIT accountSwitched();
+}
+
+void SessionController::switchAccount(const QString& localId)
+{
+    if (!accounts_ || localId.isEmpty() || localId == account_.id) {
+        return;
+    }
+    if (const auto stored = accounts_->byId(localId)) {
+        activate(*stored);
+    }
+}
+
+void SessionController::switchToAccountAt(int row)
+{
+    switchAccount(accountsModel_.idAt(row));
+}
+
+void SessionController::requestRemoveAccount(const QString& localId)
+{
+    const QString id = localId.isEmpty() ? account_.id : localId;
+    if (!accounts_ || id.isEmpty()) {
+        return;
+    }
+    if (const auto stored = accounts_->byId(id)) {
+        Q_EMIT removeAccountConfirmationRequested(id, u'@' + stored->handle);
+    }
+}
+
+void SessionController::removeAccount(const QString& localId)
+{
+    const QString id = localId.isEmpty() ? account_.id : localId;
+    if (id.isEmpty()) {
+        return;
+    }
+    const bool current = id == account_.id;
+    if (current) {
+        flushMarkers();
+    }
+    store::StoredAccount gone = current ? account_ : store::StoredAccount{};
+    if (!current && accounts_) {
+        if (const auto row = accounts_->byId(id)) {
+            gone = *row;
+        }
+    }
+    const QString token = current ? token_
+                                  : platform::CredentialStore::instance()
+                                        .retrieve(QString::fromLatin1(
+                                                      platform::CredentialStore::kTokenService),
+                                                  id)
+                                        .value_or(QString());
+    // 03 §4 — every local trace: the token, the rows and the cache (the
+    // tables cascade from the account's row), and its settings.
+    platform::CredentialStore::instance().remove(
+        QString::fromLatin1(platform::CredentialStore::kTokenService), id);
+    if (accounts_) {
+        accounts_->remove(id);
+    }
+    QSettings().remove(QStringLiteral("accounts/%1").arg(id));
+    if (QSettings().value(QStringLiteral("session/lastAccountId")).toString() == id) {
+        QSettings().remove(QStringLiteral("session/lastAccountId"));
+    }
+    // Revoked on its server too, so a copy that leaked anywhere stops
+    // working. Sent without a bearer; a failure does not block signing out.
+    if (!token.isEmpty() && gone.apiBase.isValid()) {
+        revokeToken(gone.apiBase, gone.instanceHost, token);
+    }
+    if (!current) {
+        return;
+    }
+    const auto rest = accounts_ ? accounts_->all() : QList<store::StoredAccount>{};
+    account_ = {};
+    token_.clear();
+    if (!rest.isEmpty()) {
+        activate(rest.first());
+        Q_EMIT toast(tr("Signed out of %1").arg(u'@' + gone.handle));
+        return;
+    }
+    showNoAccount();
+}
+
+void SessionController::showNoAccount()
+{
+    leaveAccount();
+    account_ = {};
+    token_.clear();
+    expired_ = false;
+    client_->setAccessToken({});
+    client_->setApiBase({});
+    apiBase_.clear();
+    serverName_.clear();
+    attempted_.clear();
+    serverRules_.clear();
+    capabilities_ = {};
+    accountId_ = QStringLiteral("local-public");
+    accountsModel_.setActiveId({});
+    // A guest's settings and source from here on.
+    settings_->setAccountId(accountId_);
+    saved_.close();
+    conversations_.clear();
+    lists_.clear();
+    editHistory_.clear();
+    interactions_.clear();
+    followRequests_.clear();
+    profile_.close();
+    profileEditor_.close();
+    search_.clear();
+    search_.setSignedIn(false);
+    breakReminder_->setSignedIn(false);
+    breakReminderPreference_->setAccount(accountId_, nullptr);
+    if (composer_ != nullptr) {
+        composer_->setSignedIn(false);
+    }
+    resetTimelineState();
+    applySource(FeedController::resolveSource(capabilities_, false,
+                                              settings_->feedSource(QStringLiteral("home"))));
+    configureFeeds();
+    signInFlow_->begin(QStringLiteral("first"));
+    setState(State::Idle, tr("Signed out"));
+    Q_EMIT accountSwitched();
 }
 
 void SessionController::refreshInstance()
@@ -534,6 +747,14 @@ void SessionController::refreshInstance()
         if (!r || accountId.isEmpty() || account_.id != accountId) {
             return;
         }
+        // 11 §2 — the server's rules, for the report sheet.
+        serverRules_.clear();
+        for (const models::InstanceRule& rule : r->rules) {
+            serverRules_.append(QVariantMap{{QStringLiteral("id"), rule.id},
+                                            {QStringLiteral("text"), rule.text},
+                                            {QStringLiteral("hint"), rule.hint}});
+        }
+        moderation_.setServerRules(serverRules_);
         // G12 — who may read Local and Global is the administrator's to
         // change, so a restored account re-reads it rather than trusting
         // what it was signed in with.
@@ -556,76 +777,78 @@ void SessionController::refreshInstance()
     });
 }
 
+bool SessionController::signingIn() const
+{
+    return state_ == State::SigningIn
+        || signInFlow_->phase() == SignInController::Phase::Authorising;
+}
+
 void SessionController::signIn()
 {
-    if (apiBase_.isEmpty()) {
-        setState(State::Failed, tr("Connect to a server first."));
+    if (expired_) {
+        signInAgain(account_.id);
         return;
     }
-    setState(State::SigningIn, tr("Waiting for your browser\u2026"));
-    oauth_->start(apiBase_, apiBase_.host());
+    if (apiBase_.isEmpty()) {
+        signInFlow_->begin(hasAccount() ? QStringLiteral("add") : QStringLiteral("first"));
+    } else {
+        // A guest reading a server signs in to that server.
+        signInFlow_->beginAt(QStringLiteral("first"), {}, apiBase_);
+    }
+    Q_EMIT signInRequested();
+}
+
+void SessionController::signInAgain(const QString& localId)
+{
+    const QString id = localId.isEmpty() ? account_.id : localId;
+    if (!accounts_ || id.isEmpty()) {
+        return;
+    }
+    const auto stored = accounts_->byId(id);
+    if (!stored) {
+        return;
+    }
+    // Shown first, under its banner, so what follows is clearly its own.
+    if (id != account_.id) {
+        activate(*stored);
+    }
+    signInFlow_->beginAt(QStringLiteral("again"), u'@' + stored->handle, stored->apiBase);
+    Q_EMIT signInRequested();
+}
+
+void SessionController::addAccount()
+{
+    signInFlow_->begin(hasAccount() ? QStringLiteral("add") : QStringLiteral("first"));
+    Q_EMIT signInRequested();
+}
+
+void SessionController::lookAround()
+{
+    if (signInFlow_->phase() != SignInController::Phase::Found || hasAccount()) {
+        return;
+    }
+    leaveAccount();
+    apiBase_ = QUrl(signInFlow_->apiBase());
+    serverName_ = signInFlow_->serverTitle();
+    capabilities_ = signInFlow_->capabilities();
+    serverRules_ = signInFlow_->rules();
+    client_->setApiBase(apiBase_);
+    client_->setAccessToken({});
+    signInFlow_->begin(QStringLiteral("first"));
+    setState(State::Connected, tr("Connected"));
+    rewireForAccount();
+    loadFromCache();
+    fetch(true);
+    Q_EMIT accountSwitched();
 }
 
 void SessionController::signOut()
 {
-    // A read marker waiting to be sent goes while the sign-in still works.
-    flushMarkers();
-    const QString id = account_.id;
-    const QString revokedToken = token_;
-    const QString instanceHost = account_.instanceHost;
-    if (!id.isEmpty()) {
-        platform::CredentialStore::instance().remove(
-            QString::fromLatin1(platform::CredentialStore::kTokenService), id);
-        if (accounts_) {
-            accounts_->remove(id);
-        }
-    }
-    QSettings().remove(QStringLiteral("session/lastAccountId"));
-    account_ = {};
-    token_.clear();
-    expired_ = false;
-    breakReminder_->setSignedIn(false);
-    breakReminderPreference_->setAccount(QStringLiteral("local-public"), nullptr);
-    client_->setAccessToken({});
-    accountId_   = QStringLiteral("local-public");
-    model_->setStatuses({});
-    stopSync();
-    // A guest's settings and source from here on.
-    settings_->setAccountId(accountId_);
-    resetTimelineState();
-    applySource(FeedController::resolveSource(capabilities_, false,
-                                              settings_->feedSource(QStringLiteral("home"))));
-    configureFeeds();
-    // Everything that could hold this account's content goes with it. A
-    // bookmarks list still on screen after sign-out is a privacy bug.
-    saved_.close();
-    conversations_.clear();
-    lists_.clear();
-    editHistory_.clear();
-    interactions_.clear();
-    followRequests_.clear();
-    profile_.close();
-    search_.clear();
-    moderation_.cancelReport();
-    translation_->clearCache();
-    setState(apiBase_.isEmpty() ? State::Idle : State::Connected, tr("Signed out"));
-    search_.setSignedIn(false);
-    if (composer_ != nullptr) {
-        composer_->setSignedIn(false);
-    }
-    // 03 §4 — the token is revoked on the server too, so a copy that
-    // leaked anywhere stops working. Sent after the local token is gone, so
-    // it carries no bearer; a failure does not block signing out.
-    if (!revokedToken.isEmpty()) {
-        revokeToken(instanceHost, revokedToken);
-    }
-    if (!apiBase_.isEmpty()) {
-        loadFromCache();
-        fetch(true);
-    }
+    removeAccount(account_.id);
 }
 
-void SessionController::revokeToken(const QString& instanceHost, const QString& token)
+void SessionController::revokeToken(const QUrl& apiBase, const QString& instanceHost,
+                                    const QString& token)
 {
     const auto stored = platform::CredentialStore::instance().retrieve(
         QString::fromLatin1(platform::CredentialStore::kClientService), instanceHost);
@@ -637,12 +860,17 @@ void SessionController::revokeToken(const QString& instanceHost, const QString& 
     if (!registration.isValid()) {
         return;
     }
-    client_->send(Endpoint::oauth::revoke(registration.clientId,
-                                          registration.clientSecret, token))
-        .then(this, [](const network::Result<network::Response>& r) {
+    // Its own server, and no bearer: the account showing may be another.
+    auto* client = new ApiClient(this);
+    client->setNetworkAccessManager(client_->networkAccessManager());
+    client->setApiBase(apiBase);
+    client->send(Endpoint::oauth::revoke(registration.clientId,
+                                         registration.clientSecret, token))
+        .then(this, [client](const network::Result<network::Response>& r) {
             if (!r) {
                 qCInfo(lcSession) << "token revocation failed:" << r.error().toString();
             }
+            client->deleteLater();
         });
 }
 
@@ -856,12 +1084,22 @@ void SessionController::fetch(bool atHead)
         if (!r) {
             // 05 §11 — no reply at all is offline, which the list says over
             // what is cached; a reply that refused is said as it was.
-            setOffline(r.error().kind == network::ApiError::Kind::Transport);
-            setState(State::Connected,
-                     tr("Couldn't refresh: %1").arg(r.error().toString()));
+            const bool transport = r.error().kind == network::ApiError::Kind::Transport;
+            setOffline(transport);
+            const QString why = r.error().serverMessage.isEmpty() ? r.error().toString()
+                                                                  : r.error().serverMessage;
+            timelineError_ = transport || r.error().httpStatus == 401
+                                 ? QString()
+                                 : tr("Couldn't refresh: %1").arg(why);
+            Q_EMIT timelineStateChanged();
+            setState(State::Connected, tr("Couldn't refresh: %1").arg(why));
             return;
         }
         setOffline(false);
+        if (!timelineError_.isEmpty()) {
+            timelineError_.clear();
+            Q_EMIT timelineStateChanged();
+        }
         const bool pageWasFull = r->items.size() >= kLimit;
         if (!repo_) {
             model_->setStatuses(r->items);
@@ -1727,12 +1965,33 @@ void SessionController::muteAccount(const QString& accountId)
     moderateAccount(accountId, false);
 }
 
-void SessionController::moderateAccount(const QString& accountId, bool block)
+void SessionController::muteAccountFor(const QString& accountId, int durationSeconds,
+                                       bool notifications)
+{
+    moderateAccount(accountId, false, std::max(0, durationSeconds), notifications);
+}
+
+void SessionController::requestBlockAccount(const QString& accountId, const QString& name)
+{
+    if (signedIn() && !accountId.isEmpty() && accountId != account_.serverAccountId) {
+        Q_EMIT moderationConfirmationRequested(QStringLiteral("block"), accountId, name);
+    }
+}
+
+void SessionController::requestMuteAccount(const QString& accountId, const QString& name)
+{
+    if (signedIn() && !accountId.isEmpty() && accountId != account_.serverAccountId) {
+        Q_EMIT moderationConfirmationRequested(QStringLiteral("mute"), accountId, name);
+    }
+}
+
+void SessionController::moderateAccount(const QString& accountId, bool block,
+                                        int durationSeconds, bool notifications)
 {
     if (!signedIn() || accountId.isEmpty() || accountId == account_.serverAccountId) {
         return;
     }
-    QString name;
+    QString name = profile_.accountId() == accountId ? profile_.displayName() : QString();
     for (const TimelineModel* m : timelineModels()) {
         for (int row = 0; row < m->rowCount() && name.isEmpty(); ++row) {
             if (m->accountIdAt(row) == accountId) {
@@ -1742,9 +2001,10 @@ void SessionController::moderateAccount(const QString& accountId, bool block)
     }
     const QString session = account_.id;
     // Muting is Apple's and the web app's default: notifications too, for
-    // good.
+    // good — unless the mute dialog said otherwise (G60).
     const Endpoint endpoint = block ? Endpoint::accounts::block(accountId, true)
-                                    : Endpoint::accounts::mute(accountId, true, 0);
+                                    : Endpoint::accounts::mute(accountId, notifications,
+                                                               durationSeconds);
     client_->send(endpoint).then(this, [this, session, accountId, block, name](
                                            const network::Result<network::Response>& r) {
         if (account_.id != session) {
@@ -1760,6 +2020,10 @@ void SessionController::moderateAccount(const QString& accountId, bool block)
                                 : tr("The mute did not go through. Their posts will still "
                                      "appear. %1")).arg(why));
             return;
+        }
+        // The profile, when it shows them, says Blocked or Muted now.
+        if (profile_.accountId() == accountId) {
+            profile_.applyRelationship(r->object());
         }
         const bool threadAboutThem = thread_ != nullptr && thread_->focusedStatus()
                                   && thread_->focusedStatus()->account.id == accountId;
@@ -1817,6 +2081,10 @@ bool SessionController::performAction(const QString& actionId)
         }
         return true;
     }
+    if (actionId == QLatin1String("account.add")) {
+        addAccount();
+        return true;
+    }
     return false;
 }
 
@@ -1851,6 +2119,10 @@ bool SessionController::actionEnabled(const QString& actionId) const
     }
     if (actionId == QLatin1String("account.signOut")) {
         return signedIn() || expired_;
+    }
+    if (actionId == QLatin1String("account.add")) {
+        // Not while a sign-in is already out in the browser.
+        return storeAvailable_ && !signingIn();
     }
     if (actionId == QLatin1String("view.refresh")) {
         return connected();
@@ -2518,10 +2790,11 @@ QString SessionController::openThreadId() const
 
 void SessionController::disconnectFromServer()
 {
-    stopSync();
-    apiBase_.clear();
-    serverName_.clear();
-    attempted_.clear();
+    // A guest leaving the server it was reading: back to the sign-in screen.
+    if (hasAccount()) {
+        return;
+    }
+    showNoAccount();
     setState(State::Idle, {});
 }
 
