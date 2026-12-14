@@ -702,7 +702,8 @@ MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& q
     }
 
     // G77 — collections.
-    if (path == QLatin1String("/api/v1/collections")) {
+    if (path == QLatin1String("/api/v1/collections")
+        && (flavour_ == Flavour::NextcloudRewritten || flavour_ == Flavour::NextcloudNoRewrite)) {
         QJsonArray list;
         list.append(QJsonObject{{QStringLiteral("id"), QStringLiteral("1")}, {QStringLiteral("title"), QStringLiteral("Summer 2026")},
                                 {QStringLiteral("description"), QString()}, {QStringLiteral("visibility"), QStringLiteral("public")},
