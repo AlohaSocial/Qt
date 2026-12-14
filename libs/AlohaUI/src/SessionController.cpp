@@ -146,6 +146,8 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
     saved_.setClient(client_);
     conversations_.setClient(client_);
     lists_.setClient(client_);
+    editHistory_.setClient(client_);
+    interactions_.setClient(client_);
 
     connect(&profile_, &ProfileController::actionFailed, this,
             &SessionController::toast);
@@ -241,6 +243,8 @@ void SessionController::rewireForAccount()
     saved_.close();
     conversations_.clear();
     lists_.clear();
+    editHistory_.clear();
+    interactions_.clear();
     if (signedIn()) {
         lists_.refresh();
     }
@@ -466,6 +470,8 @@ void SessionController::signOut()
     saved_.close();
     conversations_.clear();
     lists_.clear();
+    editHistory_.clear();
+    interactions_.clear();
     profile_.close();
     search_.clear();
     moderation_.cancelReport();
@@ -1764,22 +1770,76 @@ void SessionController::voteInPoll(const QString& pollId, const QList<int>& choi
             // The answer is the poll with the vote counted. It replaces the
             // poll in every list that shows it, and in the cache, so a
             // refresh does not bring back the unvoted copy.
-            const auto poll = models::Poll::fromJson(r->object());
-            if (!poll) {
-                return;
-            }
-            std::optional<models::Status> carrier;
-            for (TimelineModel* m : timelineModels()) {
-                if (!carrier) {
-                    carrier = m->statusWithPoll(poll->id);
-                }
-                m->setPoll(*poll);
-            }
-            if (carrier && repo_) {
-                carrier->poll = *poll;
-                repo_->updateStatus(accountId_, *carrier);
+            if (const auto poll = models::Poll::fromJson(r->object())) {
+                adoptPoll(*poll);
             }
         });
+}
+
+void SessionController::refreshPoll(const QString& pollId)
+{
+    if (pollId.isEmpty() || !connected()) {
+        return;
+    }
+    client_->send(network::Endpoint::polls::fetch(pollId))
+        .then(this, [this](const network::Result<network::Response>& r) {
+            if (!r) {
+                Q_EMIT toast(tr("Couldn't refresh the results: %1")
+                                 .arg(r.error().serverMessage.isEmpty()
+                                          ? r.error().toString()
+                                          : r.error().serverMessage));
+                return;
+            }
+            if (const auto poll = models::Poll::fromJson(r->object())) {
+                adoptPoll(*poll);
+            }
+        });
+}
+
+void SessionController::adoptPoll(const models::Poll& poll)
+{
+    std::optional<models::Status> carrier;
+    for (TimelineModel* m : timelineModels()) {
+        if (!carrier) {
+            carrier = m->statusWithPoll(poll.id);
+        }
+        m->setPoll(poll);
+    }
+    if (carrier && repo_ && repo_->status(accountId_, carrier->id)) {
+        carrier->poll = poll;
+        repo_->updateStatus(accountId_, *carrier);
+    }
+}
+
+// ---- Edit history and who liked or boosted. G37, G38. ---------------------
+
+void SessionController::openEditHistory(const QString& statusId)
+{
+    const auto status = findStatus(statusId);
+    if (!status) {
+        return;
+    }
+    editHistory_.load(status->id, status->editedAt.has_value());
+    Q_EMIT editHistoryRequested();
+}
+
+void SessionController::openInteractions(const QString& statusId, const QString& kind)
+{
+    const auto status = findStatus(statusId);
+    if (!status) {
+        return;
+    }
+    const bool boosts = kind == QLatin1String("boosts");
+    const QString wanted = boosts ? QStringLiteral("boosts") : QStringLiteral("favourites");
+    if (wanted != interactionsKind_ || status->id != interactionsStatusId_
+        || interactions_.rowCount() == 0) {
+        interactionsKind_ = wanted;
+        interactionsStatusId_ = status->id;
+        interactions_.load(boosts ? Endpoint::statuses::rebloggedBy(status->id)
+                                  : Endpoint::statuses::favouritedBy(status->id));
+        Q_EMIT interactionsChanged();
+    }
+    Q_EMIT interactionsRequested();
 }
 
 void SessionController::disconnectFromServer()

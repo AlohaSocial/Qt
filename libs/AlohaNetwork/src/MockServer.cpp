@@ -519,6 +519,9 @@ MockServer::Route MockServer::statusRoute(const QString& path, Operation op) con
         return {200, toJson(card)};
     }
     if (action == QLatin1String("history") && op == GetOperation) {
+        if (failStatusActions_) {
+            return {500, QByteArrayLiteral(R"({"error":"Something went wrong"})")};
+        }
         // Oldest first, as the server lists them.
         QJsonArray versions;
         const QStringList bodies{QStringLiteral("<p>The first words</p>"),

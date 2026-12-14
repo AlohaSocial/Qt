@@ -8,6 +8,7 @@
 #include "aloha/network/ApiClient.h"
 #include "aloha/ui/AttachmentModel.h"
 #include "aloha/ui/ComposerController.h"
+#include "aloha/ui/EditHistoryModel.h"
 #include "aloha/ui/LinkRouter.h"
 #include "aloha/ui/ModerationController.h"
 #include "aloha/ui/NotificationModel.h"
@@ -378,6 +379,54 @@ private slots:
         QVERIFY(model.modifyStatus(QStringLiteral("1"), [](Status& st) { st.pinned = true; }));
         QVERIFY(model.data(model.index(0), TimelineModel::PinnedRole).toBool());
         QVERIFY(!model.modifyStatus(QStringLiteral("nope"), [](Status&) {}));
+    }
+
+    // ---- Edit history: G37 ------------------------------------------------
+
+    void anEditIsShownAsWhatChanged()
+    {
+        QCOMPARE(EditHistoryModel::diffStyled(QStringLiteral("The first words"),
+                                              QStringLiteral("The first better words")),
+                 QStringLiteral("The first <b>better</b> words"));
+        QCOMPARE(EditHistoryModel::diffStyled(QStringLiteral("The first better words"),
+                                              QStringLiteral("The better words now")),
+                 QStringLiteral("The <s>first</s> better words <b>now</b>"));
+        // Unchanged text is itself, escaped, with its line breaks.
+        QCOMPARE(EditHistoryModel::diffStyled(QStringLiteral("a <b>\nc"),
+                                              QStringLiteral("a <b>\nc")),
+                 QStringLiteral("a &lt;b&gt;<br>c"));
+        QCOMPARE(EditHistoryModel::diffStyled({}, QStringLiteral("new")),
+                 QStringLiteral("<b>new</b>"));
+    }
+
+    void versionsAreListedOldestFirstWithTheWebAppsLabels()
+    {
+        const auto version = [](const QString& html, int minute) {
+            StatusEdit e;
+            e.content = html;
+            e.createdAt = QDateTime(QDate(2026, 12, 1), QTime(10, minute), QTimeZone::UTC);
+            return e;
+        };
+        MediaAttachment undescribed;
+        undescribed.kind = AttachmentKind::Image;
+        StatusEdit withPhoto = version(QStringLiteral("<p>two words</p>"), 5);
+        withPhoto.attachments = {undescribed};
+
+        EditHistoryModel model;
+        model.setVersions({withPhoto, version(QStringLiteral("<p>two</p>"), 1)});
+        QCOMPARE(model.rowCount(), 2);
+        QCOMPARE(model.data(model.index(0), EditHistoryModel::LabelRole).toString(),
+                 QStringLiteral("As first posted"));
+        QCOMPARE(model.data(model.index(0), EditHistoryModel::ContentPlainRole).toString(),
+                 QStringLiteral("two"));
+        QCOMPARE(model.data(model.index(1), EditHistoryModel::LabelRole).toString(),
+                 QStringLiteral("Edited"));
+        QCOMPARE(model.data(model.index(1), EditHistoryModel::ContentStyledRole).toString(),
+                 QStringLiteral("two <b>words</b>"));
+        QCOMPARE(model.data(model.index(1), EditHistoryModel::MediaRole).toStringList(),
+                 QStringList{QStringLiteral("A photo with no description")});
+        QVERIFY(model.data(model.index(1), EditHistoryModel::TimeTextRole).toString()
+                    .contains(QLatin1String("2026")));
     }
 
     // ---- ThreadModel: 05 §5 ---------------------------------------------

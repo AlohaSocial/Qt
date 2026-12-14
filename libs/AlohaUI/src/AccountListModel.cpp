@@ -110,6 +110,9 @@ QString AccountListModel::handleAt(int row) const
 
 void AccountListModel::clear()
 {
+    // An answer still on its way belongs to what was cleared: a list
+    // switched from likes to boosts must not receive the likes.
+    ++generation_;
     beginResetModel();
     rows_.clear();
     endResetModel();
@@ -144,7 +147,11 @@ void AccountListModel::reload()
 
     network::Endpoint page = source_;
     page.paged(kPageSize);
-    client_->send(page).then(this, [this](const network::Result<network::Response>& r) {
+    const int generation = generation_;
+    client_->send(page).then(this, [this, generation](const network::Result<network::Response>& r) {
+        if (generation != generation_) {
+            return;
+        }
         if (!r) {
             setState(false, r.error().serverMessage.isEmpty() ? r.error().toString()
                                                               : r.error().serverMessage);
@@ -165,7 +172,11 @@ void AccountListModel::loadMore()
     }
     setState(true, {});
     const QUrl cursor = nextCursor_;
-    client_->get(cursor).then(this, [this](const network::Result<network::Response>& r) {
+    const int generation = generation_;
+    client_->get(cursor).then(this, [this, generation](const network::Result<network::Response>& r) {
+        if (generation != generation_) {
+            return;
+        }
         if (!r) {
             setState(false, r.error().serverMessage.isEmpty() ? r.error().toString()
                                                               : r.error().serverMessage);

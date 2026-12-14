@@ -17,6 +17,7 @@
 #include "aloha/ui/BreakReminderClock.h"
 #include "aloha/ui/ComposerController.h"
 #include "aloha/ui/ConversationsModel.h"
+#include "aloha/ui/EditHistoryModel.h"
 #include "aloha/ui/EndpointFeed.h"
 #include "aloha/ui/FeedController.h"
 #include "aloha/ui/ListsModel.h"
@@ -91,6 +92,14 @@ class SessionController : public QObject {
     Q_PROPERTY(bool sessionExpired READ sessionExpired NOTIFY stateChanged)
     /// 09 §6 — true while an Open Link… address is being looked up.
     Q_PROPERTY(bool openingAddress READ openingAddress NOTIFY openingAddressChanged)
+    /// G37 — the versions of the post whose history is open.
+    Q_PROPERTY(EditHistoryModel* editHistory READ editHistory CONSTANT)
+    /// G38 — who liked or boosted the post whose list is open.
+    Q_PROPERTY(AccountListModel* interactions READ interactions CONSTANT)
+    /// "favourites" or "boosts".
+    Q_PROPERTY(QString interactionsKind READ interactionsKind NOTIFY interactionsChanged)
+    Q_PROPERTY(QString interactionsStatusId READ interactionsStatusId
+                   NOTIFY interactionsChanged)
     /// G30 — the thread's reply field is sending.
     Q_PROPERTY(bool quickReplySending READ quickReplySending NOTIFY quickReplyChanged)
 
@@ -144,6 +153,10 @@ public:
     [[nodiscard]] bool sessionExpired() const { return expired_; }
     [[nodiscard]] bool openingAddress() const { return openingAddress_; }
     [[nodiscard]] bool quickReplySending() const { return quickReplySending_; }
+    [[nodiscard]] EditHistoryModel* editHistory() { return &editHistory_; }
+    [[nodiscard]] AccountListModel* interactions() { return &interactions_; }
+    [[nodiscard]] QString interactionsKind() const { return interactionsKind_; }
+    [[nodiscard]] QString interactionsStatusId() const { return interactionsStatusId_; }
     [[nodiscard]] network::MediaUploader* uploader() { return uploader_; }
 
     /// Runs 03 §2's discovery and then loads a timeline. Unauthenticated, so
@@ -266,6 +279,17 @@ public:
     Q_INVOKABLE void undoTranslation(const QString& statusId);
     /// 05 §4 — the poll a status carries. Indices into its option list.
     Q_INVOKABLE void voteInPoll(const QString& pollId, const QList<int>& choices);
+    /// G36 — reads an open poll again: its counts move while the post sits
+    /// on screen. The answer replaces the poll in every list and the cache.
+    Q_INVOKABLE void refreshPoll(const QString& pollId);
+
+    /// G37 — loads the post's versions into editHistory and asks the shell
+    /// to show them (editHistoryRequested).
+    Q_INVOKABLE void openEditHistory(const QString& statusId);
+    /// G38 — loads who liked ("favourites") or boosted ("boosts") the post
+    /// into interactions and asks the shell to show them
+    /// (interactionsRequested). Switching kind for the same post reuses it.
+    Q_INVOKABLE void openInteractions(const QString& statusId, const QString& kind);
 
     /// Loads whatever is cached for this account before any network call, so
     /// a reconnect paints instantly — 01 §6.
@@ -288,6 +312,9 @@ Q_SIGNALS:
     void openingAddressChanged();
     /// Something a menu item's enabled state depends on changed.
     void actionsChanged();
+    void editHistoryRequested();
+    void interactionsRequested();
+    void interactionsChanged();
     void deleteConfirmationRequested(const QString& statusId);
     void moderationConfirmationRequested(const QString& kind, const QString& accountId,
                                          const QString& name);
@@ -332,6 +359,8 @@ private:
     /// cache — fresh counts, the posting app, a later edit.
     void adoptFreshStatus(const models::Status&);
     void moderateAccount(const QString& accountId, bool block);
+    /// A poll as the server answered it, in every list and the cache.
+    void adoptPoll(const models::Poll&);
     /// Sets the composer up as a reply. `draft` replaces its body when set.
     bool prepareReply(const QString& statusId, const QString& draft = {});
     /// 03 §5 — a 401 is confirmed with verify_credentials before the
@@ -362,6 +391,10 @@ private:
     EndpointFeed saved_;
     ConversationsModel conversations_;
     ListsModel lists_;
+    EditHistoryModel editHistory_;
+    AccountListModel interactions_;
+    QString interactionsKind_;
+    QString interactionsStatusId_;
     QTimer pollTimer_;
     store::StoredAccount account_;
     QString token_;

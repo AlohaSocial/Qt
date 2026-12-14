@@ -22,6 +22,7 @@ aloha_library(AlohaUI
         src/MediaActions.cpp
         src/BreakReminderClock.cpp
         src/LinkRouter.cpp
+        src/EditHistoryModel.cpp
     HEADERS
         include/aloha/ui/TimelineModel.h
         include/aloha/ui/SampleData.h
@@ -44,6 +45,7 @@ aloha_library(AlohaUI
         include/aloha/ui/MediaActions.h
         include/aloha/ui/BreakReminderClock.h
         include/aloha/ui/LinkRouter.h
+        include/aloha/ui/EditHistoryModel.h
     LINK AlohaModels AlohaHTML AlohaNetwork AlohaStore AlohaPlatform AlohaDesign AlohaIntelligence Qt6::Quick Qt6::Gui Qt6::Sql Qt6::Widgets)
 
 aloha_test(tst_AlohaUI

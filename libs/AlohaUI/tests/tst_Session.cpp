@@ -28,6 +28,7 @@
 #include "aloha/store/Database.h"
 #include "aloha/store/TimelineRepository.h"
 #include "aloha/ui/ComposerController.h"
+#include "aloha/ui/EditHistoryModel.h"
 #include "aloha/ui/MediaActions.h"
 #include "aloha/ui/NotificationModel.h"
 #include "aloha/ui/SessionController.h"
@@ -974,6 +975,97 @@ private slots:
         QCOMPARE(QGuiApplication::clipboard()->text(),
                  QStringLiteral("https://cloud.example/@alice/1"));
         QCOMPARE(actions.lastMessage(), QStringLiteral("Link copied"));
+    }
+
+    // ---- G37, G38, G36 ----------------------------------------------------
+
+    void theEditHistoryIsReadFromTheServer()
+    {
+        startSignedIn();
+        QSignalSpy requested(session_.get(), &SessionController::editHistoryRequested);
+        const QString id = timeline_->statusIdAt(1);
+        session_->openEditHistory(id);
+        QCOMPARE(requested.count(), 1);
+        EditHistoryModel* history = session_->editHistory();
+        QVERIFY(history->loading());
+        QTRY_COMPARE(history->rowCount(), 3);
+        QCOMPARE(gets(QStringLiteral("/api/v1/statuses/%1/history").arg(id)), 1);
+        QCOMPARE(history->data(history->index(2), EditHistoryModel::ContentStyledRole)
+                     .toString(),
+                 QStringLiteral("The <s>first</s> better words <b>now</b>"));
+        QVERIFY(history->emptyText().isEmpty());
+    }
+
+    void anUnreadableHistorySaysSoAndCanBeTriedAgain()
+    {
+        startSignedIn();
+        server_->setFailStatusActions(true);
+        EditHistoryModel* history = session_->editHistory();
+        session_->openEditHistory(timeline_->statusIdAt(1));
+        QTRY_VERIFY(!history->error().isEmpty());
+        QVERIFY(history->error().startsWith(QLatin1String("Could not load")));
+        QVERIFY(history->emptyText().isEmpty());   // the error says it, not both
+
+        server_->setFailStatusActions(false);
+        history->reload();
+        QTRY_COMPARE(history->rowCount(), 3);
+        QVERIFY(history->error().isEmpty());
+    }
+
+    void likedByAndBoostedByListThePeople()
+    {
+        startSignedIn();
+        const QString id = timeline_->statusIdAt(2);
+        QSignalSpy requested(session_.get(), &SessionController::interactionsRequested);
+        session_->openInteractions(id, QStringLiteral("favourites"));
+        QCOMPARE(requested.count(), 1);
+        QCOMPARE(session_->interactionsKind(), QStringLiteral("favourites"));
+        QTRY_COMPARE(session_->interactions()->rowCount(), 2);
+        QCOMPARE(gets(QStringLiteral("/api/v1/statuses/%1/favourited_by").arg(id)), 1);
+
+        session_->openInteractions(id, QStringLiteral("boosts"));
+        QCOMPARE(session_->interactionsKind(), QStringLiteral("boosts"));
+        QTRY_COMPARE(session_->interactions()->rowCount(), 1);
+        QCOMPARE(gets(QStringLiteral("/api/v1/statuses/%1/reblogged_by").arg(id)), 1);
+
+        // Asking again for what is open does not fetch it again.
+        session_->openInteractions(id, QStringLiteral("boosts"));
+        QTest::qWait(20);
+        QCOMPARE(gets(QStringLiteral("/api/v1/statuses/%1/reblogged_by").arg(id)), 1);
+        QCOMPARE(requested.count(), 3);
+    }
+
+    void switchingFromLikesToBoostsDropsTheLateLikes()
+    {
+        startSignedIn();
+        const QString id = timeline_->statusIdAt(2);
+        session_->openInteractions(id, QStringLiteral("favourites"));
+        session_->openInteractions(id, QStringLiteral("boosts"));   // before the likes land
+        QTest::qWait(50);
+        QCOMPARE(session_->interactions()->rowCount(), 1);
+    }
+
+    void aPollIsReadAgainInPlace()
+    {
+        startSignedIn();
+        models::Status withPoll = timeline_->statusById(timeline_->statusIdAt(0)).value();
+        models::Poll poll;
+        poll.id = QStringLiteral("p9");
+        poll.votesCount = 1;
+        poll.options = {models::PollOption{QStringLiteral("Yes"), 1},
+                        models::PollOption{QStringLiteral("No"), 0}};
+        withPoll.poll = poll;
+        timeline_->replaceStatus(withPoll);
+        session_->openThread(withPoll.id);
+        QTRY_COMPARE(thread_->focusedStatusId(), withPoll.id);
+        thread_->replaceStatus(withPoll);
+
+        session_->refreshPoll(QStringLiteral("p9"));
+        QTRY_COMPARE(gets(QStringLiteral("/api/v1/polls/p9")), 1);
+        QTRY_COMPARE(timeline_->data(timeline_->index(0), TimelineModel::PollRole).toMap()
+                         .value(QStringLiteral("votesCount")).toInt(),
+                     5);
+        QCOMPARE(thread_->focusedStatus()->poll->votesCount, 5);
     }
 
     void aGuestIsNeverExpired()

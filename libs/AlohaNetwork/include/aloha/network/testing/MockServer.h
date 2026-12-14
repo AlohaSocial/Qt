@@ -67,8 +67,9 @@ public:
     /// Every request that carries a bearer token is refused with 401, as a
     /// server does once a token has been revoked or has expired — 03 §5.
     void setRejectTokens(bool reject) { rejectTokens_ = reject; }
-    /// Status actions (favourite, boost, bookmark and their undos) answer
-    /// 500, so a test can see an optimistic change being put back.
+    /// Status actions (favourite, boost, bookmark, pin, mute and their undos,
+    /// delete, block, mute an account) and the edit history answer 500, so a
+    /// test can see an optimistic change being put back or a failure said.
     void setFailStatusActions(bool fail) { failStatusActions_ = fail; }
     /// POST /api/v1/statuses answers 422, as a server refusing a post does.
     void setFailPosting(bool fail) { failPosting_ = fail; }
