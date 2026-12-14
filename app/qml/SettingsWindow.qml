@@ -30,6 +30,17 @@ Window {
     }
     readonly property var hours: Array.from({ length: 24 }, (_, h) => root.hourText(h))
 
+    /// 05 §10 / §12 — session.breakReminderPreference, handed in by Main.qml
+    /// like the other context objects are held: typed, once.
+    property var breakReminder: null
+
+    // A break-reminder length changed on another device shows up here.
+    onVisibleChanged: {
+        if (visible && root.breakReminder !== null) {
+            root.breakReminder.refresh()
+        }
+    }
+
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
@@ -150,6 +161,19 @@ Window {
                         text: qsTr("Ask before boosting")
                         checked: root.prefs.confirmBeforeBoosting
                         onToggled: root.prefs.confirmBeforeBoosting = checked
+                    }
+
+                    SettingsSeparator {}
+
+                    // 05 §10 / §12 — each person's own choice, kept on their
+                    // server where it can be and on this device otherwise.
+                    Loader {
+                        Layout.fillWidth: true
+                        active: root.breakReminder !== null
+                        visible: active
+                        sourceComponent: BreakReminderSetting {
+                            preference: root.breakReminder
+                        }
                     }
 
                     SettingsSeparator {}

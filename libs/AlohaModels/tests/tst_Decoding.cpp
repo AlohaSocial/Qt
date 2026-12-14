@@ -15,6 +15,7 @@
 #include "aloha/models/Instance.h"
 #include "aloha/models/Nextcloud.h"
 #include "aloha/models/Notification.h"
+#include "aloha/models/Preferences.h"
 #include "aloha/models/Relationship.h"
 #include "aloha/models/ServerCapabilities.h"
 #include "aloha/models/Status.h"
@@ -446,68 +447,41 @@ private slots:
         QCOMPARE(i->userCount, 0);
     }
 
-    // ---- Break reminder: the wellbeing contract ---------------------------
+    // ---- Preferences: the per-user break reminder. 02 §8 ------------------
 
-    void breakReminderIsReadFromTheV2Configuration()
+    void preferencesCarryTheBreakReminderOnAlohaSocial()
     {
-        const auto i = Instance::fromJsonV2(obj(R"({
-            "domain":"cloud.example","title":"Example",
-            "configuration":{"wellbeing":{"break_reminder_minutes":45}}})"));
-        QVERIFY(i.has_value());
-        QCOMPARE(i->breakReminderMinutes, 45);
+        const auto p = Preferences::fromJson(obj(R"({
+            "posting:default:visibility":"public",
+            "reading:expand:spoilers":false,
+            "wellbeing:break_reminder_minutes":45})"));
+        QCOMPARE(p.breakReminderMinutes, std::optional<int>{45});
+        QCOMPARE(Preferences::fromJson(obj(R"({"wellbeing:break_reminder_minutes":0})"))
+                     .breakReminderMinutes,
+                 std::optional<int>{0});
+        // Negative is off, never a negative limit.
+        QCOMPARE(Preferences::fromJson(obj(R"({"wellbeing:break_reminder_minutes":-5})"))
+                     .breakReminderMinutes,
+                 std::optional<int>{0});
     }
 
-    void breakReminderIsReadFromTheV1ConfigurationToo()
+    void preferencesWithoutTheKeyLeaveItAbsentNotOff()
     {
-        const auto i = Instance::fromJsonV1(obj(R"({
-            "uri":"cloud.example","title":"Example",
-            "configuration":{"wellbeing":{"break_reminder_minutes":15}}})"));
-        QVERIFY(i.has_value());
-        QCOMPARE(i->breakReminderMinutes, 15);
+        // A plain Mastodon: the key's absence is what sends the choice to
+        // the device, so it must not decode as 0 or as the default.
+        const auto mastodon = Preferences::fromJson(obj(R"({
+            "posting:default:visibility":"public","reading:expand:media":"default"})"));
+        QVERIFY(!mastodon.breakReminderMinutes.has_value());
+        QVERIFY(!Preferences::fromJson(obj(R"({"wellbeing:break_reminder_minutes":null})"))
+                     .breakReminderMinutes.has_value());
+        QVERIFY(!Preferences::fromJson(obj(R"({"wellbeing:break_reminder_minutes":"45"})"))
+                     .breakReminderMinutes.has_value());
     }
 
-    void anAbsentBreakReminderMeansThirtyMinutes()
+    void theBreakReminderRouteAnswersWithMinutes()
     {
-        // A plain Mastodon: no wellbeing object at all.
-        const auto mastodon = Instance::fromJsonV2(obj(R"({
-            "domain":"m.example","title":"M","configuration":{"urls":{}}})"));
-        QCOMPARE(mastodon->breakReminderMinutes, 30);
-        // No configuration at all, as a v1 instance usually is.
-        const auto v1 = Instance::fromJsonV1(obj(R"({"uri":"m.example","title":"M"})"));
-        QCOMPARE(v1->breakReminderMinutes, 30);
-        // An empty wellbeing object, and a null value, are absent too —
-        // never "off".
-        QCOMPARE(readBreakReminderMinutes(obj(
-                     R"({"configuration":{"wellbeing":{}}})")), 30);
-        QCOMPARE(readBreakReminderMinutes(obj(
-                     R"({"configuration":{"wellbeing":{"break_reminder_minutes":null}}})")),
-                 30);
-        QCOMPARE(readBreakReminderMinutes(obj(R"({"configuration":[]})")), 30);
-    }
-
-    void zeroOrNegativeTurnsTheBreakReminderOff()
-    {
-        QCOMPARE(readBreakReminderMinutes(obj(
-                     R"({"configuration":{"wellbeing":{"break_reminder_minutes":0}}})")),
-                 0);
-        QCOMPARE(readBreakReminderMinutes(obj(
-                     R"({"configuration":{"wellbeing":{"break_reminder_minutes":-10}}})")),
-                 0);
-    }
-
-    void breakReminderSurvivesTheCapabilitiesRoundTrip()
-    {
-        Instance instance;
-        instance.breakReminderMinutes = 0;
-        const ServerCapabilities c =
-            ServerCapabilities::fromInstance(instance, QUrl(QStringLiteral("https://e.example/")));
-        QCOMPARE(c.breakReminderMinutes, 0);
-        QCOMPARE(ServerCapabilities::fromJson(c.toJson()).breakReminderMinutes, 0);
-
-        // Capabilities stored before the key existed: the default, not off.
-        QJsonObject old = c.toJson();
-        old.remove(QStringLiteral("break_reminder_minutes"));
-        QCOMPARE(ServerCapabilities::fromJson(old).breakReminderMinutes, 30);
+        QCOMPARE(readBreakReminderAnswer(obj(R"({"minutes":90})")), std::optional<int>{90});
+        QVERIFY(!readBreakReminderAnswer(obj(R"({"error":"nope"})")).has_value());
     }
 
     void serverLimitsRoundTripThroughJson()

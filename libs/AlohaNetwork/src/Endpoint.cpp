@@ -1093,4 +1093,21 @@ Endpoint Endpoint::misc::setPreferences(const QJsonObject& payload)
     return e;
 }
 
+// ---- Wellbeing. 02 §8. -----------------------------------------------------
+
+Endpoint Endpoint::wellbeing::breakReminder()
+{
+    return get(QStringLiteral("api/v1/social/break_reminder"));
+}
+
+Endpoint Endpoint::wellbeing::setBreakReminder(int minutes)
+{
+    Endpoint e;
+    e.method = Method::Patch;
+    e.path   = QStringLiteral("api/v1/social/break_reminder");
+    e.scope  = kWrite;
+    e.withJsonBody(QJsonObject{{QStringLiteral("minutes"), minutes}});
+    return e;
+}
+
 }  // namespace aloha::network

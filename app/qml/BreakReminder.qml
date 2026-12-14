@@ -4,7 +4,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 
 // 05 §12 — the break reminder. A calm screen over the whole window's content
-// once the person has used the app for the server's limit without a break.
+// once the person has used the app for their chosen limit without a break.
 // Friendly rather than alarming: no warning sign, no destructive colour, and
 // one ordinary prominent button, because carrying on is the only action.
 //
@@ -21,7 +21,7 @@ FocusScope {
 
     readonly property string titleText: qsTr("Time for a break?")
     readonly property string bodyText:
-        //: The break reminder's body. %n is the server's limit in minutes.
+        //: The break reminder's body. %n is the person's chosen limit in minutes.
         qsTr("You have been scrolling for %n minutes. Maybe stretch, look away "
              + "from the screen for a moment, or come back later.", "",
              root.clock.limitMinutes)

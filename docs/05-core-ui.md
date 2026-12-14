@@ -689,8 +689,9 @@ the difference will not report the second as the first.
 When someone has used the app for a long stretch without a break, a calm
 screen suggests one. They can dismiss it and keep scrolling. The behaviour,
 the timing and the words are a contract shared with the server's web client,
-the Apple app and Android, and are identical on all of them; the length of
-the stretch is the server administrator's ([02 §8](02-server-api.md)).
+the Apple app and Android, and are identical on all of them. The length of
+the stretch is **each person's own choice**, per account, made in Settings —
+not an administrator's ([02 §8](02-server-api.md) for where it is stored).
 
 ### What counts
 
@@ -712,9 +713,11 @@ QML as `session.breakReminder`.
   (`wellbeing/breakReminder/accumulatedSeconds`, `…/lastForegroundAt`),
   written on every change and checkpointed once a minute while counting, so
   quitting and reopening within ten minutes carries on.
-- **The limit** is the active account's `breakReminderMinutes`: 0 is off,
-  absent is 30. A new limit applies at once — switching to a stricter server
-  can bring the reminder up immediately; a more generous one lifts it.
+- **The limit** is the active account's chosen length
+  (`BreakReminderPreference`, below): 0 is off, never chosen is 30. A new
+  limit applies at once and keeps what has been counted — a lower limit
+  already passed brings the reminder up immediately, a longer one lifts it,
+  Off takes it down. Switching account switches to that account's length.
 - **At the limit** the reminder shows and the count stops. **"Keep scrolling"
   — or Escape — dismisses it and starts a fresh count**, so the next one comes
   after another full limit. Away for ten minutes while it shows also clears
@@ -722,6 +725,34 @@ QML as `session.breakReminder`.
 - The clock does not poll. One single-shot timer is armed for the limit or the
   next one-minute checkpoint, whichever is sooner, and only while counting —
   [12 §8](12-conventions-quality.md)'s idle budget.
+
+### The setting
+
+`aloha::ui::BreakReminderPreference`, owned by `SessionController` and exposed
+as `session.breakReminderPreference`; drawn by `BreakReminderSetting.qml` in
+**Settings → Reading**, after "Ask before boosting", where the other reading
+choices are.
+
+- Label **Break reminder**; a drop-down of **Off, 15 minutes, 30 minutes,
+  45 minutes, 1 hour, 1.5 hours, 2 hours** (0, 15, 30, 45, 60, 90, 120). A
+  value set elsewhere that is none of these — on the web, or by another
+  client — appears as its own **"N minutes"** entry in its sorted place,
+  rather than being snapped to the nearest; choosing a preset removes it.
+- Help line: **Suggest a break after this long without one. You can always
+  dismiss it and keep scrolling.**
+- **Where it lives** ([02 §8](02-server-api.md)): on an Aloha Social server,
+  on the server, so every device agrees — read on every account change
+  (launch included) and whenever the Settings window opens; written with
+  `PATCH /api/v1/social/break_reminder`. Anywhere else — and with nobody
+  signed in — in `QSettings` under `accounts/{id}/breakReminder/minutes`,
+  per account. The last known server value is kept there too, so the clock
+  has the right limit at launch before any request returns.
+- **Optimistic.** A choice shows, and reaches the clock, at once. If the
+  server refuses it, it goes back to the last value known to stick and a
+  short line under the help text says so — in the secondary label colour,
+  not a warning colour. The next change clears it. Replies for an account
+  that has since been switched away from are dropped, and of several quick
+  changes only the newest decides what shows.
 
 ### The screen
 

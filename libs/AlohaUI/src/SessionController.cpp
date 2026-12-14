@@ -75,6 +75,14 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
     translation_ = new intelligence::ServerTranslationService(client_, this);
     settings_ = new SettingsController(tokens_, this);
     breakReminder_ = new BreakReminderClock(this);
+    breakReminderPreference_ = new BreakReminderPreference(nullptr, this);
+    // A new choice applies to the running clock at once: it keeps what it
+    // has counted, a lower limit already passed brings the reminder up, and
+    // Off takes it down.
+    connect(breakReminderPreference_, &BreakReminderPreference::minutesChanged,
+            breakReminder_, [this] {
+                breakReminder_->setLimitMinutes(breakReminderPreference_->minutes());
+            });
     settings_->setStreamingClient(streaming_);
     settings_->setTranslationService(translation_);
 
@@ -353,9 +361,10 @@ void SessionController::rewireForAccount()
     }
     uploader_->setLimits(capabilities_.limits);
     translation_->setCapabilities(capabilities_);
-    // The limit is the server's; switching account switches it. Reading
-    // anonymously never counts, because nobody is signed in.
-    breakReminder_->setLimitMinutes(capabilities_.breakReminderMinutes);
+    // The limit is the account's own choice; switching account switches it.
+    // Reading anonymously never counts, because nobody is signed in.
+    breakReminderPreference_->setAccount(accountId_, signedIn() ? client_ : nullptr);
+    breakReminder_->setLimitMinutes(breakReminderPreference_->minutes());
     breakReminder_->setSignedIn(signedIn());
 
     // 08 §2 — the socket is only opened where a URL was advertised. Against
@@ -526,27 +535,24 @@ void SessionController::refreshInstance()
             return;
         }
         // G12 — who may read Local and Global is the administrator's to
-        // change too.
+        // change, so a restored account re-reads it rather than trusting
+        // what it was signed in with.
         const bool feedsChanged = capabilities_.localFeedAccess != r->localFeedAccess
                                || capabilities_.remoteFeedAccess != r->remoteFeedAccess;
-        if (capabilities_.breakReminderMinutes == r->breakReminderMinutes && !feedsChanged) {
+        if (!feedsChanged) {
             return;
         }
-        capabilities_.breakReminderMinutes = r->breakReminderMinutes;
         capabilities_.localFeedAccess = r->localFeedAccess;
         capabilities_.remoteFeedAccess = r->remoteFeedAccess;
         account_.capabilities = capabilities_;
         if (accounts_) {
             accounts_->upsert(account_);
         }
-        breakReminder_->setLimitMinutes(capabilities_.breakReminderMinutes);
-        if (feedsChanged) {
-            configureFeeds();
-            if (!capabilities_.feedSourceAvailable(source_, signedIn())) {
-                setSource(FeedController::resolveSource(capabilities_, signedIn(), {}));
-            }
-            Q_EMIT stateChanged();
+        configureFeeds();
+        if (!capabilities_.feedSourceAvailable(source_, signedIn())) {
+            setSource(FeedController::resolveSource(capabilities_, signedIn(), {}));
         }
+        Q_EMIT stateChanged();
     });
 }
 
@@ -579,6 +585,7 @@ void SessionController::signOut()
     token_.clear();
     expired_ = false;
     breakReminder_->setSignedIn(false);
+    breakReminderPreference_->setAccount(QStringLiteral("local-public"), nullptr);
     client_->setAccessToken({});
     accountId_   = QStringLiteral("local-public");
     model_->setStatuses({});

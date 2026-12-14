@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "aloha/models/Instance.h"
 
-#include <algorithm>
-
 namespace aloha::models {
 
 ServerLimits ServerLimits::fromInstanceJson(const QJsonObject& instance)
@@ -72,21 +70,6 @@ ServerLimits ServerLimits::fromJson(const QJsonObject& o)
     return l;
 }
 
-int readBreakReminderMinutes(const QJsonObject& instance)
-{
-    const QJsonValue value =
-        readObject(readObject(instance[u"configuration"])[u"wellbeing"])
-            [u"break_reminder_minutes"];
-    // Absent is the common case on any server that is not Aloha Social, and
-    // means "use the default", never "off". Only an explicit number can turn
-    // the reminder off.
-    if (!value.isDouble() && !value.isString()) {
-        return kDefaultBreakReminderMinutes;
-    }
-    const int minutes = readInt(value, kDefaultBreakReminderMinutes);
-    return std::max(minutes, 0);
-}
-
 namespace {
 
 void readRules(const QJsonObject& o, Instance& i)
@@ -145,7 +128,6 @@ Decoded<Instance> Instance::fromJsonV2(const QJsonObject& o)
     const QJsonObject translation =
         readObject(readObject(o[u"configuration"])[u"translation"]);
     i.translationEnabled = readBool(translation[u"enabled"]);
-    i.breakReminderMinutes = readBreakReminderMinutes(o);
     const QJsonObject liveFeeds = readObject(
         readObject(readObject(o[u"configuration"])[u"timelines_access"])[u"live_feeds"]);
     i.localFeedAccess  = readString(liveFeeds[u"local"]);
@@ -185,7 +167,6 @@ Decoded<Instance> Instance::fromJsonV1(const QJsonObject& o)
     i.streamingApi = readUrl(readObject(o[u"urls"])[u"streaming_api"]);
     i.vapidKey     = nonEmpty(o[u"vapid_key"]);
     i.limits       = ServerLimits::fromInstanceJson(o);
-    i.breakReminderMinutes = readBreakReminderMinutes(o);
     readRules(o, i);
     if (auto a = Account::fromJson(readObject(o[u"contact_account"]))) {
         i.contactAccount = std::move(a.value());

@@ -189,16 +189,53 @@ QByteArray MockServer::timelinePage(const QUrlQuery& query, int idOffset) const
     return QJsonDocument(page).toJson(QJsonDocument::Compact);
 }
 
-std::optional<int> MockServer::breakReminderMinutes() const
+std::optional<MockServer::Route> MockServer::wellbeingRoute(QString path,
+                                                           const QByteArray& method,
+                                                           const QByteArray& body)
 {
-    if (breakReminderSet_) {
-        return breakReminderMinutes_;
+    const bool preferences = path.endsWith(QLatin1String("/api/v1/preferences"));
+    const bool route = path.endsWith(QLatin1String("/api/v1/social/break_reminder"));
+    if (!preferences && !route) {
+        return std::nullopt;
     }
-    // Aloha Social always publishes the key; nothing else knows about it.
+    if (!pathIsUnderApiBase(path)) {
+        return Route{404, QByteArrayLiteral(R"({"error":"Not Found"})")};
+    }
     const bool aloha = flavour_ == Flavour::NextcloudRewritten
                     || flavour_ == Flavour::NextcloudNoRewrite
                     || flavour_ == Flavour::MalformedEntities;
-    return aloha ? std::optional<int>{30} : std::nullopt;
+
+    if (preferences && method == "GET") {
+        QJsonObject prefs;
+        prefs[u"posting:default:visibility"] = QStringLiteral("public");
+        prefs[u"posting:default:sensitive"] = false;
+        prefs[u"posting:default:language"] = QJsonValue::Null;
+        prefs[u"reading:expand:media"] = QStringLiteral("default");
+        prefs[u"reading:expand:spoilers"] = false;
+        // The per-user key exists only on Aloha Social; a Mastodon document
+        // simply does not have it.
+        if (aloha) {
+            prefs[u"wellbeing:break_reminder_minutes"] = breakReminderMinutes_;
+        }
+        return Route{200, toJson(prefs)};
+    }
+    if (!route || !aloha) {
+        return Route{404, QByteArrayLiteral(R"({"error":"Not Found"})")};
+    }
+    if (method == "PATCH") {
+        if (refuseBreakReminderWrites_) {
+            return Route{500, QByteArrayLiteral(R"({"error":"Internal Server Error"})")};
+        }
+        const QJsonValue minutes = QJsonDocument::fromJson(body).object().value(u"minutes");
+        const int value = minutes.toInt(-1);
+        if (!minutes.isDouble() || value < 0 || value > 1440) {
+            return Route{422, QByteArrayLiteral(R"({"error":"minutes must be 0 to 1440"})")};
+        }
+        breakReminderMinutes_ = value;
+    } else if (method != "GET") {
+        return Route{405, QByteArrayLiteral(R"({"error":"Method Not Allowed"})")};
+    }
+    return Route{200, toJson(QJsonObject{{QStringLiteral("minutes"), breakReminderMinutes_}})};
 }
 
 MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& query,
@@ -262,10 +299,6 @@ MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& q
             urls[u"streaming"] = QStringLiteral("wss://%1").arg(host_);
         }
         config[u"urls"] = urls;
-        if (const auto minutes = breakReminderMinutes()) {
-            config[u"wellbeing"] = QJsonObject{
-                {QStringLiteral("break_reminder_minutes"), *minutes}};
-        }
         if (!liveFeedsLocal_.isEmpty() || !liveFeedsRemote_.isEmpty()) {
             config[u"timelines_access"] = QJsonObject{
                 {QStringLiteral("live_feeds"),
@@ -291,11 +324,6 @@ MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& q
         root[u"stats"] = QJsonArray{};   // a fork that sends [] where {} belongs
         root[u"urls"] = QJsonObject{};
         root[u"vapid_key"] = QStringLiteral("");
-        if (const auto minutes = breakReminderMinutes()) {
-            root[u"configuration"] = QJsonObject{
-                {QStringLiteral("wellbeing"),
-                 QJsonObject{{QStringLiteral("break_reminder_minutes"), *minutes}}}};
-        }
         return {200, toJson(root)};
     }
     if (path == QLatin1String("/api/v1/instance/rules")) {
@@ -989,7 +1017,6 @@ QNetworkReply* MockServer::createRequest(Operation op, const QNetworkRequest& re
 {
     const QUrl url = request.url();
     requestLog_.append(url.toString());
-
     LoggedRequest logged;
     switch (op) {
     case GetOperation:    logged.method = "GET"; break;
@@ -1028,6 +1055,10 @@ QNetworkReply* MockServer::createRequest(Operation op, const QNetworkRequest& re
                              "application/json", this);
     }
 
+    if (const auto wellbeing = wellbeingRoute(url.path(), logged.method, logged.body)) {
+        return new MockReply(op, request, wellbeing->status, wellbeing->body,
+                             wellbeing->link, wellbeing->contentType, this);
+    }
     const Route route = resolve(url.path(), QUrlQuery(url), op, logged.body);
     return new MockReply(op, request, route.status, route.body, route.link,
                          route.contentType, this);

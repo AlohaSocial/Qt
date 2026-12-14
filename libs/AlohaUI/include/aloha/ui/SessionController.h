@@ -16,6 +16,7 @@
 #include "aloha/ui/AccountListModel.h"
 #include "aloha/ui/AnnouncementsModel.h"
 #include "aloha/ui/BreakReminderClock.h"
+#include "aloha/ui/BreakReminderPreference.h"
 #include "aloha/ui/ComposerController.h"
 #include "aloha/ui/ConversationsModel.h"
 #include "aloha/ui/EditHistoryModel.h"
@@ -76,8 +77,12 @@ class SessionController : public QObject {
     Q_PROPERTY(ConversationsModel* conversations READ conversations CONSTANT)
     Q_PROPERTY(ListsModel* lists READ lists CONSTANT)
     /// 05 §12 — the break reminder. One clock for the app; its limit is the
-    /// active account's server value, handed over on every account change.
+    /// active account's own choice, handed over on every account change.
     Q_PROPERTY(BreakReminderClock* breakReminder READ breakReminder CONSTANT)
+    /// 05 §10 — the person's chosen length for it, from their server where
+    /// it keeps one and from this device otherwise.
+    Q_PROPERTY(BreakReminderPreference* breakReminderPreference
+                   READ breakReminderPreference CONSTANT)
 
     /// 08 §2 — what the sync indicator reads. Against Nextcloud Social this
     /// is permanently "polling", and says so rather than showing a dead
@@ -187,6 +192,10 @@ public:
     [[nodiscard]] ConversationsModel* conversations() { return &conversations_; }
     [[nodiscard]] ListsModel* lists() { return &lists_; }
     [[nodiscard]] BreakReminderClock* breakReminder() { return breakReminder_; }
+    [[nodiscard]] BreakReminderPreference* breakReminderPreference()
+    {
+        return breakReminderPreference_;
+    }
     [[nodiscard]] QString syncText() const;
     [[nodiscard]] bool live() const;
     [[nodiscard]] bool translationAvailable() const;
@@ -449,8 +458,8 @@ private:
     void startSync();
     void stopSync();
     /// 02 §3 — capabilities are refreshed on launch, not only at sign-in.
-    /// Today that covers the one value an administrator is expected to
-    /// change under a signed-in account: the break reminder's limit.
+    /// Today that covers what an administrator is expected to change under
+    /// a signed-in account: who may read Local and Global (G12).
     void refreshInstance();
 
     /// Every list model that can show a post, for actions that must reach
@@ -513,6 +522,7 @@ private:
     design::DesignTokens* tokens_ = nullptr;
     SettingsController* settings_ = nullptr;
     BreakReminderClock* breakReminder_ = nullptr;
+    BreakReminderPreference* breakReminderPreference_ = nullptr;
     ProfileController profile_;
     SearchController search_;
     ModerationController moderation_;

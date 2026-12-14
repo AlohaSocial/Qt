@@ -14,3 +14,15 @@ if(TARGET tst_AlohaContract)
     target_compile_definitions(tst_AlohaContract PRIVATE
         ALOHA_CONTRACT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/contract")
 endif()
+
+# 12 §4 — the English catalog's plural forms, read from the .qm the app
+# embeds. Built first, so the test never reads a stale or missing catalog.
+aloha_test(tst_AlohaCatalog
+    SOURCES tst_Catalog.cpp
+    LINK Qt6::Core)
+
+if(TARGET tst_AlohaCatalog)
+    target_compile_definitions(tst_AlohaCatalog PRIVATE
+        ALOHA_EN_QM="${CMAKE_BINARY_DIR}/app/alohasocial_en.qm")
+    add_dependencies(tst_AlohaCatalog release_translations)
+endif()

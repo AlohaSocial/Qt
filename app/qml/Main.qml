@@ -252,7 +252,11 @@ ApplicationWindow {
     }
 
     ComposerWindow { id: composerWindow; visible: false }
-    SettingsWindow { id: settingsWindow; visible: false }
+    SettingsWindow {
+        id: settingsWindow
+        visible: false
+        breakReminder: window.app.breakReminderPreference
+    }
     // 11 §2 — one report sheet for the whole window, driven by the
     // controller's own open state rather than by whoever opened it.
     ReportSheet { id: reportSheet }

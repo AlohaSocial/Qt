@@ -62,7 +62,8 @@ set(ALOHA_QML
     NewsMode.qml
     NotificationRow.qml
     FollowRequestsSection.qml
-    TrayPopover.qml)
+    TrayPopover.qml
+    BreakReminderSetting.qml)
 
 foreach(f IN LISTS ALOHA_QML)
     set_source_files_properties(qml/${f} PROPERTIES QT_RESOURCE_ALIAS ${f})

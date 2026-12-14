@@ -232,6 +232,15 @@ struct Endpoint {
         static Endpoint preferences();
     };
 
+    // -- Wellbeing: the break reminder (Aloha Social only) --------------------
+    /// The person's own break-reminder length, stored per user on an Aloha
+    /// Social server and read through /api/v1/preferences as well. Both
+    /// answer {"minutes": N}; every other server 404s. 02 §8.
+    struct wellbeing {
+        static Endpoint breakReminder();
+        static Endpoint setBreakReminder(int minutes);
+    };
+
     // -- OAuth ----------------------------------------------------------------
     struct oauth {
         static Endpoint registerApp(const QString& clientName,

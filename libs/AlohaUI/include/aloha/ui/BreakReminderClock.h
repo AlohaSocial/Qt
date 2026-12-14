@@ -30,7 +30,7 @@ namespace aloha::ui {
 class BreakReminderClock : public QObject {
     Q_OBJECT
 
-    /// The active account's server value. 0 = the reminder is off.
+    /// The active account's chosen limit. 0 = the reminder is off.
     Q_PROPERTY(int limitMinutes READ limitMinutes NOTIFY limitChanged)
     Q_PROPERTY(bool enabled READ enabled NOTIFY limitChanged)
     /// True while the reminder screen should be on screen.
@@ -50,6 +50,9 @@ public:
     /// relaunch. Injected so the tests never sleep.
     using TimeSource = std::function<qint64()>;
 
+    /// The limit until an account says otherwise — the shared contract's
+    /// default, and what applies wherever no value was ever chosen.
+    static constexpr int kDefaultLimitMinutes = 30;
     /// A break: away this long in one go and the count starts again.
     static constexpr qint64 kBreakMs = 10LL * 60 * 1000;
     /// How often the count is written down while it runs, so a crash loses
@@ -73,7 +76,7 @@ public:
 
     void setForeground(bool foreground);
     void setSignedIn(bool signedIn);
-    /// The server's value; 0 or negative turns the reminder off.
+    /// The account's chosen limit; 0 or negative turns the reminder off.
     void setLimitMinutes(int minutes);
     void setWindowVisible(bool visible);
     void setHeld(bool held);

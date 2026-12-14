@@ -150,14 +150,23 @@ public:
     /// GET /api/v1/announcements answers 404.
     void setAnnouncementsMissing(bool missing) { announcementsMissing_ = missing; }
 
-    /// `configuration.wellbeing.break_reminder_minutes` in both instance
-    /// documents. The Nextcloud flavours publish the server's default of 30
-    /// unless told otherwise; the others publish nothing, as Mastodon does.
-    /// std::nullopt removes the key.
-    void setBreakReminderMinutes(std::optional<int> minutes)
+    // -- Wellbeing: the per-user break reminder. 02 §8. ----------------------
+    /// The signed-in user's stored value on the Nextcloud flavours, which
+    /// serve it in /api/v1/preferences and on /api/v1/social/break_reminder.
+    /// The other flavours serve neither, as Mastodon does. Default 30.
+    void setBreakReminderMinutes(int minutes) { breakReminderMinutes_ = minutes; }
+    [[nodiscard]] int breakReminderMinutes() const { return breakReminderMinutes_; }
+    /// Every write to the route answers 500, so a client's revert path runs.
+    void setRefuseBreakReminderWrites(bool refuse) { refuseBreakReminderWrites_ = refuse; }
+    /// The verb and body of the most recent request (from requests()), for
+    /// asserting what a write actually sent.
+    [[nodiscard]] QByteArray lastRequestMethod() const
     {
-        breakReminderMinutes_ = minutes;
-        breakReminderSet_ = true;
+        return requests_.isEmpty() ? QByteArray{} : requests_.last().method;
+    }
+    [[nodiscard]] QByteArray lastRequestBody() const
+    {
+        return requests_.isEmpty() ? QByteArray{} : requests_.last().body;
     }
 
 protected:
@@ -196,13 +205,16 @@ private:
     [[nodiscard]] Route searchResults(const QUrlQuery&) const;
     [[nodiscard]] Route statusRoute(const QString& path, Operation) const;
     [[nodiscard]] Route createStatus(const QByteArray& body) const;
-    [[nodiscard]] std::optional<int> breakReminderMinutes() const;
     [[nodiscard]] QByteArray worldPage(const QUrlQuery&) const;
     [[nodiscard]] int postNumber(const QString& id) const;
     [[nodiscard]] Route notificationsPage(bool grouped, const QUrlQuery&) const;
     [[nodiscard]] Route markersRoute(Operation, const QByteArray& body) const;
     [[nodiscard]] Route announcementsRoute(const QString& path, Operation) const;
     [[nodiscard]] Route followRequestsRoute(const QString& path, Operation) const;
+    /// The break-reminder route and the preferences document. Not const:
+    /// a PATCH changes what the next read answers.
+    [[nodiscard]] std::optional<Route> wellbeingRoute(QString path, const QByteArray& method,
+                                                      const QByteArray& body);
 
     Flavour flavour_;
     QString host_ = QStringLiteral("cloud.example");
@@ -212,8 +224,8 @@ private:
     bool failStatusActions_ = false;
     bool failPosting_ = false;
     int pageSize_ = 20;
-    std::optional<int> breakReminderMinutes_;
-    bool breakReminderSet_ = false;
+    int breakReminderMinutes_ = 30;
+    bool refuseBreakReminderWrites_ = false;
     mutable int requestCount_ = 0;
     QList<int> timeline_;
     QHash<int, QString> timelineKinds_;

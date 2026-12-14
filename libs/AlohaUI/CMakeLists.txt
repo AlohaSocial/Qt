@@ -26,6 +26,7 @@ aloha_library(AlohaUI
         src/AnnouncementsModel.cpp
         src/DesktopNotifier.cpp
         src/DesktopController.cpp
+        src/BreakReminderPreference.cpp
     HEADERS
         include/aloha/ui/TimelineModel.h
         include/aloha/ui/SampleData.h
@@ -52,6 +53,7 @@ aloha_library(AlohaUI
         include/aloha/ui/AnnouncementsModel.h
         include/aloha/ui/DesktopNotifier.h
         include/aloha/ui/DesktopController.h
+        include/aloha/ui/BreakReminderPreference.h
     LINK AlohaModels AlohaHTML AlohaNetwork AlohaStore AlohaPlatform AlohaDesign AlohaIntelligence Qt6::Quick Qt6::Gui Qt6::Sql Qt6::Widgets)
 
 aloha_test(tst_AlohaUI
@@ -88,3 +90,7 @@ if(TARGET tst_AlohaTimeline)
     set_tests_properties(tst_AlohaTimeline PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
+
+aloha_test(tst_AlohaBreakReminderPreference
+    SOURCES tests/tst_BreakReminderPreference.cpp
+    LINK AlohaUI)

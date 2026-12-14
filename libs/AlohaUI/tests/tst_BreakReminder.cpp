@@ -242,16 +242,31 @@ private slots:
         QVERIFY(clock->showing());
     }
 
-    void switchingToAStricterServerAppliesItsLimit()
+    void aLowerLimitAlreadyPassedShowsItAtOnce()
     {
+        // The person picks a shorter length in Settings, or switches to an
+        // account that has one.
         auto clock = makeRunningClock(30);
         advance(*clock, 20);
         clock->setLimitMinutes(15);
         QVERIFY(clock->showing());
-        // And a more generous one lifts it again.
+        // And a longer one lifts it again, without losing the count.
         clock->setLimitMinutes(60);
         QVERIFY(!clock->showing());
         QVERIFY(clock->counting());
+        QCOMPARE(clock->elapsedSeconds(), 20 * 60);
+    }
+
+    void changingTheLimitKeepsWhatWasCounted()
+    {
+        auto clock = makeRunningClock(30);
+        advance(*clock, 20);
+        clock->setLimitMinutes(45);
+        QCOMPARE(clock->elapsedSeconds(), 20 * 60);
+        advance(*clock, 24);
+        QVERIFY(!clock->showing());
+        advance(*clock, 1);
+        QVERIFY(clock->showing());
     }
 
     void theCountSurvivesARelaunchWithinTenMinutes()

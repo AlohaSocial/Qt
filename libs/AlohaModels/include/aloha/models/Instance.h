@@ -24,17 +24,6 @@ struct ServerLimits {
     static ServerLimits fromJson(const QJsonObject&);
 };
 
-/// The break reminder's limit when a server does not publish one — a plain
-/// Mastodon, or a Nextcloud Social from before the key existed. The shared
-/// contract (Aloha wellbeing SPEC) fixes it at 30 minutes on every client.
-inline constexpr int kDefaultBreakReminderMinutes = 30;
-
-/// `configuration.wellbeing.break_reminder_minutes`, published by Aloha
-/// Social in both /api/v1/instance and /api/v2/instance. Absent (or not a
-/// number) means the default; 0 or negative means the administrator turned
-/// the reminder off, and is normalised to 0.
-[[nodiscard]] int readBreakReminderMinutes(const QJsonObject& instance);
-
 struct InstanceRule {
     QString id;
     QString text;
@@ -67,8 +56,6 @@ struct Instance {
     /// "public".
     QString localFeedAccess;
     QString remoteFeedAccess;
-    /// Minutes of continuous use before the break reminder; 0 = off.
-    int breakReminderMinutes = kDefaultBreakReminderMinutes;
     QList<InstanceRule> rules;
     ServerLimits limits;
     std::optional<Account> contactAccount;
