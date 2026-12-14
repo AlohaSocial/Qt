@@ -228,7 +228,7 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
         connect(composer_, &ComposerController::scheduledPostCreated, this,
                 [this](const QString&, const QDateTime& when) {
                     Q_EMIT toast(tr("Scheduled for %1.")
-                                     .arg(QLocale::system().toString(
+                                     .arg(QLocale().toString(
                                          when, QLocale::ShortFormat)));
                 });
     }

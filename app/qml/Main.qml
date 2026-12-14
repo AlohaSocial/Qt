@@ -12,6 +12,9 @@ import Qt.labs.qmlmodels
 // the detail column, and narrower still hides the sidebar.
 ApplicationWindow {
     id: window
+    // G108 — right-to-left languages (and `-reverse`) mirror the layout.
+    LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+    LayoutMirroring.childrenInherit: true
     width: 1180
     height: 820
     minimumWidth: 480
@@ -66,7 +69,7 @@ ApplicationWindow {
                 return
             }
             for (const name of window.actions.menus) {
-                const menu = inWindowMenuComponent.createObject(inWindowMenu, { title: name })
+                const menu = inWindowMenuComponent.createObject(inWindowMenu, { title: window.actions.menuTitle(name) })
                 for (const entry of window.actions.entries(name)) {
                     if (entry.separator) {
                         menu.addItem(inWindowSeparatorComponent.createObject(null))
@@ -609,7 +612,7 @@ ApplicationWindow {
             for (const name of window.actions.menus) {
                 for (const entry of window.actions.entries(name)) {
                     if (window.actions.isEnabled(entry.id)) {
-                        list.push({ title: entry.title.replace("…", ""), detail: name + (entry.shortcut ? "  ·  " + entry.shortcut : ""),
+                        list.push({ title: entry.title.replace("…", ""), detail: window.actions.menuTitle(name) + (entry.shortcut ? "  ·  " + entry.shortcut : ""),
                                     run: () => window.actions.trigger(entry.id) })
                     }
                 }

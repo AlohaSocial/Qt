@@ -54,6 +54,11 @@ ColumnLayout {
             anchors { left: parent.left; top: parent.top; right: actions.left
                       margins: Theme.s2; leftMargin: Theme.s3 }
             spacing: Theme.s1
+            // The keys are the model's filter names; the labels are shown.
+            readonly property var labels: ({
+                "All": qsTr("All"), "Mentions": qsTr("Mentions"), "Boosts": qsTr("Boosts"),
+                "Favourites": qsTr("Favourites"), "Follows": qsTr("Follows"),
+                "Polls": qsTr("Polls"), "Edits": qsTr("Edits") })
             Repeater {
                 model: ["All", "Mentions", "Boosts", "Favourites", "Follows",
                         "Polls", "Edits"]
@@ -71,7 +76,7 @@ ColumnLayout {
                     Text {
                         id: chipText
                         anchors.centerIn: parent
-                        text: chip.modelData
+                        text: chips.labels[chip.modelData]
                         color: root.notes.filter === chip.modelData
                                ? Theme.accent : Theme.secondaryLabel
                         font.pointSize: Theme.caption

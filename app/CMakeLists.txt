@@ -193,10 +193,16 @@ qt_add_shaders(alohasocial "alohasocial_shaders"
     BASE ${CMAKE_CURRENT_SOURCE_DIR}
     FILES ${CMAKE_CURRENT_SOURCE_DIR}/shaders/roundedcorners.frag)
 
-# 12 §4 — Qt Linguist catalogs, compiled to .qm and embedded. English is the
-# only one, and carries just the plural forms Qt cannot derive from source.
+# 12 §4, G108 — Qt Linguist catalogs, compiled to .qm and embedded. English
+# carries just the plural forms Qt cannot derive from source; German is the
+# first full translation. `ninja update_translations` re-reads every string
+# of the app and its libraries into them.
 qt_add_translations(alohasocial
-    TS_FILES i18n/alohasocial_en.ts
+    TS_FILES i18n/alohasocial_de.ts
+    PLURALS_TS_FILE i18n/alohasocial_en.ts
+    SOURCE_TARGETS alohasocial alohastyle AlohaUI AlohaPlatform AlohaModels AlohaHTML
+                   AlohaMedia AlohaNetwork AlohaStore AlohaDesign AlohaIntelligence
+    LUPDATE_OPTIONS -no-obsolete -locations none
     RESOURCE_PREFIX /i18n)
 
 target_link_libraries(alohasocial PRIVATE

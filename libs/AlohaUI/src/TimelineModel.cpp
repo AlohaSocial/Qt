@@ -33,7 +33,7 @@ QString relativeTime(const QDateTime& when, const QDateTime& now)
         return QObject::tr("%1d").arg(secs / 86400);
     }
     // Past a week the absolute date is more useful than "63d".
-    return QLocale::system().toString(when.date(), QLocale::ShortFormat);
+    return QLocale().toString(when.date(), QLocale::ShortFormat);
 }
 
 QString absoluteTime(const QDateTime& when)
@@ -41,7 +41,7 @@ QString absoluteTime(const QDateTime& when)
     if (!when.isValid()) {
         return {};
     }
-    const QLocale locale = QLocale::system();
+    const QLocale locale;
     // The long date without its weekday, then the short time: "14 December
     // 2026, 13:05" rather than a format with seconds and a time zone.
     static const QRegularExpression weekday(QStringLiteral("d{4}[,.]?\\s*"));

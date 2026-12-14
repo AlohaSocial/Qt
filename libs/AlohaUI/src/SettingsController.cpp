@@ -140,7 +140,7 @@ void SettingsController::load()
     defaultVisibility_ = settings.value(scopedKey(QStringLiteral("account/defaultVisibility")),
                                         QStringLiteral("public")).toString();
     defaultLanguage_ = settings.value(scopedKey(QStringLiteral("account/defaultLanguage")),
-                                      QLocale::system().name().left(2)).toString();
+                                      QLocale().name().left(2)).toString();
     defaultSensitive_ = settings.value(scopedKey(QStringLiteral("account/defaultSensitive")), false).toBool();
     warnMissingAlt_ = settings.value(scopedKey(QStringLiteral("account/warnMissingAlt")), true).toBool();
     askBeforePosting_ = settings.value(scopedKey(QStringLiteral("account/askBeforePosting")), false).toBool();

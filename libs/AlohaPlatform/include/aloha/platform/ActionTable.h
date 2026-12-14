@@ -33,6 +33,8 @@ public:
     /// The specs a menu actually shows: all() without the hidden ones.
     [[nodiscard]] static QList<ActionSpec> visible();
     [[nodiscard]] static QStringList menus();
+    /// A menu's name as shown, in the person's language (menus() are keys).
+    [[nodiscard]] static QString menuTitle(const QString& menu);
     /// The visible specs of one menu, in order.
     [[nodiscard]] static QList<ActionSpec> forMenu(const QString& menu);
 };

@@ -3,9 +3,13 @@
 
 #include "aloha/network/ApiClient.h"
 
+#include <QCoreApplication>
 #include <QJsonObject>
 
 namespace aloha::intelligence {
+
+// The strings below name their context: lupdate reads this class's own
+// translate() method as a translation call and loses track of tr()'s.
 
 using network::Endpoint;
 
@@ -75,11 +79,11 @@ void ServerTranslationService::translate(const QString& statusId,
     Q_UNUSED(sourceLanguage)
 
     if (!enabled_ || !isAvailable()) {
-        Q_EMIT failed(statusId, tr("Translation is not switched on for this account."));
+        Q_EMIT failed(statusId, QCoreApplication::translate("aloha::intelligence::ServerTranslationService", "Translation is not switched on for this account."));
         return;
     }
     if (statusId.isEmpty() || targetLanguage.isEmpty()) {
-        Q_EMIT failed(statusId, tr("There is no language to translate into."));
+        Q_EMIT failed(statusId, QCoreApplication::translate("aloha::intelligence::ServerTranslationService", "There is no language to translate into."));
         return;
     }
     if (const auto hit = cached(statusId, targetLanguage)) {
@@ -87,7 +91,7 @@ void ServerTranslationService::translate(const QString& statusId,
         return;
     }
     if (client_ == nullptr) {
-        Q_EMIT failed(statusId, tr("Not connected to a server."));
+        Q_EMIT failed(statusId, QCoreApplication::translate("aloha::intelligence::ServerTranslationService", "Not connected to a server."));
         return;
     }
 
@@ -101,7 +105,7 @@ void ServerTranslationService::translate(const QString& statusId,
                 // through to a local model because there is none.
                 const QString reason =
                     r.error().httpStatus == 503
-                        ? tr("Your server can't translate that right now.")
+                        ? QCoreApplication::translate("aloha::intelligence::ServerTranslationService", "Your server can't translate that right now.")
                         : (r.error().serverMessage.isEmpty() ? r.error().toString()
                                                              : r.error().serverMessage);
                 Q_EMIT failed(statusId, reason);
@@ -117,11 +121,11 @@ void ServerTranslationService::translate(const QString& statusId,
             // omits it, and the fallback is still true.
             translation.providerName = object.value(u"provider").toString();
             if (translation.providerName.isEmpty()) {
-                translation.providerName = tr("your server");
+                translation.providerName = QCoreApplication::translate("aloha::intelligence::ServerTranslationService", "your server");
             }
 
             if (translation.content.isEmpty()) {
-                Q_EMIT failed(statusId, tr("Your server returned an empty "
+                Q_EMIT failed(statusId, QCoreApplication::translate("aloha::intelligence::ServerTranslationService", "Your server returned an empty "
                                            "translation."));
                 return;
             }

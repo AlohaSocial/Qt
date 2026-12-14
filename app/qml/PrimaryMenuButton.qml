@@ -56,7 +56,7 @@ ToolButton {
         }
         Component.onCompleted: {
             for (const name of root.actions.menus) {
-                const submenu = submenuComponent.createObject(menu, { title: name }) as Menu
+                const submenu = submenuComponent.createObject(menu, { title: root.actions.menuTitle(name) }) as Menu
                 for (const item of root.actions.entries(name)) {
                     if (item.separator) {
                         submenu.addItem(separatorComponent.createObject(null))

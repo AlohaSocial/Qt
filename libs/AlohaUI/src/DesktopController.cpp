@@ -210,7 +210,7 @@ QString DesktopController::pausedText() const
         return {};
     }
     return tr("Notifications resume at %1")
-        .arg(QLocale::system().toString(pausedUntil_.toLocalTime().time(),
+        .arg(QLocale().toString(pausedUntil_.toLocalTime().time(),
                                         QLocale::ShortFormat));
 }
 

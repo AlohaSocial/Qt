@@ -11,6 +11,9 @@ import QtQuick.Layouts
 // "Direct messages" at the foot. It closes when it loses focus.
 Window {
     id: root
+    // G108 — right-to-left languages (and `-reverse`) mirror the layout.
+    LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+    LayoutMirroring.childrenInherit: true
 
     required property var app
     required property var presence

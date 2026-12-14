@@ -13,12 +13,37 @@ class TestCatalog : public QObject {
 
 private:
     QTranslator english_;
+    QTranslator german_;
 
 private slots:
     void initTestCase()
     {
         QVERIFY2(english_.load(QStringLiteral(ALOHA_EN_QM)),
                  "the compiled English catalog is missing; build release_translations");
+        QVERIFY2(german_.load(QStringLiteral(ALOHA_DE_QM)), "the compiled German catalog is missing");
+    }
+
+    // G108 — German is complete, the menus are translated through their own
+    // context, and plurals pick the right form.
+    void germanMenusAndActionsAreTranslated()
+    {
+        QCOMPARE(german_.translate("ActionTable", "File"), QStringLiteral("Datei"));
+        QCOMPARE(german_.translate("ActionTable", "New Post"), QStringLiteral("Neuer Beitrag"));
+        QCOMPARE(german_.translate("ActionTable", "Quit"), QStringLiteral("Beenden"));
+    }
+
+    void germanPluralsPickTheirForm()
+    {
+        const char* context = "aloha::ui::SessionController";
+        QCOMPARE(german_.translate(context, "%n post(s)", nullptr, 1), QStringLiteral("%n Beitrag"));
+        QCOMPARE(german_.translate(context, "%n post(s)", nullptr, 4), QStringLiteral("%n Beiträge"));
+    }
+
+    void contextsThatLupdateMissedAreTranslated()
+    {
+        QCOMPARE(german_.translate("aloha::intelligence::ServerTranslationService",
+                                   "Not connected to a server."),
+                 QStringLiteral("Nicht mit einem Server verbunden."));
     }
 
     void theBreakReminderBodyHasASingular()

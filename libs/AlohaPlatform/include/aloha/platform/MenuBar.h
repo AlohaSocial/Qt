@@ -42,6 +42,7 @@ public:
     /// separator, enabled}. The shortcut is the portable text a QML
     /// Action takes; it is empty where the native bar owns the key.
     Q_INVOKABLE [[nodiscard]] QVariantList entries(const QString& menu) const;
+    Q_INVOKABLE [[nodiscard]] QString menuTitle(const QString& menu) const;
     Q_INVOKABLE void trigger(const QString& actionId);
 
     void setEnabled(const QString& actionId, bool enabled);

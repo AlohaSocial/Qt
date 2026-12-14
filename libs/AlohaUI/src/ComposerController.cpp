@@ -25,7 +25,7 @@ ComposerController::ComposerController(network::ApiClient* client, QObject* pare
 
     // 07 §5 — a post carries the language it was written in. The system's is
     // the only honest default; the picker overrides it.
-    language_ = QLocale::system().name().left(2);
+    language_ = QLocale().name().left(2);
 
     // G47 — what is written is kept as a draft 2 s after the last change.
     autosave_.setSingleShot(true);

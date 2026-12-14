@@ -64,7 +64,7 @@ void MenuBar::build()
     const bool native = bar_->isNativeMenuBar();
 
     for (const QString& menuName : ActionTable::menus()) {
-        QMenu* menu = bar_->addMenu(menuName);
+        QMenu* menu = bar_->addMenu(ActionTable::menuTitle(menuName));
         for (const ActionSpec& spec : ActionTable::forMenu(menuName)) {
             if (spec.separatorBefore) {
                 menu->addSeparator();
@@ -81,6 +81,11 @@ void MenuBar::build()
             actions_.insert(id, action);
         }
     }
+}
+
+QString MenuBar::menuTitle(const QString& menu) const
+{
+    return ActionTable::menuTitle(menu);
 }
 
 QVariantList MenuBar::entries(const QString& menu) const

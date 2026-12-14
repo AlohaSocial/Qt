@@ -91,7 +91,7 @@ QString ProfileController::joinedText() const
     }
     // The web app's words.
     return tr("Here since %1").arg(
-        QLocale::system().toString(account_.createdAt->date(), QLocale::LongFormat));
+        QLocale().toString(account_.createdAt->date(), QLocale::LongFormat));
 }
 
 QString ProfileController::familiarText() const

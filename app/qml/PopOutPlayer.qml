@@ -8,6 +8,9 @@ import Aloha.Media
 // which is what a desktop has instead of picture-in-picture.
 Window {
     id: root
+    // G108 — right-to-left languages (and `-reverse`) mirror the layout.
+    LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+    LayoutMirroring.childrenInherit: true
     width: 480
     height: 300
     minimumWidth: 280

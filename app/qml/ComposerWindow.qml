@@ -9,6 +9,9 @@ import QtQuick.Layouts
 // away from.
 ApplicationWindow {
     id: win
+    // G108 — right-to-left languages (and `-reverse`) mirror the layout.
+    LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+    LayoutMirroring.childrenInherit: true
     width: 760
     height: 580
     minimumWidth: 600

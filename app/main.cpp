@@ -157,6 +157,22 @@ int main(int argc, char* argv[])
     if (english.load(QStringLiteral(":/i18n/alohasocial_en.qm"))) {
         QCoreApplication::installTranslator(&english);
     }
+    // G108 — then the person's language, which wins where it has a string,
+    // and Qt's own (the file and colour dialogs) where it is installed.
+    // ALOHA_LANG overrides the system for testing (de, en …).
+    const QLocale uiLocale = qEnvironmentVariableIsSet("ALOHA_LANG")
+                                 ? QLocale(qEnvironmentVariable("ALOHA_LANG")) : QLocale::system();
+    QLocale::setDefault(uiLocale);
+    QTranslator own;
+    if (own.load(uiLocale, QStringLiteral("alohasocial"), QStringLiteral("_"), QStringLiteral(":/i18n"))
+        && !own.language().startsWith(QLatin1String("en"))) {
+        QCoreApplication::installTranslator(&own);
+    }
+    QTranslator qtBase;
+    if (qtBase.load(uiLocale, QStringLiteral("qtbase"), QStringLiteral("_"),
+                    QLibraryInfo::path(QLibraryInfo::TranslationsPath))) {
+        QCoreApplication::installTranslator(&qtBase);
+    }
 
     aloha::ui::TimelineModel timelineModel;
     timelineModel.setStatuses(aloha::ui::sampleTimeline());

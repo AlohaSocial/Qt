@@ -137,7 +137,7 @@ Item {
                     TextField {
                         id: field
                         Layout.fillWidth: true
-                        placeholderText: "cloud.example.com or @you@cloud.example.com"
+                        placeholderText: qsTr("cloud.example.com or @you@cloud.example.com")
                         selectByMouse: true
                         inputMethodHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoAutoUppercase
                         Accessible.name: qsTr("Your server")
