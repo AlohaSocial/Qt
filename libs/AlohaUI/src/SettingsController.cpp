@@ -132,6 +132,7 @@ void SettingsController::load()
     showCounts_ = settings.value(QStringLiteral("appearance/showCounts"), true).toBool();
     readingWidth_ = settings.value(QStringLiteral("appearance/readingWidth"), QStringLiteral("medium")).toString();
     restorePlace_ = settings.value(QStringLiteral("appearance/restorePlace"), true).toBool();
+    playSounds_ = settings.value(QStringLiteral("appearance/playSounds"), false).toBool();
     if (tokens_ != nullptr) {
         tokens_->setVariantName(variant_);
     }
@@ -356,6 +357,16 @@ QVariant SettingsController::place(const QString& key) const
 void SettingsController::setPlace(const QString& key, const QVariant& value)
 {
     store(QStringLiteral("account/place/") + key, value);
+}
+
+void SettingsController::setPlaySounds(bool on)
+{
+    if (on == playSounds_) {
+        return;
+    }
+    playSounds_ = on;
+    QSettings().setValue(QStringLiteral("appearance/playSounds"), on);
+    Q_EMIT appearanceChanged();
 }
 
 void SettingsController::setRestorePlace(bool restore)

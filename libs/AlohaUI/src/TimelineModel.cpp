@@ -110,6 +110,7 @@ QHash<int, QByteArray> TimelineModel::roleNames() const
         {AccountIdRole,         "accountId"},
         {StatusUrlRole,         "statusUrl"},
         {LanguageRole,          "language"},
+        {EventRole,             "event"},
         {PollRole,              "poll"},
         {TranslationAttributionRole, "translationAttribution"},
         {AuthorNameStyledRole,  "authorNameStyled"},
@@ -235,6 +236,35 @@ QVariant TimelineModel::data(const QModelIndex& index, int role) const
     case AccountIdRole:      return s.account.id;
     case StatusUrlRole:      return s.url ? s.url->toString() : QString{};
     case LanguageRole:       return s.language;
+    case EventRole: {
+        // G44 — the card's facts, dates already in the reader's words.
+        if (!s.event) {
+            return QVariantMap{};
+        }
+        const models::StatusEvent& e = *s.event;
+        const QDateTime now = QDateTime::currentDateTimeUtc();
+        const QDateTime start = e.start->toLocalTime();
+        const QLocale locale;
+        const auto day = [&locale](const QDateTime& t) {
+            return locale.toString(t.date(), QLocale::LongFormat) + QStringLiteral(", ")
+                 + locale.toString(t.time(), QLocale::ShortFormat);
+        };
+        QString when = day(start);
+        if (e.end) {
+            const QDateTime end = e.end->toLocalTime();
+            when += QStringLiteral(" – ")
+                  + (end.date() == start.date() ? locale.toString(end.time(), QLocale::ShortFormat) : day(end));
+        }
+        return QVariantMap{
+            {QStringLiteral("name"), e.name},
+            {QStringLiteral("when"), when},
+            {QStringLiteral("location"), e.location},
+            {QStringLiteral("status"), e.status},
+            {QStringLiteral("participationUrl"), e.participationUrl ? e.participationUrl->toString() : QString()},
+            {QStringLiteral("happeningNow"), *e.start <= now && (e.end ? now < *e.end : now < e.start->addSecs(3 * 3600))},
+            {QStringLiteral("over"), e.end ? *e.end < now : e.start->addSecs(3 * 3600) < now},
+        };
+    }
     case PollRole: {
         if (!s.poll) {
             return {};

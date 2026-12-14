@@ -48,6 +48,34 @@ Item {
                     color: Theme.secondaryLabel
                     font.pointSize: Theme.caption
                 }
+                // G100, G39 — the whole thread in your language; as one article.
+                component HeaderLink: Text {
+                    id: link
+                    signal activated()
+                    color: Theme.accent
+                    font.pointSize: Theme.caption
+                    font.underline: linkHover.hovered
+                    Accessible.role: Accessible.Link
+                    Accessible.name: link.text
+                    Accessible.onPressAction: link.activated()
+                    HoverHandler { id: linkHover; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: link.activated() }
+                }
+                property bool threadTranslated: false
+                HeaderLink {
+                    visible: root.app.translationAvailable && root.thread.count > 1 && !root.thread.loading
+                    text: parent.threadTranslated ? qsTr("Show originals") : qsTr("Translate thread")
+                    onActivated: {
+                        if (parent.threadTranslated) { root.app.showThreadOriginals(); parent.threadTranslated = false }
+                        else if (root.app.translateThread() > 0) parent.threadTranslated = true
+                        else root.app.toast(qsTr("Everything here is in your language already."))
+                    }
+                }
+                HeaderLink {
+                    visible: root.thread.count > 1 && !root.thread.loading
+                    text: qsTr("Read as article")
+                    onActivated: root.app.readThreadAsArticle()
+                }
                 Icon {
                     name: "close"
                     fallback: "✕"

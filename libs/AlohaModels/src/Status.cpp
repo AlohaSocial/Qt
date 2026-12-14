@@ -171,6 +171,7 @@ Decoded<Status> Status::fromJson(const QJsonObject& o)
     s.visibility    = visibilityFromString(s.visibilityRaw);
     s.sensitive     = readBool(o[u"sensitive"]);
     s.language      = readString(o[u"language"]);
+    s.event         = StatusEvent::fromJson(o[u"event"]);
 
     s.repliesCount    = readInt(o[u"replies_count"]);
     s.reblogsCount    = readInt(o[u"reblogs_count"]);
@@ -268,6 +269,37 @@ Decoded<Status> Status::fromJson(const QJsonObject& o)
     return s;
 }
 
+std::optional<StatusEvent> StatusEvent::fromJson(const QJsonValue& value)
+{
+    if (!value.isObject()) {
+        return std::nullopt;
+    }
+    const QJsonObject o = value.toObject();
+    StatusEvent e;
+    e.name = readString(o[u"name"]);
+    e.start = readDateTime(o[u"start_time"]);
+    e.end = readDateTime(o[u"end_time"]);
+    e.location = readString(o[u"location"]);
+    e.status = readString(o[u"status"]);
+    e.participationUrl = readUrl(o[u"participation_url"]);
+    if (!e.start) {
+        return std::nullopt;   // the server sends none without a start
+    }
+    return e;
+}
+
+QJsonObject StatusEvent::toJson() const
+{
+    QJsonObject o;
+    o[u"name"] = name;
+    if (start) { o[u"start_time"] = start->toString(Qt::ISODate); }
+    if (end) { o[u"end_time"] = end->toString(Qt::ISODate); }
+    o[u"location"] = location;
+    if (!status.isEmpty()) { o[u"status"] = status; }
+    if (participationUrl) { o[u"participation_url"] = participationUrl->toString(); }
+    return o;
+}
+
 QJsonObject Status::toJson() const
 {
     QJsonObject o;
@@ -295,6 +327,7 @@ QJsonObject Status::toJson() const
     o[u"media_attachments"] = atts;
     if (poll) { o[u"poll"] = poll->toJson(); }
     if (card) { o[u"card"] = card->toJson(); }
+    if (event) { o[u"event"] = event->toJson(); }
     o[u"muted"] = muted;
     if (inReplyToId) { o[u"in_reply_to_id"] = *inReplyToId; }
     if (inReplyToAccountId) { o[u"in_reply_to_account_id"] = *inReplyToAccountId; }

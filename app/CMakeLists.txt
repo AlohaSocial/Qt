@@ -117,6 +117,13 @@ set(ALOHA_QML
     LinkRow.qml
     AboutServer.qml
     DragOut.qml
+    EventCard.qml
+    PostCard.qml
+    ShareImage.qml
+    PeekPopup.qml
+    ReaderView.qml
+    Burst.qml
+    Sounds.qml
     DiscoverPane.qml
     ListKeys.js
     MiniPlayer.qml
@@ -136,11 +143,14 @@ foreach(f IN LISTS ALOHA_QML)
 endforeach()
 
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(qml/Sounds.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
 qt_add_qml_module(alohasocial
     URI Aloha
     VERSION 1.0
-    QML_FILES ${ALOHA_QML_PATHS})
+    QML_FILES ${ALOHA_QML_PATHS}
+    # G42 — the app's own two sounds (synthesised for it, MIT).
+    RESOURCES sounds/tick.wav sounds/sent.wav)
 
 # 05 §2 — the app's own Qt Quick Controls style: libadwaita's look on GNOME,
 # Breeze's where KDE's style is missing. A static QML plugin, so
@@ -205,7 +215,7 @@ qt_add_resources(alohasocial "alohasocial_licenses"
 target_link_libraries(alohasocial PRIVATE alohastyleplugin)
 
 # 05 §2 — the rounded corners of a window that draws its own frame (GNOME).
-find_package(Qt6 REQUIRED COMPONENTS ShaderTools)
+find_package(Qt6 REQUIRED COMPONENTS ShaderTools Multimedia)
 qt_add_shaders(alohasocial "alohasocial_shaders"
     PREFIX "/qt/qml/Aloha"
     BASE ${CMAKE_CURRENT_SOURCE_DIR}
@@ -226,7 +236,7 @@ qt_add_translations(alohasocial
 target_link_libraries(alohasocial PRIVATE
     AlohaUI AlohaModels AlohaHTML AlohaNetwork AlohaMedia AlohaPlatform
     AlohaDesign AlohaIntelligence
-    Qt6::Quick Qt6::QuickControls2 Qt6::Widgets)
+    Qt6::Quick Qt6::QuickControls2 Qt6::Widgets Qt6::Multimedia)
 
 aloha_set_warnings(alohasocial)
 

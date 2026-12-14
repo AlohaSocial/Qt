@@ -47,6 +47,8 @@ Item {
     required property string accountId
     required property string statusUrl
     required property string language
+    /// G44 — {name, when, location, status, participationUrl, …}, or {}.
+    required property var event
     required property var    poll
     required property string translationAttribution
     required property bool   edited
@@ -393,6 +395,17 @@ Item {
                     }
                 }
 
+                // G44 — the event the post announces.
+                EventCard {
+                    Layout.fillWidth: true
+                    visible: root.bodyShown && root.event !== undefined && root.event !== null
+                             && root.event.name !== undefined
+                    event: root.event || ({})
+                    statusId: root.statusId
+                    statusUrl: root.statusUrl
+                    app: root.app
+                }
+
                 // 10 §4 — translated text is attributed and reversible. A
                 // person should know where their words went, and be able to
                 // put them back.
@@ -550,12 +563,14 @@ Item {
                     }
                     ActionButton {
                         icon: "boost"; glyph: "↻"; count: Theme.showCounts ? root.reblogsCount : ""
+                        celebrates: true
                         active: root.reblogged; activeColor: Theme.boost
                         description: root.reblogged ? qsTr("Undo boost") : qsTr("Boost")
                         onTriggered: root.app.toggleBoost(root.statusId)
                     }
                     ActionButton {
                         icon: "like"; activeIcon: "like-filled"; glyph: "★"; count: Theme.showCounts ? root.favouritesCount : ""
+                        celebrates: true
                         active: root.favourited; activeColor: Theme.favourite
                         description: root.favourited ? qsTr("Unlike") : qsTr("Like")
                         onTriggered: root.app.toggleFavourite(root.statusId)

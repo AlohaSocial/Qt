@@ -13,7 +13,18 @@ Item {
     property bool   active: false
     property color  activeColor: Theme.accent
     property string description: ""
+    /// G42 — burst (and tick) when the reader's own press turns this on.
+    property bool celebrates: false
     signal triggered()
+
+    property double pressedAt: 0
+    onTriggered: pressedAt = Date.now()
+    onActiveChanged: {
+        if (root.celebrates && root.active && Date.now() - root.pressedAt < 3000) {
+            burst.play()
+            Sounds.tick()
+        }
+    }
 
     implicitHeight: 28
     implicitWidth: row.implicitWidth + Theme.s3
@@ -35,6 +46,7 @@ Item {
         anchors.centerIn: parent
         spacing: Theme.s1
         Icon {
+            id: actionIcon
             name: root.active && root.activeIcon !== "" ? root.activeIcon : root.icon
             fallback: root.glyph
             size: 16
@@ -48,6 +60,13 @@ Item {
             font.pointSize: Theme.caption
             anchors.verticalCenter: parent.verticalCenter
         }
+    }
+
+    Burst {
+        id: burst
+        x: row.x + actionIcon.x + actionIcon.width / 2
+        y: row.y + actionIcon.y + actionIcon.height / 2
+        color: root.activeColor
     }
 
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }

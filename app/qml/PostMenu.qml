@@ -82,6 +82,10 @@ Menu {
         onTriggered: root.media.share(root.statusUrl, root.shareAnchor)
     }
     MenuItem {
+        text: qsTr("Share as Image…")
+        onTriggered: root.app.shareAsImage(root.statusId)
+    }
+    MenuItem {
         id: copyLinkItem
         text: qsTr("Copy link to post")
         // A status with no url is one this server has not published a

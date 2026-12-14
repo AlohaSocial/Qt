@@ -1283,6 +1283,57 @@
     </message>
 </context>
 <context>
+    <name>EventCard</name>
+    <message>
+        <source>Event: %1, %2</source>
+        <translation>Termin: %1, %2</translation>
+    </message>
+    <message>
+        <source>Event</source>
+        <translation>Termin</translation>
+    </message>
+    <message>
+        <source>Cancelled</source>
+        <translation>Abgesagt</translation>
+    </message>
+    <message>
+        <source>Happening now</source>
+        <translation>Läuft gerade</translation>
+    </message>
+    <message>
+        <source>Tentative</source>
+        <translation>Vorläufig</translation>
+    </message>
+    <message>
+        <source>Over</source>
+        <translation>Vorbei</translation>
+    </message>
+    <message>
+        <source>Take part</source>
+        <translation>Teilnehmen</translation>
+    </message>
+    <message>
+        <source>Add to calendar</source>
+        <translation>Zum Kalender hinzufügen</translation>
+    </message>
+    <message>
+        <source>Add to Nextcloud Calendar</source>
+        <translation>Zum Nextcloud-Kalender hinzufügen</translation>
+    </message>
+    <message>
+        <source>Added to your calendar</source>
+        <translation>Zu deinem Kalender hinzugefügt</translation>
+    </message>
+    <message>
+        <source>This post has no event to add</source>
+        <translation>Dieser Beitrag enthält keinen Termin</translation>
+    </message>
+    <message>
+        <source>Event page</source>
+        <translation>Terminseite</translation>
+    </message>
+</context>
+<context>
     <name>FeedEmptyState</name>
     <message>
         <source>Looking…</source>
@@ -2331,6 +2382,10 @@
         <translation>Teilen …</translation>
     </message>
     <message>
+        <source>Share as Image…</source>
+        <translation>Als Bild teilen …</translation>
+    </message>
+    <message>
         <source>Copy link to post</source>
         <translation>Link zum Beitrag kopieren</translation>
     </message>
@@ -2994,6 +3049,39 @@
     </message>
 </context>
 <context>
+    <name>ReaderView</name>
+    <message>
+        <source>Reader</source>
+        <translation>Leseansicht</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n min read</source>
+        <translation>
+            <numerusform>%n Min. Lesezeit</numerusform>
+            <numerusform>%n Min. Lesezeit</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n posts</source>
+        <translation>
+            <numerusform>%n Beitrag</numerusform>
+            <numerusform>%n Beiträge</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Sans</source>
+        <translation>Ohne Serifen</translation>
+    </message>
+    <message>
+        <source>Serif</source>
+        <translation>Mit Serifen</translation>
+    </message>
+    <message>
+        <source>Switch the typeface</source>
+        <translation>Schriftart wechseln</translation>
+    </message>
+</context>
+<context>
     <name>ReportSheet</name>
     <message>
         <source>Report %1</source>
@@ -3452,6 +3540,14 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     <message>
         <source>Removes transitions and stops Shorts advancing on their own.</source>
         <translation>Entfernt Übergänge und lässt Shorts nicht von selbst weiterlaufen.</translation>
+    </message>
+    <message>
+        <source>Play sounds</source>
+        <translation>Töne abspielen</translation>
+    </message>
+    <message>
+        <source>A soft tick on like and boost, and a short note when a post goes out.</source>
+        <translation>Ein leises Ticken beim Favorisieren und Teilen und ein kurzer Ton, wenn ein Beitrag rausgeht.</translation>
     </message>
     <message>
         <source>Play the next short when one ends</source>
@@ -3990,6 +4086,37 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     </message>
 </context>
 <context>
+    <name>ShareImage</name>
+    <message>
+        <source>Share as Image</source>
+        <translation>Als Bild teilen</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Schließen</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Kopieren</translation>
+    </message>
+    <message>
+        <source>Save…</source>
+        <translation>Sichern …</translation>
+    </message>
+    <message>
+        <source>PNG image (*.png)</source>
+        <translation>PNG-Bild (*.png)</translation>
+    </message>
+    <message>
+        <source>Saved</source>
+        <translation>Gesichert</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t write there.</source>
+        <translation>Konnte dort nicht schreiben.</translation>
+    </message>
+</context>
+<context>
     <name>ShortsMode</name>
     <message>
         <source>Sensitive — click to play</source>
@@ -4497,6 +4624,22 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     <message>
         <source>Thread</source>
         <translation>Thread</translation>
+    </message>
+    <message>
+        <source>Show originals</source>
+        <translation>Originale anzeigen</translation>
+    </message>
+    <message>
+        <source>Translate thread</source>
+        <translation>Thread übersetzen</translation>
+    </message>
+    <message>
+        <source>Everything here is in your language already.</source>
+        <translation>Hier ist schon alles in deiner Sprache.</translation>
+    </message>
+    <message>
+        <source>Read as article</source>
+        <translation>Als Artikel lesen</translation>
     </message>
     <message>
         <source>Close thread</source>

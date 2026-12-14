@@ -423,6 +423,15 @@ Window {
                     }
                     CheckBox {
                         Layout.fillWidth: true
+                        text: qsTr("Play sounds")
+                        checked: root.prefs.playSounds
+                        onToggled: root.prefs.playSounds = checked
+                    }
+                    SettingsHint {
+                        text: qsTr("A soft tick on like and boost, and a short note when a post goes out.")
+                    }
+                    CheckBox {
+                        Layout.fillWidth: true
                         text: qsTr("Play the next short when one ends")
                         checked: root.prefs.autoAdvanceShorts
                         onToggled: root.prefs.autoAdvanceShorts = checked

@@ -36,6 +36,8 @@ function handle(view, event, app) {
     case Qt.Key_B: app.toggleBoost(id); return true
     case Qt.Key_R: app.reply(id); return true
     case Qt.Key_D: app.toggleBookmark(id); return true
+    // G41 — Quick Look.
+    case Qt.Key_Space: app.peek(id); return true
     }
     return false
 }

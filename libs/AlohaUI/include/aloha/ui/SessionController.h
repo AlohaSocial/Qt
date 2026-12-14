@@ -432,6 +432,26 @@ public:
     /// G110 — what was dropped on the window: text (or a link) for the
     /// body, local files as attachments. Opens the composer.
     Q_INVOKABLE void composeWith(const QString& text, const QList<QUrl>& files);
+    /// G39 — a post as a card to render as an image: author, handle, body
+    /// (styled), date, server.
+    Q_INVOKABLE [[nodiscard]] QVariantMap statusCard(const QString& statusId);
+    /// G39 — the open thread's posts by its first author, in order, as one
+    /// article: {title, author, handle, minutes, count, paragraphs}.
+    Q_INVOKABLE [[nodiscard]] QVariantMap threadArticle();
+    /// G100 — every post of the open thread in another language, through
+    /// the server's translation; and back. Returns how many were asked.
+    Q_INVOKABLE int translateThread();
+    Q_INVOKABLE void showThreadOriginals();
+    /// The rendered card on the clipboard (a grabToImage result).
+    Q_INVOKABLE void copyImage(const QVariant& image);
+    /// G41, G39 — asked from a list, a menu or the thread; the window shows
+    /// them.
+    Q_INVOKABLE void peek(const QString& statusId) { Q_EMIT peekRequested(statusId); }
+    Q_INVOKABLE void shareAsImage(const QString& statusId) { Q_EMIT shareImageRequested(statusId); }
+    Q_INVOKABLE void readThreadAsArticle() { Q_EMIT readerRequested(); }
+    /// G44 — the post's event as an .ics file in the temporary folder, for
+    /// the calendar app the system opens it with. Empty when it has none.
+    Q_INVOKABLE [[nodiscard]] QUrl eventCalendarFile(const QString& statusId);
     Q_INVOKABLE void clearCache();
     /// Opens the composer as a reply, carrying the parent's handle, an
     /// excerpt and its visibility so 07 §3's clamp can apply.
@@ -550,6 +570,9 @@ public:
     void loadFromCache();
 
 Q_SIGNALS:
+    void peekRequested(const QString& statusId);
+    void shareImageRequested(const QString& statusId);
+    void readerRequested();
     /// G08 — a launch asked for the window, a mode or Settings.
     void raiseRequested();
     void modeRequested(int mode);

@@ -53,6 +53,8 @@ class SettingsController : public QObject {
     Q_PROPERTY(QString readingWidth READ readingWidth WRITE setReadingWidth NOTIFY appearanceChanged)
     /// G10 — open on the mode, post and place left at the last run.
     Q_PROPERTY(bool restorePlace READ restorePlace WRITE setRestorePlace NOTIFY appearanceChanged)
+    /// G42 — a tick on like and boost, a note when a post goes out.
+    Q_PROPERTY(bool playSounds READ playSounds WRITE setPlaySounds NOTIFY appearanceChanged)
 
     // Reading. 05 §4, 06 §9.
     Q_PROPERTY(bool alwaysExpandContentWarnings READ alwaysExpandContentWarnings
@@ -155,6 +157,8 @@ public:
     Q_INVOKABLE [[nodiscard]] QVariant place(const QString& key) const;
     Q_INVOKABLE void setPlace(const QString& key, const QVariant& value);
     void setRestorePlace(bool);
+    [[nodiscard]] bool playSounds() const { return playSounds_; }
+    void setPlaySounds(bool);
     void setReadingWidth(const QString&);
     void setColourScheme(const QString&);
     [[nodiscard]] bool dark() const { return dark_; }
@@ -276,6 +280,7 @@ private:
     bool showCounts_ = true;
     QString readingWidth_ = QStringLiteral("medium");
     bool restorePlace_ = true;
+    bool playSounds_ = false;
     Qt::ColorScheme systemScheme_ = Qt::ColorScheme::Unknown;
     bool dark_ = false;
     bool systemColours_ = true;

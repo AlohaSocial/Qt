@@ -2,6 +2,8 @@
 #include "aloha/ui/SessionController.h"
 #include "aloha/ui/RouteResolver.h"
 #include "aloha/ui/ImageCache.h"
+#include <QImage>
+#include <QDir>
 #include <QFileInfo>
 #include <QSqlQuery>
 #include <QFile>
@@ -2404,6 +2406,163 @@ void SessionController::composeWith(const QString& text, const QList<QUrl>& file
         }
     }
     Q_EMIT composeRequested();
+}
+
+QVariantMap SessionController::statusCard(const QString& statusId)
+{
+    const auto status = findStatus(statusId);
+    if (!status) {
+        return {};
+    }
+    const models::Status& s = status->reblog ? *status->reblog : *status;
+    const html::RichText rich = html::Parser::parseStatus(s);
+    const QString host = s.url ? s.url->host() : account_.instanceHost;
+    return {{QStringLiteral("author"), s.account.bestName()},
+            {QStringLiteral("handle"), u'@' + s.account.acct},
+            {QStringLiteral("avatar"), s.account.avatar ? s.account.avatar->toString() : QString()},
+            {QStringLiteral("styled"), rich.styled},
+            {QStringLiteral("plain"), rich.plain},
+            {QStringLiteral("date"), s.createdAt
+                                         ? QLocale().toString(s.createdAt->toLocalTime().date(), QLocale::LongFormat)
+                                               + QStringLiteral(", ")
+                                               + QLocale().toString(s.createdAt->toLocalTime().time(), QLocale::ShortFormat)
+                                         : QString()},
+            {QStringLiteral("server"), host}};
+}
+
+QVariantMap SessionController::threadArticle()
+{
+    if (thread_ == nullptr || thread_->rowCount() == 0) {
+        return {};
+    }
+    QString authorId;
+    QString author;
+    QString handle;
+    QVariantList paragraphs;
+    int words = 0;
+    for (int row = 0; row < thread_->rowCount(); ++row) {
+        const auto status = findStatus(thread_->statusIdAt(row));
+        if (!status) {
+            continue;
+        }
+        if (authorId.isEmpty()) {
+            authorId = status->account.id;
+            author = status->account.bestName();
+            handle = u'@' + status->account.acct;
+        }
+        // The author's own posts make the article; replies from others are
+        // the conversation around it, not part of it.
+        if (status->account.id != authorId) {
+            continue;
+        }
+        const html::RichText rich = html::Parser::parseStatus(*status);
+        paragraphs.append(rich.styled);
+        words += static_cast<int>(rich.plain.split(QRegularExpression(QStringLiteral("\\s+")),
+                                                   Qt::SkipEmptyParts).size());
+    }
+    return {{QStringLiteral("author"), author},
+            {QStringLiteral("handle"), handle},
+            {QStringLiteral("count"), paragraphs.size()},
+            {QStringLiteral("words"), words},
+            {QStringLiteral("minutes"), std::max(1, (words + 229) / 230)},
+            {QStringLiteral("paragraphs"), paragraphs}};
+}
+
+int SessionController::translateThread()
+{
+    if (thread_ == nullptr || !translationAvailable()) {
+        return 0;
+    }
+    int asked = 0;
+    for (int row = 0; row < thread_->rowCount(); ++row) {
+        const QString id = thread_->statusIdAt(row);
+        const auto status = findStatus(id);
+        if (!status || status->language.isEmpty()) {
+            continue;
+        }
+        const QString target = intelligence::TranslationService::targetLanguageFor(
+            status->language, intelligence::TranslationService::systemPreferredLanguages(),
+            capabilities_);
+        if (!target.isEmpty()) {
+            translation_->translate(id, status->language, target);
+            ++asked;
+        }
+    }
+    return asked;
+}
+
+void SessionController::showThreadOriginals()
+{
+    if (thread_ == nullptr) {
+        return;
+    }
+    for (int row = 0; row < thread_->rowCount(); ++row) {
+        undoTranslation(thread_->statusIdAt(row));
+    }
+}
+
+void SessionController::copyImage(const QVariant& image)
+{
+    const QImage picture = image.value<QImage>();
+    if (picture.isNull()) {
+        return;
+    }
+    QGuiApplication::clipboard()->setImage(picture);
+    Q_EMIT toast(tr("Copied"));
+}
+
+QUrl SessionController::eventCalendarFile(const QString& statusId)
+{
+    const auto status = findStatus(statusId);
+    if (!status) {
+        return {};
+    }
+    const models::Status& s = status->displayed();
+    if (!s.event) {
+        return {};
+    }
+    const models::StatusEvent& e = *s.event;
+    // RFC 5545: CRLF lines, commas, semicolons and backslashes escaped.
+    const auto escape = [](QString text) {
+        text.replace(u'\\', QStringLiteral("\\\\"));
+        text.replace(u';', QStringLiteral("\\;"));
+        text.replace(u',', QStringLiteral("\\,"));
+        text.replace(u'\n', QStringLiteral("\\n"));
+        return text;
+    };
+    const auto stamp = [](const QDateTime& t) {
+        return t.toUTC().toString(QStringLiteral("yyyyMMdd'T'HHmmss'Z'"));
+    };
+    QStringList lines{QStringLiteral("BEGIN:VCALENDAR"), QStringLiteral("VERSION:2.0"),
+                      QStringLiteral("PRODID:-//Aloha Social//Desktop//EN"),
+                      QStringLiteral("BEGIN:VEVENT"),
+                      QStringLiteral("UID:%1").arg(escape(s.uri.isEmpty() ? s.id : s.uri)),
+                      QStringLiteral("DTSTAMP:%1").arg(stamp(QDateTime::currentDateTimeUtc())),
+                      QStringLiteral("DTSTART:%1").arg(stamp(*e.start))};
+    if (e.end) {
+        lines << QStringLiteral("DTEND:%1").arg(stamp(*e.end));
+    }
+    lines << QStringLiteral("SUMMARY:%1").arg(escape(e.name.isEmpty() ? s.account.bestName() : e.name));
+    if (!e.location.isEmpty()) {
+        lines << QStringLiteral("LOCATION:%1").arg(escape(e.location));
+    }
+    if (s.url) {
+        lines << QStringLiteral("URL:%1").arg(s.url->toString());
+    }
+    if (e.status == QLatin1String("cancelled")) {
+        lines << QStringLiteral("STATUS:CANCELLED");
+    } else if (e.status == QLatin1String("tentative")) {
+        lines << QStringLiteral("STATUS:TENTATIVE");
+    }
+    lines << QStringLiteral("END:VEVENT") << QStringLiteral("END:VCALENDAR");
+    const QString path = QDir::temp().filePath(QStringLiteral("aloha-event-%1.ics")
+                                                   .arg(QString(s.id).remove(QRegularExpression(QStringLiteral("[^A-Za-z0-9_-]")))));
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        return {};
+    }
+    file.write(lines.join(QStringLiteral("\r\n")).toUtf8() + "\r\n");
+    return QUrl::fromLocalFile(path);
 }
 
 void SessionController::clearCache()

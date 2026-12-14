@@ -61,6 +61,7 @@ public:
         /// The post's own public URL, for Copy Link and Open in Browser.
         StatusUrlRole,
         LanguageRole,
+        EventRole,
         /// 05 §4 — the poll, as a map the delegate can draw without knowing
         /// the model's internals: id, options, voted, expired, multiple,
         /// votesCount, ownVotes.

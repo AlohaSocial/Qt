@@ -314,6 +314,15 @@ ApplicationWindow {
 
     ComposerWindow { id: composerWindow; visible: false }
     AboutServer { id: aboutServer }
+    // G42 — the note when a post goes out.
+    Connections {
+        target: composer
+        function onPosted() { Sounds.sent() }
+    }
+    // G39, G41 — the reader, share as image, Quick Look.
+    ReaderView { id: reader; visible: false }
+    ShareImage { id: shareImage }
+    PeekPopup { id: peek }
 
     SettingsWindow {
         id: settingsWindow
@@ -422,6 +431,9 @@ ApplicationWindow {
         function onComposeRequested() { composerWindow.open() }
         // G08 — a second launch, an alohasocial:// link, a file opened.
         function onRaiseRequested() { window.bringForward() }
+        function onPeekRequested(id) { peek.peek(id) }
+        function onShareImageRequested(id) { shareImage.openFor(id) }
+        function onReaderRequested() { reader.openThread() }
         function onModeRequested(mode) {
             if (mode >= 0 && mode < sidebar.modes.length && sidebar.shows(mode)) sidebar.currentMode = mode
         }

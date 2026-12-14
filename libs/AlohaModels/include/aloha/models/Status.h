@@ -92,6 +92,20 @@ struct StatusApplication {
     std::optional<QUrl> website;
 };
 
+/// G44 — {name, start_time, end_time, location, status, participation_url}.
+struct StatusEvent {
+    QString name;
+    std::optional<QDateTime> start;
+    std::optional<QDateTime> end;
+    QString location;
+    /// confirmed, tentative, cancelled, or empty.
+    QString status;
+    std::optional<QUrl> participationUrl;
+
+    static std::optional<StatusEvent> fromJson(const QJsonValue&);
+    [[nodiscard]] QJsonObject toJson() const;
+};
+
 struct Status {
     QString id;
     QString uri;
@@ -145,6 +159,9 @@ struct Status {
 
     std::optional<Poll> poll;
     std::optional<Card> card;
+    /// G44 — an event the post announces (Nextcloud Social's `event`, from
+    /// ActivityPub Event objects: Mobilizon, Gancio, Friendica).
+    std::optional<StatusEvent> event;
 
     /// 06 §3: a federated PeerTube video carries this and the server serves no
     /// route to write one — DislikeService is wired to no controller. Shown as
