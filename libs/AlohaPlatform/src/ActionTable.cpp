@@ -82,7 +82,8 @@ const QList<ActionSpec>& ActionTable::all()
         make("post.report",     "Post", "Report Post…", "", "", true),
 
         make("account.profile", "Account", "My Profile"),
-        later(make("account.requests", "Account", "Follow Requests")),        // G64
+        // G64 — opens Activities, where the requests wait at the top.
+        make("account.requests", "Account", "Follow Requests"),
         later(make("account.add", "Account", "Add Account…", "", "", true)), // G04
         make("account.signOut", "Account", "Sign Out…", "", "", true),
 

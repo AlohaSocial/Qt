@@ -10,10 +10,45 @@ QString relativeTime(const QDateTime&, const QDateTime&);   // TimelineModel.cpp
 
 namespace {
 
+/// G67 — Nextcloud Social's own kinds, which the shared enum does not name.
+/// The web app's words.
+QString summariseExtension(const QString& raw, const QString& subject)
+{
+    if (raw == QLatin1String("story:react")) {
+        return QObject::tr("%1 reacted to your short").arg(subject);
+    }
+    if (raw == QLatin1String("story:comment")) {
+        return QObject::tr("%1 replied to your short").arg(subject);
+    }
+    if (raw == QLatin1String("tagged")) {
+        return QObject::tr("%1 tagged you in a photo").arg(subject);
+    }
+    if (raw == QLatin1String("annual_report")) {
+        return QObject::tr("Your year in review is ready");
+    }
+    if (raw == QLatin1String("bluesky:repost_liked")) {
+        return QObject::tr("%1 liked your boost").arg(subject);
+    }
+    if (raw == QLatin1String("bluesky:repost_reposted")) {
+        return QObject::tr("%1 boosted your boost").arg(subject);
+    }
+    if (raw == QLatin1String("bluesky:verified")) {
+        return QObject::tr("%1 verified your account on Bluesky").arg(subject);
+    }
+    if (raw == QLatin1String("bluesky:unverified")) {
+        return QObject::tr("%1 no longer verifies your account on Bluesky").arg(subject);
+    }
+    if (raw == QLatin1String("bluesky:starterpack_joined")) {
+        return QObject::tr("%1 joined Bluesky with your starter pack").arg(subject);
+    }
+    return {};
+}
+
+}  // namespace
 
 /// 05 §7 — "Alice, Bob and 34 others favourited your post". The verb is the
 /// notification's, and the subject collapses once a group is large.
-QString summarise(const models::Notification& n)
+QString notificationSummary(const models::Notification& n)
 {
     const QString who = n.sampleAccounts.isEmpty()
                             ? QObject::tr("Someone")
@@ -55,10 +90,16 @@ QString summarise(const models::Notification& n)
     case models::NotificationKind::Unknown:
         break;
     }
+    if (const QString extension = summariseExtension(n.kindRaw, subject);
+        !extension.isEmpty()) {
+        return extension;
+    }
     // 04 §2 rule 3 — an unknown kind renders as a generic row rather than
     // disappearing.
     return QObject::tr("%1 did something").arg(subject);
 }
+
+namespace {
 
 QString glyphFor(models::NotificationKind kind)
 {
@@ -112,7 +153,27 @@ QHash<int, QByteArray> NotificationModel::roleNames() const
         {TintRole, "tint"},
         {UnreadRole, "unread"},
         {CaughtUpAboveRole, "caughtUpAbove"},
+        {AccountIdRole, "accountId"},
+        {DayRole, "day"},
+        {OpensRole, "opens"},
+        {CanMuteRole, "canMute"},
+        {MutedRole, "muted"},
+        {GroupKeyRole, "groupKey"},
+        {OthersRole, "others"},
     };
+}
+
+QString NotificationModel::dayOf(const QDateTime& when, const QDateTime& now)
+{
+    if (!when.isValid()) {
+        return QStringLiteral("earlier");
+    }
+    const QDate today = now.toLocalTime().date();
+    const QDate day = when.toLocalTime().date();
+    if (day >= today) {
+        return QStringLiteral("today");
+    }
+    return day >= today.addDays(-6) ? QStringLiteral("week") : QStringLiteral("earlier");
 }
 
 QVariant NotificationModel::data(const QModelIndex& index, int role) const
@@ -126,7 +187,9 @@ QVariant NotificationModel::data(const QModelIndex& index, int role) const
 
     switch (role) {
     case IdRole:      return n.id;
-    case KindRole:    return models::notificationKindToString(n.kind);
+    case KindRole:
+        return n.kind == models::NotificationKind::Unknown
+            ? n.kindRaw : models::notificationKindToString(n.kind);
     case SummaryRole: return row.summary;
     case AuthorNameRole:
         return account != nullptr ? account->bestName() : QString{};
@@ -153,6 +216,30 @@ QVariant NotificationModel::data(const QModelIndex& index, int role) const
         const models::Notification& above = rows_.at(index.row() - 1).notification;
         return models::isNewerId(above.newestId, readMarker_);
     }
+    case AccountIdRole:
+        return account != nullptr ? account->id : QString{};
+    case DayRole: {
+        const QString day = dayOf(n.createdAt.value_or(QDateTime()),
+                                  QDateTime::currentDateTime());
+        return day == QLatin1String("today") ? QObject::tr("Today")
+             : day == QLatin1String("week")  ? QObject::tr("This week")
+                                             : QObject::tr("Earlier");
+    }
+    case OpensRole:
+        // The web app's and Apple's rule: the post when there is one, else
+        // the person (a follow, a request, a sign-up).
+        if (n.status) {
+            return QStringLiteral("status");
+        }
+        return account != nullptr ? QStringLiteral("profile") : QString{};
+    case CanMuteRole:
+        return n.status.has_value() && n.kind == models::NotificationKind::Mention;
+    case MutedRole:
+        return n.status.has_value() && n.status->muted;
+    case GroupKeyRole:
+        return n.isGroup && n.groupCount > 1 ? n.id : QString{};
+    case OthersRole:
+        return n.groupCount > 1 ? n.groupCount - 1 : 0;
     default:                 return {};
     }
 }
@@ -190,6 +277,27 @@ void NotificationModel::setFilter(const QString& value)
     rebuild();
 }
 
+NotificationModel::Row NotificationModel::makeRow(const models::Notification& n)
+{
+    Row row;
+    row.notification = n;
+    row.summary = notificationSummary(n);
+    if (n.status) {
+        row.excerpt = html::Parser::parseStatus(*n.status).plain.left(160);
+    }
+    if (const models::Account* a = n.primaryAccount(); a != nullptr) {
+        row.initials = avatarInitials(*a);
+        row.hue = static_cast<int>(qHash(a->acct) % 360u);
+    }
+    return row;
+}
+
+bool NotificationModel::shows(const models::Notification& n) const
+{
+    const QStringList wanted = typesFor(filter_);
+    return wanted.isEmpty() || wanted.contains(models::notificationKindToString(n.kind));
+}
+
 void NotificationModel::setNotifications(QList<models::Notification> notifications)
 {
     source_ = std::move(notifications);
@@ -202,7 +310,6 @@ void NotificationModel::appendNotifications(const QList<models::Notification>& p
     for (const models::Notification& n : std::as_const(source_)) {
         held.insert(n.id);
     }
-    const QStringList wanted = typesFor(filter_);
     QList<Row> added;
     for (const models::Notification& n : page) {
         if (held.contains(n.id)) {
@@ -210,21 +317,9 @@ void NotificationModel::appendNotifications(const QList<models::Notification>& p
         }
         held.insert(n.id);
         source_.append(n);
-        if (!wanted.isEmpty()
-            && !wanted.contains(models::notificationKindToString(n.kind))) {
-            continue;
+        if (shows(n)) {
+            added.append(makeRow(n));
         }
-        Row row;
-        row.notification = n;
-        row.summary = summarise(n);
-        if (n.status) {
-            row.excerpt = html::Parser::parseStatus(*n.status).plain.left(160);
-        }
-        if (const models::Account* a = n.primaryAccount(); a != nullptr) {
-            row.initials = avatarInitials(*a);
-            row.hue = static_cast<int>(qHash(a->acct) % 360u);
-        }
-        added.append(std::move(row));
     }
     if (added.isEmpty()) {
         return;
@@ -258,7 +353,78 @@ void NotificationModel::mergeNewest(const QList<models::Notification>& page)
             merged.append(n);
         }
     }
-    setNotifications(std::move(merged));
+    source_ = std::move(merged);
+    QList<Row> wanted;
+    for (const models::Notification& n : std::as_const(source_)) {
+        if (shows(n)) {
+            wanted.append(makeRow(n));
+        }
+    }
+    applyRows(std::move(wanted));
+}
+
+void NotificationModel::applyRows(QList<Row> wanted)
+{
+    const int before = static_cast<int>(rows_.size());
+    QSet<QString> keys;
+    for (const Row& r : std::as_const(wanted)) {
+        keys.insert(r.notification.id);
+    }
+    // Rows that left first, from the bottom so the indices stay true.
+    for (int i = static_cast<int>(rows_.size()) - 1; i >= 0; --i) {
+        if (!keys.contains(rows_.at(i).notification.id)) {
+            beginRemoveRows({}, i, i);
+            rows_.removeAt(i);
+            endRemoveRows();
+        }
+    }
+    const auto changed = [](const Row& a, const Row& b) {
+        const models::Notification& x = a.notification;
+        const models::Notification& y = b.notification;
+        return x.newestId != y.newestId || x.groupCount != y.groupCount
+            || a.summary != b.summary || a.excerpt != b.excerpt
+            || x.sampleAccounts.size() != y.sampleAccounts.size()
+            || (x.status.has_value() != y.status.has_value())
+            || (x.status && y.status && x.status->muted != y.status->muted);
+    };
+    for (int j = 0; j < wanted.size(); ++j) {
+        const QString& key = wanted.at(j).notification.id;
+        if (j < rows_.size() && rows_.at(j).notification.id == key) {
+            if (changed(rows_.at(j), wanted.at(j))) {
+                rows_[j] = std::move(wanted[j]);
+                Q_EMIT dataChanged(index(j), index(j));
+            }
+            continue;
+        }
+        int from = -1;
+        for (int k = j + 1; k < rows_.size(); ++k) {
+            if (rows_.at(k).notification.id == key) {
+                from = k;
+                break;
+            }
+        }
+        if (from >= 0) {
+            // A group that grew comes back to the top.
+            beginMoveRows({}, from, from, {}, j);
+            rows_.move(from, j);
+            endMoveRows();
+            rows_[j] = std::move(wanted[j]);
+            Q_EMIT dataChanged(index(j), index(j));
+        } else {
+            beginInsertRows({}, j, j);
+            rows_.insert(j, std::move(wanted[j]));
+            endInsertRows();
+        }
+    }
+    // The caught-up line belongs to whichever row now sits under the
+    // newest read one.
+    if (!rows_.isEmpty() && !readMarker_.isEmpty()) {
+        Q_EMIT dataChanged(index(0), index(static_cast<int>(rows_.size()) - 1),
+                           {CaughtUpAboveRole, UnreadRole});
+    }
+    if (rows_.size() != before) {
+        Q_EMIT countChanged();
+    }
 }
 
 QString NotificationModel::newestId() const
@@ -296,28 +462,45 @@ int NotificationModel::countNewerThan(const QString& marker) const
         [&marker](const auto& n) { return models::isNewerId(n.newestId, marker); }));
 }
 
+std::optional<models::Status> NotificationModel::statusById(const QString& id) const
+{
+    if (id.isEmpty()) {
+        return std::nullopt;
+    }
+    for (const models::Notification& n : source_) {
+        if (n.status && n.status->id == id) {
+            return n.status;
+        }
+    }
+    return std::nullopt;
+}
+
+void NotificationModel::modifyStatus(const QString& id,
+                                     const std::function<void(models::Status&)>& change)
+{
+    for (models::Notification& n : source_) {
+        if (n.status && n.status->id == id) {
+            change(*n.status);
+        }
+    }
+    for (int i = 0; i < rows_.size(); ++i) {
+        models::Notification& n = rows_[i].notification;
+        if (n.status && n.status->id == id) {
+            change(*n.status);
+            Q_EMIT dataChanged(index(i), index(i));
+        }
+    }
+}
+
 void NotificationModel::rebuild()
 {
-    const QStringList wanted = typesFor(filter_);
-
     beginResetModel();
     rows_.clear();
     rows_.reserve(source_.size());
     for (const models::Notification& n : source_) {
-        if (!wanted.isEmpty() && !wanted.contains(models::notificationKindToString(n.kind))) {
-            continue;
+        if (shows(n)) {
+            rows_.push_back(makeRow(n));
         }
-        Row row;
-        row.notification = n;
-        row.summary = summarise(n);
-        if (n.status) {
-            row.excerpt = html::Parser::parseStatus(*n.status).plain.left(160);
-        }
-        if (const models::Account* a = n.primaryAccount(); a != nullptr) {
-            row.initials = avatarInitials(*a);
-            row.hue = static_cast<int>(qHash(a->acct) % 360u);
-        }
-        rows_.push_back(std::move(row));
     }
     endResetModel();
     Q_EMIT countChanged();

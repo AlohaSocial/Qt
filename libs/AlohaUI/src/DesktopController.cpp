@@ -1,0 +1,453 @@
+// SPDX-License-Identifier: MIT
+#include "aloha/ui/DesktopController.h"
+
+#include "aloha/platform/AutostartService.h"
+#include "aloha/platform/BadgeService.h"
+#include "aloha/platform/NotificationService.h"
+#include "aloha/platform/TrayService.h"
+#include "aloha/store/TimelineRepository.h"
+#include "aloha/ui/DesktopNotifier.h"
+#include "aloha/ui/NotificationModel.h"
+#include "aloha/ui/SessionController.h"
+#include "aloha/ui/SettingsController.h"
+
+#include <QGuiApplication>
+#include <QLocale>
+#include <QScreen>
+#include <QSettings>
+
+namespace aloha::ui {
+
+namespace {
+const QString kTrayShown = QStringLiteral("desktop/trayShown");
+const QString kCloseToTray = QStringLiteral("desktop/closeToTray");
+const QString kToldAboutTray = QStringLiteral("desktop/toldAboutTray");
+const QString kPausedUntil = QStringLiteral("notifications/pausedUntil");
+}  // namespace
+
+DesktopController::DesktopController(SessionController* session,
+                                     NotificationModel* notifications, Services services,
+                                     QObject* parent)
+    : QObject(parent), session_(session), notes_(notifications), services_(services)
+{
+    appActive_ = [] {
+        return qobject_cast<QGuiApplication*>(QCoreApplication::instance()) != nullptr
+            && QGuiApplication::applicationState() == Qt::ApplicationActive;
+    };
+    clock_ = [] { return QDateTime::currentDateTimeUtc(); };
+
+    QSettings settings;
+    trayShown_ = settings.value(kTrayShown, platform::TrayService::shownByDefault()).toBool();
+    closeToTray_ = settings.value(kCloseToTray, true).toBool();
+    pausedUntil_ = settings.value(kPausedUntil).toDateTime();
+
+    pauseTimer_.setSingleShot(true);
+    connect(&pauseTimer_, &QTimer::timeout, this, [this] {
+        // The pause is over: what waited and is still unread is raised now.
+        rebuildMenus();
+        Q_EMIT changed();
+        evaluate(lastPage_);
+    });
+    schedulePauseEnd();
+
+    connect(session_, &SessionController::notificationsFetched, this,
+            &DesktopController::evaluate);
+    connect(session_, &SessionController::notificationsMarkerLoaded, this,
+            [this] { evaluate(lastPage_); });
+    connect(session_, &SessionController::stateChanged, this, [this] {
+        accountChanged();
+        updateBadge();
+        rebuildMenus();
+    });
+    connect(notes_, &NotificationModel::unreadChanged, this, [this] {
+        updateBadge();
+        rebuildMenus();
+    });
+
+    if (services_.notifications != nullptr) {
+        connect(services_.notifications, &platform::NotificationService::activated, this,
+                &DesktopController::activate);
+        connect(services_.notifications, &platform::NotificationService::availabilityChanged,
+                this, &DesktopController::changed);
+    }
+    if (services_.tray != nullptr) {
+        connect(services_.tray, &platform::TrayService::popoverRequested, this,
+                &DesktopController::popoverRequested);
+        connect(services_.tray, &platform::TrayService::menuTriggered, this,
+                &DesktopController::onTrayMenu);
+        services_.tray->setVisible(trayShown_);
+    }
+    if (services_.badge != nullptr) {
+        connect(services_.badge, &platform::BadgeService::menuTriggered, this,
+                &DesktopController::onTrayMenu);
+        services_.badge->setMenu({{QStringLiteral("newPost"), tr("New Post")},
+                                  {QStringLiteral("activities"), tr("Activities")}});
+    }
+    if (closingKeepsRunning()
+        && qobject_cast<QGuiApplication*>(QCoreApplication::instance()) != nullptr) {
+        // macOS forwards a click on the Dock icon as an activation even when
+        // the app is already active; with no window shown, that is the
+        // person asking for it back.
+        connect(qGuiApp, &QGuiApplication::applicationStateChanged, this,
+                [this](Qt::ApplicationState state) {
+                    if (state == Qt::ApplicationActive) {
+                        Q_EMIT reopenRequested();
+                    }
+                });
+    }
+    accountChanged();
+    updateBadge();
+    rebuildMenus();
+}
+
+DesktopController::~DesktopController() = default;
+
+void DesktopController::setAppActiveProvider(std::function<bool()> provider)
+{
+    appActive_ = std::move(provider);
+}
+
+void DesktopController::setClock(std::function<QDateTime()> clock)
+{
+    clock_ = std::move(clock);
+    schedulePauseEnd();
+}
+
+// ---- G65: deciding and raising. -------------------------------------------
+
+void DesktopController::accountChanged()
+{
+    const QString key = session_->accountKey();
+    if (key == accountKey_) {
+        return;
+    }
+    accountKey_ = key;
+    lastPage_.clear();
+    raised_.clear();
+    if (!key.isEmpty() && session_->repository() != nullptr) {
+        raised_ = session_->repository()->raisedNotifications(key);
+    }
+}
+
+void DesktopController::evaluate(const QList<models::Notification>& page)
+{
+    accountChanged();
+    if (accountKey_.isEmpty() || session_->sessionExpired() || page.isEmpty()) {
+        return;
+    }
+    lastPage_ = page;
+    const SettingsController* settings = session_->settings();
+    const QDateTime now = clock_();
+    const bool active = appActive_ && appActive_();
+
+    NotifierInput in;
+    in.page = page;
+    in.readMarker = session_->notificationsMarker();
+    in.markerKnown = session_->notificationsMarkerKnown();
+    in.raised = raised_;
+    in.accountAddedAt = session_->accountAddedAt();
+    in.now = now;
+    in.enabled = settings->desktopNotifications();
+    in.kinds = settings->enabledNotificationKinds();
+    in.quiet = settings->quietHours()
+            && DesktopNotifier::inQuietHours(settings->quietFrom(), settings->quietTo(),
+                                             now.toLocalTime().time());
+    in.paused = paused();
+    in.activitiesOnScreen = active && session_->notificationsVisible();
+    in.threadOnScreen = active ? session_->openThreadId() : QString();
+
+    const NotifierDecision decision = DesktopNotifier::decide(in);
+    if (!decision.settled.isEmpty()) {
+        QList<store::TimelineRepository::RaisedNotification> rows;
+        for (const models::Notification& n : decision.settled) {
+            raised_.insert(n.id, n.groupCount);
+            rows.append({n.id, n.kindRaw, n.createdAt.value_or(QDateTime()), n.groupCount});
+        }
+        if (session_->repository() != nullptr) {
+            session_->repository()->markNotificationsRaised(accountKey_, rows);
+        }
+    }
+    if (services_.notifications != nullptr) {
+        for (const platform::DesktopNotification& n : decision.post) {
+            services_.notifications->post(n);
+        }
+    }
+}
+
+void DesktopController::activate(const QString& target)
+{
+    Q_EMIT showWindowRequested();
+    if (target.startsWith(QLatin1String("status:"))) {
+        session_->openThread(target.mid(7));
+    } else if (target.startsWith(QLatin1String("profile:"))) {
+        session_->openProfile(target.mid(8));
+    } else if (target == QLatin1String("activities")) {
+        Q_EMIT activitiesRequested();
+    }
+}
+
+bool DesktopController::notificationsAvailable() const
+{
+    return services_.notifications != nullptr && services_.notifications->available();
+}
+
+QString DesktopController::notificationsUnavailableReason() const
+{
+    if (services_.notifications == nullptr) {
+        return tr("Notifications are not available on this system.");
+    }
+    return services_.notifications->unavailableReason();
+}
+
+bool DesktopController::paused() const
+{
+    return pausedUntil_.isValid() && pausedUntil_ > clock_();
+}
+
+QString DesktopController::pausedText() const
+{
+    if (!paused()) {
+        return {};
+    }
+    return tr("Notifications resume at %1")
+        .arg(QLocale::system().toString(pausedUntil_.toLocalTime().time(),
+                                        QLocale::ShortFormat));
+}
+
+void DesktopController::pauseForAnHour()
+{
+    pausedUntil_ = clock_().addSecs(3600);
+    QSettings().setValue(kPausedUntil, pausedUntil_);
+    schedulePauseEnd();
+    rebuildMenus();
+    Q_EMIT changed();
+}
+
+void DesktopController::resumeNotifications()
+{
+    pausedUntil_ = {};
+    QSettings().remove(kPausedUntil);
+    pauseTimer_.stop();
+    rebuildMenus();
+    Q_EMIT changed();
+    evaluate(lastPage_);
+}
+
+void DesktopController::schedulePauseEnd()
+{
+    pauseTimer_.stop();
+    if (paused()) {
+        pauseTimer_.start(static_cast<int>(
+            std::clamp<qint64>(clock_().msecsTo(pausedUntil_) + 500, 0, 3600 * 1000 + 1000)));
+    }
+}
+
+// ---- G66: the tray. -------------------------------------------------------
+
+bool DesktopController::trayAvailable() const
+{
+    return services_.tray != nullptr && services_.tray->available();
+}
+
+QString DesktopController::trayStyle() const
+{
+    return platform::TrayService::style();
+}
+
+void DesktopController::setTrayShown(bool shown)
+{
+    if (trayShown_ == shown) {
+        return;
+    }
+    trayShown_ = shown;
+    QSettings().setValue(kTrayShown, shown);
+    if (services_.tray != nullptr) {
+        services_.tray->setVisible(shown);
+    }
+    Q_EMIT changed();
+}
+
+bool DesktopController::closingKeepsRunning() const
+{
+    return platform::TrayService::closingLastWindowKeepsRunning();
+}
+
+void DesktopController::setCloseToTray(bool on)
+{
+    if (closeToTray_ == on) {
+        return;
+    }
+    closeToTray_ = on;
+    QSettings().setValue(kCloseToTray, on);
+    Q_EMIT changed();
+}
+
+bool DesktopController::keepRunningOnClose()
+{
+    if (closingKeepsRunning()) {
+        return true;
+    }
+    if (!closeToTray_ || !trayShown_ || !trayAvailable()) {
+        return false;
+    }
+    QSettings settings;
+    if (!settings.value(kToldAboutTray, false).toBool()) {
+        // 09 §4 — once, and never again.
+        settings.setValue(kToldAboutTray, true);
+        services_.tray->showMessage(
+            tr("Aloha Social is still running"),
+            tr("It keeps checking for activities. Quit it from its icon in the "
+               "system tray."));
+    }
+    return true;
+}
+
+bool DesktopController::startHidden(bool backgroundArgument) const
+{
+    return backgroundArgument && !closingKeepsRunning() && trayShown_ && trayAvailable();
+}
+
+QPoint DesktopController::popoverPosition(int width, int height) const
+{
+    const QRect icon = services_.tray != nullptr ? services_.tray->geometry() : QRect();
+    QScreen* screen = nullptr;
+    if (qobject_cast<QGuiApplication*>(QCoreApplication::instance()) != nullptr) {
+        screen = icon.isValid() ? QGuiApplication::screenAt(icon.center()) : nullptr;
+        if (screen == nullptr) {
+            screen = QGuiApplication::primaryScreen();
+        }
+    }
+    const QRect area = screen != nullptr ? screen->availableGeometry()
+                                         : QRect(0, 0, 1280, 800);
+    const int gap = 6;
+    QPoint at;
+    if (icon.isValid()) {
+        // Under an icon in a bar along the top (macOS, GNOME, KDE at the
+        // top); over one along the bottom (Windows, most Linux panels).
+        at.setX(icon.center().x() - width / 2);
+        at.setY(icon.center().y() < area.center().y() ? icon.bottom() + gap
+                                                      : icon.top() - height - gap);
+    } else {
+        // A tray that does not say where its icon is: the corner trays live
+        // in on this desktop.
+        at.setX(area.right() - width - gap);
+        at.setY(closingKeepsRunning() ? area.top() + gap : area.bottom() - height - gap);
+    }
+    at.setX(std::clamp(at.x(), area.left() + gap, std::max(area.left() + gap,
+                                                           area.right() - width - gap)));
+    at.setY(std::clamp(at.y(), area.top() + gap, std::max(area.top() + gap,
+                                                          area.bottom() - height - gap)));
+    return at;
+}
+
+void DesktopController::onTrayMenu(const QString& id)
+{
+    if (id == QLatin1String("newPost")) {
+        if (session_->signedIn()) {
+            Q_EMIT showWindowRequested();
+            Q_EMIT composeRequested();
+        }
+    } else if (id == QLatin1String("open")) {
+        Q_EMIT showWindowRequested();
+    } else if (id == QLatin1String("activities")) {
+        activate(QStringLiteral("activities"));
+    } else if (id == QLatin1String("pause")) {
+        pauseForAnHour();
+    } else if (id == QLatin1String("resume")) {
+        resumeNotifications();
+    } else if (id == QLatin1String("quit")) {
+        Q_EMIT quitRequested();
+    }
+}
+
+void DesktopController::rebuildMenus()
+{
+    if (services_.tray == nullptr) {
+        return;
+    }
+    // 09 §4 — New Post, Open, the unread count, a pause, Quit.
+    QList<platform::TrayService::MenuItem> items;
+    items.append({QStringLiteral("newPost"), tr("New Post"), session_->signedIn(), false});
+    items.append({QStringLiteral("open"), tr("Open Aloha Social"), true, false});
+    if (badgeCount_ > 0) {
+        items.append({QStringLiteral("activities"),
+                      tr("%n unread activities", nullptr, badgeCount_), true, true});
+    }
+    if (paused()) {
+        items.append({QStringLiteral("resume"), tr("Resume Notifications"), true, true});
+    } else {
+        items.append({QStringLiteral("pause"), tr("Pause Notifications for an Hour"),
+                      session_->signedIn(), true});
+    }
+    items.append({QStringLiteral("quit"), tr("Quit Aloha Social"), true, true});
+    services_.tray->setMenu(items);
+    services_.tray->setToolTip(badgeCount_ > 0
+                                   ? tr("Aloha Social, %n unread", nullptr, badgeCount_)
+                                   : tr("Aloha Social"));
+}
+
+// ---- G114: the badge. -----------------------------------------------------
+
+void DesktopController::updateBadge()
+{
+    const int count = session_->signedIn() && !session_->sessionExpired()
+        ? std::max(0, notes_->unread()) : 0;
+    if (services_.badge != nullptr) {
+        services_.badge->setCount(count);
+    }
+    if (services_.tray != nullptr) {
+        services_.tray->setUnread(count);
+    }
+    if (count != badgeCount_) {
+        badgeCount_ = count;
+        Q_EMIT changed();
+    }
+}
+
+// ---- G116: open at login. -------------------------------------------------
+
+bool DesktopController::startAtLoginAvailable() const
+{
+    return services_.autostart != nullptr && services_.autostart->available();
+}
+
+QString DesktopController::startAtLoginReason() const
+{
+    if (services_.autostart == nullptr) {
+        return tr("Opening at login is not available on this system.");
+    }
+    return services_.autostart->unavailableReason();
+}
+
+bool DesktopController::startAtLogin() const
+{
+    return startAtLoginAvailable()
+        && services_.autostart->state() != platform::AutostartService::State::Off;
+}
+
+bool DesktopController::startAtLoginNeedsApproval() const
+{
+    return startAtLoginAvailable()
+        && services_.autostart->state() == platform::AutostartService::State::NeedsApproval;
+}
+
+void DesktopController::setStartAtLogin(bool on)
+{
+    if (!startAtLoginAvailable() || startAtLogin() == on) {
+        return;
+    }
+    QString error;
+    startAtLoginError_ = services_.autostart->setEnabled(on, &error)
+        ? QString()
+        : tr("That did not work: %1").arg(error);
+    Q_EMIT changed();
+}
+
+void DesktopController::openLoginItems()
+{
+    if (services_.autostart != nullptr) {
+        services_.autostart->openSystemSettings();
+    }
+}
+
+}  // namespace aloha::ui

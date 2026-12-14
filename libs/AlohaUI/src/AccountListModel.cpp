@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #include "aloha/ui/AccountListModel.h"
 
+#include <algorithm>
+
 #include "aloha/ui/AvatarIdentity.h"
 
 #include <QJsonArray>
@@ -226,8 +228,44 @@ void AccountListModel::setAccounts(QList<models::Account> accounts)
     append(std::move(accounts), {});
 }
 
+int AccountListModel::takeAccount(const QString& accountId, models::Account* taken)
+{
+    const int row = indexOfAccount(accountId);
+    if (row < 0) {
+        return -1;
+    }
+    if (taken != nullptr) {
+        *taken = rows_.at(row).account;
+    }
+    beginRemoveRows({}, row, row);
+    rows_.removeAt(row);
+    endRemoveRows();
+    Q_EMIT countChanged();
+    return row;
+}
+
+void AccountListModel::insertAccount(int row, const models::Account& account)
+{
+    if (indexOfAccount(account.id) >= 0) {
+        return;
+    }
+    row = std::clamp(row, 0, static_cast<int>(rows_.size()));
+    Row r;
+    r.notePlain = html::Parser::parse(account.note).plain;
+    r.initials  = avatarInitials(account);
+    r.hue       = avatarHue(account);
+    r.account   = account;
+    beginInsertRows({}, row, row);
+    rows_.insert(row, std::move(r));
+    endInsertRows();
+    Q_EMIT countChanged();
+}
+
 void AccountListModel::resolveRelationships(int fromRow)
 {
+    if (!resolvesRelationships_) {
+        return;
+    }
     if (client_ == nullptr || !client_->hasToken() || fromRow >= rows_.size()) {
         return;
     }

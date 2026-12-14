@@ -1,0 +1,882 @@
+// SPDX-License-Identifier: MIT
+// Batch 4 — desktop notifications and presence, against MockServer and fake
+// platform services: G65 which notifications are raised and where a click
+// goes, G66 the tray menu and close to tray, G114 the badge, G116 the login
+// entry (as files and settings in a temporary directory), G67 the richer
+// Activities rows, G64 follow requests.
+//
+// Nothing here reaches the person's system: no notification is posted, no
+// tray icon appears, no login item is registered, and settings, cache and
+// credentials are temporary.
+
+#include <QTest>
+#include <QFile>
+#include <QSettings>
+#include <QSignalSpy>
+#include <QSqlQuery>
+#include <QStandardPaths>
+#include <QTemporaryDir>
+
+#include "aloha/network/testing/MockServer.h"
+#include "aloha/platform/ActionTable.h"
+#include "aloha/platform/AutostartService.h"
+#include "aloha/platform/BadgeService.h"
+#include "aloha/platform/CredentialStore.h"
+#include "aloha/platform/NotificationService.h"
+#include "aloha/platform/TrayService.h"
+#include "aloha/store/AccountRepository.h"
+#include "aloha/store/Database.h"
+#include "aloha/ui/AccountListModel.h"
+#include "aloha/ui/ComposerController.h"
+#include "aloha/ui/DesktopController.h"
+#include "aloha/ui/DesktopNotifier.h"
+#include "aloha/ui/NotificationModel.h"
+#include "aloha/ui/SessionController.h"
+#include "aloha/ui/SettingsController.h"
+#include "aloha/ui/ThreadModel.h"
+#include "aloha/ui/TimelineModel.h"
+
+using namespace aloha;
+using namespace aloha::ui;
+using network::testing::MockServer;
+
+namespace {
+
+const QString kToken = QStringLiteral("mock-access-token");
+const QString kHost = QStringLiteral("cloud.example");
+
+class FakeNotifications : public platform::NotificationService {
+public:
+    [[nodiscard]] bool available() const override { return true; }
+    [[nodiscard]] QString unavailableReason() const override { return {}; }
+    void post(const platform::DesktopNotification& n) override { posted.append(n); }
+    void withdraw(const QString& key) override { withdrawn.append(key); }
+    void click(const QString& target) { Q_EMIT activated(target); }
+
+    QList<platform::DesktopNotification> posted;
+    QStringList withdrawn;
+};
+
+class FakeTray : public platform::TrayService {
+public:
+    [[nodiscard]] bool available() const override { return true; }
+    void setVisible(bool v) override { visible = v; }
+    [[nodiscard]] bool isVisible() const override { return visible; }
+    void setUnread(int n) override { unread = n; }
+    void setToolTip(const QString& t) override { toolTip = t; }
+    void setMenu(const QList<MenuItem>& items) override { menu = items; }
+    [[nodiscard]] QRect geometry() const override { return iconAt; }
+    bool showMessage(const QString& title, const QString&) override
+    {
+        messages.append(title);
+        return true;
+    }
+    [[nodiscard]] QStringList menuIds() const
+    {
+        QStringList out;
+        for (const MenuItem& i : menu) {
+            out.append(i.id);
+        }
+        return out;
+    }
+    void choose(const QString& id) { Q_EMIT menuTriggered(id); }
+
+    bool visible = false;
+    int unread = 0;
+    QString toolTip;
+    QList<MenuItem> menu;
+    QRect iconAt;
+    QStringList messages;
+};
+
+models::Account person(const QString& id, const QString& name)
+{
+    models::Account a;
+    a.id = id;
+    a.username = name;
+    a.acct = name + QStringLiteral("@other.example");
+    a.displayName = name;
+    return a;
+}
+
+/// One notification, n minutes old, newest id = id.
+models::Notification note(const QString& id, models::NotificationKind kind,
+                          int minutesAgo = 1, bool withStatus = true)
+{
+    models::Notification n;
+    n.id = id;
+    n.newestId = id;
+    n.oldestId = id;
+    n.kind = kind;
+    n.kindRaw = models::notificationKindToString(kind);
+    n.createdAt = QDateTime::currentDateTimeUtc().addSecs(-60 * minutesAgo);
+    n.sampleAccounts = {person(QStringLiteral("2"), QStringLiteral("bob"))};
+    if (withStatus) {
+        models::Status s;
+        s.id = QStringLiteral("s") + id;
+        s.content = QStringLiteral("<p>Hello from post %1</p>").arg(id);
+        s.account = person(QStringLiteral("1"), QStringLiteral("alice"));
+        n.status = s;
+    }
+    return n;
+}
+
+NotifierInput baseInput(QList<models::Notification> page)
+{
+    NotifierInput in;
+    in.page = std::move(page);
+    in.markerKnown = true;
+    in.readMarker = QStringLiteral("10");
+    in.now = QDateTime::currentDateTimeUtc();
+    in.accountAddedAt = in.now.addDays(-30);
+    in.kinds = SettingsController::notificationKindKeys();
+    return in;
+}
+
+QStringList keys(const QList<platform::DesktopNotification>& list)
+{
+    QStringList out;
+    for (const auto& n : list) {
+        out.append(n.key);
+    }
+    return out;
+}
+
+QStringList ids(const QList<models::Notification>& list)
+{
+    QStringList out;
+    for (const auto& n : list) {
+        out.append(n.id);
+    }
+    return out;
+}
+
+}  // namespace
+
+class TestDesktop : public QObject {
+    Q_OBJECT
+
+private:
+    QTemporaryDir settingsDir_;
+    std::unique_ptr<platform::MemoryCredentialStore> credentials_;
+    std::unique_ptr<MockServer> server_;
+    std::unique_ptr<TimelineModel> timeline_;
+    std::unique_ptr<ThreadModel> thread_;
+    std::unique_ptr<ComposerController> composer_;
+    std::unique_ptr<NotificationModel> notifications_;
+    std::unique_ptr<SessionController> session_;
+    std::unique_ptr<FakeNotifications> system_;
+    std::unique_ptr<FakeTray> tray_;
+    std::unique_ptr<platform::NullBadgeService> badge_;
+    std::unique_ptr<DesktopController> desktop_;
+    QString accountId_;
+    bool appActive_ = false;
+
+    static void removeCache()
+    {
+        const QString path = store::Database::defaultFilePath();
+        for (const QString& suffix : {QString(), QStringLiteral("-wal"),
+                                      QStringLiteral("-shm")}) {
+            QFile::remove(path + suffix);
+        }
+    }
+
+    /// Signed in an hour ago, unless told otherwise.
+    void seedAccount(qint64 signedInSecondsAgo = 3600,
+                     const std::function<void(models::ServerCapabilities&)>& caps = {})
+    {
+        store::Database db(store::Database::defaultFilePath());
+        QVERIFY(db.open());
+        store::AccountRepository accounts(db);
+        store::StoredAccount a;
+        a.instanceHost = kHost;
+        a.apiBase = QUrl(QStringLiteral("https://cloud.example/"));
+        a.handle = QStringLiteral("alice@cloud.example");
+        a.displayName = QStringLiteral("alice");
+        a.serverAccountId = QStringLiteral("1");
+        a.capabilities.apiBase = a.apiBase;
+        if (caps) {
+            caps(a.capabilities);
+        }
+        accountId_ = accounts.upsert(a);
+        QVERIFY(!accountId_.isEmpty());
+        QSqlQuery q(db.connection());
+        q.prepare(QStringLiteral("UPDATE account SET added_at = ? WHERE id = ?"));
+        q.addBindValue(QDateTime::currentSecsSinceEpoch() - signedInSecondsAgo);
+        q.addBindValue(accountId_);
+        QVERIFY(q.exec());
+        credentials_->store(QString::fromLatin1(platform::CredentialStore::kTokenService),
+                            accountId_, kToken);
+        QSettings().setValue(QStringLiteral("session/lastAccountId"), accountId_);
+    }
+
+    void start()
+    {
+        timeline_ = std::make_unique<TimelineModel>();
+        thread_ = std::make_unique<ThreadModel>();
+        composer_ = std::make_unique<ComposerController>();
+        notifications_ = std::make_unique<NotificationModel>();
+        system_ = std::make_unique<FakeNotifications>();
+        tray_ = std::make_unique<FakeTray>();
+        badge_ = std::make_unique<platform::NullBadgeService>();
+        session_ = std::make_unique<SessionController>(
+            timeline_.get(), thread_.get(), composer_.get(), notifications_.get(),
+            nullptr, server_.get());
+        session_->setExternalUrlOpener([](const QUrl&) {});
+        DesktopController::Services services;
+        services.notifications = system_.get();
+        services.tray = tray_.get();
+        services.badge = badge_.get();
+        desktop_ = std::make_unique<DesktopController>(session_.get(), notifications_.get(),
+                                                       services);
+        desktop_->setAppActiveProvider([this] { return appActive_; });
+    }
+
+    void stop()
+    {
+        desktop_.reset();
+        session_.reset();
+        composer_.reset();
+        thread_.reset();
+        notifications_.reset();
+        timeline_.reset();
+        system_.reset();
+        tray_.reset();
+        badge_.reset();
+    }
+
+    void startSignedIn(int notes)
+    {
+        server_->setNotificationCount(notes);
+        server_->setTimeline({1, 2, 3});
+        seedAccount();
+        start();
+        QTRY_COMPARE(notifications_->rowCount(), std::min(notes, 40));
+        QTRY_VERIFY(session_->notificationsMarkerKnown());
+    }
+
+private slots:
+    void initTestCase()
+    {
+        QVERIFY(settingsDir_.isValid());
+        QStandardPaths::setTestModeEnabled(true);
+        QCoreApplication::setOrganizationName(QStringLiteral("AlohaTests"));
+        QCoreApplication::setApplicationName(QStringLiteral("tst_AlohaDesktop"));
+        QSettings::setDefaultFormat(QSettings::IniFormat);
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settingsDir_.path());
+    }
+
+    void init()
+    {
+        removeCache();
+        QSettings().clear();
+        appActive_ = false;
+        credentials_ = std::make_unique<platform::MemoryCredentialStore>();
+        platform::CredentialStore::setOverride(credentials_.get());
+        server_ = std::make_unique<MockServer>(MockServer::Flavour::NextcloudRewritten);
+    }
+
+    void cleanup()
+    {
+        stop();
+        server_.reset();
+        platform::CredentialStore::setOverride(nullptr);
+        credentials_.reset();
+        removeCache();
+    }
+
+    // ---- G65: the rules, one by one -------------------------------------
+
+    void nothingIsDecidedBeforeTheMarkerIsKnown()
+    {
+        NotifierInput in = baseInput({note(QStringLiteral("12"), models::NotificationKind::Mention)});
+        in.markerKnown = false;
+        const NotifierDecision d = DesktopNotifier::decide(in);
+        QVERIFY(d.post.isEmpty());
+        QVERIFY(d.settled.isEmpty());
+    }
+
+    void whatWasReadIsNotRaised()
+    {
+        const NotifierDecision d = DesktopNotifier::decide(baseInput(
+            {note(QStringLiteral("12"), models::NotificationKind::Mention),
+             note(QStringLiteral("10"), models::NotificationKind::Mention),
+             note(QStringLiteral("9"), models::NotificationKind::Favourite)}));
+        QCOMPARE(keys(d.post), QStringList{QStringLiteral("12")});
+        QCOMPARE(ids(d.settled), QStringList{QStringLiteral("12")});
+    }
+
+    void raisedOnceAndAGrownGroupAgain()
+    {
+        NotifierInput in = baseInput({note(QStringLiteral("12"), models::NotificationKind::Favourite)});
+        in.raised.insert(QStringLiteral("12"), 1);
+        QVERIFY(DesktopNotifier::decide(in).post.isEmpty());
+
+        // The same group, now of three: raised again under the same key.
+        in.page.front().groupCount = 3;
+        in.page.front().isGroup = true;
+        const NotifierDecision d = DesktopNotifier::decide(in);
+        QCOMPARE(keys(d.post), QStringList{QStringLiteral("12")});
+        QVERIFY(d.post.front().title.contains(QStringLiteral("others")));
+    }
+
+    void theBacklogAndStaleOnesAreSettledSilently()
+    {
+        NotifierInput in = baseInput(
+            {note(QStringLiteral("13"), models::NotificationKind::Mention, 2),
+             note(QStringLiteral("12"), models::NotificationKind::Mention, 13 * 60),
+             note(QStringLiteral("11"), models::NotificationKind::Mention, 5)});
+        in.accountAddedAt = in.now.addSecs(-4 * 60);   // signed in 4 minutes ago
+        const NotifierDecision d = DesktopNotifier::decide(in);
+        QCOMPARE(keys(d.post), QStringList{QStringLiteral("13")});
+        // The stale one and the one from before sign-in never come back.
+        QCOMPARE(ids(d.settled), (QStringList{QStringLiteral("12"), QStringLiteral("11"),
+                                              QStringLiteral("13")}));
+    }
+
+    void switchedOffAndOnScreenAreSettledSilently()
+    {
+        const QList<models::Notification> page{
+            note(QStringLiteral("13"), models::NotificationKind::Mention),
+            note(QStringLiteral("12"), models::NotificationKind::Favourite)};
+        NotifierInput off = baseInput(page);
+        off.enabled = false;
+        NotifierDecision d = DesktopNotifier::decide(off);
+        QVERIFY(d.post.isEmpty());
+        QCOMPARE(d.settled.size(), 2);
+
+        NotifierInput likesOff = baseInput(page);
+        likesOff.kinds.removeAll(QStringLiteral("likes"));
+        d = DesktopNotifier::decide(likesOff);
+        QCOMPARE(keys(d.post), QStringList{QStringLiteral("13")});
+        QCOMPARE(d.settled.size(), 2);
+
+        NotifierInput activities = baseInput(page);
+        activities.activitiesOnScreen = true;
+        d = DesktopNotifier::decide(activities);
+        QVERIFY(d.post.isEmpty());
+        QCOMPARE(d.settled.size(), 2);
+
+        NotifierInput thread = baseInput(page);
+        thread.threadOnScreen = QStringLiteral("s13");
+        d = DesktopNotifier::decide(thread);
+        QCOMPARE(keys(d.post), QStringList{QStringLiteral("12")});
+    }
+
+    void quietHoursAndAPauseHoldWithoutSettling()
+    {
+        NotifierInput in = baseInput({note(QStringLiteral("13"), models::NotificationKind::Mention)});
+        in.quiet = true;
+        NotifierDecision d = DesktopNotifier::decide(in);
+        QVERIFY(d.post.isEmpty());
+        QVERIFY(d.settled.isEmpty());
+        QCOMPARE(d.held, 1);
+        in.quiet = false;
+        in.paused = true;
+        d = DesktopNotifier::decide(in);
+        QVERIFY(d.post.isEmpty() && d.settled.isEmpty());
+        in.paused = false;
+        QCOMPARE(DesktopNotifier::decide(in).post.size(), 1);
+    }
+
+    void quietHoursWrapMidnight()
+    {
+        QVERIFY(DesktopNotifier::inQuietHours(22, 7, QTime(23, 30)));
+        QVERIFY(DesktopNotifier::inQuietHours(22, 7, QTime(3, 0)));
+        QVERIFY(!DesktopNotifier::inQuietHours(22, 7, QTime(7, 0)));
+        QVERIFY(!DesktopNotifier::inQuietHours(22, 7, QTime(12, 0)));
+        QVERIFY(DesktopNotifier::inQuietHours(13, 15, QTime(14, 59)));
+        QVERIFY(!DesktopNotifier::inQuietHours(8, 8, QTime(8, 0)));
+    }
+
+    void manyAtOnceBecomeOneSummary()
+    {
+        QList<models::Notification> page;
+        for (int i = 20; i > 14; --i) {
+            page.append(note(QString::number(i), models::NotificationKind::Favourite));
+        }
+        const NotifierDecision d = DesktopNotifier::decide(baseInput(page));
+        QCOMPARE(d.post.size(), 1);
+        QCOMPARE(d.post.front().key, QStringLiteral("activities-summary"));
+        QCOMPARE(d.post.front().target, QStringLiteral("activities"));
+        QCOMPARE(d.post.front().title, QStringLiteral("6 new activities"));
+        QCOMPARE(d.settled.size(), 6);
+    }
+
+    void aFewArePostedOldestFirst()
+    {
+        const NotifierDecision d = DesktopNotifier::decide(baseInput(
+            {note(QStringLiteral("13"), models::NotificationKind::Mention),
+             note(QStringLiteral("12"), models::NotificationKind::Mention)}));
+        QCOMPARE(keys(d.post), (QStringList{QStringLiteral("12"), QStringLiteral("13")}));
+    }
+
+    void whatANotificationSaysAndWhereItGoes()
+    {
+        models::Notification mention = note(QStringLiteral("13"), models::NotificationKind::Mention);
+        platform::DesktopNotification p = DesktopNotifier::present(mention, {});
+        QCOMPARE(p.title, QStringLiteral("bob mentioned you"));
+        QCOMPARE(p.body, QStringLiteral("Hello from post 13"));
+        QCOMPARE(p.target, QStringLiteral("status:s13"));
+        QCOMPARE(p.threadId, QStringLiteral("s13"));
+        QVERIFY(p.urgent);
+
+        // A content warning stands in for what it covers.
+        mention.status->spoilerText = QStringLiteral("Spoilers");
+        QCOMPARE(DesktopNotifier::present(mention, {}).body, QStringLiteral("Spoilers"));
+
+        models::Notification like = note(QStringLiteral("12"), models::NotificationKind::Favourite);
+        like.status->content = QStringLiteral("<p>") + QString(300, u'x') + QStringLiteral("</p>");
+        p = DesktopNotifier::present(like, {});
+        QVERIFY(!p.urgent);
+        QCOMPARE(p.body.size(), 200);
+        QVERIFY(p.body.endsWith(QChar(0x2026)));
+
+        const models::Notification follow =
+            note(QStringLiteral("11"), models::NotificationKind::Follow, 1, false);
+        p = DesktopNotifier::present(follow, {});
+        QCOMPARE(p.title, QStringLiteral("bob followed you"));
+        QCOMPARE(p.body, QStringLiteral("@bob@other.example"));
+        QCOMPARE(p.target, QStringLiteral("profile:2"));
+
+        // A request is answered at the top of Activities.
+        const models::Notification request =
+            note(QStringLiteral("10"), models::NotificationKind::FollowRequest, 1, false);
+        QCOMPARE(DesktopNotifier::targetOf(request), QStringLiteral("activities"));
+    }
+
+    void nextcloudKindsHaveWordsAndAKind()
+    {
+        models::Notification n = note(QStringLiteral("12"), models::NotificationKind::Unknown);
+        n.kindRaw = QStringLiteral("story:react");
+        QCOMPARE(notificationSummary(n), QStringLiteral("bob reacted to your short"));
+        QCOMPARE(DesktopNotifier::kindOf(n), QStringLiteral("likes"));
+        n.kindRaw = QStringLiteral("tagged");
+        QCOMPARE(notificationSummary(n), QStringLiteral("bob tagged you in a photo"));
+        QCOMPARE(DesktopNotifier::kindOf(n), QStringLiteral("mentions"));
+        n.kindRaw = QStringLiteral("annual_report");
+        QCOMPARE(notificationSummary(n), QStringLiteral("Your year in review is ready"));
+        QCOMPARE(DesktopNotifier::kindOf(n), QStringLiteral("server"));
+        n.kindRaw = QStringLiteral("bluesky:starterpack_joined");
+        QCOMPARE(notificationSummary(n),
+                 QStringLiteral("bob joined Bluesky with your starter pack"));
+        QCOMPARE(DesktopNotifier::kindOf(n), QStringLiteral("follows"));
+        n.kindRaw = QStringLiteral("something:new");
+        QCOMPARE(notificationSummary(n), QStringLiteral("bob did something"));
+    }
+
+    // ---- G67: the rows ---------------------------------------------------
+
+    void aPollAddsRowsWithoutResettingTheList()
+    {
+        NotificationModel model;
+        model.setNotifications({note(QStringLiteral("12"), models::NotificationKind::Mention),
+                                note(QStringLiteral("11"), models::NotificationKind::Favourite),
+                                note(QStringLiteral("10"), models::NotificationKind::Mention)});
+        QSignalSpy resets(&model, &QAbstractItemModel::modelReset);
+        QSignalSpy inserts(&model, &QAbstractItemModel::rowsInserted);
+        QSignalSpy moves(&model, &QAbstractItemModel::rowsMoved);
+
+        models::Notification grown = note(QStringLiteral("10"), models::NotificationKind::Mention);
+        grown.newestId = QStringLiteral("15");
+        grown.groupCount = 2;
+        model.mergeNewest({note(QStringLiteral("14"), models::NotificationKind::Mention),
+                           note(QStringLiteral("13"), models::NotificationKind::Favourite),
+                           grown});
+        QCOMPARE(resets.count(), 0);
+        QCOMPARE(inserts.count(), 2);
+        QCOMPARE(moves.count(), 1);   // the group that grew came to the top
+        QStringList order;
+        for (int i = 0; i < model.rowCount(); ++i) {
+            order.append(model.data(model.index(i), NotificationModel::IdRole).toString());
+        }
+        QCOMPARE(order, (QStringList{QStringLiteral("14"), QStringLiteral("13"),
+                                     QStringLiteral("10"), QStringLiteral("12"),
+                                     QStringLiteral("11")}));
+        QCOMPARE(model.data(model.index(2), NotificationModel::GroupCountRole).toInt(), 2);
+    }
+
+    void rowsKnowWhatTheyOpenAndWhoIsInThem()
+    {
+        NotificationModel model;
+        models::Notification group = note(QStringLiteral("12"), models::NotificationKind::Favourite);
+        group.isGroup = true;
+        group.groupCount = 5;
+        group.sampleAccounts.append(person(QStringLiteral("3"), QStringLiteral("carol")));
+        model.setNotifications({note(QStringLiteral("13"), models::NotificationKind::Mention),
+                                group,
+                                note(QStringLiteral("11"), models::NotificationKind::Follow, 1,
+                                     false)});
+        const auto at = [&model](int row, int role) { return model.data(model.index(row), role); };
+        QCOMPARE(at(0, NotificationModel::OpensRole).toString(), QStringLiteral("status"));
+        QVERIFY(at(0, NotificationModel::CanMuteRole).toBool());
+        QVERIFY(!at(1, NotificationModel::CanMuteRole).toBool());
+        QCOMPARE(at(1, NotificationModel::GroupKeyRole).toString(), QStringLiteral("12"));
+        QCOMPARE(at(1, NotificationModel::OthersRole).toInt(), 4);
+        QCOMPARE(at(2, NotificationModel::OpensRole).toString(), QStringLiteral("profile"));
+        QCOMPARE(at(2, NotificationModel::AccountIdRole).toString(), QStringLiteral("2"));
+        QCOMPARE(at(2, NotificationModel::GroupKeyRole).toString(), QString());
+        QCOMPARE(at(0, NotificationModel::DayRole).toString(), QStringLiteral("Today"));
+    }
+
+    void daysAreTheWebAppsBuckets()
+    {
+        const QDateTime now(QDate(2026, 12, 14), QTime(12, 0));
+        QCOMPARE(NotificationModel::dayOf(now.addSecs(-3600), now), QStringLiteral("today"));
+        QCOMPARE(NotificationModel::dayOf(now.addDays(-1), now), QStringLiteral("week"));
+        QCOMPARE(NotificationModel::dayOf(now.addDays(-6), now), QStringLiteral("week"));
+        QCOMPARE(NotificationModel::dayOf(now.addDays(-7), now), QStringLiteral("earlier"));
+        QCOMPARE(NotificationModel::dayOf({}, now), QStringLiteral("earlier"));
+    }
+
+    // ---- G65 end to end --------------------------------------------------
+
+    void aPollRaisesWhatIsNewOnceEvenAcrossARestart()
+    {
+        server_->setMarker(QStringLiteral("notifications"), QStringLiteral("2"));
+        startSignedIn(4);
+        QTRY_COMPARE(system_->posted.size(), 2);
+        QCOMPARE(keys(system_->posted), (QStringList{QStringLiteral("3"), QStringLiteral("4")}));
+        QCOMPARE(system_->posted.back().title, QStringLiteral("bob mentioned you"));
+
+        session_->refreshNotifications();
+        QTest::qWait(50);
+        QCOMPARE(system_->posted.size(), 2);
+
+        server_->setNotificationCount(5);
+        session_->refreshNotifications();
+        QTRY_COMPARE(system_->posted.size(), 3);
+        QCOMPARE(system_->posted.back().key, QStringLiteral("5"));
+
+        // A restart remembers what it raised.
+        stop();
+        start();
+        QTRY_COMPARE(notifications_->rowCount(), 5);
+        QTRY_VERIFY(session_->notificationsMarkerKnown());
+        session_->refreshNotifications();
+        QTest::qWait(50);
+        QVERIFY(system_->posted.isEmpty());
+    }
+
+    void theFirstSignInRaisesNothingOld()
+    {
+        server_->setNotificationCount(3);
+        server_->setNotificationTime(QDateTime::currentDateTimeUtc().addSecs(-7200));
+        server_->setTimeline({1});
+        seedAccount(60);   // signed in a minute ago; the notifications are older
+        start();
+        QTRY_COMPARE(notifications_->rowCount(), 3);
+        QTRY_VERIFY(session_->notificationsMarkerKnown());
+        QTest::qWait(50);
+        QVERIFY(system_->posted.isEmpty());
+    }
+
+    void readingActivitiesInFrontRaisesNothing()
+    {
+        server_->setTimeline({1});
+        seedAccount();
+        start();
+        QTRY_VERIFY(session_->notificationsMarkerKnown());
+        appActive_ = true;
+        session_->setNotificationsVisible(true);
+        server_->setNotificationCount(2);
+        session_->refreshNotifications();
+        QTRY_COMPARE(notifications_->rowCount(), 2);
+        QTest::qWait(50);
+        QVERIFY(system_->posted.isEmpty());
+    }
+
+    void aClickOpensThePostThePersonOrActivities()
+    {
+        startSignedIn(2);
+        QSignalSpy shown(desktop_.get(), &DesktopController::showWindowRequested);
+        QSignalSpy activities(desktop_.get(), &DesktopController::activitiesRequested);
+
+        system_->click(QStringLiteral("status:2"));
+        QCOMPARE(shown.count(), 1);
+        // The post a notification carries paints at once.
+        QCOMPARE(thread_->focusedStatusId(), QStringLiteral("2"));
+
+        server_->clearLog();
+        system_->click(QStringLiteral("profile:2"));
+        QTRY_VERIFY(!server_->requestsTo("GET", QStringLiteral("/api/v1/accounts/2")).isEmpty());
+
+        system_->click(QStringLiteral("activities"));
+        QCOMPARE(activities.count(), 1);
+        QCOMPARE(shown.count(), 3);
+    }
+
+    void switchingOffAKindIsRememberedPerAccount()
+    {
+        startSignedIn(1);
+        SettingsController* settings = session_->settings();
+        settings->setNotificationKindEnabled(QStringLiteral("likes"), false);
+        QVERIFY(!settings->enabledNotificationKinds().contains(QStringLiteral("likes")));
+        settings->setQuietHours(true);
+        settings->setQuietFrom(23);
+        stop();
+        start();
+        QTRY_VERIFY(session_->signedIn());
+        QVERIFY(!session_->settings()->enabledNotificationKinds().contains(QStringLiteral("likes")));
+        QVERIFY(session_->settings()->quietHours());
+        QCOMPARE(session_->settings()->quietFrom(), 23);
+        QCOMPARE(session_->settings()->quietTo(), 7);
+    }
+
+    // ---- G66: the tray ---------------------------------------------------
+
+    void theTrayMenuPausesAndResumes()
+    {
+        server_->setMarker(QStringLiteral("notifications"), QStringLiteral("1"));
+        startSignedIn(1);
+        QVERIFY(tray_->menuIds().contains(QStringLiteral("pause")));
+        tray_->choose(QStringLiteral("pause"));
+        QVERIFY(desktop_->paused());
+        QVERIFY(desktop_->pausedText().startsWith(QStringLiteral("Notifications resume at ")));
+        QVERIFY(tray_->menuIds().contains(QStringLiteral("resume")));
+
+        server_->setNotificationCount(2);
+        session_->refreshNotifications();
+        QTRY_COMPARE(notifications_->rowCount(), 2);
+        QTest::qWait(50);
+        QVERIFY(system_->posted.isEmpty());
+
+        // What waited and is still unread arrives when the pause ends.
+        tray_->choose(QStringLiteral("resume"));
+        QVERIFY(!desktop_->paused());
+        QCOMPARE(keys(system_->posted), QStringList{QStringLiteral("2")});
+
+        QSignalSpy quit(desktop_.get(), &DesktopController::quitRequested);
+        tray_->choose(QStringLiteral("quit"));
+        QCOMPARE(quit.count(), 1);
+        QSignalSpy compose(desktop_.get(), &DesktopController::composeRequested);
+        tray_->choose(QStringLiteral("newPost"));
+        QCOMPARE(compose.count(), 1);
+    }
+
+    void closingHidesToTheTrayAndSaysSoOnce()
+    {
+        startSignedIn(0);
+        if (desktop_->closingKeepsRunning()) {
+            // macOS: closing never quits, and there is nothing to say.
+            QVERIFY(desktop_->keepRunningOnClose());
+            QVERIFY(tray_->messages.isEmpty());
+            return;
+        }
+        desktop_->setTrayShown(true);
+        QVERIFY(desktop_->keepRunningOnClose());
+        QVERIFY(desktop_->keepRunningOnClose());
+        QCOMPARE(tray_->messages.size(), 1);
+        desktop_->setCloseToTray(false);
+        QVERIFY(!desktop_->keepRunningOnClose());
+        desktop_->setCloseToTray(true);
+        desktop_->setTrayShown(false);
+        QVERIFY(!desktop_->keepRunningOnClose());
+    }
+
+    void thePopoverStaysOnScreenBesideTheIcon()
+    {
+        startSignedIn(0);
+        tray_->iconAt = QRect(500, 0, 22, 22);
+        const QPoint below = desktop_->popoverPosition(380, 500);
+        QVERIFY(below.y() >= 22);
+        QVERIFY(below.x() + 380 > 511 && below.x() < 511);
+    }
+
+    // ---- G114: the badge -------------------------------------------------
+
+    void theBadgeIsTheUnreadCountUntilRead()
+    {
+        server_->setMarker(QStringLiteral("notifications"), QStringLiteral("2"));
+        startSignedIn(5);
+        QTRY_COMPARE(badge_->count(), 3);
+        QCOMPARE(tray_->unread, 3);
+        QCOMPARE(tray_->toolTip, QStringLiteral("Aloha Social, 3 unread"));
+        QVERIFY(tray_->menuIds().contains(QStringLiteral("activities")));
+        session_->markNotificationsRead();
+        QTRY_COMPARE(badge_->count(), 0);
+        QCOMPARE(tray_->toolTip, QStringLiteral("Aloha Social"));
+        session_->signOut();
+        QTRY_COMPARE(badge_->count(), 0);
+    }
+
+    void badgeLabels()
+    {
+        QCOMPARE(platform::BadgeService::label(0), QString());
+        QCOMPARE(platform::BadgeService::label(7), QStringLiteral("7"));
+        QCOMPARE(platform::BadgeService::label(140), QStringLiteral("99+"));
+    }
+
+    // ---- G64: follow requests -------------------------------------------
+
+    void followRequestsAreAnsweredAndPutBackOnFailure()
+    {
+        server_->setFollowRequests(3);
+        startSignedIn(0);
+        QTRY_COMPARE(session_->followRequestCount(), 3);
+        QSignalSpy toasts(session_.get(), &SessionController::toast);
+
+        session_->acceptFollowRequest(QStringLiteral("60"));
+        QCOMPARE(session_->followRequestCount(), 2);   // at once
+        QTRY_COMPARE(server_->requestsTo("POST", QStringLiteral("/api/v1/follow_requests/60/authorize"))
+                         .size(), 1);
+        QTRY_COMPARE(toasts.count(), 1);
+        QCOMPARE(toasts.back().front().toString(), QStringLiteral("Follow request accepted"));
+
+        session_->rejectFollowRequest(QStringLiteral("61"));
+        QTRY_COMPARE(server_->requestsTo("POST", QStringLiteral("/api/v1/follow_requests/61/reject"))
+                         .size(), 1);
+        QCOMPARE(server_->followRequestIds(), QStringList{QStringLiteral("62")});
+
+        server_->setFailFollowRequests(true);
+        session_->acceptFollowRequest(QStringLiteral("62"));
+        QCOMPARE(session_->followRequestCount(), 0);
+        QTRY_COMPARE(session_->followRequestCount(), 1);   // back, and said
+        QTRY_COMPARE(toasts.back().front().toString(),
+                     QStringLiteral("Failed to accept the follow request"));
+    }
+
+    void aNewRequestInActivitiesReadsTheListAgain()
+    {
+        server_->setFollowRequests(1);
+        server_->setNotificationKind(3, QStringLiteral("follow_request"));
+        server_->setNotificationKind(5, QStringLiteral("follow_request"));
+        startSignedIn(3);
+        QTRY_COMPARE(session_->followRequestCount(), 1);
+        server_->setFollowRequests(2);
+        server_->setNotificationCount(5);
+        session_->refreshNotifications();
+        QTRY_COMPARE(session_->followRequestCount(), 2);
+    }
+
+    void theFollowRequestsMenuItemIsBack()
+    {
+        bool found = false;
+        for (const platform::ActionSpec& spec : platform::ActionTable::forMenu(QStringLiteral("Account"))) {
+            found = found || spec.id == QLatin1String("account.requests");
+        }
+        QVERIFY(found);
+        startSignedIn(0);
+        QVERIFY(session_->actionEnabled(QStringLiteral("account.requests")));
+        session_->signOut();
+        QVERIFY(!session_->actionEnabled(QStringLiteral("account.requests")));
+    }
+
+    // ---- G67: everyone in a group, muting from a row ---------------------
+
+    void everyoneInAGroupedActivity()
+    {
+        server_->setNotificationGroupSize(2, 3);
+        server_->setNotificationCount(2);
+        server_->setTimeline({1});
+        seedAccount(3600, [](models::ServerCapabilities& c) { c.groupedNotifications = true; });
+        start();
+        QTRY_COMPARE(notifications_->rowCount(), 2);
+        QCOMPARE(notifications_->data(notifications_->index(0), NotificationModel::GroupKeyRole)
+                     .toString(), QStringLiteral("group-2"));
+        QSignalSpy requested(session_.get(), &SessionController::interactionsRequested);
+        session_->openGroupAccounts(QStringLiteral("group-2"));
+        QCOMPARE(requested.count(), 1);
+        QCOMPARE(session_->interactionsKind(), QStringLiteral("group"));
+        QTRY_COMPARE(session_->interactions()->rowCount(), 3);
+    }
+
+    void aMentionsConversationIsMutedFromItsRow()
+    {
+        startSignedIn(2);
+        // Post 2 is known only from Activities.
+        QVERIFY(!notifications_->data(notifications_->index(0), NotificationModel::MutedRole).toBool());
+        session_->toggleMuteConversation(QStringLiteral("2"));
+        QTRY_VERIFY(notifications_->data(notifications_->index(0), NotificationModel::MutedRole)
+                        .toBool());
+        QCOMPARE(server_->requestsTo("POST", QStringLiteral("/api/v1/statuses/2/mute")).size(), 1);
+    }
+
+    // ---- G116: the login entries, as files --------------------------------
+
+    void theXdgEntryIsWrittenAndRemoved()
+    {
+        QTemporaryDir config;
+        const QString dir = config.filePath(QStringLiteral("autostart"));
+        platform::XdgAutostart autostart(dir, QStringLiteral("/opt/Aloha Social/alohasocial"));
+        QCOMPARE(autostart.state(), platform::AutostartService::State::Off);
+        QVERIFY(autostart.setEnabled(true));
+        QCOMPARE(autostart.state(), platform::AutostartService::State::On);
+        QFile file(dir + QStringLiteral("/com.nextcloud.AlohaSocial.desktop"));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const QString content = QString::fromUtf8(file.readAll());
+        QVERIFY(content.startsWith(QStringLiteral("[Desktop Entry]\nType=Application\n")));
+        QVERIFY(content.contains(
+            QStringLiteral("Exec=\"/opt/Aloha Social/alohasocial\" --background\n")));
+        QVERIFY(content.contains(QStringLiteral("Name=Aloha Social\n")));
+        file.close();
+        QVERIFY(autostart.setEnabled(false));
+        QVERIFY(!QFile::exists(file.fileName()));
+        QCOMPARE(autostart.state(), platform::AutostartService::State::Off);
+    }
+
+    void execArgumentsAreQuotedAsTheSpecificationAsks()
+    {
+        QCOMPARE(platform::XdgAutostart::quoteArgument(QStringLiteral("/usr/bin/alohasocial")),
+                 QStringLiteral("/usr/bin/alohasocial"));
+        QCOMPARE(platform::XdgAutostart::quoteArgument(QStringLiteral("/a b/c")),
+                 QStringLiteral("\"/a b/c\""));
+        // A literal $ inside quotes is \$, and the key file doubles the
+        // backslash.
+        QCOMPARE(platform::XdgAutostart::quoteArgument(QStringLiteral("/x $y")),
+                 QStringLiteral("\"/x \\\\$y\""));
+    }
+
+    void theRunKeyValueIsWrittenAndRemoved()
+    {
+        QTemporaryDir dir;
+        const QString ini = dir.filePath(QStringLiteral("run.ini"));
+        platform::RegistryAutostart autostart(
+            std::make_unique<QSettings>(ini, QSettings::IniFormat),
+            QStringLiteral("C:/Program Files/Aloha Social/alohasocial.exe"));
+        QVERIFY(autostart.setEnabled(true));
+        QCOMPARE(autostart.state(), platform::AutostartService::State::On);
+        QSettings check(ini, QSettings::IniFormat);
+        QCOMPARE(check.value(QStringLiteral("AlohaSocial")).toString(),
+                 platform::RegistryAutostart::command(
+                     QStringLiteral("C:/Program Files/Aloha Social/alohasocial.exe")));
+        QVERIFY(platform::RegistryAutostart::command(QStringLiteral("C:/a/b.exe"))
+                    .endsWith(QStringLiteral("\" --background")));
+        QVERIFY(autostart.setEnabled(false));
+        QSettings again(ini, QSettings::IniFormat);
+        QVERIFY(!again.contains(QStringLiteral("AlohaSocial")));
+    }
+
+    void startAtLoginGoesThroughTheService()
+    {
+        QTemporaryDir config;
+        platform::XdgAutostart autostart(config.filePath(QStringLiteral("autostart")),
+                                         QStringLiteral("/usr/bin/alohasocial"));
+        startSignedIn(0);
+        DesktopController::Services services;
+        services.autostart = &autostart;
+        services.tray = tray_.get();
+        DesktopController desktop(session_.get(), notifications_.get(), services);
+        QVERIFY(desktop.startAtLoginAvailable());
+        QVERIFY(!desktop.startAtLogin());
+        desktop.setStartAtLogin(true);
+        QVERIFY(desktop.startAtLogin());
+        QVERIFY(QFile::exists(autostart.filePath()));
+        desktop.setStartAtLogin(false);
+        QVERIFY(!QFile::exists(autostart.filePath()));
+
+        platform::NullAutostart none(QStringLiteral("Not here."));
+        services.autostart = &none;
+        DesktopController without(session_.get(), notifications_.get(), services);
+        QVERIFY(!without.startAtLoginAvailable());
+        QCOMPARE(without.startAtLoginReason(), QStringLiteral("Not here."));
+        // A login launch starts in the tray only where there is one to
+        // bring it back from, and never on macOS.
+        desktop.setTrayShown(true);
+        QCOMPARE(desktop.startHidden(true), !desktop.closingKeepsRunning());
+        QVERIFY(!desktop.startHidden(false));
+    }
+};
+
+QTEST_MAIN(TestDesktop)
+#include "tst_Desktop.moc"

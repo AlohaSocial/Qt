@@ -24,6 +24,8 @@ aloha_library(AlohaUI
         src/LinkRouter.cpp
         src/EditHistoryModel.cpp
         src/AnnouncementsModel.cpp
+        src/DesktopNotifier.cpp
+        src/DesktopController.cpp
     HEADERS
         include/aloha/ui/TimelineModel.h
         include/aloha/ui/SampleData.h
@@ -48,6 +50,8 @@ aloha_library(AlohaUI
         include/aloha/ui/LinkRouter.h
         include/aloha/ui/EditHistoryModel.h
         include/aloha/ui/AnnouncementsModel.h
+        include/aloha/ui/DesktopNotifier.h
+        include/aloha/ui/DesktopController.h
     LINK AlohaModels AlohaHTML AlohaNetwork AlohaStore AlohaPlatform AlohaDesign AlohaIntelligence Qt6::Quick Qt6::Gui Qt6::Sql Qt6::Widgets)
 
 aloha_test(tst_AlohaUI
@@ -64,6 +68,16 @@ aloha_test(tst_AlohaSession
 if(TARGET tst_AlohaSession)
     # Offscreen, so the suite never reaches the person's clipboard or screen.
     set_tests_properties(tst_AlohaSession PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()
+
+aloha_test(tst_AlohaDesktop
+    SOURCES tests/tst_Desktop.cpp
+    LINK AlohaUI)
+if(TARGET tst_AlohaDesktop)
+    # Offscreen, and every platform service is a fake: no tray icon, no
+    # notification and no login item ever reaches the person's system.
+    set_tests_properties(tst_AlohaDesktop PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
 

@@ -157,6 +157,10 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
     lists_.setClient(client_);
     editHistory_.setClient(client_);
     interactions_.setClient(client_);
+    followRequests_.setClient(client_);
+    followRequests_.setResolvesRelationships(false);
+    connect(&followRequests_, &AccountListModel::countChanged, this,
+            &SessionController::followRequestsChanged);
 
     connect(&profile_, &ProfileController::actionFailed, this,
             &SessionController::toast);
@@ -337,8 +341,11 @@ void SessionController::rewireForAccount()
     lists_.clear();
     editHistory_.clear();
     interactions_.clear();
+    followRequests_.clear();
+    newestRequestNote_.clear();
     if (signedIn()) {
         lists_.refresh();
+        refreshFollowRequests();
     }
     if (composer_ != nullptr) {
         composer_->setLimits(capabilities_.limits);
@@ -589,6 +596,7 @@ void SessionController::signOut()
     lists_.clear();
     editHistory_.clear();
     interactions_.clear();
+    followRequests_.clear();
     profile_.close();
     search_.clear();
     moderation_.cancelReport();
@@ -1014,6 +1022,7 @@ void SessionController::loadMarkers()
             markersLoaded_ = true;
             // What was new when Activities opened, now that it is known.
             const auto settle = [this] {
+                Q_EMIT notificationsMarkerLoaded();
                 if (notificationsVisible_) {
                     notifications_->setReadMarker(notificationsMarker_);
                     advanceNotificationsMarker();
@@ -1396,6 +1405,12 @@ std::optional<models::Status> SessionController::findStatus(const QString& statu
             return s;
         }
     }
+    // A post known only from Activities: a mention, a reply.
+    if (notifications_ != nullptr) {
+        if (auto s = notifications_->statusById(statusId)) {
+            return s;
+        }
+    }
     if (repo_) {
         if (auto s = repo_->status(accountId_, statusId)) {
             return s->displayed();
@@ -1587,6 +1602,9 @@ void SessionController::toggleMuteConversation(const QString& statusId)
             }
             for (TimelineModel* m : timelineModels()) {
                 m->modifyStatus(id, [on](models::Status& st) { st.muted = on; });
+            }
+            if (notifications_ != nullptr) {
+                notifications_->modifyStatus(id, [on](models::Status& st) { st.muted = on; });
             }
             if (repo_) {
                 if (auto cached = repo_->status(accountId_, id)) {
@@ -1835,7 +1853,8 @@ bool SessionController::actionEnabled(const QString& actionId) const
         return profile_.open() || saved_.open()
             || (thread_ != nullptr && !thread_->focusedStatusId().isEmpty());
     }
-    if (actionId == QLatin1String("view.notifications")) {
+    if (actionId == QLatin1String("view.notifications")
+        || actionId == QLatin1String("account.requests")) {
         return signedIn();   // as the sidebar's Activities row
     }
     // G83 — a feed switched off in Settings → Feeds is not in the sidebar,
@@ -1928,6 +1947,21 @@ void SessionController::refreshNotifications()
             notificationsFilterLoaded_ = filter;
             notificationsExhausted_ = page.size() < kNotificationPage;
             Q_EMIT notificationsStateChanged();
+        }
+        // G65 — told before reading it on screen moves the marker, so what
+        // is decided about desktop notifications sees the marker as it was.
+        Q_EMIT notificationsFetched(page);
+        // G64 — a request that arrived since the list was read.
+        for (const models::Notification& n : page) {
+            if (n.kind == models::NotificationKind::FollowRequest
+                && models::isNewerId(n.newestId, newestRequestNote_)) {
+                const bool known = !newestRequestNote_.isEmpty();
+                newestRequestNote_ = n.newestId;
+                if (known) {
+                    refreshFollowRequests();
+                }
+                break;
+            }
         }
         if (notificationsVisible_) {
             advanceNotificationsMarker();
@@ -2048,6 +2082,9 @@ void SessionController::setNotificationsVisible(bool visible)
         return;
     }
     notificationsVisible_ = visible;
+    if (visible && signedIn()) {
+        refreshFollowRequests();
+    }
     if (visible && notifications_ != nullptr && markersLoaded_) {
         // What was new when the list opened stays drawn as new for this
         // visit; the server's marker moves on, so the badge clears.
@@ -2400,6 +2437,76 @@ void SessionController::openInteractions(const QString& statusId, const QString&
         Q_EMIT interactionsChanged();
     }
     Q_EMIT interactionsRequested();
+}
+
+// ---- G64: follow requests. ------------------------------------------------
+
+void SessionController::refreshFollowRequests()
+{
+    if (!signedIn() || followRequests_.loading()) {
+        return;
+    }
+    followRequests_.load(Endpoint::misc::followRequests());
+}
+
+void SessionController::acceptFollowRequest(const QString& accountId)
+{
+    answerFollowRequest(accountId, true);
+}
+
+void SessionController::rejectFollowRequest(const QString& accountId)
+{
+    answerFollowRequest(accountId, false);
+}
+
+void SessionController::answerFollowRequest(const QString& accountId, bool accept)
+{
+    if (!signedIn() || accountId.isEmpty()) {
+        return;
+    }
+    models::Account person;
+    const int row = followRequests_.takeAccount(accountId, &person);
+    const QString account = account_.id;
+    client_->send(accept ? Endpoint::misc::authorizeFollowRequest(accountId)
+                         : Endpoint::misc::rejectFollowRequest(accountId))
+        .then(this, [this, account, accept, row, person](
+                        const network::Result<network::Response>& r) {
+            if (account_.id != account) {
+                return;
+            }
+            if (!r) {
+                // Back where it was, and the reason said: a request believed
+                // answered while still waiting is the failure to avoid.
+                if (row >= 0) {
+                    followRequests_.insertAccount(row, person);
+                }
+                Q_EMIT toast(accept ? tr("Failed to accept the follow request")
+                                    : tr("Failed to reject the follow request"));
+                return;
+            }
+            Q_EMIT toast(accept ? tr("Follow request accepted")
+                                : tr("Follow request rejected"));
+        });
+}
+
+void SessionController::openGroupAccounts(const QString& groupKey)
+{
+    if (!signedIn() || groupKey.isEmpty()) {
+        return;
+    }
+    if (interactionsKind_ != QLatin1String("group") || interactionsStatusId_ != groupKey
+        || interactions_.rowCount() == 0) {
+        interactionsKind_ = QStringLiteral("group");
+        interactionsStatusId_ = groupKey;
+        interactions_.load(Endpoint::notifications::groupAccounts(groupKey));
+        Q_EMIT interactionsChanged();
+    }
+    Q_EMIT interactionsRequested();
+}
+
+QString SessionController::openThreadId() const
+{
+    return thread_ != nullptr ? thread_->focusedStatusId() : QString();
 }
 
 void SessionController::disconnectFromServer()

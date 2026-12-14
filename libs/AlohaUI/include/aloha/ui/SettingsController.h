@@ -71,6 +71,17 @@ class SettingsController : public QObject {
     Q_PROPERTY(bool desktopNotifications READ desktopNotifications
                    WRITE setDesktopNotifications NOTIFY syncChanged)
 
+    // Notifications. G65, 08 §5 — the kinds per account; quiet hours are the
+    // person's, whichever account is signed in.
+    /// [{key, name, enabled}] in the order Settings shows them.
+    Q_PROPERTY(QVariantList notificationKinds READ notificationKinds
+                   NOTIFY notificationsChanged)
+    Q_PROPERTY(bool quietHours READ quietHours WRITE setQuietHours
+                   NOTIFY notificationsChanged)
+    /// Whole hours, 0–23, local time. The window may wrap midnight.
+    Q_PROPERTY(int quietFrom READ quietFrom WRITE setQuietFrom NOTIFY notificationsChanged)
+    Q_PROPERTY(int quietTo READ quietTo WRITE setQuietTo NOTIFY notificationsChanged)
+
     // Translation. 10 §2, §3.
     Q_PROPERTY(bool translationAvailable READ translationAvailable NOTIFY translationChanged)
     Q_PROPERTY(bool translationEnabled READ translationEnabled
@@ -141,6 +152,19 @@ public:
     [[nodiscard]] bool desktopNotifications() const { return desktopNotifications_; }
     void setDesktopNotifications(bool);
 
+    [[nodiscard]] QVariantList notificationKinds() const;
+    /// The keys of the kinds raised: mentions, follows, likes, boosts,
+    /// polls, posts, edits, server.
+    [[nodiscard]] QStringList enabledNotificationKinds() const { return notificationKinds_; }
+    Q_INVOKABLE void setNotificationKindEnabled(const QString& key, bool enabled);
+    [[nodiscard]] static QStringList notificationKindKeys();
+    [[nodiscard]] bool quietHours() const { return quietHours_; }
+    void setQuietHours(bool);
+    [[nodiscard]] int quietFrom() const { return quietFrom_; }
+    void setQuietFrom(int);
+    [[nodiscard]] int quietTo() const { return quietTo_; }
+    void setQuietTo(int);
+
     [[nodiscard]] bool translationAvailable() const;
     [[nodiscard]] bool translationEnabled() const { return translationEnabled_; }
     void setTranslationEnabled(bool);
@@ -164,6 +188,7 @@ Q_SIGNALS:
     void translationChanged();
     void serverChanged();
     void feedsChanged();
+    void notificationsChanged();
 
 private:
     void load();
@@ -186,6 +211,10 @@ private:
     bool autoplay_ = true;
     bool confirmBoost_ = false;
     bool desktopNotifications_ = true;
+    QStringList notificationKinds_;
+    bool quietHours_ = false;
+    int quietFrom_ = 22;
+    int quietTo_ = 7;
     bool translationEnabled_ = false;
     bool showBoosts_ = true;
     bool showReplies_ = true;

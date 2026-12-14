@@ -5,7 +5,10 @@
 #include "aloha/intelligence/ServerTranslationService.h"
 #include "aloha/intelligence/TranslationService.h"
 
+#include <algorithm>
+
 #include <QGuiApplication>
+#include <QHash>
 #include <QPalette>
 #include <QSettings>
 #include <QStyleHints>
@@ -98,6 +101,17 @@ void SettingsController::load()
     desktopNotifications_ =
         settings.value(scopedKey(QStringLiteral("account/desktopNotifications")), true)
             .toBool();
+    notificationKinds_ = settings
+                             .value(scopedKey(QStringLiteral("account/notificationKinds")),
+                                    notificationKindKeys())
+                             .toStringList();
+    // Quiet hours are the person's, not the account's: Android's choice, and
+    // a night is a night whichever account is signed in.
+    quietHours_ = settings.value(QStringLiteral("notifications/quietHours"), false).toBool();
+    quietFrom_ = std::clamp(settings.value(QStringLiteral("notifications/quietFrom"), 22).toInt(),
+                            0, 23);
+    quietTo_ = std::clamp(settings.value(QStringLiteral("notifications/quietTo"), 7).toInt(),
+                          0, 23);
     // 10 §2 — off until switched on, per account. The default is false and
     // stays false on a server that cannot translate anyway.
     translationEnabled_ =
@@ -132,6 +146,7 @@ void SettingsController::setAccountId(const QString& id)
     Q_EMIT syncChanged();
     Q_EMIT translationChanged();
     Q_EMIT feedsChanged();
+    Q_EMIT notificationsChanged();
 }
 
 void SettingsController::setCapabilities(const models::ServerCapabilities& caps)
@@ -430,6 +445,84 @@ void SettingsController::setDesktopNotifications(bool value)
     desktopNotifications_ = value;
     store(QStringLiteral("account/desktopNotifications"), value);
     Q_EMIT syncChanged();
+    Q_EMIT notificationsChanged();
+}
+
+// ---- Notifications. G65, 08 §5. --------------------------------------------
+
+QStringList SettingsController::notificationKindKeys()
+{
+    return {QStringLiteral("mentions"), QStringLiteral("follows"), QStringLiteral("likes"),
+            QStringLiteral("boosts"),   QStringLiteral("polls"),   QStringLiteral("posts"),
+            QStringLiteral("edits"),    QStringLiteral("server")};
+}
+
+QVariantList SettingsController::notificationKinds() const
+{
+    // Android's channels, in the web app's words.
+    const QHash<QString, QString> names{
+        {QStringLiteral("mentions"), tr("Mentions and replies")},
+        {QStringLiteral("follows"),  tr("Follows and follow requests")},
+        {QStringLiteral("likes"),    tr("Likes")},
+        {QStringLiteral("boosts"),   tr("Boosts")},
+        {QStringLiteral("polls"),    tr("Polls")},
+        {QStringLiteral("posts"),    tr("New posts")},
+        {QStringLiteral("edits"),    tr("Edits")},
+        {QStringLiteral("server"),   tr("Notices from your server")},
+    };
+    QVariantList out;
+    for (const QString& key : notificationKindKeys()) {
+        out.append(QVariantMap{{QStringLiteral("key"), key},
+                               {QStringLiteral("name"), names.value(key)},
+                               {QStringLiteral("enabled"), notificationKinds_.contains(key)}});
+    }
+    return out;
+}
+
+void SettingsController::setNotificationKindEnabled(const QString& key, bool enabled)
+{
+    if (!notificationKindKeys().contains(key) || notificationKinds_.contains(key) == enabled) {
+        return;
+    }
+    if (enabled) {
+        notificationKinds_.append(key);
+    } else {
+        notificationKinds_.removeAll(key);
+    }
+    store(QStringLiteral("account/notificationKinds"), notificationKinds_);
+    Q_EMIT notificationsChanged();
+}
+
+void SettingsController::setQuietHours(bool value)
+{
+    if (quietHours_ == value) {
+        return;
+    }
+    quietHours_ = value;
+    QSettings().setValue(QStringLiteral("notifications/quietHours"), value);
+    Q_EMIT notificationsChanged();
+}
+
+void SettingsController::setQuietFrom(int hour)
+{
+    hour = std::clamp(hour, 0, 23);
+    if (quietFrom_ == hour) {
+        return;
+    }
+    quietFrom_ = hour;
+    QSettings().setValue(QStringLiteral("notifications/quietFrom"), hour);
+    Q_EMIT notificationsChanged();
+}
+
+void SettingsController::setQuietTo(int hour)
+{
+    hour = std::clamp(hour, 0, 23);
+    if (quietTo_ == hour) {
+        return;
+    }
+    quietTo_ = hour;
+    QSettings().setValue(QStringLiteral("notifications/quietTo"), hour);
+    Q_EMIT notificationsChanged();
 }
 
 // ---- Translation. 10 §2, §3. ----------------------------------------------

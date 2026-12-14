@@ -69,6 +69,14 @@ public:
     /// rather than a route to fetch. Relationships are still resolved.
     void setAccounts(QList<models::Account>);
 
+    /// G64 — takes one person out (an answered follow request) and says
+    /// where they were, or -1; `taken` receives them, to put back on failure.
+    int takeAccount(const QString& accountId, models::Account* taken = nullptr);
+    void insertAccount(int row, const models::Account&);
+    /// A list whose rows carry no Follow button (follow requests) skips the
+    /// /relationships call for each page.
+    void setResolvesRelationships(bool on) { resolvesRelationships_ = on; }
+
     [[nodiscard]] QString accountIdAt(int row) const;
     Q_INVOKABLE [[nodiscard]] QString handleAt(int row) const;
 
@@ -110,6 +118,7 @@ private:
     bool loading_ = false;
     bool exhausted_ = false;
     int generation_ = 0;
+    bool resolvesRelationships_ = true;
 };
 
 }  // namespace aloha::ui

@@ -1,0 +1,180 @@
+// SPDX-License-Identifier: MIT
+#include "aloha/ui/DesktopNotifier.h"
+
+#include "aloha/html/Parser.h"
+#include "aloha/ui/NotificationModel.h"
+
+#include <QCoreApplication>
+
+namespace aloha::ui {
+
+QString DesktopNotifier::kindOf(const models::Notification& n)
+{
+    using K = models::NotificationKind;
+    switch (n.kind) {
+    case K::Mention:       return QStringLiteral("mentions");
+    case K::Follow:
+    case K::FollowRequest: return QStringLiteral("follows");
+    case K::Favourite:     return QStringLiteral("likes");
+    case K::Reblog:        return QStringLiteral("boosts");
+    case K::Poll:          return QStringLiteral("polls");
+    case K::Status:        return QStringLiteral("posts");
+    case K::Update:        return QStringLiteral("edits");
+    case K::AdminSignUp:
+    case K::AdminReport:
+    case K::SeveredRelationships:
+    case K::ModerationWarning:
+        return QStringLiteral("server");
+    case K::Unknown:
+        break;
+    }
+    // Nextcloud Social's own kinds, sorted as Android's channels sort them.
+    const QString& raw = n.kindRaw;
+    if (raw == QLatin1String("story:comment") || raw == QLatin1String("tagged")) {
+        return QStringLiteral("mentions");
+    }
+    if (raw == QLatin1String("story:react") || raw == QLatin1String("bluesky:repost_liked")) {
+        return QStringLiteral("likes");
+    }
+    if (raw == QLatin1String("bluesky:repost_reposted")) {
+        return QStringLiteral("boosts");
+    }
+    if (raw.startsWith(QLatin1String("bluesky:"))) {
+        return QStringLiteral("follows");
+    }
+    return QStringLiteral("server");
+}
+
+bool DesktopNotifier::inQuietHours(int fromHour, int toHour, const QTime& now)
+{
+    if (fromHour == toHour || !now.isValid()) {
+        return false;
+    }
+    const int hour = now.hour();
+    return fromHour < toHour ? hour >= fromHour && hour < toHour
+                             : hour >= fromHour || hour < toHour;
+}
+
+QString DesktopNotifier::targetOf(const models::Notification& n)
+{
+    // A request is answered at the top of Activities, where the web app
+    // keeps them; anything else with a post opens the post, and a follow or
+    // a sign-up opens the person.
+    if (n.kind == models::NotificationKind::FollowRequest) {
+        return QStringLiteral("activities");
+    }
+    if (n.status) {
+        return QStringLiteral("status:") + n.status->id;
+    }
+    if (const models::Account* a = n.primaryAccount(); a != nullptr && !a->id.isEmpty()) {
+        return QStringLiteral("profile:") + a->id;
+    }
+    return QStringLiteral("activities");
+}
+
+platform::DesktopNotification DesktopNotifier::present(const models::Notification& n,
+                                                       const QString& subtitle)
+{
+    platform::DesktopNotification out;
+    out.key = n.id;
+    out.title = notificationSummary(n);
+    out.subtitle = subtitle;
+    if (n.status) {
+        // A content warning stands in for the words it covers: a banner is
+        // not the place to read past it.
+        const QString warning = n.status->spoilerText.trimmed();
+        QString body = warning.isEmpty() ? html::Parser::parseStatus(*n.status).plain.simplified()
+                                         : warning;
+        if (body.size() > 200) {
+            body = body.left(199).trimmed() + QChar(0x2026);
+        }
+        out.body = body;
+        out.threadId = n.status->id;
+    } else {
+        if (const models::Account* a = n.primaryAccount(); a != nullptr) {
+            out.body = QLatin1Char('@') + a->acct;
+        }
+        out.threadId = n.id;
+    }
+    out.target = targetOf(n);
+    using K = models::NotificationKind;
+    out.urgent = n.kind == K::Mention || n.kind == K::FollowRequest
+              || n.kind == K::ModerationWarning;
+    return out;
+}
+
+platform::DesktopNotification DesktopNotifier::summary(
+    const QList<models::Notification>& several, const QString& subtitle)
+{
+    platform::DesktopNotification out;
+    out.key = QStringLiteral("activities-summary");
+    out.title = QCoreApplication::translate("DesktopNotifier", "%n new activities", nullptr,
+                                            static_cast<int>(several.size()));
+    QStringList lines;
+    for (const models::Notification& n : several) {
+        if (lines.size() == 2) {
+            break;
+        }
+        lines.append(notificationSummary(n));
+    }
+    out.body = lines.join(QStringLiteral(" · "));
+    out.subtitle = subtitle;
+    out.threadId = QStringLiteral("activities");
+    out.target = QStringLiteral("activities");
+    out.urgent = std::any_of(several.cbegin(), several.cend(), [](const auto& n) {
+        return n.kind == models::NotificationKind::Mention;
+    });
+    return out;
+}
+
+NotifierDecision DesktopNotifier::decide(const NotifierInput& in)
+{
+    NotifierDecision out;
+    if (!in.markerKnown) {
+        return out;
+    }
+    QList<models::Notification> fresh;
+    for (const models::Notification& n : in.page) {
+        const auto raised = in.raised.constFind(n.id);
+        if (raised != in.raised.cend() && *raised >= n.groupCount) {
+            continue;
+        }
+        if (!models::isNewerId(n.newestId, in.readMarker)) {
+            continue;   // read, here or elsewhere
+        }
+        const QDateTime created = n.createdAt.value_or(QDateTime());
+        const bool backlog = created.isValid() && in.accountAddedAt.isValid()
+                          && created < in.accountAddedAt;
+        const bool stale = created.isValid() && in.now.isValid()
+                        && created.secsTo(in.now) > kStaleHours * 3600;
+        const bool switchedOff = !in.enabled || !in.kinds.contains(kindOf(n));
+        const bool onScreen = in.activitiesOnScreen
+                           || (n.status && !in.threadOnScreen.isEmpty()
+                               && n.status->id == in.threadOnScreen);
+        if (backlog || stale || switchedOff || onScreen) {
+            out.settled.append(n);
+            continue;
+        }
+        if (in.quiet || in.paused) {
+            ++out.held;
+            continue;
+        }
+        fresh.append(n);
+    }
+    if (fresh.isEmpty()) {
+        return out;
+    }
+    if (fresh.size() > in.maxSeparate) {
+        out.post.append(summary(fresh, in.subtitle));
+    } else {
+        // Oldest first, so the newest is shown last and lands on top (and
+        // is the one a single-balloon tray keeps).
+        for (auto it = fresh.crbegin(); it != fresh.crend(); ++it) {
+            out.post.append(present(*it, in.subtitle));
+        }
+    }
+    out.settled.append(fresh);
+    return out;
+}
+
+}  // namespace aloha::ui

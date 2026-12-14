@@ -138,6 +138,12 @@ class SessionController : public QObject {
     Q_PROPERTY(bool notificationsVisible READ notificationsVisible
                    WRITE setNotificationsVisible NOTIFY notificationsStateChanged)
 
+    // ---- Batch 4: notifications and presence. ----------------------------
+    /// G64 — the people waiting for an answer, shown at the top of
+    /// Activities as the web app shows them.
+    Q_PROPERTY(AccountListModel* followRequests READ followRequests CONSTANT)
+    Q_PROPERTY(int followRequestCount READ followRequestCount NOTIFY followRequestsChanged)
+
 public:
     enum class State { Idle, Probing, Connected, Failed, SigningIn };
     Q_ENUM(State)
@@ -206,6 +212,32 @@ public:
     [[nodiscard]] AnnouncementsModel* announcements() { return &announcements_; }
     [[nodiscard]] bool notificationsVisible() const { return notificationsVisible_; }
     void setNotificationsVisible(bool);
+    [[nodiscard]] AccountListModel* followRequests() { return &followRequests_; }
+    [[nodiscard]] int followRequestCount() const { return followRequests_.rowCount(); }
+
+    // ---- What the desktop integration reads (G65, G66, G114). ------------
+    /// The notifications read marker as last known, and whether the
+    /// server's has been read yet (or found missing).
+    [[nodiscard]] QString notificationsMarker() const { return notificationsMarker_; }
+    [[nodiscard]] bool notificationsMarkerKnown() const { return markersLoaded_; }
+    /// The signed-in account's local id, its handle, and when this
+    /// computer first signed in to it.
+    [[nodiscard]] QString accountKey() const { return signedIn() ? accountId_ : QString(); }
+    [[nodiscard]] QDateTime accountAddedAt() const { return account_.addedAt; }
+    /// The cache, or null where no store could be opened.
+    [[nodiscard]] store::TimelineRepository* repository() const { return repo_.get(); }
+    /// The post whose thread is open, or empty.
+    [[nodiscard]] QString openThreadId() const;
+
+    /// G64 — reads the follow requests again.
+    Q_INVOKABLE void refreshFollowRequests();
+    /// G64 — answers a request. The person leaves the list at once and comes
+    /// back, with the reason said, if the server refuses.
+    Q_INVOKABLE void acceptFollowRequest(const QString& accountId);
+    Q_INVOKABLE void rejectFollowRequest(const QString& accountId);
+    /// G67 — everyone in a grouped activity, into `interactions`, shown in
+    /// the same dialog as "Liked by" under "Everyone in this activity".
+    Q_INVOKABLE void openGroupAccounts(const QString& groupKey);
 
     /// G12 — switches My Feed's source: its cache shows at once, then a
     /// refresh. Remembered per account.
@@ -395,6 +427,12 @@ Q_SIGNALS:
     void newPostsShown();
     void timelineStateChanged();
     void notificationsStateChanged();
+    /// G65 — a first page of notifications arrived (a poll, a refresh, the
+    /// socket), before reading it on screen moves the marker.
+    void notificationsFetched(const QList<models::Notification>& page);
+    /// The server's notifications marker is now known.
+    void notificationsMarkerLoaded();
+    void followRequestsChanged();
 
 private:
     void setState(State, const QString& text);
@@ -562,6 +600,12 @@ private:
     /// another one replaces the list rather than merging into it.
     QString notificationsFilterLoaded_;
     int notificationsGeneration_ = 0;
+    // ---- Batch 4. ---------------------------------------------------------
+    AccountListModel followRequests_;
+    /// The newest follow_request notification seen; a newer one means a new
+    /// request, and the list is read again.
+    QString newestRequestNote_;
+    void answerFollowRequest(const QString& accountId, bool accept);
     bool storeAvailable_ = false;
     QString storeError_;
 };
