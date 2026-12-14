@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Shapes
@@ -13,7 +14,7 @@ Row {
     /// "minimize", "maximize", "close", in order.
     property var buttons: []
     spacing: 6
-    visible: chrome.headerBar && root.buttons.length > 0
+    visible: Theme.headerBar && root.buttons.length > 0
 
     readonly property var hostWindow: root.Window.window
     readonly property bool maximized: root.hostWindow !== null

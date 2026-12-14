@@ -30,7 +30,7 @@ Item {
             implicitHeight: Theme.headerHeight
             color: Theme.background
             // On GNOME the header is the title bar and is always there.
-            visible: root.thread.count > 0 || chrome.headerBar
+            visible: root.thread.count > 0 || Theme.headerBar
             HeaderBarArea { anchors.fill: parent }
             Rectangle {
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom }

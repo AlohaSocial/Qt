@@ -7,7 +7,7 @@ import QtQuick
 // top keep their own clicks. Does nothing where the system draws the frame.
 Item {
     id: root
-    enabled: chrome.headerBar
+    enabled: Theme.headerBar
 
     readonly property var hostWindow: root.Window.window
 

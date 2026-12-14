@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "aloha/platform/SystemLook.h"
+#include "aloha/platform/WindowChrome.h"
 
 #include <QDir>
 #include <QTemporaryDir>
@@ -18,6 +19,7 @@ private Q_SLOTS:
     void buttonLayout_data();
     void buttonLayout();
     void gnomeFont();
+    void eachLookHasItsChromeMetrics();
 };
 
 void TestSystemLook::desktopsGetTheirLook_data()
@@ -111,6 +113,31 @@ void TestSystemLook::gnomeFont()
     QVERIFY(font.bold());
     QVERIFY(font.italic());
     QCOMPARE(font.pointSizeF(), 10.5);
+}
+
+void TestSystemLook::eachLookHasItsChromeMetrics()
+{
+    // 05 §2 — WinUI 3's 48 px command bar and 4 px corners, libadwaita's
+    // 47 px header bars (the title bar only where GNOME has no system
+    // frame), Breeze's 42 px toolbars.
+    const ChromeMetrics fluent = lookMetrics(QStringLiteral("fluent"), true);
+    QCOMPARE(fluent.toolbarHeight, 48);
+    QCOMPARE(fluent.cornerRadius, 4);
+    QVERIFY(!fluent.headerBar);
+    const ChromeMetrics gnome = lookMetrics(QStringLiteral("adwaita"), true);
+    QCOMPARE(gnome.toolbarHeight, 47);
+    QVERIFY(gnome.headerBar);
+    QVERIFY(gnome.contentUnderTitleBar);
+    const ChromeMetrics framed = lookMetrics(QStringLiteral("adwaita"), false);
+    QVERIFY(!framed.headerBar);
+    QVERIFY(!framed.contentUnderTitleBar);
+    const ChromeMetrics breeze = lookMetrics(QStringLiteral("breeze"), true);
+    QCOMPARE(breeze.toolbarHeight, 42);
+    QCOMPARE(breeze.cornerRadius, 5);
+    QVERIFY(!breeze.headerBar);
+    const ChromeMetrics other = lookMetrics(QStringLiteral("mac"), true);
+    QCOMPARE(other.toolbarHeight, ChromeMetrics{}.toolbarHeight);
+    QVERIFY(!other.headerBar);
 }
 
 QTEST_GUILESS_MAIN(TestSystemLook)

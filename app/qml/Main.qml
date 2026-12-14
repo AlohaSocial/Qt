@@ -20,7 +20,7 @@ ApplicationWindow {
     // A vibrant sidebar shows the material through the window; a header-bar
     // window (GNOME) rounds its own corners. Either way the window itself
     // must be clear and the columns paint their own grounds.
-    color: chrome.vibrantSidebar || chrome.headerBar ? "transparent" : Theme.background
+    color: window.look.vibrantSidebar || window.look.headerBar ? "transparent" : Theme.background
 
     readonly property bool wide:   width >= 1000
     readonly property bool medium: width >= 700
@@ -34,6 +34,8 @@ ApplicationWindow {
     readonly property var notes: notificationModel
     readonly property var posts: timelineModel
     readonly property var draft: composer
+    /// The chrome bridge (05 §2), held once.
+    readonly property var look: chrome
     /// G06 — nothing signed in and no server being read: the sign-in screen
     /// fills the content column.
     readonly property bool showSignIn: !window.app.hasAccount && !window.app.connected
@@ -43,7 +45,7 @@ ApplicationWindow {
     menuBar: MenuBar {
         id: inWindowMenu
         // GNOME has no menu bar: the main menu button carries it (05 §2).
-        visible: !window.actions.native && !chrome.primaryMenu
+        visible: !window.actions.native && !window.look.primaryMenu
 
         Component { id: inWindowMenuComponent; Menu {} }
         Component { id: inWindowSeparatorComponent; MenuSeparator {} }
@@ -711,7 +713,7 @@ ApplicationWindow {
     // screen; the frame adds the outline and the resize edges.
     // Qt's software renderer (a broken GPU driver, some VMs) cannot run the
     // corner shader and would draw nothing at all; square corners there.
-    readonly property bool roundedCorners: chrome.headerBar && window.visibility === Window.Windowed
+    readonly property bool roundedCorners: window.look.headerBar && window.visibility === Window.Windowed
                                            && columns.GraphicsInfo.api !== GraphicsInfo.Software
     Component {
         id: cornerMask
@@ -728,14 +730,14 @@ ApplicationWindow {
     // Windows' title bar follows the app's scheme, not just the system's.
     Connections {
         target: Theme
-        function onDarkChanged() { chrome.setDark(window, Theme.dark) }
+        function onDarkChanged() { window.look.setDark(window, Theme.dark) }
     }
     /// The window buttons, on the side the person's button layout puts
     /// them (GNOME). The header nearest each side carries them.
-    readonly property var leadingButtons: chrome.headerBar && chrome.system
-                                          ? chrome.system.windowButtonsLeft : []
-    readonly property var trailingButtons: chrome.headerBar && chrome.system
-                                           ? chrome.system.windowButtonsRight : []
+    readonly property var leadingButtons: window.look.headerBar && window.look.system
+                                          ? window.look.system.windowButtonsLeft : []
+    readonly property var trailingButtons: window.look.headerBar && window.look.system
+                                           ? window.look.system.windowButtonsRight : []
     readonly property bool detailShown: detailColumn.visible
 
     RowLayout {
@@ -788,9 +790,9 @@ ApplicationWindow {
                     anchors {
                         fill: parent
                         leftMargin: sidebar.visible ? Theme.s4
-                                                    : chrome.titleBarInset + Theme.s4
+                                                    : window.look.titleBarInset + Theme.s4
                         rightMargin: Theme.s4
-                        topMargin: chrome.contentUnderTitleBar ? Theme.s2 : 0
+                        topMargin: window.look.contentUnderTitleBar ? Theme.s2 : 0
                     }
                     spacing: Theme.s3
                     WindowControls {

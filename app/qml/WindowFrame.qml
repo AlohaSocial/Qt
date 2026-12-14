@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+pragma ComponentBehavior: Bound
 import QtQuick
 
 // 05 §2 — the edges of a window that draws its own frame (GNOME): resizing
@@ -9,7 +10,7 @@ Item {
     id: root
     anchors.fill: parent
     z: 10000
-    visible: chrome.headerBar
+    visible: Theme.headerBar
 
     required property var hostWindow
     /// libadwaita's window corner radius.

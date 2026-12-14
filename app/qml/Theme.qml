@@ -24,7 +24,7 @@ QtObject {
     // 05 §3 — where the platform has a material, it is used as the platform
     // intends: behind chrome only, never behind content. On a vibrant
     // sidebar the app paints nothing and lets the material show through.
-    readonly property color sidebarFill: chrome.vibrantSidebar ? "transparent"
+    readonly property color sidebarFill: Theme.bridge.vibrantSidebar ? "transparent"
                                                                : tokens.sidebarFill
     // On a vibrant window the scene composites against CoreAnimation, which
     // expects PREMULTIPLIED contents. Qt hands it straight alpha, so a bright
@@ -34,21 +34,27 @@ QtObject {
     // the intended result under that interpretation, and is identity when
     // vibrancy is off.
     function translucent(c, a) {
-        return chrome.vibrantSidebar ? Qt.rgba(c.r * a, c.g * a, c.b * a, a)
+        return Theme.bridge.vibrantSidebar ? Qt.rgba(c.r * a, c.g * a, c.b * a, a)
                                      : Qt.rgba(c.r, c.g, c.b, a)
     }
 
     // 05 §2 — the platform's look. Chrome components (the sidebar's
     // selection, the header bars, the source switcher) read these; the
     // content layer does not.
-    readonly property string look: chrome.look
+    /// The chrome bridge, held once (a context property).
+    readonly property var bridge: chrome
+    readonly property string look: Theme.bridge.look
+    /// GNOME: the header bars are the window's title bar.
+    readonly property bool headerBar: Theme.bridge.headerBar
+    /// GNOME: a main menu button carries the menu bar.
+    readonly property bool primaryMenu: Theme.bridge.primaryMenu
     readonly property bool fluent: look === "fluent"
     readonly property bool adwaita: look === "adwaita"
     readonly property bool breeze: look === "breeze"
 
     /// One height for every column's header, so neighbouring headers line
     /// up — and on GNOME they are the window's title bar.
-    readonly property int headerHeight: chrome.toolbarHeight
+    readonly property int headerHeight: Theme.bridge.toolbarHeight
 
     // The sidebar row, as each platform draws a navigation list: AppKit's
     // source list, WinUI's NavigationView, GTK's .navigation-sidebar,
@@ -97,7 +103,7 @@ QtObject {
     /// A scrim over the material, so the sidebar stays dark enough for its
     /// text whatever the desktop behind the window happens to be.
     readonly property color sidebarScrim:
-        chrome.vibrantSidebar
+        Theme.bridge.vibrantSidebar
             ? translucent(dark ? Qt.rgba(0.09, 0.08, 0.07, 1)
                                : Qt.rgba(1, 1, 1, 1), dark ? 0.45 : 0.55)
             : "transparent"
@@ -141,7 +147,7 @@ QtObject {
     readonly property int s5: 24
     readonly property int s6: 32
 
-    readonly property int radius: chrome.cornerRadius
+    readonly property int radius: Theme.bridge.cornerRadius
 
     // 05 §3 — gated on the OS setting *and* the app's own, because Qt does
     // not surface the OS one on every platform and a person who asked for

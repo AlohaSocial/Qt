@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Shapes
@@ -13,7 +14,7 @@ ToolButton {
     /// trigger(id), revision.
     required property var actions
 
-    visible: chrome.primaryMenu
+    visible: Theme.primaryMenu
     focusPolicy: Qt.TabFocus
     Accessible.name: qsTr("Main Menu")
     ToolTip.visible: root.hovered
@@ -55,7 +56,7 @@ ToolButton {
         }
         Component.onCompleted: {
             for (const name of root.actions.menus) {
-                const submenu = submenuComponent.createObject(menu, { title: name })
+                const submenu = submenuComponent.createObject(menu, { title: name }) as Menu
                 for (const item of root.actions.entries(name)) {
                     if (item.separator) {
                         submenu.addItem(separatorComponent.createObject(null))
