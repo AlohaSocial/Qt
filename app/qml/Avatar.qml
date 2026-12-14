@@ -26,10 +26,13 @@ Rectangle {
         visible: avatar.status !== Image.Ready
     }
 
+    // Cut round by the image provider: a radius does not clip children, and
+    // an effect shader draws nothing under the software renderer.
     Image {
         id: avatar
         anchors.fill: parent
-        source: root.source
+        source: root.source.toString().length > 0
+                ? "image://round/" + encodeURIComponent(root.source.toString()) : ""
         asynchronous: true
         cache: true
         fillMode: Image.PreserveAspectCrop
@@ -37,14 +40,10 @@ Rectangle {
         sourceSize.height: Math.round(root.size * Screen.devicePixelRatio)
         opacity: status === Image.Ready ? 1 : 0
         visible: opacity > 0
-        layer.enabled: status === Image.Ready
-        layer.effect: null
         Behavior on opacity {
             enabled: !Theme.reduceMotion
             NumberAnimation { duration: Theme.fast }
         }
     }
 
-    // Clip the avatar to the circle without an effect shader.
-    clip: true
 }

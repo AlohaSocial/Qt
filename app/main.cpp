@@ -50,6 +50,8 @@ Q_IMPORT_QML_PLUGIN(AlohaStylePlugin)
 #include "aloha/platform/GlobalShortcut.h"
 #include "aloha/ui/IconProvider.h"
 #include "aloha/ui/ImageCache.h"
+#include "aloha/ui/RoundImageProvider.h"
+#include <QNetworkAccessManager>
 #include "aloha/ui/AboutInfo.h"
 #ifdef ALOHA_WITH_MPV
 #include <mpv/client.h>
@@ -353,6 +355,12 @@ int main(int argc, char* argv[])
     engine.addImageProvider(QString::fromLatin1(aloha::media::BlurHashProvider::kId),
                             new aloha::media::BlurHashProvider);
     engine.addImageProvider(QString::fromLatin1(aloha::ui::IconProvider::kId), new aloha::ui::IconProvider);
+    // Avatars, cut round; fetched through a manager of the image cache's.
+    engine.addImageProvider(QString::fromLatin1(aloha::ui::RoundImageProvider::kId),
+                            new aloha::ui::RoundImageProvider([&imageCache]() {
+                                thread_local QNetworkAccessManager* nam = imageCache.create(nullptr);
+                                return nam;
+                            }));
     engine.rootContext()->setContextProperty(QStringLiteral("timelineModel"),
                                              &timelineModel);
     engine.rootContext()->setContextProperty(QStringLiteral("session"), &session);
