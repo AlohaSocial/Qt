@@ -61,6 +61,11 @@ public:
     Q_INVOKABLE void cancel();
     /// Revokes the app password and forgets the connection.
     Q_INVOKABLE void disconnectFromServer();
+    /// An account leaves this computer: its Nextcloud app password, which
+    /// reaches Files, Talk and the rest of that Nextcloud, is revoked there
+    /// (best effort) and taken out of the keychain — whether or not it is the
+    /// account showing.
+    void forgetAccount(const QString& accountId);
 
     /// G53 — the folder's contents into `listing`.
     Q_INVOKABLE void list(const QString& path);

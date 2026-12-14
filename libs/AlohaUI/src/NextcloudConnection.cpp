@@ -188,6 +188,33 @@ void NextcloudConnection::store()
         QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact)));
 }
 
+void NextcloudConnection::forgetAccount(const QString& accountId)
+{
+    if (accountId.isEmpty()) {
+        return;
+    }
+    if (accountId == accountId_) {
+        disconnectFromServer();
+        return;
+    }
+    auto& store = platform::CredentialStore::instance();
+    if (const auto stored = store.retrieve(QString::fromLatin1(kService), accountId)) {
+        const QJsonObject o = QJsonDocument::fromJson(stored->toUtf8()).object();
+        const QUrl server(o.value(u"server").toString());
+        const QString user = o.value(u"loginName").toString();
+        const QString password = o.value(u"appPassword").toString();
+        if (server.isValid() && !password.isEmpty()) {
+            QNetworkRequest req(server.resolved(QUrl(QStringLiteral("ocs/v2.php/core/apppassword"))));
+            req.setRawHeader("OCS-APIRequest", "true");
+            req.setRawHeader("Authorization", "Basic " + (user + u':' + password).toUtf8().toBase64());
+            QNetworkReply* reply = nam_->deleteResource(req);
+            connect(reply, &QNetworkReply::finished, reply, &QObject::deleteLater);
+        }
+    }
+    store.remove(QString::fromLatin1(kService), accountId);
+    QSettings().remove(QStringLiteral("accounts/%1/syncDrafts").arg(accountId));
+}
+
 void NextcloudConnection::disconnectFromServer()
 {
     if (connected()) {

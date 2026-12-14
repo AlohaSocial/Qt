@@ -9,6 +9,7 @@
 // directory, QStandardPaths is in test mode, and http(s) URLs that the
 // sign-in would hand to the browser are caught by a URL handler.
 
+#include <QJsonObject>
 #include <QTest>
 #include <QClipboard>
 #include <QDesktopServices>
@@ -339,6 +340,25 @@ private slots:
         QCOMPARE(form(requests("POST", QStringLiteral("/oauth/revoke")).front())
                      .queryItemValue(QStringLiteral("token")),
                  kBobToken);
+    }
+
+    void removingAnAccountRevokesItsNextcloudAppPassword()
+    {
+        // The app password reaches Files, Talk and the rest of the Nextcloud:
+        // it is revoked there and taken out of the keychain, for an account
+        // that is not the one showing too.
+        seedTwo();
+        const QJsonObject nc{{QStringLiteral("server"), QStringLiteral("https://cloud.example/")},
+                             {QStringLiteral("loginName"), QStringLiteral("bob")},
+                             {QStringLiteral("appPassword"), QStringLiteral("nc-secret")}};
+        credentials_->store(QStringLiteral("com.nextcloud.AlohaSocial.nextcloud"), bob_,
+                            QString::fromUtf8(QJsonDocument(nc).toJson(QJsonDocument::Compact)));
+        start();
+        session_->removeAccount(bob_);
+        QVERIFY(!credentials_->retrieve(QStringLiteral("com.nextcloud.AlohaSocial.nextcloud"), bob_));
+        QTRY_COMPARE(requests("DELETE", QStringLiteral("/ocs/v2.php/core/apppassword")).size(), 1);
+        const auto revoke = requests("DELETE", QStringLiteral("/ocs/v2.php/core/apppassword")).front();
+        QCOMPARE(revoke.authorization, QByteArray("Basic " + QByteArray("bob:nc-secret").toBase64()));
     }
 
     void removingTheLastAccountReturnsToTheSignInScreen()

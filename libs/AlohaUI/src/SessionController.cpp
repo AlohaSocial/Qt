@@ -789,8 +789,17 @@ void SessionController::removeAccount(const QString& localId)
                                                       platform::CredentialStore::kTokenService),
                                                   id)
                                         .value_or(QString());
+    // The Nextcloud app password reaches Files, Talk and the rest of that
+    // Nextcloud: revoked there too, before the credentials go (as the Apple
+    // app does since AlohaSocial/Apple#71).
+    if (nextcloud_ != nullptr) {
+        nextcloud_->forgetAccount(id);
+    }
     // 03 §4 — every local trace: the token, the rows and the cache (the
-    // tables cascade from the account's row), and its settings.
+    // tables cascade from the account's row), and its settings. The picture
+    // cache is shared by every account and holds private posts' and direct
+    // messages' pictures, so it goes as a whole (docs/11 §2).
+    ImageCacheFactory::clear();
     platform::CredentialStore::instance().remove(
         QString::fromLatin1(platform::CredentialStore::kTokenService), id);
     if (accounts_) {
