@@ -26,6 +26,7 @@
 #include <functional>
 
 namespace aloha::platform {
+class GlobalShortcut;
 class AutostartService;
 class BadgeService;
 class NotificationService;
@@ -70,6 +71,11 @@ class DesktopController : public QObject {
     // G114
     /// What the badge shows: the unread count while signed in, else 0.
     Q_PROPERTY(int badgeCount READ badgeCount NOTIFY changed)
+    /// G115 — New Post from anywhere.
+    Q_PROPERTY(bool globalShortcutAvailable READ globalShortcutAvailable CONSTANT)
+    Q_PROPERTY(QString globalShortcutKey READ globalShortcutKey CONSTANT)
+    Q_PROPERTY(bool globalShortcut READ globalShortcut WRITE setGlobalShortcut NOTIFY changed)
+    Q_PROPERTY(bool globalShortcutRefused READ globalShortcutRefused NOTIFY changed)
 
 public:
     struct Services {
@@ -77,11 +83,18 @@ public:
         platform::TrayService* tray = nullptr;
         platform::BadgeService* badge = nullptr;
         platform::AutostartService* autostart = nullptr;
+        platform::GlobalShortcut* shortcut = nullptr;
     };
 
     DesktopController(SessionController* session, NotificationModel* notifications,
                       Services services, QObject* parent = nullptr);
     ~DesktopController() override;
+
+    [[nodiscard]] bool globalShortcutAvailable() const;
+    [[nodiscard]] QString globalShortcutKey() const;
+    [[nodiscard]] bool globalShortcut() const { return globalShortcut_; }
+    void setGlobalShortcut(bool on);
+    [[nodiscard]] bool globalShortcutRefused() const { return shortcutRefused_; }
 
     [[nodiscard]] bool notificationsAvailable() const;
     [[nodiscard]] QString notificationsUnavailableReason() const;
@@ -154,6 +167,8 @@ private:
     QTimer pauseTimer_;
     QString startAtLoginError_;
     int badgeCount_ = 0;
+    bool globalShortcut_ = false;
+    bool shortcutRefused_ = false;
 };
 
 }  // namespace aloha::ui

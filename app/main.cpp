@@ -47,6 +47,7 @@ Q_IMPORT_QML_PLUGIN(AlohaStylePlugin)
 #include "aloha/ui/SessionController.h"
 #include <QFileOpenEvent>
 #include "aloha/platform/SingleInstance.h"
+#include "aloha/platform/GlobalShortcut.h"
 #include "aloha/ui/IconProvider.h"
 #include "aloha/ui/ImageCache.h"
 #include "aloha/ui/AboutInfo.h"
@@ -235,6 +236,12 @@ int main(int argc, char* argv[])
     desktopServices.tray = tray.get();
     desktopServices.badge = badge.get();
     desktopServices.autostart = autostart.get();
+    // G115 — New Post from anywhere, and on macOS from the Services menu.
+    const auto globalShortcut = aloha::platform::GlobalShortcut::create();
+    desktopServices.shortcut = globalShortcut.get();
+    aloha::platform::GlobalShortcut::installTextService([&session](const QString& text) {
+        session.composeWith(text, {});
+    });
     aloha::ui::DesktopController desktop(&session, &notificationModel, desktopServices);
     // G112 — the system's Now Playing and media keys.
     const auto nowPlaying = aloha::platform::NowPlayingService::create();

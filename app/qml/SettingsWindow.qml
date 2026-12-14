@@ -848,6 +848,27 @@ Window {
 
                     SettingsSeparator {}
 
+                    // G115 — New Post from anywhere.
+                    CheckBox {
+                        Layout.fillWidth: true
+                        text: qsTr("New post from anywhere with %1").arg(root.presence.globalShortcutKey)
+                        visible: root.presence.globalShortcutAvailable
+                        checked: root.presence.globalShortcut
+                        onToggled: root.presence.globalShortcut = checked
+                    }
+                    SettingsHint {
+                        visible: root.presence.globalShortcutAvailable
+                        text: root.presence.globalShortcutRefused
+                              ? qsTr("Another app already uses this shortcut.")
+                              : Qt.platform.os === "osx"
+                                ? qsTr("Selected text in any app can also be sent here: Services → Post to Aloha Social.")
+                                : Qt.platform.os === "linux"
+                                  ? qsTr("Your desktop asks once and may let you pick another key.")
+                                  : qsTr("Works while Aloha Social is running, also in the tray.")
+                    }
+
+                    SettingsSeparator {}
+
                     CheckBox {
                         Layout.fillWidth: true
                         text: qsTr("Open at login")

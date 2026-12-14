@@ -3670,6 +3670,26 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Nach dem Schließen des letzten Fensters läuft Aloha Social weiter, damit Benachrichtigungen ankommen. Beende es mit ⌘Q.</translation>
     </message>
     <message>
+        <source>New post from anywhere with %1</source>
+        <translation>Neuer Beitrag von überall mit %1</translation>
+    </message>
+    <message>
+        <source>Another app already uses this shortcut.</source>
+        <translation>Eine andere App nutzt dieses Tastenkürzel bereits.</translation>
+    </message>
+    <message>
+        <source>Selected text in any app can also be sent here: Services → Post to Aloha Social.</source>
+        <translation>Markierter Text aus jeder App kann auch hierher geschickt werden: Dienste → Post to Aloha Social.</translation>
+    </message>
+    <message>
+        <source>Your desktop asks once and may let you pick another key.</source>
+        <translation>Dein Desktop fragt einmal nach und lässt dich eventuell eine andere Taste wählen.</translation>
+    </message>
+    <message>
+        <source>Works while Aloha Social is running, also in the tray.</source>
+        <translation>Funktioniert, solange Aloha Social läuft, auch in der Systemleiste.</translation>
+    </message>
+    <message>
         <source>Open at login</source>
         <translation>Bei der Anmeldung öffnen</translation>
     </message>

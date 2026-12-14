@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "aloha/ui/DesktopController.h"
+#include "aloha/platform/GlobalShortcut.h"
 
 #include "aloha/platform/AutostartService.h"
 #include "aloha/platform/BadgeService.h"
@@ -40,6 +41,17 @@ DesktopController::DesktopController(SessionController* session,
     trayShown_ = settings.value(kTrayShown, platform::TrayService::shownByDefault()).toBool();
     closeToTray_ = settings.value(kCloseToTray, true).toBool();
     pausedUntil_ = settings.value(kPausedUntil).toDateTime();
+    globalShortcut_ = settings.value(QStringLiteral("desktop/globalShortcut"), false).toBool();
+    if (services_.shortcut != nullptr) {
+        connect(services_.shortcut, &platform::GlobalShortcut::activated, this, [this] {
+            if (globalShortcut_) {
+                Q_EMIT composeRequested();
+            }
+        });
+        if (globalShortcut_) {
+            shortcutRefused_ = !services_.shortcut->setEnabled(true);
+        }
+    }
 
     pauseTimer_.setSingleShot(true);
     connect(&pauseTimer_, &QTimer::timeout, this, [this] {
@@ -270,6 +282,27 @@ void DesktopController::setTrayShown(bool shown)
 bool DesktopController::closingKeepsRunning() const
 {
     return platform::TrayService::closingLastWindowKeepsRunning();
+}
+
+bool DesktopController::globalShortcutAvailable() const
+{
+    return services_.shortcut != nullptr && services_.shortcut->available();
+}
+
+QString DesktopController::globalShortcutKey() const
+{
+    return services_.shortcut != nullptr ? services_.shortcut->keyText() : QString();
+}
+
+void DesktopController::setGlobalShortcut(bool on)
+{
+    if (on == globalShortcut_) {
+        return;
+    }
+    globalShortcut_ = on;
+    QSettings().setValue(QStringLiteral("desktop/globalShortcut"), on);
+    shortcutRefused_ = services_.shortcut != nullptr && !services_.shortcut->setEnabled(on);
+    Q_EMIT changed();
 }
 
 void DesktopController::setCloseToTray(bool on)

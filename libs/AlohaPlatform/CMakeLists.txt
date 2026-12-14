@@ -9,6 +9,7 @@ set(ALOHA_PLATFORM_SOURCES
     src/MenuBar.cpp
     src/NotificationService.cpp
     src/ShareService.cpp
+    src/GlobalShortcut.cpp
     src/SingleInstance.cpp
     src/SystemLook.cpp
     src/TrayService.cpp
@@ -24,16 +25,19 @@ if(APPLE)
         src/BadgeService_mac.mm
         src/AutostartService_mac.mm
         src/Icons_mac.mm
-        src/NowPlayingService_mac.mm)
+        src/NowPlayingService_mac.mm
+        src/GlobalShortcut_mac.mm)
 elseif(UNIX)
     # 09 §3 — notifications and the launcher badge go over the session bus.
     find_package(Qt6 REQUIRED COMPONENTS DBus)
     list(APPEND ALOHA_PLATFORM_SOURCES src/NotificationService_linux.cpp
         src/WindowChrome_linux.cpp
         src/Icons_theme.cpp
-        src/NowPlayingService_linux.cpp)
+        src/NowPlayingService_linux.cpp
+        src/GlobalShortcut_linux.cpp)
 elseif(WIN32)
-    list(APPEND ALOHA_PLATFORM_SOURCES src/WindowChrome_win.cpp src/Icons_win.cpp)
+    list(APPEND ALOHA_PLATFORM_SOURCES src/WindowChrome_win.cpp src/Icons_win.cpp
+        src/GlobalShortcut_win.cpp)
 endif()
 
 aloha_library(AlohaPlatform
@@ -48,6 +52,7 @@ aloha_library(AlohaPlatform
         include/aloha/platform/MenuBar.h
         include/aloha/platform/NotificationService.h
         include/aloha/platform/ShareService.h
+        include/aloha/platform/GlobalShortcut.h
         include/aloha/platform/SingleInstance.h
         include/aloha/platform/SystemLook.h
         include/aloha/platform/TrayService.h
@@ -58,10 +63,12 @@ if(APPLE)
     set_source_files_properties(src/WindowChrome_mac.mm src/CredentialStore_mac.mm
         src/ShareService_mac.mm src/NotificationService_mac.mm src/BadgeService_mac.mm
         src/AutostartService_mac.mm src/Icons_mac.mm src/NowPlayingService_mac.mm
+        src/GlobalShortcut_mac.mm
         PROPERTIES COMPILE_FLAGS "-fobjc-arc")
     target_link_libraries(AlohaPlatform PRIVATE
         "-framework AppKit" "-framework Security" "-framework Foundation"
-        "-framework UserNotifications" "-framework ServiceManagement" "-framework MediaPlayer")
+        "-framework UserNotifications" "-framework ServiceManagement" "-framework MediaPlayer"
+        "-framework Carbon")
 elseif(UNIX)
     target_link_libraries(AlohaPlatform PRIVATE Qt6::DBus)
 elseif(WIN32)
@@ -72,3 +79,10 @@ endif()
 aloha_test(tst_AlohaSystemLook
     SOURCES tests/tst_SystemLook.cpp
     LINK AlohaPlatform)
+
+aloha_test(tst_AlohaGlobalShortcut
+    SOURCES tests/tst_GlobalShortcut.cpp
+    LINK AlohaPlatform)
+if(TARGET tst_AlohaGlobalShortcut)
+    set_tests_properties(tst_AlohaGlobalShortcut PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()
