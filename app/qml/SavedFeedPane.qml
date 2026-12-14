@@ -13,6 +13,7 @@ Item {
     readonly property var saved: session.saved
 
     signal openStatus(string statusId)
+    signal openMedia(var attachments, int index, string author)
 
     ColumnLayout {
         anchors.fill: parent
@@ -97,9 +98,7 @@ Item {
 
             delegate: StatusRow {
                 onOpenRequested: (id) => root.openStatus(id)
-                onFavouriteToggled: (row) => root.saved.model.toggleFavourite(row)
-                onBookmarkToggled: (row) => root.saved.model.toggleBookmark(row)
-                onLinkActivated: (href, kind) => session.activateLink(href, kind)
+                onMediaRequested: (a, i, who) => root.openMedia(a, i, who)
             }
 
             ColumnLayout {

@@ -14,6 +14,7 @@ Item {
 
     signal openStatus(string statusId)
     signal openProfile(string accountId)
+    signal openMedia(var attachments, int index, string author)
 
     ColumnLayout {
         anchors.fill: parent
@@ -197,7 +198,7 @@ Item {
                     delegate: StatusRow {
                         Layout.fillWidth: true
                         onOpenRequested: (id) => root.openStatus(id)
-                        onLinkActivated: (href, kind) => session.activateLink(href, kind)
+                        onMediaRequested: (a, i, who) => root.openMedia(a, i, who)
                     }
                 }
 

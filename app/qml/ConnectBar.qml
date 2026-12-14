@@ -12,6 +12,11 @@ Rectangle {
     implicitHeight: content.implicitHeight + Theme.s3 * 2
     color: Theme.surfaceRaised
 
+    /// The shell confirms before signing out.
+    signal signOutRequested()
+
+    readonly property var app: session
+
     Rectangle {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: 1
@@ -30,12 +35,12 @@ Rectangle {
             TextField {
                 id: field
                 Layout.fillWidth: true
-                enabled: !session.busy
+                enabled: !root.app.busy
                 placeholderText: qsTr("Your server \u2014 e.g. mastodon.social")
                 text: "mastodon.social"
                 color: Theme.label
                 selectByMouse: true
-                onAccepted: session.connectToServer(text)
+                onAccepted: root.app.connectToServer(text)
                 background: Rectangle {
                     radius: 8
                     color: Theme.surface
@@ -45,57 +50,61 @@ Rectangle {
             }
 
             Button {
-                text: session.connected ? qsTr("Refresh") : qsTr("Connect")
-                enabled: !session.busy
-                onClicked: session.connected ? session.refresh()
-                                             : session.connectToServer(field.text)
+                text: root.app.connected ? qsTr("Refresh") : qsTr("Connect")
+                // Nothing can be refreshed for an expired account until it
+                // signs in again; the banner above says so.
+                enabled: !root.app.busy && !root.app.sessionExpired
+                onClicked: root.app.connected ? root.app.refresh()
+                                             : root.app.connectToServer(field.text)
             }
 
             Button {
                 // 03 §10 — the sign-in button says what will happen, because
                 // a window losing focus to a browser is startling unannounced.
-                text: session.signingIn ? qsTr("Waiting\u2026")
+                text: root.app.signingIn ? qsTr("Waiting\u2026")
                                         : qsTr("Sign in\u2026")
-                visible: session.connected && !session.signedIn
-                enabled: !session.signingIn
-                onClicked: session.signIn()
+                // An expired account signs in from the banner instead.
+                visible: root.app.connected && !root.app.signedIn && !root.app.sessionExpired
+                enabled: !root.app.signingIn
+                onClicked: root.app.signIn()
             }
 
             Button {
                 text: qsTr("Sign out")
-                visible: session.signedIn
-                onClicked: session.signOut()
+                // An expired account can still be removed from this device.
+                visible: root.app.signedIn || root.app.sessionExpired
+                onClicked: root.signOutRequested()
             }
 
             Button {
                 text: qsTr("Disconnect")
-                visible: session.connected && !session.signedIn
-                onClicked: session.disconnectFromServer()
+                visible: root.app.connected && !root.app.signedIn && !root.app.sessionExpired
+                onClicked: root.app.disconnectFromServer()
             }
         }
 
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.s2
-            visible: session.statusText.length > 0
+            visible: root.app.statusText.length > 0
 
             BusyIndicator {
-                running: session.busy
-                visible: session.busy
+                running: root.app.busy
+                visible: root.app.busy
                 implicitWidth: 16
                 implicitHeight: 16
             }
             Text {
                 Layout.fillWidth: true
-                text: session.statusText
+                text: root.app.statusText
                 // State.Failed === 3
-                color: session.state === 3 ? Theme.destructive : Theme.secondaryLabel
+                color: root.app.state === 3 ? Theme.destructive : Theme.secondaryLabel
                 font.pointSize: Theme.caption
                 elide: Text.ElideRight
             }
             Text {
-                visible: session.connected && session.apiBase.length > 0
-                text: session.signedIn ? session.handle : session.apiBase
+                visible: root.app.connected && root.app.apiBase.length > 0
+                text: root.app.signedIn ? root.app.handle : root.app.apiBase
                 color: Theme.tertiaryLabel
                 font.pointSize: Theme.caption
                 elide: Text.ElideLeft

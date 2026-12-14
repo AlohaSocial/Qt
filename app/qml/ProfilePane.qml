@@ -12,6 +12,7 @@ Item {
     readonly property var profile: session.profile
 
     signal openStatus(string statusId)
+    signal openMedia(var attachments, int index, string author)
 
     // -- The list of people, over the profile when open. 05 §6. -------------
     Item {
@@ -293,11 +294,7 @@ Item {
 
                 delegate: StatusRow {
                     onOpenRequested: (id) => root.openStatus(id)
-                    onFavouriteToggled: (row) =>
-                        root.profile.timeline.toggleFavourite(row)
-                    onBookmarkToggled: (row) =>
-                        root.profile.timeline.toggleBookmark(row)
-                    onLinkActivated: (href, kind) => session.activateLink(href, kind)
+                    onMediaRequested: (a, i, who) => root.openMedia(a, i, who)
                 }
 
                 // 05 §11 — three designed states, not a spinner.

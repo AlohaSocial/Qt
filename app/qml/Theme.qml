@@ -11,9 +11,10 @@ import QtQuick
 QtObject {
     id: root
 
-    // Writing this through to the tokens keeps one definition of the scheme.
-    property bool dark: false
-    onDarkChanged: tokens.dark = root.dark
+    // 05 §3 — Settings → Appearance → Colour scheme resolves the scheme
+    // (following the system live when asked to) and writes it to the
+    // tokens; this reads it back, so there is one definition of it.
+    readonly property bool dark: tokens.dark
 
     readonly property color background:     tokens.background
     readonly property color surface:        tokens.surface

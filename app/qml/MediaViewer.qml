@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -17,6 +18,10 @@ Item {
     property var attachments: []
     property int index: 0
     property string authorName: ""
+    readonly property var prefs: settings
+    /// The video player while a video is showing, else null. Held as var:
+    /// MpvPlayer is registered at run time, so the type is not known here.
+    readonly property var video: videoLoader.item
 
     readonly property var current: attachments.length > 0
                                    ? attachments[Math.max(0, Math.min(index, attachments.length - 1))]
@@ -53,6 +58,7 @@ Item {
         case Qt.Key_Minus:
             zoom = Math.max(1, zoom / 1.25); if (zoom === 1) reset(); break
         case Qt.Key_0: reset(); break
+        case Qt.Key_Space: if (root.video) root.video.togglePlay(); break
         default: return
         }
         event.accepted = true
@@ -93,8 +99,11 @@ Item {
             }
         }
 
-        // Video inside the viewer uses the same player as the modes do.
+        // Video inside the viewer uses the same player as the modes do. It
+        // starts on its own only when Settings → Reading → Play videos
+        // automatically is on; a click or Space plays and pauses it.
         Loader {
+            id: videoLoader
             anchors.fill: parent
             active: root.current !== null && root.current.isVideo
             visible: active
@@ -102,7 +111,19 @@ Item {
                 source: root.current ? root.current.url : ""
                 muted: false
                 loop: false
-                Component.onCompleted: play()
+            }
+            onLoaded: if (root.prefs.autoplayVideo) root.video.play()
+        }
+        Rectangle {
+            anchors.centerIn: parent
+            visible: root.video !== null && !root.video.playing
+            width: 64; height: 64; radius: 32
+            color: Qt.rgba(0, 0, 0, 0.5)
+            Text {
+                anchors.centerIn: parent
+                text: "\u25b6"
+                color: "white"
+                font.pointSize: Theme.title3
             }
         }
 
@@ -123,6 +144,7 @@ Item {
             }
         }
         TapHandler {
+            onSingleTapped: if (root.video) root.video.togglePlay()
             onDoubleTapped: root.zoom = root.zoom > 1 ? 1 : 2.5
         }
     }

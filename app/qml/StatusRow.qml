@@ -43,21 +43,31 @@ Item {
     required property var    poll
     required property string translationAttribution
 
-    signal favouriteToggled(int row)
-    signal reblogToggled(int row)
-    signal bookmarkToggled(int row)
-    signal linkActivated(string href, string kind)
-    signal reportRequested(int row)
-    signal profileRequested(string accountId)
-    signal translateRequested(string statusId)
-    signal undoTranslationRequested(string statusId)
-    signal pollVoteRequested(string pollId, var choices)
+    // 05 §4 — the row acts on its post itself, by id, through the session:
+    // like, boost, bookmark, reply, report, translate, vote, links and the
+    // author's profile behave the same in every list that shows a row. Only
+    // the two things that depend on where the row sits go to the pane:
+    // opening the thread and opening the media viewer.
     signal openRequested(string id)
-    signal replyRequested(int row)
     signal mediaRequested(var attachments, int index, string author)
 
-    // Per-status, remembered for the session only — 05 §4.
-    property bool cwExpanded: false
+    // Held once here so the bindings below read typed members rather than
+    // reaching for the context property each time.
+    readonly property var app: session
+    readonly property var prefs: settings
+
+    // The reader's toggle of this post's content warning and sensitive
+    // media. Settings → Reading decides where each starts.
+    property bool cwToggled: false
+    property bool mediaRevealed: false
+    readonly property bool cwExpanded:
+        root.prefs.alwaysExpandContentWarnings !== root.cwToggled
+    readonly property bool mediaCovered:
+        root.sensitive && !root.prefs.alwaysShowSensitiveMedia && !root.mediaRevealed
+
+    // A reused delegate is a different post: what the reader opened on the
+    // last one does not carry over.
+    ListView.onReused: { root.cwToggled = false; root.mediaRevealed = false }
 
     implicitHeight: layout.implicitHeight + Theme.s4 * 2
     width: ListView.view ? ListView.view.width : 600
@@ -181,7 +191,7 @@ Item {
                                 color: Theme.accent
                                 font.pointSize: Theme.caption
                                 font.bold: true
-                                TapHandler { onTapped: root.cwExpanded = !root.cwExpanded }
+                                TapHandler { onTapped: root.cwToggled = !root.cwToggled }
                                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                             }
                         }
@@ -199,16 +209,11 @@ Item {
                     color: Theme.label
                     font.pointSize: Theme.body
                     lineHeight: 1.25
-                    onLinkActivated: (href) => {
-                        // 05 §5 — the parser resolved this at parse time;
-                        // nothing is re-parsed here.
-                        const target = timelineModel.linkTargetAt(root.index, href)
-                        root.linkActivated(
-                            target.kind === "mention" ? target.acct
-                          : target.kind === "hashtag" ? target.tag
-                                                      : target.url,
-                            target.kind)
-                    }
+                    // 05 §5 — the parser resolved this at parse time; the
+                    // session finds the row by its post, in whichever list
+                    // holds it, and routes it: profile, tag, thread or
+                    // browser.
+                    onLinkActivated: (href) => root.app.activateStatusLink(root.statusId, href)
                     linkColor: Theme.accent
                     HoverHandler {
                         cursorShape: parent.hoveredLink.length > 0
@@ -234,7 +239,7 @@ Item {
                         color: Theme.accent
                         font.pointSize: Theme.caption
                         TapHandler {
-                            onTapped: root.undoTranslationRequested(root.statusId)
+                            onTapped: root.app.undoTranslation(root.statusId)
                         }
                         HoverHandler { cursorShape: Qt.PointingHandCursor }
                     }
@@ -247,8 +252,7 @@ Item {
                     visible: root.poll !== undefined && root.poll !== null
                              && (!root.hasContentWarning || root.cwExpanded)
                     poll: root.poll
-                    onVote: (pollId, choices) =>
-                        root.pollVoteRequested(pollId, choices)
+                    onVote: (pollId, choices) => root.app.voteInPoll(pollId, choices)
                 }
 
                 // 05 §4 — sensitive media obeys the reading policy: `default`
@@ -267,19 +271,16 @@ Item {
                         RemoteImage {
                             id: media
                             anchors.fill: parent
-                            source: root.sensitive && !revealed
-                                    ? "" : root.attachmentUrl
+                            source: root.mediaCovered ? "" : root.attachmentUrl
                             blurHash: root.attachmentBlurHash
                             aspect: root.attachmentAspect
                         }
-
-                        property bool revealed: false
 
                         // A video still carries a play affordance; playback
                         // itself is Video and Shorts mode's business.
                         Rectangle {
                             anchors.centerIn: parent
-                            visible: root.attachmentIsVideo && parent.revealed
+                            visible: root.attachmentIsVideo && !root.mediaCovered
                             width: 54; height: 54; radius: 27
                             color: Qt.rgba(0, 0, 0, 0.5)
                             Text {
@@ -292,7 +293,7 @@ Item {
 
                         Rectangle {
                             anchors.centerIn: parent
-                            visible: root.sensitive && !parent.revealed
+                            visible: root.mediaCovered
                             width: reveal.implicitWidth + Theme.s4
                             height: reveal.implicitHeight + Theme.s2
                             radius: 14
@@ -311,8 +312,8 @@ Item {
                                 // A sensitive post needs one click to reveal
                                 // and another to open: revealing is consent,
                                 // not a request to see it full screen.
-                                if (root.sensitive && !parent.revealed) {
-                                    parent.revealed = true
+                                if (root.mediaCovered) {
+                                    root.mediaRevealed = true
                                 } else {
                                     root.mediaRequested(root.attachments, 0,
                                                         root.authorName)
@@ -367,27 +368,26 @@ Item {
                     ActionButton {
                         glyph: "↩"; count: root.repliesCount
                         description: qsTr("Reply")
-                        // The signal was declared and never emitted: the
-                        // reply button did nothing.
-                        onTriggered: root.replyRequested(root.index)
+                        onTriggered: root.app.reply(root.statusId)
                     }
                     ActionButton {
                         glyph: "↻"; count: root.reblogsCount
                         active: root.reblogged; activeColor: Theme.boost
-                        description: qsTr("Boost")
-                        onTriggered: root.reblogToggled(root.index)
+                        description: root.reblogged ? qsTr("Undo boost") : qsTr("Boost")
+                        onTriggered: root.app.toggleBoost(root.statusId)
                     }
                     ActionButton {
                         glyph: "★"; count: root.favouritesCount
                         active: root.favourited; activeColor: Theme.favourite
-                        description: qsTr("Favourite")
-                        onTriggered: root.favouriteToggled(root.index)
+                        description: root.favourited ? qsTr("Unlike") : qsTr("Like")
+                        onTriggered: root.app.toggleFavourite(root.statusId)
                     }
                     ActionButton {
                         glyph: "⚑"
                         active: root.bookmarked; activeColor: Theme.bookmark
-                        description: qsTr("Bookmark")
-                        onTriggered: root.bookmarkToggled(root.index)
+                        description: root.bookmarked ? qsTr("Remove bookmark")
+                                                     : qsTr("Bookmark")
+                        onTriggered: root.app.toggleBookmark(root.statusId)
                     }
                     Item { Layout.fillWidth: true }
 
@@ -403,7 +403,7 @@ Item {
                         id: overflow
                         MenuItem {
                             text: qsTr("Open profile")
-                            onTriggered: root.profileRequested(root.accountId)
+                            onTriggered: root.app.openProfile(root.accountId)
                         }
                         MenuItem {
                             text: qsTr("Copy link to post")
@@ -420,23 +420,23 @@ Item {
                             // can actually translate this post's language
                             // into one the reader reads. Absent, not disabled.
                             text: qsTr("Translate")
-                            visible: session.translationAvailable
+                            visible: root.app.translationAvailable
                                      && root.translationAttribution.length === 0
                                      && root.language.length > 0
                             height: visible ? implicitHeight : 0
-                            onTriggered: root.translateRequested(root.statusId)
+                            onTriggered: root.app.translateStatus(root.statusId)
                         }
                         MenuItem {
                             text: qsTr("Show original")
                             visible: root.translationAttribution.length > 0
                             height: visible ? implicitHeight : 0
-                            onTriggered: root.undoTranslationRequested(root.statusId)
+                            onTriggered: root.app.undoTranslation(root.statusId)
                         }
                         MenuSeparator {}
                         MenuItem {
-                            text: qsTr("Report…")
-                            enabled: session.signedIn
-                            onTriggered: root.reportRequested(root.index)
+                            text: qsTr("Report post")
+                            enabled: root.app.signedIn
+                            onTriggered: root.app.report(root.statusId)
                         }
                     }
                 }

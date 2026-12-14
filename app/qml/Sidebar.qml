@@ -10,6 +10,8 @@ Rectangle {
     color: Theme.sidebarFill
 
     property int currentMode: 0
+    readonly property var app: session
+    readonly property bool hasAccount: root.app.signedIn || root.app.sessionExpired
     signal searchRequested()
     signal settingsRequested()
 
@@ -219,8 +221,8 @@ Rectangle {
             // This was a hardcoded name and handle. It is the signed-in
             // account now, and says so honestly when there is not one.
             Avatar {
-                initials: session.signedIn
-                          ? session.displayName.substring(0, 1).toUpperCase() : "?"
+                initials: root.hasAccount
+                          ? root.app.displayName.substring(0, 1).toUpperCase() : "?"
                 hue: 24
                 size: 28
             }
@@ -228,8 +230,8 @@ Rectangle {
                 Layout.fillWidth: true
                 spacing: 0
                 Text {
-                    text: session.signedIn ? session.displayName
-                                           : qsTr("Not signed in")
+                    text: root.hasAccount ? root.app.displayName
+                                          : qsTr("Not signed in")
                     color: Theme.label
                     font.pointSize: Theme.caption
                     font.bold: true
@@ -237,8 +239,10 @@ Rectangle {
                     Layout.fillWidth: true
                 }
                 Text {
-                    text: session.signedIn ? session.handle
-                        : session.connected ? qsTr("Reading as a guest")
+                    // 03 §5 — an expired account is still this account.
+                    text: root.app.signedIn ? root.app.handle
+                        : root.app.sessionExpired ? qsTr("Needs a new sign-in")
+                        : root.app.connected ? qsTr("Reading as a guest")
                                             : qsTr("No server")
                     color: Theme.tertiaryLabel
                     font.pointSize: Theme.caption
@@ -249,9 +253,9 @@ Rectangle {
                 // "Checks every 90 seconds" rather than showing a live dot
                 // that never lights.
                 Text {
-                    visible: session.syncText.length > 0
-                    text: session.syncText
-                    color: session.live ? Theme.boost : Theme.tertiaryLabel
+                    visible: root.app.syncText.length > 0
+                    text: root.app.syncText
+                    color: root.app.live ? Theme.boost : Theme.tertiaryLabel
                     font.pointSize: Theme.caption * 0.9
                     elide: Text.ElideRight
                     Layout.fillWidth: true

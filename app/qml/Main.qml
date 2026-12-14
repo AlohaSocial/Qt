@@ -21,7 +21,6 @@ ApplicationWindow {
     readonly property bool medium: width >= 700
 
     Component.onCompleted: {
-        Theme.dark = window.palette.window.hslLightness < 0.5
         if (typeof startupMode !== "undefined" && startupMode > 0) {
             sidebar.currentMode = startupMode
         }
@@ -71,15 +70,64 @@ ApplicationWindow {
         function onCurrentModeChanged() { window.ensureModeLoaded() }
     }
 
-    // 10 §4 — the translated body replaces the original in place, in
-    // whichever model is showing that status.
+    // 10 §4 — the session replaces a translated body in place in every
+    // list showing the post; only a failure needs saying here.
     Connections {
         target: session
-        function onStatusTranslated(statusId, content, attribution) {
-            timelineModel.setTranslation(statusId, content, attribution)
-        }
         function onTranslationFailed(statusId, reason) { toast.show(reason) }
         function onToast(message) { toast.show(message) }
+        // A reply set up from any list, or from the Post menu.
+        function onComposeRequested() { composerWindow.open() }
+        function onBoostConfirmationRequested(statusId, authorName) {
+            boostConfirm.statusId = statusId
+            boostConfirm.authorName = authorName
+            boostConfirm.open()
+        }
+    }
+
+    // 03 §4 — signing out removes the account and what it saved from this
+    // computer and revokes its sign-in on the server; the posts stay there.
+    Dialog {
+        id: signOutConfirm
+        anchors.centerIn: parent
+        width: 400
+        modal: true
+        title: qsTr("Sign out of %1?").arg(session.handle)
+        standardButtons: Dialog.Cancel | Dialog.Ok
+        Component.onCompleted: standardButton(Dialog.Ok).text = qsTr("Sign out")
+        onAccepted: session.signOut()
+        Text {
+            width: signOutConfirm.availableWidth
+            text: qsTr("This removes the account from this computer. Your posts stay "
+                       + "on the server.")
+            color: Theme.secondaryLabel
+            font.pointSize: Theme.footnote
+            wrapMode: Text.Wrap
+        }
+    }
+
+    // Settings → Reading → Ask before boosting.
+    Dialog {
+        id: boostConfirm
+        property string statusId: ""
+        property string authorName: ""
+        anchors.centerIn: parent
+        width: 380
+        modal: true
+        title: qsTr("Boost this post?")
+        standardButtons: Dialog.Cancel | Dialog.Ok
+        Component.onCompleted: standardButton(Dialog.Ok).text = qsTr("Boost")
+        onAccepted: session.confirmBoost(boostConfirm.statusId)
+        Text {
+            width: boostConfirm.availableWidth
+            text: boostConfirm.authorName.length > 0
+                  ? qsTr("Everyone who follows you will see %1's post.")
+                        .arg(boostConfirm.authorName)
+                  : qsTr("Everyone who follows you will see this post.")
+            color: Theme.secondaryLabel
+            font.pointSize: Theme.footnote
+            wrapMode: Text.Wrap
+        }
     }
 
     // 05 §11 — a transient message needs somewhere to land that is not a
@@ -283,9 +331,54 @@ ApplicationWindow {
                 }
             }
 
+            // 03 §5 — a sign-in the server no longer accepts. The account,
+            // its posts and its cache are all still here; only signing in
+            // again is needed.
+            Rectangle {
+                Layout.fillWidth: true
+                visible: session.sessionExpired
+                implicitHeight: expiredRow.implicitHeight + Theme.s3 * 2
+                color: Theme.accentMuted
+                Accessible.role: Accessible.AlertMessage
+                Accessible.name: qsTr("Your sign-in has expired")
+                RowLayout {
+                    id: expiredRow
+                    anchors { fill: parent; margins: Theme.s3
+                              leftMargin: Theme.s4; rightMargin: Theme.s4 }
+                    spacing: Theme.s3
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+                        Text {
+                            Layout.fillWidth: true
+                            text: qsTr("Your sign-in has expired")
+                            color: Theme.label
+                            font.pointSize: Theme.footnote
+                            font.bold: true
+                            elide: Text.ElideRight
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: qsTr("Your posts are still here. Sign in again to refresh.")
+                            color: Theme.secondaryLabel
+                            font.pointSize: Theme.caption
+                            wrapMode: Text.Wrap
+                        }
+                    }
+                    Button {
+                        text: session.signingIn ? qsTr("Waiting…") : qsTr("Sign in again")
+                        enabled: !session.signingIn
+                        flat: true
+                        onClicked: session.signIn()
+                        Accessible.description: qsTr("Opens your server's sign-in page")
+                    }
+                }
+            }
+
             ConnectBar {
                 Layout.fillWidth: true
                 visible: sidebar.currentMode === 0
+                onSignOutRequested: signOutConfirm.open()
             }
 
             // 06 §1 — each mode is a distinct destination rather than a
@@ -354,6 +447,7 @@ ApplicationWindow {
                 sourceComponent: SearchPane {
                     onOpenStatus: (id) => session.openThread(id)
                     onOpenProfile: (id) => session.openProfile(id)
+                    onOpenMedia: (a, i, who) => mediaViewer.show(a, i, who)
                 }
             }
             Loader {
@@ -407,25 +501,10 @@ ApplicationWindow {
                     }
                 }
 
+                // The row wires its own post actions; see StatusRow.
                 delegate: StatusRow {
-                    onFavouriteToggled: (row) => session.toggleFavourite(row)
-                    onReblogToggled:    (row) => session.toggleReblog(row)
-                    onBookmarkToggled:  (row) => timelineModel.toggleBookmark(row)
-                    onOpenRequested:    (id) => session.openThread(id)
-                    onReplyRequested:   (row) => { session.replyToRow(row);
-                                                   composerWindow.open() }
-                    onMediaRequested:   (a, i, who) => mediaViewer.show(a, i, who)
-                    // This used to log the href and do nothing.
-                    onLinkActivated:    (href, kind) => session.activateLink(href, kind)
-                    onProfileRequested: (id) => session.openProfile(id)
-                    onReportRequested:  (row) => session.reportRow(row)
-                    onTranslateRequested: (id) => session.translateStatus(id)
-                    onUndoTranslationRequested: (id) => {
-                        session.undoTranslation(id)
-                        timelineModel.clearTranslation(id)
-                    }
-                    onPollVoteRequested: (pollId, choices) =>
-                        session.voteInPoll(pollId, choices)
+                    onOpenRequested:  (id) => session.openThread(id)
+                    onMediaRequested: (a, i, who) => mediaViewer.show(a, i, who)
                 }
 
                 // 05 §11 — every list has three non-default states and each
@@ -465,11 +544,13 @@ ApplicationWindow {
                 anchors.fill: parent
                 visible: session.profile.open
                 onOpenStatus: (id) => session.openThread(id)
+                onOpenMedia: (a, i, who) => mediaViewer.show(a, i, who)
             }
             SavedFeedPane {
                 anchors.fill: parent
                 visible: session.saved.open && !session.profile.open
                 onOpenStatus: (id) => session.openThread(id)
+                onOpenMedia: (a, i, who) => mediaViewer.show(a, i, who)
             }
         }
     }

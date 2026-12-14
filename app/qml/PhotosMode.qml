@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -13,6 +14,8 @@ ColumnLayout {
     spacing: 0
 
     property bool gridLayout: true
+    // Settings → Reading → Always show sensitive media.
+    readonly property bool showSensitive: settings.alwaysShowSensitiveMedia
 
     ModeToolbar {
         Layout.fillWidth: true
@@ -22,24 +25,25 @@ ColumnLayout {
             Repeater {
                 model: [qsTr("Grid"), qsTr("Feed")]
                 delegate: Rectangle {
+                    id: chip
                     required property int index
                     required property string modelData
                     height: 22
                     width: label.implicitWidth + Theme.s3
                     radius: 11
-                    color: (index === 0) === root.gridLayout
+                    color: (chip.index === 0) === root.gridLayout
                            ? Theme.accentMuted : "transparent"
-                    border.width: (index === 0) === root.gridLayout ? 0 : 1
+                    border.width: (chip.index === 0) === root.gridLayout ? 0 : 1
                     border.color: Theme.separator
                     Text {
                         id: label
                         anchors.centerIn: parent
-                        text: modelData
-                        color: (index === 0) === root.gridLayout
+                        text: chip.modelData
+                        color: (chip.index === 0) === root.gridLayout
                                ? Theme.accent : Theme.secondaryLabel
                         font.pointSize: Theme.caption
                     }
-                    TapHandler { onTapped: root.gridLayout = (index === 0) }
+                    TapHandler { onTapped: root.gridLayout = (chip.index === 0) }
                     HoverHandler { cursorShape: Qt.PointingHandCursor }
                 }
             }
@@ -60,6 +64,7 @@ ColumnLayout {
         ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
         delegate: Item {
+            id: cell
             required property string statusId
             required property string attachmentUrl
             required property string attachmentBlurHash
@@ -73,15 +78,15 @@ ColumnLayout {
 
             RemoteImage {
                 anchors { fill: parent; margins: 1 }
-                source: parent.sensitive ? "" : parent.attachmentUrl
-                blurHash: parent.attachmentBlurHash
+                source: cell.sensitive && !root.showSensitive ? "" : cell.attachmentUrl
+                blurHash: cell.attachmentBlurHash
                 aspect: 1
                 radius: 2
             }
             // A multi-attachment post carries a stack badge.
             Rectangle {
                 anchors { right: parent.right; top: parent.top; margins: Theme.s2 }
-                visible: parent.attachmentCount > 1
+                visible: cell.attachmentCount > 1
                 width: 18; height: 18; radius: 4
                 color: Qt.rgba(0, 0, 0, 0.6)
                 Text {
@@ -92,7 +97,7 @@ ColumnLayout {
                 }
             }
             TapHandler {
-                onTapped: root.openMedia(parent.attachments, 0, parent.authorName)
+                onTapped: root.openMedia(cell.attachments, 0, cell.authorName)
             }
             HoverHandler { cursorShape: Qt.PointingHandCursor }
         }

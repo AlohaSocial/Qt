@@ -18,14 +18,24 @@ Item {
     // across sessions and modes. Audio never starts unmuted.
     property bool muted: true
 
+    readonly property var app: session
+    readonly property var prefs: settings
+    /// The page on screen, for the keys. var: its functions are its own.
+    readonly property var currentPage: pager.currentItem
+
     focus: true
     Keys.onPressed: (event) => {
         switch (event.key) {
         case Qt.Key_J: case Qt.Key_Down: pager.incrementCurrentIndex(); break
         case Qt.Key_K: case Qt.Key_Up:   pager.decrementCurrentIndex(); break
         case Qt.Key_M: root.muted = !root.muted; break
-        case Qt.Key_L: session.toggleFavourite(pager.currentIndex); break
-        case Qt.Key_B: session.toggleReblog(pager.currentIndex); break
+        case Qt.Key_Space: case Qt.Key_P:
+            if (root.currentPage) root.currentPage.togglePlayback()
+            break
+        // The short on screen, by its own id: the keys used to act on the
+        // Home timeline's row with the same index.
+        case Qt.Key_L: root.app.toggleFavourite(root.feed.model.statusIdAt(pager.currentIndex)); break
+        case Qt.Key_B: root.app.toggleBoost(root.feed.model.statusIdAt(pager.currentIndex)); break
         default: return
         }
         event.accepted = true
@@ -46,6 +56,10 @@ Item {
         cacheBuffer: height * 2
         // Reduce Motion replaces the paging animation with a cross-fade.
         highlightMoveDuration: Theme.reduceMotion ? 0 : 220
+        // A refresh resets the model, which leaves no current page until
+        // the reader scrolls — and with none, nothing plays and the keys
+        // act on nothing. The first short is the current one.
+        onCountChanged: if (count > 0 && currentIndex < 0) currentIndex = 0
 
         delegate: Item {
             id: page
@@ -74,39 +88,88 @@ Item {
             readonly property bool live: Math.abs(index - pager.currentIndex) <= 1
             readonly property bool current: index === pager.currentIndex
 
+            // 06 §4 — a sensitive short shows the blurhash until clicked,
+            // unless Settings → Reading says to show sensitive media.
+            property bool revealed: false
+            readonly property bool covered:
+                page.sensitive && !root.prefs.alwaysShowSensitiveMedia && !page.revealed
+
+            // Settings → Reading → Play videos automatically decides whether
+            // a short starts when it comes on screen; a click, Space or P
+            // starts and stops it either way.
+            property bool wantsPlay: page.current && root.prefs.autoplayVideo
+            onCurrentChanged: page.wantsPlay = page.current && root.prefs.autoplayVideo
+            onWantsPlayChanged: page.syncPlayback()
+
+            // var: MpvPlayer is registered at run time.
+            readonly property var player: playerLoader.item
+
+            function syncPlayback() {
+                if (!page.player) {
+                    return
+                }
+                if (page.current && page.wantsPlay) {
+                    page.player.play()
+                } else {
+                    page.player.pause()
+                }
+            }
+            function togglePlayback() {
+                if (page.covered) {
+                    // Revealing is consent to see it, and to play it.
+                    page.revealed = true
+                    page.wantsPlay = true
+                } else {
+                    page.wantsPlay = !page.wantsPlay
+                }
+            }
+
             Rectangle { anchors.fill: parent; color: "black" }
 
             RemoteImage {
                 anchors.fill: parent
-                visible: !page.live || player.status !== MpvPlayer.Ready
-                source: page.sensitive ? "" : page.attachmentUrl
+                // The poster stays until the player has a frame. (The id
+                // inside the Loader's component is not visible from here.)
+                visible: !page.live || !page.player || !page.player.ready
+                source: page.covered ? "" : page.attachmentUrl
                 blurHash: page.attachmentBlurHash
                 aspect: 9 / 16
                 radius: 0
             }
 
             Loader {
+                id: playerLoader
                 anchors.fill: parent
-                active: page.live && !page.sensitive
+                active: page.live && !page.covered
                 sourceComponent: MpvPlayer {
-                    id: player
-                    property int status: ready ? MpvPlayer.Ready : 0
                     source: page.attachmentUrl
                     loop: true
                     muted: root.muted
-                    // Autoplay is always on, on every network — 06 §4. Only
-                    // the visible page plays.
-                    onReadyChanged: if (ready && page.current) play()
-                    Component.onCompleted: if (page.current) play()
+                    // Only the visible page plays, and only when it should.
+                    onReadyChanged: if (ready) page.syncPlayback()
                 }
-                onLoaded: if (!page.current && item) item.pause()
+                onLoaded: page.syncPlayback()
+            }
+
+            // Paused: say so, and say how to start it.
+            Rectangle {
+                anchors.centerIn: parent
+                visible: page.current && !page.covered && !page.wantsPlay
+                width: 64; height: 64; radius: 32
+                color: Qt.rgba(0, 0, 0, 0.5)
+                Text {
+                    anchors.centerIn: parent
+                    text: "\u25b6"
+                    color: "white"
+                    font.pointSize: Theme.title3
+                }
             }
 
             // 06 §4 — sensitive shorts are not autoplayed; they show the
             // blurhash and a click to play. That is a consent decision.
             Rectangle {
                 anchors.centerIn: parent
-                visible: page.sensitive
+                visible: page.covered
                 width: consent.implicitWidth + Theme.s4
                 height: consent.implicitHeight + Theme.s3
                 radius: 16
@@ -157,14 +220,14 @@ Item {
                 ShortsRailButton {
                     glyph: "★"; label: page.favouritesCount
                     active: page.favourited; activeColor: Theme.favourite
-                    description: qsTr("Favourite")
-                    onTriggered: session.toggleFavourite(page.index)
+                    description: page.favourited ? qsTr("Unlike") : qsTr("Like")
+                    onTriggered: root.app.toggleFavourite(page.statusId)
                 }
                 ShortsRailButton {
                     glyph: "↻"; label: page.reblogsCount
                     active: page.reblogged; activeColor: Theme.boost
-                    description: qsTr("Boost")
-                    onTriggered: session.toggleReblog(page.index)
+                    description: page.reblogged ? qsTr("Undo boost") : qsTr("Boost")
+                    onTriggered: root.app.toggleBoost(page.statusId)
                 }
                 ShortsRailButton {
                     glyph: "↩"; label: page.repliesCount
@@ -178,9 +241,11 @@ Item {
                 }
             }
 
-            // Double-click favourites, as double-tap does on the phone.
+            // A click plays or pauses (and reveals a sensitive short);
+            // double-click likes, as double-tap does on the phone.
             TapHandler {
-                onDoubleTapped: session.toggleFavourite(page.index)
+                onSingleTapped: page.togglePlayback()
+                onDoubleTapped: root.app.toggleFavourite(page.statusId)
             }
         }
     }
@@ -203,7 +268,7 @@ Item {
         Text {
             id: keys
             anchors.centerIn: parent
-            text: qsTr("J/K move  ·  L favourite  ·  B boost  ·  M mute")
+            text: qsTr("J/K move  ·  Space play  ·  L like  ·  B boost  ·  M mute")
             color: Qt.rgba(1, 1, 1, 0.75)
             font.pointSize: Theme.caption
         }
