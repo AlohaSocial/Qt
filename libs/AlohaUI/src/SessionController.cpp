@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: MIT
 #include "aloha/ui/SessionController.h"
+#include <QFile>
+#include <QQmlEngine>
+#include "aloha/ui/ApiCall.h"
 
 #include "aloha/design/DesignTokens.h"
 #include "aloha/html/Parser.h"
@@ -165,6 +168,9 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
     conversations_.setClient(client_);
     lists_.setClient(client_);
     filters_.setClient(client_);
+    nextcloud_ = new NextcloudConnection(client_->networkAccessManager(), this);
+    nextcloud_->setUrlOpener([this](const QUrl& url) { openExternal_(url); });
+    connect(nextcloud_, &NextcloudConnection::message, this, &SessionController::toast);
     notificationPolicy_.setClient(client_);
     // G70 — a message sent from the chat shows in the inbox at once.
     connect(&chat_, &ChatController::sent, &conversations_, &ConversationsModel::refresh);
@@ -442,6 +448,8 @@ void SessionController::rewireForAccount()
         chat_.setClient(client_, signedIn() ? account_.serverAccountId : QString());
         stories_.configure(client_, uploader_, signedIn() && capabilities_.stories,
                            account_.serverAccountId);
+        // The Nextcloud a Social account lives on is where it is suggested.
+        nextcloud_->setAccount(signedIn() ? accountId_ : QString(), apiBase_, drafts_.get());
         if (signedIn()) {
             filters_.refresh();
             notificationPolicy_.refresh();
@@ -2304,6 +2312,37 @@ void SessionController::detachQuote(const QString& ownStatusId, const QString& q
             }
             Q_EMIT toast(tr("Your post was removed from the quote"));
         });
+}
+
+QObject* SessionController::api(const QString& method, const QString& path, const QVariant& body)
+{
+    auto* call = new ApiCall(signedIn() ? client_ : nullptr, method, path, body, this);
+    QQmlEngine::setObjectOwnership(call, QQmlEngine::CppOwnership);
+    return call;
+}
+
+void SessionController::openFeed(const QString& path, const QString& title)
+{
+    network::Endpoint e;
+    QString route = path.startsWith(u'/') ? path.mid(1) : path;
+    if (const qsizetype q = route.indexOf(u'?'); q >= 0) {
+        e.query = QUrlQuery(route.mid(q + 1));
+        route = route.left(q);
+    }
+    e.path = route;
+    saved_.show(e, title);
+}
+
+bool SessionController::saveTextFile(const QUrl& file, const QString& text)
+{
+    QFile out(file.toLocalFile());
+    if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        Q_EMIT toast(tr("Couldn't write the file"));
+        return false;
+    }
+    out.write(text.toUtf8());
+    Q_EMIT toast(tr("Saved"));
+    return true;
 }
 
 void SessionController::copyLink(const QString& statusId)

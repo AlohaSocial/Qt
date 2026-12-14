@@ -767,6 +767,19 @@ MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& q
         return {200, QByteArrayLiteral("{}")};
     }
 
+    // G102 — Login Flow v2: the flow starts, and the first poll answers.
+    if (path == QLatin1String("/index.php/login/v2") && op == PostOperation) {
+        return {200, toJson(QJsonObject{
+            {QStringLiteral("poll"), QJsonObject{{QStringLiteral("token"), QStringLiteral("poll-token")},
+                                                 {QStringLiteral("endpoint"), QStringLiteral("https://cloud.example/login/v2/poll")}}},
+            {QStringLiteral("login"), QStringLiteral("https://cloud.example/login/v2/flow/abc")}})};
+    }
+    if (path == QLatin1String("/login/v2/poll") && op == PostOperation) {
+        return {200, toJson(QJsonObject{{QStringLiteral("server"), QStringLiteral("https://cloud.example")},
+                                        {QStringLiteral("loginName"), QStringLiteral("alice")},
+                                        {QStringLiteral("appPassword"), QStringLiteral("app-password")}})};
+    }
+
     if (auto safety = safetyRoute(path, query, op, body)) {
         return *safety;
     }

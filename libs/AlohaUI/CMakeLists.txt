@@ -11,6 +11,8 @@ aloha_library(AlohaUI
         src/ChatController.cpp
         src/MediaSession.cpp
         src/StoriesController.cpp
+        src/ApiCall.cpp
+        src/NextcloudConnection.cpp
         src/StylePalette.cpp
         src/ChromeBridge.cpp
         src/ThreadModel.cpp
@@ -49,6 +51,8 @@ aloha_library(AlohaUI
         include/aloha/ui/ChatController.h
         include/aloha/ui/MediaSession.h
         include/aloha/ui/StoriesController.h
+        include/aloha/ui/ApiCall.h
+        include/aloha/ui/NextcloudConnection.h
         include/aloha/ui/StylePalette.h
         include/aloha/ui/ChromeBridge.h
         include/aloha/ui/ThreadModel.h

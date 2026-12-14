@@ -27,6 +27,7 @@
 #include "aloha/ui/ListsModel.h"
 #include "aloha/ui/ChatController.h"
 #include "aloha/ui/MediaSession.h"
+#include "aloha/ui/NextcloudConnection.h"
 #include "aloha/ui/StoriesController.h"
 #include "aloha/ui/FiltersController.h"
 #include "aloha/ui/NotificationPolicyController.h"
@@ -99,6 +100,8 @@ class SessionController : public QObject {
     Q_PROPERTY(MediaSession* media READ media CONSTANT)
     /// G19, G55 — 24-hour stories, where the server has them.
     Q_PROPERTY(StoriesController* stories READ stories CONSTANT)
+    /// G102 — the Nextcloud underneath, when the person connects it.
+    Q_PROPERTY(NextcloudConnection* nextcloud READ nextcloud CONSTANT)
     /// G20 — videos started and not finished, newest first:
     /// [{statusId, url, title, author, preview, position, duration}]
     Q_PROPERTY(QVariantList continueWatching READ continueWatching NOTIFY watchingChanged)
@@ -240,6 +243,7 @@ public:
     [[nodiscard]] ChatController* chat() { return &chat_; }
     [[nodiscard]] MediaSession* media() { return &media_; }
     [[nodiscard]] StoriesController* stories() { return &stories_; }
+    [[nodiscard]] NextcloudConnection* nextcloud() { return nextcloud_; }
     [[nodiscard]] ListsModel* lists() { return &lists_; }
     [[nodiscard]] BreakReminderClock* breakReminder() { return breakReminder_; }
     [[nodiscard]] BreakReminderPreference* breakReminderPreference()
@@ -410,6 +414,15 @@ public:
     Q_INVOKABLE void openQuotes(const QString& statusId);
     /// G35 — the reader's post, taken out of someone's quote of it.
     Q_INVOKABLE void detachQuote(const QString& ownStatusId, const QString& quotingId);
+    /// Batch 11 — one request to the account's server ("GET",
+    /// "api/v1/memories/on_this_day", body or null); hear its finished().
+    Q_INVOKABLE QObject* api(const QString& method, const QString& path, const QVariant& body = {});
+    /// Batch 11 — any list of posts the server serves, in the saved-feed pane.
+    Q_INVOKABLE void openFeed(const QString& path, const QString& title);
+    /// Writes text to a file the person chose (a CSV, an export).
+    Q_INVOKABLE bool saveTextFile(const QUrl& file, const QString& text);
+    /// Batch 11 — is this a Nextcloud Social server?
+    Q_INVOKABLE [[nodiscard]] bool isNextcloud() const { return capabilities_.isNextcloudSocial(); }
     /// Opens the composer as a reply, carrying the parent's handle, an
     /// excerpt and its visibility so 07 §3's clamp can apply.
     Q_INVOKABLE void reply(const QString& statusId);
@@ -686,6 +699,7 @@ private:
     ChatController chat_;
     MediaSession media_;
     StoriesController stories_;
+    NextcloudConnection* nextcloud_ = nullptr;
     ListsModel lists_;
     EditHistoryModel editHistory_;
     AccountListModel interactions_;

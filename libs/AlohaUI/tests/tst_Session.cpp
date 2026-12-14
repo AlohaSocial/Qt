@@ -1422,6 +1422,46 @@ private slots:
         QCOMPARE(pixelfed.size(), 1);
         QCOMPARE(pixelfed.at(0).toMap().value(QStringLiteral("accountId")).toString(), QStringLiteral("px"));
     }
+
+    // ---- Batch 11: the Nextcloud underneath ---------------------------------
+
+    void nextcloudConnectsWithLoginFlow()
+    {
+        startSignedIn();
+        NextcloudConnection* nc = session_->nextcloud();
+        QVERIFY(!nc->connected());
+        nc->connectTo(QStringLiteral("https://cloud.example"));
+        QTRY_VERIFY(nc->connected());
+        QCOMPARE(nc->user(), QStringLiteral("alice"));
+        QVERIFY(opened_.contains(QUrl(QStringLiteral("https://cloud.example/login/v2/flow/abc"))));
+        // Kept in the keychain for the account, read back on the next start.
+        QVERIFY(credentials_->retrieve(QStringLiteral("com.nextcloud.AlohaSocial.nextcloud"),
+                                       session_->accountKey()).has_value());
+        nc->disconnectFromServer();
+        QVERIFY(!nc->connected());
+    }
+
+    void davListingsAreParsed()
+    {
+        const QByteArray xml = R"(<?xml version="1.0"?>
+<d:multistatus xmlns:d="DAV:">
+ <d:response><d:href>/remote.php/dav/files/alice/Photos/</d:href>
+  <d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response>
+ <d:response><d:href>/remote.php/dav/files/alice/Photos/Beach%20day.jpg</d:href>
+  <d:propstat><d:prop><d:resourcetype/><d:getcontentlength>2048</d:getcontentlength>
+  <d:getcontenttype>image/jpeg</d:getcontenttype></d:prop></d:propstat></d:response>
+ <d:response><d:href>/remote.php/dav/files/alice/Photos/2026/</d:href>
+  <d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response>
+</d:multistatus>)";
+        const QVariantList rows = NextcloudConnection::parseListing(
+            xml, QStringLiteral("remote.php/dav/files/alice/"), QStringLiteral("Photos"));
+        QCOMPARE(rows.size(), 2);
+        QCOMPARE(rows.at(0).toMap().value(QStringLiteral("name")).toString(), QStringLiteral("2026"));
+        QVERIFY(rows.at(0).toMap().value(QStringLiteral("folder")).toBool());
+        QCOMPARE(rows.at(1).toMap().value(QStringLiteral("path")).toString(),
+                 QStringLiteral("Photos/Beach day.jpg"));
+        QCOMPARE(rows.at(1).toMap().value(QStringLiteral("type")).toString(), QStringLiteral("image/jpeg"));
+    }
 };
 
 QTEST_MAIN(TestSession)

@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+
+// G102 — the Nextcloud underneath the Social account, connected with Login
+// Flow v2: the browser asks the person, the app polls for the answer and
+// keeps an app password in the system's keychain. Through it: WebDAV for
+// Files (G53 browse, G103 save, G104 draft sync) and OCS for Talk (G71).
+
+#include "aloha/store/DraftRepository.h"
+
+#include <QNetworkAccessManager>
+#include <QObject>
+#include <QTimer>
+#include <QUrl>
+#include <QVariantList>
+
+#include <functional>
+
+namespace aloha::ui {
+
+class NextcloudConnection : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(bool connected READ connected NOTIFY changed)
+    Q_PROPERTY(bool connecting READ connecting NOTIFY changed)
+    Q_PROPERTY(QString server READ server NOTIFY changed)
+    Q_PROPERTY(QString user READ user NOTIFY changed)
+    Q_PROPERTY(QString error READ error NOTIFY changed)
+    /// The listing of the folder last asked for: [{path, name, folder, size, type}]
+    Q_PROPERTY(QVariantList listing READ listing NOTIFY listingChanged)
+    Q_PROPERTY(QString listingPath READ listingPath NOTIFY listingChanged)
+    Q_PROPERTY(bool syncDrafts READ syncDrafts WRITE setSyncDrafts NOTIFY changed)
+
+public:
+    explicit NextcloudConnection(QNetworkAccessManager* nam, QObject* parent = nullptr);
+    /// Which Social account this is for; its connection is read back from
+    /// the keychain.
+    void setAccount(const QString& accountId, const QUrl& suggestedServer,
+                    store::DraftRepository* drafts);
+    /// For tests and the browser launch.
+    void setUrlOpener(std::function<void(const QUrl&)> open) { open_ = std::move(open); }
+
+    [[nodiscard]] bool connected() const { return !appPassword_.isEmpty(); }
+    [[nodiscard]] bool connecting() const { return polling_.isActive(); }
+    [[nodiscard]] QString server() const { return server_.toString(); }
+    [[nodiscard]] QString user() const { return user_; }
+    [[nodiscard]] QString error() const { return error_; }
+    [[nodiscard]] QVariantList listing() const { return listing_; }
+    [[nodiscard]] QString listingPath() const { return listingPath_; }
+    [[nodiscard]] bool syncDrafts() const { return syncDrafts_; }
+    void setSyncDrafts(bool);
+
+    /// Starts Login Flow v2 against `server` (empty: the suggested one).
+    Q_INVOKABLE void connectTo(const QString& server = {});
+    Q_INVOKABLE void cancel();
+    /// Revokes the app password and forgets the connection.
+    Q_INVOKABLE void disconnectFromServer();
+
+    /// G53 — the folder's contents into `listing`.
+    Q_INVOKABLE void list(const QString& path);
+    /// G103 — downloads `url` and puts it in "Aloha Social/Saved".
+    Q_INVOKABLE void saveToFiles(const QUrl& url);
+    /// G71 — a public Talk room; `done(link)` with its address.
+    Q_INVOKABLE void createTalkRoom(const QString& name);
+    /// G104 — pushes every draft and pulls newer ones.
+    Q_INVOKABLE void syncDraftsNow();
+
+    /// Pure: a WebDAV PROPFIND multistatus as listing rows, the folder itself
+    /// left out. Exposed for tests.
+    [[nodiscard]] static QVariantList parseListing(const QByteArray& xml, const QString& davRoot,
+                                                   const QString& folder);
+
+Q_SIGNALS:
+    void changed();
+    void listingChanged();
+    void talkRoomCreated(const QString& link);
+    void message(const QString& text);
+
+private:
+    QNetworkRequest request(const QString& davPath) const;
+    [[nodiscard]] QString davRoot() const;
+    void poll();
+    void store();
+    void ensureFolder(const QStringList& parts, std::function<void()> then);
+    void put(const QString& path, const QByteArray& bytes, std::function<void(bool)> then);
+
+    QNetworkAccessManager* nam_;
+    std::function<void(const QUrl&)> open_;
+    QString accountId_;
+    QUrl suggested_;
+    QUrl server_;
+    QString user_;
+    QString appPassword_;
+    QString error_;
+    QTimer polling_;
+    QUrl pollEndpoint_;
+    QString pollToken_;
+    int pollsLeft_ = 0;
+    QVariantList listing_;
+    QString listingPath_;
+    bool syncDrafts_ = false;
+    store::DraftRepository* drafts_ = nullptr;
+    QTimer draftPush_;
+};
+
+}  // namespace aloha::ui
