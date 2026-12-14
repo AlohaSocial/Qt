@@ -2207,6 +2207,102 @@ void SessionController::forgetWatched(const QString& statusId)
     reportWatched(gone);
 }
 
+void SessionController::toggleReaction(const QString& statusId, const QString& name)
+{
+    if (!reactionsAvailable() || statusId.isEmpty() || name.isEmpty()) {
+        return;
+    }
+    bool mine = false;
+    if (const auto status = findStatus(statusId)) {
+        for (const models::Reaction& r : status->displayed().reactions) {
+            mine = mine || (r.name == name && r.me);
+        }
+    }
+    // At once on screen; the server's answer is the post as it now is.
+    const auto change = [name, mine](QList<models::Reaction>& reactions) {
+        for (qsizetype i = 0; i < reactions.size(); ++i) {
+            if (reactions[i].name == name) {
+                reactions[i].count += mine ? -1 : 1;
+                reactions[i].me = !mine;
+                if (reactions[i].count <= 0) {
+                    reactions.removeAt(i);
+                }
+                return;
+            }
+        }
+        if (!mine) {
+            models::Reaction r;
+            r.name = name;
+            r.count = 1;
+            r.me = true;
+            reactions.append(r);
+        }
+    };
+    const auto apply = [change](models::Status& s) {
+        if (s.reblog) {
+            // A boost holds the post it boosts read-only; it gets a new copy.
+            models::Status boosted = *s.reblog;
+            change(boosted.reactions);
+            s.reblog = std::make_shared<const models::Status>(std::move(boosted));
+        } else {
+            change(s.reactions);
+        }
+    };
+    for (TimelineModel* m : timelineModels()) {
+        m->modifyStatus(statusId, apply);
+    }
+    const auto endpoint = mine ? network::Endpoint::reactions::unreact(statusId, name)
+                               : network::Endpoint::reactions::react(statusId, name);
+    client_->send(endpoint).then(this, [this](const network::Result<network::Response>& r) {
+        if (!r) {
+            Q_EMIT toast(tr("Couldn't change the reaction"));
+            return;
+        }
+        if (const auto fresh = models::Status::fromJson(r->object())) {
+            adoptFreshStatus(*fresh);
+        }
+    });
+}
+
+void SessionController::quoteStatus(const QString& statusId)
+{
+    if (composer_ == nullptr || !signedIn()) {
+        return;
+    }
+    if (const auto status = findStatus(statusId)) {
+        const models::Status& shown = status->displayed();
+        composer_->quote(shown.id, shown.account.bestName(),
+                         html::Parser::plainText(shown.content));
+    }
+}
+
+void SessionController::openQuotes(const QString& statusId)
+{
+    saved_.show(network::Endpoint::quotes::of(statusId), tr("Quotes of this post"));
+}
+
+void SessionController::detachQuote(const QString& ownStatusId, const QString& quotingId)
+{
+    if (!signedIn()) {
+        return;
+    }
+    client_->send(network::Endpoint::quotes::revoke(ownStatusId, quotingId))
+        .then(this, [this, quotingId](const network::Result<network::Response>& r) {
+            if (!r) {
+                Q_EMIT toast(tr("Couldn't remove your post from the quote"));
+                return;
+            }
+            // The quote shows the notice now instead of the post.
+            for (TimelineModel* m : timelineModels()) {
+                m->modifyStatus(quotingId, [](models::Status& s) {
+                    s.quoteState = QStringLiteral("revoked");
+                    s.quote.reset();
+                });
+            }
+            Q_EMIT toast(tr("Your post was removed from the quote"));
+        });
+}
+
 void SessionController::copyLink(const QString& statusId)
 {
     if (const auto status = findStatus(statusId); status && status->url) {

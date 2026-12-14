@@ -133,6 +133,7 @@ QHash<int, QByteArray> TimelineModel::roleNames() const
         {FilterActionRole,      "filterAction"},
         {FilterTitleRole,       "filterTitle"},
         {VideoUrlRole,          "videoUrl"},
+        {ReactionsRole,         "reactions"},
     };
 }
 
@@ -349,6 +350,16 @@ QVariant TimelineModel::data(const QModelIndex& index, int role) const
     case CaughtUpAboveRole:
         return index.row() > 0 && !caughtUpId_.isEmpty() && row.status.id == caughtUpId_;
     case FilterActionRole:   return row.filterAction;
+    case ReactionsRole: {
+        QVariantList list;
+        for (const models::Reaction& r : s.reactions) {
+            list.append(QVariantMap{{QStringLiteral("name"), r.name},
+                                    {QStringLiteral("count"), r.count},
+                                    {QStringLiteral("me"), r.me},
+                                    {QStringLiteral("url"), r.url ? r.url->toString() : QString()}});
+        }
+        return list;
+    }
     case VideoUrlRole:
         return s.attachments.isEmpty() || s.attachments.front().kind == models::AttachmentKind::Image
                    ? QString() : s.attachments.front().url.toString();
@@ -434,6 +445,7 @@ QVariant TimelineModel::data(const QModelIndex& index, int role) const
                 {QStringLiteral("state"), QStringLiteral("shown")},
                 {QStringLiteral("statusId"), quoted->id},
                 {QStringLiteral("authorName"), quoted->account.bestName()},
+                {QStringLiteral("accountId"), quoted->account.id},
                 {QStringLiteral("handle"), u'@' + quoted->account.acct},
                 {QStringLiteral("avatarUrl"),
                  quoted->account.avatar ? quoted->account.avatar->toString() : QString()},

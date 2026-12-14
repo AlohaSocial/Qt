@@ -118,6 +118,8 @@ public:
         /// G21, G20, G22 — the first attachment's playable file (video, GIF,
         /// audio); empty for an image.
         VideoUrlRole,
+        /// G34 — [{name, count, me, url}] (url for a custom emoji).
+        ReactionsRole,
     };
 
     /// G14 — one row as a list with gaps draws it: a post, or (gapId set)

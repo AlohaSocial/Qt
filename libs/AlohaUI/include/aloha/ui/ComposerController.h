@@ -98,6 +98,10 @@ class ComposerController : public QObject {
     /// G48 — [{id, when, text, mediaCount}]
     Q_PROPERTY(QVariantList scheduledPosts READ scheduledPosts NOTIFY scheduledPostsChanged)
     Q_PROPERTY(bool scheduledLoading READ scheduledLoading NOTIFY scheduledPostsChanged)
+    /// G35 — the post this one quotes: {statusId, authorName, excerpt}, or empty.
+    Q_PROPERTY(QVariantMap quoting READ quoting NOTIFY quoteChanged)
+    /// G35 — who may quote this post: "public", "followers" or "nobody".
+    Q_PROPERTY(QString quotePolicy READ quotePolicy WRITE setQuotePolicy NOTIFY quoteChanged)
 
 public:
     explicit ComposerController(network::ApiClient* client = nullptr,
@@ -225,6 +229,13 @@ public:
     Q_INVOKABLE void loadCustomEmojis();
 
     /// G48
+    [[nodiscard]] QVariantMap quoting() const { return quoting_; }
+    [[nodiscard]] QString quotePolicy() const { return quotePolicy_; }
+    void setQuotePolicy(const QString&);
+    /// G35 — a new post quoting `statusId`; opens the composer.
+    Q_INVOKABLE void quote(const QString& statusId, const QString& authorName, const QString& excerpt);
+    Q_INVOKABLE void clearQuote();
+
     Q_INVOKABLE void refreshScheduled();
     Q_INVOKABLE void rescheduleScheduled(const QString& id, const QDateTime& when);
     Q_INVOKABLE void cancelScheduled(const QString& id);
@@ -273,6 +284,7 @@ Q_SIGNALS:
     /// The composer should open (an edit, a redraft, a draft reopened).
     void openRequested();
     void notice(const QString& message);
+    void quoteChanged();
 
 private:
     void setPosting(bool, const QString& error = {});
@@ -340,6 +352,8 @@ private:
     bool sendingOutbox_ = false;
     QTimer autosave_;
     QString defaultVisibility_ = QStringLiteral("public");
+    QVariantMap quoting_;
+    QString quotePolicy_ = QStringLiteral("public");
     QString defaultLanguage_;
     bool defaultSensitive_ = false;
 };

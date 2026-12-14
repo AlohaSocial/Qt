@@ -292,6 +292,37 @@ ApplicationWindow {
             }
         }
 
+        // G35 — the post this one quotes.
+        Rectangle {
+            Layout.fillWidth: true
+            visible: composer.quoting.statusId !== undefined
+            implicitHeight: quoteColumn.implicitHeight + Theme.s2 * 2
+            radius: Theme.radius
+            color: Theme.surfaceRaised
+            border.width: 1
+            border.color: Theme.separator
+            RowLayout {
+                anchors { fill: parent; margins: Theme.s2 }
+                ColumnLayout {
+                    id: quoteColumn
+                    Layout.fillWidth: true
+                    spacing: 2
+                    Text { text: qsTr("Quoting %1").arg(composer.quoting.authorName || "")
+                           color: Theme.secondaryLabel; font.pointSize: Theme.caption }
+                    Text { Layout.fillWidth: true; text: composer.quoting.excerpt || ""
+                           color: Theme.label; font.pointSize: Theme.footnote
+                           wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight }
+                }
+                ToolButton {
+                    Layout.alignment: Qt.AlignTop
+                    text: "✕"
+                    contentItem: Icon { name: "close"; fallback: "✕"; size: 14; color: Theme.label }
+                    Accessible.name: qsTr("Don't quote")
+                    onClicked: composer.clearQuote()
+                }
+            }
+        }
+
         // -- The attachment tray. 07 §4. -------------------------------------
         AttachmentTray {
             Layout.fillWidth: true
@@ -477,6 +508,22 @@ ApplicationWindow {
                         text: qsTr("Post it as a card…")
                         enabled: composer.canAttach && composer.body.trim().length > 0
                         onTriggered: cardDialog.open()
+                    }
+                    // G35 — who may quote this post.
+                    Menu {
+                        title: qsTr("Who can quote")
+                        Repeater {
+                            model: [{ key: "public", label: qsTr("Anyone") },
+                                    { key: "followers", label: qsTr("Your followers") },
+                                    { key: "nobody", label: qsTr("Only you") }]
+                            delegate: MenuItem {
+                                required property var modelData
+                                text: modelData.label
+                                checkable: true
+                                checked: composer.quotePolicy === modelData.key
+                                onTriggered: composer.quotePolicy = modelData.key
+                            }
+                        }
                     }
                     MenuSeparator {}
                     MenuItem {

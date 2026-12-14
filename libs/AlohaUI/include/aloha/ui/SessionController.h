@@ -115,6 +115,8 @@ class SessionController : public QObject {
     Q_PROPERTY(bool live READ live NOTIFY syncChanged)
     /// 10 §4 — hidden entirely where the server has no provider.
     Q_PROPERTY(bool translationAvailable READ translationAvailable NOTIFY stateChanged)
+    /// G34 — the server takes emoji reactions.
+    Q_PROPERTY(bool reactionsAvailable READ reactionsAvailable NOTIFY stateChanged)
     Q_PROPERTY(QString selfAccountId READ selfAccountId NOTIFY stateChanged)
     /// 03 §5 — the server refused this account's token. The account, its
     /// row and its cache are kept; the shell shows a banner offering to sign
@@ -395,6 +397,15 @@ public:
     Q_INVOKABLE void toggleBoost(const QString& statusId);
     Q_INVOKABLE void confirmBoost(const QString& statusId);
     Q_INVOKABLE void toggleBookmark(const QString& statusId);
+    [[nodiscard]] bool reactionsAvailable() const { return signedIn() && capabilities_.emojiReactions; }
+    /// G34 — adds the reaction, or takes it back if it is the reader's.
+    Q_INVOKABLE void toggleReaction(const QString& statusId, const QString& name);
+    /// G35 — a new post quoting this one, in the composer.
+    Q_INVOKABLE void quoteStatus(const QString& statusId);
+    /// G35 — the posts that quote this one, in the saved-feed pane.
+    Q_INVOKABLE void openQuotes(const QString& statusId);
+    /// G35 — the reader's post, taken out of someone's quote of it.
+    Q_INVOKABLE void detachQuote(const QString& ownStatusId, const QString& quotingId);
     /// Opens the composer as a reply, carrying the parent's handle, an
     /// excerpt and its visibility so 07 §3's clamp can apply.
     Q_INVOKABLE void reply(const QString& statusId);

@@ -59,6 +59,8 @@ Item {
     required property string application
     required property string applicationUrl
     required property var    links
+    /// G34 — [{name, count, me, url}]
+    required property var    reactions
     /// G15 — "You're caught up" above this row: the post the read marker
     /// stood on when the visit began, with newer posts above it.
     required property bool   caughtUpAbove
@@ -482,6 +484,56 @@ Item {
                     Item { Component.onCompleted: root.app.loadQuote(root.statusId) }
                 }
 
+                // G34 — the reactions, each a chip that adds or takes back
+                // the reader's own.
+                Flow {
+                    Layout.fillWidth: true
+                    visible: root.reactions !== undefined && root.reactions.length > 0
+                    spacing: Theme.s1
+                    Repeater {
+                        model: root.reactions
+                        delegate: Rectangle {
+                            id: chip
+                            required property var modelData
+                            implicitWidth: chipRow.implicitWidth + Theme.s3
+                            implicitHeight: 24
+                            radius: 12
+                            color: chip.modelData.me ? Theme.accentMuted : Theme.controlFill
+                            border.width: chip.modelData.me ? 1 : 0
+                            border.color: Theme.accent
+                            Row {
+                                id: chipRow
+                                anchors.centerIn: parent
+                                spacing: 4
+                                Image {
+                                    visible: chip.modelData.url.length > 0
+                                    source: chip.modelData.url
+                                    width: 16; height: 16
+                                    sourceSize: Qt.size(32, 32)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                }
+                                Text {
+                                    visible: chip.modelData.url.length === 0
+                                    text: chip.modelData.name
+                                    font.pointSize: Theme.footnote
+                                    anchors.verticalCenter: parent.verticalCenter
+                                }
+                                Text {
+                                    text: chip.modelData.count
+                                    color: chip.modelData.me ? Theme.accent : Theme.secondaryLabel
+                                    font.pointSize: Theme.caption
+                                    anchors.verticalCenter: parent.verticalCenter
+                                }
+                            }
+                            HoverHandler { cursorShape: Qt.PointingHandCursor }
+                            TapHandler { onTapped: root.app.toggleReaction(root.statusId, chip.modelData.name) }
+                            Accessible.role: Accessible.Button
+                            Accessible.name: qsTr("%1, %2").arg(chip.modelData.name).arg(chip.modelData.count)
+                            Accessible.checked: chip.modelData.me
+                        }
+                    }
+                }
+
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: Theme.s4
@@ -515,6 +567,24 @@ Item {
 
                     // 05 §4 — everything that is not one of the four primary
                     // actions lives here rather than crowding the row.
+                    // G34 — where the server takes reactions.
+                    ActionButton {
+                        visible: root.app.reactionsAvailable
+                        icon: "emoji"; glyph: "☺"
+                        description: qsTr("Add a reaction")
+                        onTriggered: reactionPicker.popup()
+                        Menu {
+                            id: reactionPicker
+                            Repeater {
+                                model: ["👍", "❤️", "😂", "😮", "😢", "🎉"]
+                                delegate: MenuItem {
+                                    required property string modelData
+                                    text: modelData
+                                    onTriggered: root.app.toggleReaction(root.statusId, modelData)
+                                }
+                            }
+                        }
+                    }
                     ActionButton {
                         id: moreButton
                         icon: "more"; glyph: "⋯"
@@ -546,6 +616,9 @@ Item {
                             pinned: root.pinned
                             own: root.own
                             links: root.links
+                            quotedOwnId: root.quote && root.quote.accountId !== undefined
+                                         && root.quote.accountId === root.app.selfAccountId
+                                         ? root.quote.statusId : ""
                             shareAnchor: moreButton
                         }
                     }

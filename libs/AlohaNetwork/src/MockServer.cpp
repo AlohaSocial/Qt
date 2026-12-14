@@ -1254,6 +1254,20 @@ MockServer::Route MockServer::statusRoute(const QString& path, Operation op,
     if (action.isEmpty() && op == GetOperation) {
         return {200, toJson(s)};
     }
+    // G34 — a reaction comes back as the post with it.
+    if ((action == QLatin1String("react") || action == QLatin1String("unreact")) && op == PostOperation) {
+        const QString name = QUrlQuery(QString::fromUtf8(body)).queryItemValue(QStringLiteral("name"),
+                                                                              QUrl::FullyDecoded);
+        if (action == QLatin1String("react")) {
+            s[u"reactions"] = QJsonArray{QJsonObject{{QStringLiteral("name"), name},
+                                                     {QStringLiteral("count"), 1},
+                                                     {QStringLiteral("me"), true}}};
+        }
+        return {200, toJson(s)};
+    }
+    if (action == QLatin1String("quotes") && op == GetOperation) {
+        return {200, toJson(QJsonArray{status(900, numericIds, false)})};
+    }
     // G45 — the source of a post, and its edit.
     if (action == QLatin1String("source") && op == GetOperation) {
         return {200, toJson(QJsonObject{{QStringLiteral("id"), id},

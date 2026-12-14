@@ -317,7 +317,7 @@ QString ComposerController::blockedReason() const
     // words in it.
     const bool hasMedia =
         attachments_ != nullptr && !attachments_->readyMediaIds().isEmpty();
-    if (body_.trimmed().isEmpty() && !hasMedia && !pollEnabled_) {
+    if (body_.trimmed().isEmpty() && !hasMedia && !pollEnabled_ && quoting_.isEmpty()) {
         return tr("Write something, or attach a photo.");
     }
     if (attachments_ != nullptr && attachments_->busy()) {
@@ -379,6 +379,8 @@ void ComposerController::reset()
     editingId_.clear();
     draftId_.clear();
     threadParts_.clear();
+    quoting_.clear();
+    quotePolicy_ = QStringLiteral("public");
     completions_.clear();
     completionToken_.clear();
     Q_EMIT bodyChanged();
@@ -470,6 +472,14 @@ QJsonObject ComposerController::buildPayload() const
             {QStringLiteral("expires_in"), pollExpiresIn_},
             {QStringLiteral("multiple"), pollMultiple_},
         };
+    }
+
+    // G35 — the post quoted, and who may quote this one.
+    if (const QString quoted = quoting_.value(QStringLiteral("statusId")).toString(); !quoted.isEmpty()) {
+        payload[u"quoted_status_id"] = quoted;
+    }
+    if (quotePolicy_ != QLatin1String("public")) {
+        payload[u"quote_approval_policy"] = quotePolicy_;
     }
 
     if (scheduledAt_.isValid()) {

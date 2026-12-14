@@ -590,6 +590,43 @@ void ComposerController::redraft(const QString& statusId)
         });
 }
 
+// -- Quotes --------------------------------------------------------------------
+
+void ComposerController::quote(const QString& statusId, const QString& authorName,
+                               const QString& excerpt)
+{
+    if (statusId.isEmpty()) {
+        return;
+    }
+    if (hasContent() || !editingId_.isEmpty()) {
+        saveDraft();
+        reset();
+    }
+    quoting_ = QVariantMap{{QStringLiteral("statusId"), statusId},
+                           {QStringLiteral("authorName"), authorName},
+                           {QStringLiteral("excerpt"), excerpt.left(280)}};
+    Q_EMIT quoteChanged();
+    Q_EMIT bodyChanged();
+    Q_EMIT openRequested();
+}
+
+void ComposerController::clearQuote()
+{
+    quoting_.clear();
+    Q_EMIT quoteChanged();
+    Q_EMIT bodyChanged();
+}
+
+void ComposerController::setQuotePolicy(const QString& policy)
+{
+    static const QStringList allowed{QStringLiteral("public"), QStringLiteral("followers"),
+                                     QStringLiteral("nobody")};
+    if (allowed.contains(policy) && quotePolicy_ != policy) {
+        quotePolicy_ = policy;
+        Q_EMIT quoteChanged();
+    }
+}
+
 // -- Threads -------------------------------------------------------------------
 
 void ComposerController::setNumberThread(bool on)

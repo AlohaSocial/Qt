@@ -24,6 +24,8 @@ Menu {
     required property bool muted
     required property bool pinned
     required property bool own
+    /// G35 — the reader's own post that this one quotes, or "".
+    property string quotedOwnId: ""
     required property var links
     /// Where the share sheet points from.
     required property Item shareAnchor
@@ -47,7 +49,8 @@ Menu {
         if (!root.app.signedIn) drop.push(muteConversationItem)
         if (!root.own) drop.push(ownSeparator, editItem, redraftItem, pinItem, deleteItem)
         if (!root.app.signedIn || root.own) drop.push(muteAuthorItem, blockAuthorItem, listAuthorItem)
-        if (!root.app.signedIn) drop.push(filterItem)
+        if (!root.app.signedIn) drop.push(filterItem, quoteItem)
+        if (root.quotedOwnId.length === 0) drop.push(detachItem)
         // A separator with nothing under it before the next one goes too.
         const conversation = [translateItem, originalItem, historyItem, muteConversationItem]
         if (conversation.every((item) => drop.indexOf(item) >= 0)) {
@@ -179,6 +182,21 @@ Menu {
         id: listAuthorItem
         text: qsTr("Add %1 to a list…").arg(root.authorName)
         onTriggered: root.app.requestListMembership(root.accountId, root.authorName)
+    }
+    // G35 — quoting, and who quoted.
+    MenuItem {
+        id: quoteItem
+        text: qsTr("Quote…")
+        onTriggered: root.app.quoteStatus(root.statusId)
+    }
+    MenuItem {
+        text: qsTr("Quotes of this post")
+        onTriggered: root.app.openQuotes(root.statusId)
+    }
+    MenuItem {
+        id: detachItem
+        text: qsTr("Remove my post from this quote")
+        onTriggered: root.app.detachQuote(root.quotedOwnId, root.statusId)
     }
     // G79 — this one post out of sight, through a filter.
     MenuItem {

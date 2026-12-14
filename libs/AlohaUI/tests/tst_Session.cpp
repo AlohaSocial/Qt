@@ -1362,6 +1362,26 @@ private slots:
         QVERIFY(sent.value(u"status").toString().startsWith(QStringLiteral("@bob@other.example")));
         QVERIFY(!sent.value(u"in_reply_to_id").toString().isEmpty());
     }
+
+    // ---- Batch 10: quotes ---------------------------------------------------
+
+    void aPostIsQuoted()
+    {
+        startSignedIn();
+        const QString id = timeline_->statusIdAt(1);
+        QSignalSpy opened(composer_.get(), &ComposerController::openRequested);
+        session_->quoteStatus(id);
+        QCOMPARE(opened.count(), 1);
+        QCOMPARE(composer_->quoting().value(QStringLiteral("statusId")).toString(), id);
+        composer_->setQuotePolicy(QStringLiteral("followers"));
+        const QJsonObject payload = composer_->buildPayload();
+        QCOMPARE(payload.value(u"quoted_status_id").toString(), id);
+        QCOMPARE(payload.value(u"quote_approval_policy").toString(), QStringLiteral("followers"));
+        // A quote with no words of its own is a post too.
+        QVERIFY(composer_->canPost());
+        session_->openQuotes(id);
+        QTRY_VERIFY(session_->saved()->model()->rowCount() > 0);
+    }
 };
 
 QTEST_MAIN(TestSession)

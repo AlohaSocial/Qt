@@ -73,12 +73,17 @@ ColumnLayout {
             required property bool   sensitive
             required property var    attachments
             required property string authorName
+            required property bool   favourited
+            /// G24 — a sensitive photo stays covered until asked for.
+            property bool revealed: false
+            readonly property bool covered: cell.sensitive && !root.showSensitive && !cell.revealed
+            GridView.onReused: cell.revealed = false
             width: grid.cellWidth
             height: grid.cellHeight
 
             RemoteImage {
                 anchors { fill: parent; margins: 1 }
-                source: cell.sensitive && !root.showSensitive ? "" : cell.attachmentUrl
+                source: cell.covered ? "" : cell.attachmentUrl
                 blurHash: cell.attachmentBlurHash
                 aspect: 1
                 radius: 2
@@ -97,9 +102,47 @@ ColumnLayout {
                     size: 14
                 }
             }
-            TapHandler {
-                onTapped: root.openMedia(cell.attachments, 0, cell.authorName)
+            // G24 — the sensitive cover says so and takes the first click.
+            Rectangle {
+                anchors.fill: parent
+                visible: cell.covered
+                color: Qt.rgba(0, 0, 0, 0.35)
+                Column {
+                    anchors.centerIn: parent
+                    spacing: Theme.s1
+                    Icon { anchors.horizontalCenter: parent.horizontalCenter
+                           name: "eye-off"; fallback: "○"; size: 20; color: "white" }
+                    Text { text: qsTr("Sensitive"); color: "white"; font.pointSize: Theme.caption
+                           anchors.horizontalCenter: parent.horizontalCenter }
+                }
             }
+            // G24 — a double click likes, as a double tap does on the phone;
+            // the heart says so for a moment.
+            Icon {
+                id: likeBurst
+                anchors.centerIn: parent
+                name: "like-filled"
+                fallback: "★"
+                size: 48
+                color: Theme.favourite
+                opacity: 0
+                NumberAnimation on opacity { id: burst; from: 1; to: 0; duration: 700; running: false }
+            }
+            TapHandler {
+                onSingleTapped: cell.covered ? cell.revealed = true
+                                             : root.openMedia(cell.attachments, 0, cell.authorName)
+                onDoubleTapped: {
+                    if (!cell.favourited) {
+                        session.toggleFavourite(cell.statusId)
+                    }
+                    if (!Theme.reduceMotion) {
+                        burst.restart()
+                    }
+                }
+            }
+            Accessible.role: Accessible.Button
+            Accessible.name: cell.covered ? qsTr("Sensitive photo by %1. Show").arg(cell.authorName)
+                                          : (cell.attachmentAlt || qsTr("Photo by %1").arg(cell.authorName))
             HoverHandler { cursorShape: Qt.PointingHandCursor }
         }
 
