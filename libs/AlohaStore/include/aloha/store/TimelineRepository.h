@@ -26,6 +26,32 @@ struct MergeResult {
     int inserted = 0;
     int updated  = 0;
     bool gapInserted = false;
+    /// The ids that were not in the timeline before, newest first — what
+    /// a new-posts pill counts (G14).
+    QStringList insertedIds;
+};
+
+/// G14 — one entry as a list draws it: a post, or a "Load the posts in
+/// between" row standing where the cache has a hole.
+struct TimelineEntry {
+    /// Non-empty for a gap row: the marker's own id.
+    QString gapId;
+    models::Status status;
+    [[nodiscard]] bool isGap() const { return !gapId.isEmpty(); }
+};
+
+/// The posts either side of a gap: the next page is asked for below
+/// `above` (max_id) and down to `below` (since_id).
+struct GapBounds {
+    QString above;
+    QString below;
+};
+
+struct GapFill {
+    int inserted = 0;
+    /// The hole is gone: the page was short, or it reached a post already
+    /// cached below it. Otherwise the marker moved down under the page.
+    bool closed = false;
 };
 
 class TimelineRepository : public QObject {
@@ -40,9 +66,38 @@ public:
     ///
     /// `pageWasFull` is items.size() == limit. A full page from a min_id fetch
     /// means there may be more — 08 §8 rule 2.
+    ///
+    /// The gap rule (04 §3, 08 §8 rule 2): a full page at the head that
+    /// shares no post with the cache may have left posts out between them,
+    /// so a gap marker goes between rather than joining the two. `anchored`
+    /// says the page was asked for with min_id = the newest cached post,
+    /// which makes it contiguous with the cache by construction: no gap.
     MergeResult merge(const QString& accountId, const QString& timelineKey,
                       const QList<models::Status>& page, bool atHead,
-                      bool pageWasFull);
+                      bool pageWasFull, bool anchored = false);
+
+    /// G14 — the timeline as a list draws it, gap rows included, newest
+    /// first.
+    [[nodiscard]] QList<TimelineEntry> entries(const QString& accountId,
+                                               const QString& timelineKey,
+                                               int limit = 200);
+    /// The cached posts directly above and below a gap marker.
+    [[nodiscard]] std::optional<GapBounds> gapBounds(const QString& accountId,
+                                                     const QString& timelineKey,
+                                                     const QString& gapId);
+    /// Writes a page fetched for a gap (max_id = the post above it) into
+    /// the hole, newest first, under the post above. A short page, or one
+    /// that reaches a post already cached below, closes the gap; otherwise
+    /// the marker moves down under the page, where the hole now is.
+    GapFill fillGap(const QString& accountId, const QString& timelineKey,
+                    const QString& gapId, const QList<models::Status>& page,
+                    bool pageWasFull);
+
+    /// G15 — the read marker as last known on this computer, so the
+    /// "caught up" line can be drawn before the server answers.
+    [[nodiscard]] QString marker(const QString& accountId, const QString& timeline);
+    void setMarker(const QString& accountId, const QString& timeline,
+                   const QString& lastReadId);
 
     [[nodiscard]] QList<TimelineRow> rows(const QString& accountId,
                                           const QString& timelineKey,

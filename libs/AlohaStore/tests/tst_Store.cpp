@@ -242,6 +242,111 @@ private slots:
         QCOMPARE(repo_->count(kAccount, kTimeline), 20);
     }
 
+    // ---- Batch 3: anchored heads, gap rows, filling, markers --------------
+
+    void anAnchoredHeadIsContiguousByConstruction()
+    {
+        // min_id = the newest cached post: the page sits right on top of the
+        // cache, so a full one is not a gap.
+        repo_->merge(kAccount, kTimeline, range(5, 1), true, false);
+        const auto result =
+            repo_->merge(kAccount, kTimeline, range(20, 6), true, true, /*anchored=*/true);
+        QVERIFY(!result.gapInserted);
+        QVERIFY(!repo_->hasGap(kAccount, kTimeline));
+    }
+
+    void insertedIdsAreTheNewOnesNewestFirst()
+    {
+        repo_->merge(kAccount, kTimeline, range(5, 1), true, false);
+        const auto result = repo_->merge(kAccount, kTimeline, range(8, 4), true, false);
+        QCOMPARE(result.insertedIds,
+                 (QStringList{makeStatus(8).id, makeStatus(7).id, makeStatus(6).id}));
+    }
+
+    void idsOfDifferentLengthsStillMakeAGap()
+    {
+        // "100" sorts before "99" as text; the overlap rule does not care.
+        const auto page = [](int from, int to) {
+            QList<Status> out;
+            for (int i = from; i >= to; --i) {
+                Status s = makeStatus(i);
+                s.id = QString::number(i);
+                out.append(s);
+            }
+            return out;
+        };
+        repo_->merge(kAccount, kTimeline, page(99, 90), true, false);
+        const auto result = repo_->merge(kAccount, kTimeline, page(140, 101), true, true);
+        QVERIFY(result.gapInserted);
+    }
+
+    void entriesDrawTheGapBetweenThePosts()
+    {
+        repo_->merge(kAccount, kTimeline, range(5, 1), true, false);
+        repo_->merge(kAccount, kTimeline, range(20, 16), true, true);
+        const auto entries = repo_->entries(kAccount, kTimeline);
+        QCOMPARE(entries.size(), 11);
+        QVERIFY(entries.at(5).isGap());
+        QCOMPARE(entries.at(4).status.id, makeStatus(16).id);
+        QCOMPARE(entries.at(6).status.id, makeStatus(5).id);
+
+        const auto bounds = repo_->gapBounds(kAccount, kTimeline, entries.at(5).gapId);
+        QVERIFY(bounds.has_value());
+        QCOMPARE(bounds->above, makeStatus(16).id);
+        QCOMPARE(bounds->below, makeStatus(5).id);
+    }
+
+    void aShortFillClosesTheGap()
+    {
+        repo_->merge(kAccount, kTimeline, range(5, 1), true, false);
+        repo_->merge(kAccount, kTimeline, range(20, 16), true, true);
+        const QString gap = repo_->entries(kAccount, kTimeline).at(5).gapId;
+        const auto fill = repo_->fillGap(kAccount, kTimeline, gap, range(15, 6), false);
+        QCOMPARE(fill.inserted, 10);
+        QVERIFY(fill.closed);
+        QVERIFY(!repo_->hasGap(kAccount, kTimeline));
+        const auto rows = repo_->rows(kAccount, kTimeline);
+        QCOMPARE(rows.size(), 20);
+        for (int i = 0; i < rows.size(); ++i) {
+            QCOMPARE(rows.at(i).statusId, makeStatus(20 - i).id);
+        }
+    }
+
+    void aFullFillMovesTheGapBelowIt()
+    {
+        repo_->merge(kAccount, kTimeline, range(5, 1), true, false);
+        repo_->merge(kAccount, kTimeline, range(30, 26), true, true);
+        const QString gap = repo_->entries(kAccount, kTimeline).at(5).gapId;
+        const auto fill = repo_->fillGap(kAccount, kTimeline, gap, range(25, 16), true);
+        QVERIFY(!fill.closed);
+        const auto entries = repo_->entries(kAccount, kTimeline);
+        // 30…16, the gap, 5…1.
+        QCOMPARE(entries.size(), 21);
+        QVERIFY(entries.at(15).isGap());
+        QCOMPARE(entries.at(14).status.id, makeStatus(16).id);
+        QCOMPARE(entries.at(16).status.id, makeStatus(5).id);
+        // The rest of it reaches the cache below, which closes it even though
+        // the page was full.
+        const QString moved = entries.at(15).gapId;
+        const auto bounds = repo_->gapBounds(kAccount, kTimeline, moved);
+        QCOMPARE(bounds->above, makeStatus(16).id);
+        const auto last = repo_->fillGap(kAccount, kTimeline, moved, range(15, 4), true);
+        QVERIFY(last.closed);
+        QCOMPARE(last.inserted, 10);
+        QCOMPARE(repo_->count(kAccount, kTimeline), 30);
+        QVERIFY(!repo_->hasGap(kAccount, kTimeline));
+    }
+
+    void markersAreKeptPerAccountAndTimeline()
+    {
+        QVERIFY(repo_->marker(kAccount, QStringLiteral("home")).isEmpty());
+        repo_->setMarker(kAccount, QStringLiteral("home"), QStringLiteral("42"));
+        repo_->setMarker(kAccount, QStringLiteral("notifications"), QStringLiteral("7"));
+        repo_->setMarker(kAccount, QStringLiteral("home"), QStringLiteral("43"));
+        QCOMPARE(repo_->marker(kAccount, QStringLiteral("home")), QStringLiteral("43"));
+        QCOMPARE(repo_->marker(kAccount, QStringLiteral("notifications")), QStringLiteral("7"));
+    }
+
     // ---- Statuses --------------------------------------------------------
 
     void statusRoundTripsThroughTheStore()
