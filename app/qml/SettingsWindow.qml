@@ -207,20 +207,9 @@ Window {
                                    + "the phone app uses.")
                     }
 
-                    SettingsSeparator {}
-
-                    CheckBox {
-                        Layout.fillWidth: true
-                        text: qsTr("Show desktop notifications")
-                        checked: settings.desktopNotifications
-                        onToggled: settings.desktopNotifications = checked
-                    }
-                    SettingsHint {
-                        text: qsTr("Only while Aloha is running. This server "
-                                   + "has no push notifications, so nothing "
-                                   + "arrives when the app is closed.")
-                        visible: !settings.streamingAvailable
-                    }
+                    // "Show desktop notifications" returns with the feature
+                    // itself (G65): nothing posts a system notification yet,
+                    // and a switch that changes nothing is not shown.
                 }
             }
 
