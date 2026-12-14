@@ -66,6 +66,10 @@ public:
     /// 08 §8 rule 3 — a deletion removes the status and every entry pointing
     /// at it, in every timeline.
     int removeStatus(const QString& accountId, const QString& serverId);
+    /// 11 §1 — after a block or a mute, everything the account wrote leaves
+    /// the cache at once, with the boosts of it, rather than waiting for a
+    /// refresh to stop showing it. Returns the timeline entries removed.
+    int removeStatusesByAuthor(const QString& accountId, const QString& authorId);
 
     /// Optimistic local action, reconciled against the server's response.
     bool setInteraction(const QString& accountId, const QString& serverId,
@@ -83,6 +87,9 @@ Q_SIGNALS:
 private:
     [[nodiscard]] bool writeStatus(QSqlDatabase&, const QString& accountId,
                                    const models::Status&);
+    [[nodiscard]] std::optional<models::Status> readStatus(const QString& accountId,
+                                                           const QString& serverId,
+                                                           int depth);
     [[nodiscard]] qint64 nextPosition(QSqlDatabase&, const QString& accountId,
                                       const QString& key, bool atHead);
 

@@ -294,6 +294,88 @@ private slots:
                  "a status appears in several timelines and must be stored once");
     }
 
+    void everythingWrittenIsReadBack()
+    {
+        // A field written and never read is a field the cache drops: Home
+        // paints from the cache after every refresh, so a poll, a card, a
+        // mention or a boost lost here is lost on screen.
+        Status inner = makeStatus(2, QStringLiteral("<p>original @bob</p>"));
+        inner.account.id = QStringLiteral("9");
+        inner.editedAt = QDateTime::currentDateTimeUtc().addSecs(-30);
+        inner.language = QStringLiteral("de");
+        inner.pinned = true;
+        inner.muted = true;
+        inner.inReplyToId = QStringLiteral("1001");
+        inner.inReplyToAccountId = QStringLiteral("7");
+        inner.quoteOfId = QStringLiteral("1000");
+        Mention m;
+        m.id = QStringLiteral("7");
+        m.acct = QStringLiteral("bob@b.example");
+        m.username = QStringLiteral("bob");
+        inner.mentions = {m};
+        CustomEmoji e;
+        e.shortcode = QStringLiteral("blobcat");
+        e.url = QUrl(QStringLiteral("https://e.example/blobcat.png"));
+        e.staticUrl = e.url;
+        inner.emojis = {e};
+        Card card;
+        card.url = QUrl(QStringLiteral("https://news.example/a"));
+        card.title = QStringLiteral("A headline");
+        inner.card = card;
+        Poll poll;
+        poll.id = QStringLiteral("p1");
+        poll.options = {PollOption{QStringLiteral("Yes"), 3},
+                        PollOption{QStringLiteral("No"), 1}};
+        poll.votesCount = 4;
+        inner.poll = poll;
+
+        Status boost = makeStatus(3);
+        boost.content.clear();
+        boost.reblog = std::make_shared<const Status>(inner);
+        repo_->merge(kAccount, kTimeline, {boost}, true, false);
+
+        const QList<Status> back = repo_->statuses(kAccount, kTimeline);
+        QCOMPARE(back.size(), 1);
+        QVERIFY2(back.front().isBoost(), "a boost is painted as the post it boosts");
+        const Status& shown = back.front().displayed();
+        QCOMPARE(shown.id, inner.id);
+        QCOMPARE(shown.account.id, QStringLiteral("9"));
+        QVERIFY(shown.editedAt.has_value());
+        QCOMPARE(shown.language, QStringLiteral("de"));
+        QVERIFY(shown.pinned);
+        QVERIFY(shown.muted);
+        QCOMPARE(shown.inReplyToId.value_or(QString()), QStringLiteral("1001"));
+        QCOMPARE(shown.inReplyToAccountId.value_or(QString()), QStringLiteral("7"));
+        QCOMPARE(shown.quoteOfId.value_or(QString()), QStringLiteral("1000"));
+        QCOMPARE(shown.mentions.size(), 1);
+        QCOMPARE(shown.mentions.front().acct, QStringLiteral("bob@b.example"));
+        QCOMPARE(shown.emojis.size(), 1);
+        QVERIFY(shown.card.has_value());
+        QCOMPARE(shown.card->title, QStringLiteral("A headline"));
+        QVERIFY(shown.poll.has_value());
+        QCOMPARE(shown.poll->options.size(), 2);
+        QCOMPARE(shown.poll->options.at(0).votesCount.value_or(-1), 3);
+    }
+
+    void blockingRemovesTheAuthorsPostsAndTheirBoosts()
+    {
+        Status mine = makeStatus(1);
+        Status theirs = makeStatus(2);
+        theirs.account.id = QStringLiteral("66");
+        Status boostOfTheirs = makeStatus(3);   // by alice, boosting theirs
+        boostOfTheirs.reblog = std::make_shared<const Status>(theirs);
+        Status alsoTheirs = makeStatus(4);
+        alsoTheirs.account.id = QStringLiteral("66");
+        repo_->merge(kAccount, kTimeline, {alsoTheirs, boostOfTheirs, theirs, mine},
+                     true, false);
+        QCOMPARE(repo_->count(kAccount, kTimeline), 4);
+
+        QVERIFY(repo_->removeStatusesByAuthor(kAccount, QStringLiteral("66")) >= 3);
+        const QList<Status> left = repo_->statuses(kAccount, kTimeline);
+        QCOMPARE(left.size(), 1);
+        QCOMPARE(left.front().id, mine.id);
+    }
+
     void contentKindIsClassifiedOnInsert()
     {
         Status s = makeStatus(1);
