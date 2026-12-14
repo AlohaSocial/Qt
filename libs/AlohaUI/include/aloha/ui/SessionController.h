@@ -126,6 +126,8 @@ class SessionController : public QObject {
     Q_PROPERTY(bool translationAvailable READ translationAvailable NOTIFY stateChanged)
     /// G34 — the server takes emoji reactions.
     Q_PROPERTY(bool reactionsAvailable READ reactionsAvailable NOTIFY stateChanged)
+    /// G77 — the server keeps collections of posts.
+    Q_PROPERTY(bool collectionsAvailable READ collectionsAvailable NOTIFY stateChanged)
     Q_PROPERTY(QString selfAccountId READ selfAccountId NOTIFY stateChanged)
     /// 03 §5 — the server refused this account's token. The account, its
     /// row and its cache are kept; the shell shows a banner offering to sign
@@ -415,6 +417,9 @@ public:
     Q_INVOKABLE void confirmBoost(const QString& statusId);
     Q_INVOKABLE void toggleBookmark(const QString& statusId);
     [[nodiscard]] bool reactionsAvailable() const { return signedIn() && capabilities_.emojiReactions; }
+    [[nodiscard]] bool collectionsAvailable() const { return signedIn() && capabilities_.collections; }
+    Q_INVOKABLE void showCollections() { Q_EMIT collectionsRequested(); }
+    Q_INVOKABLE void addToCollection(const QString& statusId) { Q_EMIT collectionPickerRequested(statusId); }
     /// G34 — adds the reaction, or takes it back if it is the reader's.
     Q_INVOKABLE void toggleReaction(const QString& statusId, const QString& name);
     /// G35 — a new post quoting this one, in the composer.
@@ -587,6 +592,8 @@ public:
     void loadFromCache();
 
 Q_SIGNALS:
+    void collectionsRequested();
+    void collectionPickerRequested(const QString& statusId);
     void threadWindowRequested(const QString& statusId);
     void peekRequested(const QString& statusId);
     void shareImageRequested(const QString& statusId);

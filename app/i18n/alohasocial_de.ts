@@ -524,6 +524,107 @@
     </message>
 </context>
 <context>
+    <name>CollectionPicker</name>
+    <message>
+        <source>Added to “%1”</source>
+        <translation>Zu „%1“ hinzugefügt</translation>
+    </message>
+    <message>
+        <source>Removed from “%1”</source>
+        <translation>Aus „%1“ entfernt</translation>
+    </message>
+    <message>
+        <source>Add to Collection</source>
+        <translation>Zur Sammlung hinzufügen</translation>
+    </message>
+    <message>
+        <source>You have no collections yet.</source>
+        <translation>Du hast noch keine Sammlungen.</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Hinzufügen</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Entfernen</translation>
+    </message>
+    <message>
+        <source>Collections…</source>
+        <translation>Sammlungen …</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Fertig</translation>
+    </message>
+</context>
+<context>
+    <name>CollectionsWindow</name>
+    <message>
+        <source>Collections</source>
+        <translation>Sammlungen</translation>
+    </message>
+    <message>
+        <source>New Collection…</source>
+        <translation>Neue Sammlung …</translation>
+    </message>
+    <message>
+        <source>No collections yet. A collection gathers your posts under a title — add one from a post&apos;s menu.</source>
+        <translation>Noch keine Sammlungen. Eine Sammlung fasst deine Beiträge unter einem Titel zusammen – füge sie über das Menü eines Beitrags hinzu.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n post(s)</source>
+        <translation>
+            <numerusform>%n Beitrag</numerusform>
+            <numerusform>%n Beiträge</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Followers</source>
+        <translation>Follower</translation>
+    </message>
+    <message>
+        <source>Public</source>
+        <translation>Öffentlich</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Bearbeiten</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Löschen</translation>
+    </message>
+    <message>
+        <source>Edit Collection</source>
+        <translation>Sammlung bearbeiten</translation>
+    </message>
+    <message>
+        <source>New Collection</source>
+        <translation>Neue Sammlung</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Titel</translation>
+    </message>
+    <message>
+        <source>Description (optional)</source>
+        <translation>Beschreibung (optional)</translation>
+    </message>
+    <message>
+        <source>Followers only</source>
+        <translation>Nur Follower</translation>
+    </message>
+    <message>
+        <source>Delete “%1”?</source>
+        <translation>„%1“ löschen?</translation>
+    </message>
+    <message>
+        <source>The collection goes away. Its posts stay.</source>
+        <translation>Die Sammlung verschwindet. Ihre Beiträge bleiben.</translation>
+    </message>
+</context>
+<context>
     <name>ComposerNextcloud</name>
     <message>
         <source>Attach from your Nextcloud</source>
@@ -2527,6 +2628,10 @@
         <translation>Teilen …</translation>
     </message>
     <message>
+        <source>Add to Collection…</source>
+        <translation>Zu Sammlung hinzufügen …</translation>
+    </message>
+    <message>
         <source>Open in New Window</source>
         <translation>In neuem Fenster öffnen</translation>
     </message>
@@ -4484,6 +4589,10 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     <message>
         <source>Your year</source>
         <translation>Dein Jahr</translation>
+    </message>
+    <message>
+        <source>Collections</source>
+        <translation>Sammlungen</translation>
     </message>
     <message>
         <source>Turn Focus off</source>

@@ -128,6 +128,8 @@ set(ALOHA_QML
     FeedWindow.qml
     RewriteSheet.qml
     CatchUpWindow.qml
+    CollectionsWindow.qml
+    CollectionPicker.qml
     DiscoverPane.qml
     ListKeys.js
     MiniPlayer.qml

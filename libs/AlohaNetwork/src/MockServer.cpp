@@ -701,6 +701,18 @@ MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& q
         return {200, QJsonDocument(rules).toJson(QJsonDocument::Compact)};
     }
 
+    // G77 — collections.
+    if (path == QLatin1String("/api/v1/collections")) {
+        QJsonArray list;
+        list.append(QJsonObject{{QStringLiteral("id"), QStringLiteral("1")}, {QStringLiteral("title"), QStringLiteral("Summer 2026")},
+                                {QStringLiteral("description"), QString()}, {QStringLiteral("visibility"), QStringLiteral("public")},
+                                {QStringLiteral("size"), 12}, {QStringLiteral("posts"), QJsonArray{}}});
+        list.append(QJsonObject{{QStringLiteral("id"), QStringLiteral("2")}, {QStringLiteral("title"), QStringLiteral("Recipes")},
+                                {QStringLiteral("description"), QString()}, {QStringLiteral("visibility"), QStringLiteral("followers")},
+                                {QStringLiteral("size"), 1}, {QStringLiteral("posts"), QJsonArray{}}});
+        return {200, QJsonDocument(list).toJson(QJsonDocument::Compact)};
+    }
+
     // G85 — About this server.
     if (path == QLatin1String("/api/v1/instance/extended_description")) {
         return {200, toJson(QJsonObject{

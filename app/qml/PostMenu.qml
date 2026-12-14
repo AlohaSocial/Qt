@@ -81,6 +81,13 @@ Menu {
         text: qsTr("Share…")
         onTriggered: root.media.share(root.statusUrl, root.shareAnchor)
     }
+    // G77 — own posts only: the server takes no one else's.
+    MenuItem {
+        visible: root.own && root.app.collectionsAvailable
+        height: visible ? implicitHeight : 0
+        text: qsTr("Add to Collection…")
+        onTriggered: root.app.addToCollection(root.statusId)
+    }
     MenuItem {
         text: qsTr("Open in New Window")
         onTriggered: root.app.openInNewWindow(root.statusId)

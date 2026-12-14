@@ -23,6 +23,16 @@
     </message>
 </context>
 <context>
+    <name>CollectionsWindow</name>
+    <message numerus="yes">
+        <source>%n post(s)</source>
+        <translation>
+            <numerusform>%n post</numerusform>
+            <numerusform>%n posts</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>ComposerWindow</name>
     <message numerus="yes">
         <source>With %n attachment(s)</source>

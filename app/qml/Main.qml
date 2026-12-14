@@ -329,6 +329,13 @@ ApplicationWindow {
     Component { id: threadWindowComponent; ThreadWindow {} }
     Component { id: feedWindowComponent; FeedWindow {} }
     Component { id: catchUpComponent; CatchUpWindow {} }
+    // G77 — collections.
+    CollectionsWindow {
+        id: collectionsWindow
+        visible: false
+        onOpenCollection: (id, title) => { window.bringForward(); window.app.openFeed("api/v1/collections/" + id + "/items", title) }
+    }
+    CollectionPicker { id: collectionPicker }
     function openFeedWindow(mini) {
         const w = feedWindowComponent.createObject(null, { mini: mini })
         if (w) w.mediaRequested.connect((a, i, who) => { window.bringForward(); mediaViewer.show(a, i, who) })
@@ -453,6 +460,8 @@ ApplicationWindow {
         function onPeekRequested(id) { peek.peek(id) }
         function onShareImageRequested(id) { shareImage.openFor(id) }
         function onReaderRequested() { reader.openThread() }
+        function onCollectionsRequested() { collectionsWindow.open() }
+        function onCollectionPickerRequested(id) { collectionPicker.openFor(id) }
         // G09 — a thread in a window of its own.
         function onThreadWindowRequested(id) {
             const w = threadWindowComponent.createObject(null, { statusId: id })

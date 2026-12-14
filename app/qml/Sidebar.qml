@@ -436,6 +436,12 @@ Rectangle {
             text: qsTr("Your year")
             onTriggered: root.yearRequested()
         }
+        MenuItem {
+            visible: root.app.collectionsAvailable
+            height: visible ? implicitHeight : 0
+            text: qsTr("Collections")
+            onTriggered: root.app.showCollections()
+        }
         // G91 — Focus, from the account menu as from the tray.
         MenuItem {
             text: desktop.focusMode ? qsTr("Turn Focus off") : qsTr("Focus")
