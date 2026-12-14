@@ -17,6 +17,7 @@
 #include "aloha/design/DesignTokens.h"
 #include "aloha/media/BlurHashProvider.h"
 #include "aloha/media/MpvPlayer.h"
+#include "aloha/platform/ActionTable.h"
 #include "aloha/platform/MenuBar.h"
 #include "aloha/ui/ChromeBridge.h"
 #include "aloha/ui/SampleData.h"
@@ -92,8 +93,25 @@ int main(int argc, char* argv[])
     session.breakReminder()->followApplicationState(&app);
 
     // 05 §9 — native on macOS, in-window elsewhere, identical in content.
+    // Items that need no view model (editing, the window, quitting) are
+    // handled here; the session handles the Post menu and My Profile, and
+    // Main.qml the rest. Each item is enabled from the same state its
+    // on-screen control uses.
     aloha::platform::MenuBar menuBar;
     menuBar.build();
+    QObject::connect(&menuBar, &aloha::platform::MenuBar::triggered, &app,
+                     [](const QString& id) {
+                         aloha::platform::MenuBar::performStandardAction(id);
+                     });
+    const auto updateMenu = [&menuBar, &session] {
+        for (const aloha::platform::ActionSpec& spec :
+             aloha::platform::ActionTable::visible()) {
+            menuBar.setEnabled(spec.id, session.actionEnabled(spec.id));
+        }
+    };
+    updateMenu();
+    QObject::connect(&session, &aloha::ui::SessionController::actionsChanged, &menuBar,
+                     updateMenu);
 
     aloha::ui::ChromeBridge chrome;
     chrome.setNativeMenuBar(menuBar.isNative());
@@ -152,6 +170,7 @@ int main(int argc, char* argv[])
     engine.rootContext()->setContextProperty(QStringLiteral("mediaActions"),
                                              &mediaActions);
     engine.rootContext()->setContextProperty(QStringLiteral("chrome"), &chrome);
+    engine.rootContext()->setContextProperty(QStringLiteral("appMenu"), &menuBar);
     engine.rootContext()->setContextProperty(QStringLiteral("tokens"), &tokens);
     engine.rootContext()->setContextProperty(QStringLiteral("settings"),
                                              session.settings());

@@ -19,7 +19,9 @@
 #include "aloha/design/DesignTokens.h"
 #include "aloha/network/OAuthFlow.h"
 #include "aloha/network/testing/MockServer.h"
+#include "aloha/platform/ActionTable.h"
 #include "aloha/platform/CredentialStore.h"
+#include "aloha/platform/MenuBar.h"
 #include "aloha/store/AccountRepository.h"
 #include "aloha/store/Database.h"
 #include "aloha/ui/ComposerController.h"
@@ -474,6 +476,96 @@ private slots:
 
         // The shell's own items are left to the shell.
         QVERIFY(!session_->performAction(QStringLiteral("view.sidebar")));
+    }
+
+    void everyVisibleMenuItemHasAHandler()
+    {
+        // 05 §9 — an item in a menu does something. Each visible id is
+        // handled by the session (Post menu, My Profile), by MenuBar itself
+        // (editing, the window, quitting) or by Main.qml's runAction — the
+        // list below is that switch, and must be kept with it.
+        const QStringList shell{
+            QStringLiteral("file.newPost"), QStringLiteral("file.openLink"),
+            QStringLiteral("edit.find"), QStringLiteral("app.settings"),
+            QStringLiteral("view.home"), QStringLiteral("view.notifications"),
+            QStringLiteral("view.photos"), QStringLiteral("view.video"),
+            QStringLiteral("view.shorts"), QStringLiteral("view.audio"),
+            QStringLiteral("view.refresh"), QStringLiteral("view.sidebar"),
+            QStringLiteral("account.signOut")};
+        const QStringList standard{
+            QStringLiteral("edit.undo"), QStringLiteral("edit.redo"),
+            QStringLiteral("edit.cut"), QStringLiteral("edit.copy"),
+            QStringLiteral("edit.paste"), QStringLiteral("edit.selectAll"),
+            QStringLiteral("file.close"), QStringLiteral("window.minimise"),
+            QStringLiteral("window.zoom"), QStringLiteral("app.quit")};
+        start();
+        for (const platform::ActionSpec& spec : platform::ActionTable::visible()) {
+            const bool session = spec.id.startsWith(QLatin1String("post."))
+                              || spec.id == QLatin1String("account.profile");
+            QVERIFY2(session || shell.contains(spec.id) || standard.contains(spec.id),
+                     qPrintable(spec.id));
+            if (session) {
+                QVERIFY2(session_->performAction(spec.id), qPrintable(spec.id));
+            }
+        }
+    }
+
+    void menuItemsWithoutAFeatureAreHidden()
+    {
+        // Each comes back with its gap: G09, G47, G23, G02, G64, G04, G85.
+        const QStringList later{
+            QStringLiteral("file.newWindow"), QStringLiteral("file.drafts"),
+            QStringLiteral("view.news"), QStringLiteral("post.open"),
+            QStringLiteral("account.requests"), QStringLiteral("account.add"),
+            QStringLiteral("help.shortcuts"), QStringLiteral("help.aboutServer"),
+            QStringLiteral("help.issue")};
+        QStringList hidden;
+        for (const platform::ActionSpec& spec : platform::ActionTable::all()) {
+            if (spec.hidden) {
+                hidden.append(spec.id);
+            }
+        }
+        QCOMPARE(hidden, later);
+        for (const QString& menu : platform::ActionTable::menus()) {
+            for (const platform::ActionSpec& spec : platform::ActionTable::forMenu(menu)) {
+                QVERIFY(!later.contains(spec.id));
+            }
+        }
+        // A menu whose every item is hidden is not shown at all.
+        QVERIFY(!platform::ActionTable::menus().contains(QStringLiteral("Help")));
+    }
+
+    void aDisabledMenuItemDoesNothing()
+    {
+        platform::MenuBar bar;
+        bar.build();
+        QSignalSpy fired(&bar, &platform::MenuBar::triggered);
+        bar.setEnabled(QStringLiteral("post.reply"), false);
+        bar.trigger(QStringLiteral("post.reply"));
+        QCOMPARE(fired.count(), 0);
+        bar.setEnabled(QStringLiteral("post.reply"), true);
+        bar.trigger(QStringLiteral("post.reply"));
+        QCOMPARE(fired.count(), 1);
+
+        // The in-window bar reads the same state and the same words.
+        bool found = false;
+        for (const QVariant& v : bar.entries(QStringLiteral("Post"))) {
+            const QVariantMap entry = v.toMap();
+            if (entry.value(QStringLiteral("id")).toString() == QLatin1String("post.favourite")) {
+                found = true;
+                QCOMPARE(entry.value(QStringLiteral("title")).toString(), QStringLiteral("Like"));
+            }
+        }
+        QVERIFY(found);
+    }
+
+    void menuItemsFollowTheSessionsState()
+    {
+        start();   // a guest
+        QVERIFY(!session_->actionEnabled(QStringLiteral("file.newPost")));
+        QVERIFY(!session_->actionEnabled(QStringLiteral("account.signOut")));
+        QVERIFY(!session_->actionEnabled(QStringLiteral("view.notifications")));
+        QVERIFY(session_->actionEnabled(QStringLiteral("view.sidebar")));
     }
 
     void myProfileOpensTheReadersOwnProfile()

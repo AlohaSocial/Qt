@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -19,6 +20,94 @@ ApplicationWindow {
 
     readonly property bool wide:   width >= 1000
     readonly property bool medium: width >= 700
+    /// View → Toggle Sidebar.
+    property bool sidebarHidden: false
+    // The context properties, held once as typed members of the window.
+    readonly property var app: session
+    readonly property var actions: appMenu
+
+    // 05 §9 — the menu bar. Native on macOS; drawn here on Windows and
+    // Linux from the same table, with the same ids and enabled states.
+    menuBar: MenuBar {
+        id: inWindowMenu
+        visible: !window.actions.native
+
+        Component { id: inWindowMenuComponent; Menu {} }
+        Component { id: inWindowSeparatorComponent; MenuSeparator {} }
+        Component {
+            id: inWindowActionComponent
+            Action {
+                id: menuAction
+                property string actionId: ""
+                enabled: window.actions.revision >= 0 && window.actions.isEnabled(menuAction.actionId)
+                onTriggered: window.actions.trigger(menuAction.actionId)
+            }
+        }
+
+        Component.onCompleted: {
+            if (window.actions.native) {
+                return
+            }
+            for (const name of window.actions.menus) {
+                const menu = inWindowMenuComponent.createObject(inWindowMenu, { title: name })
+                for (const entry of window.actions.entries(name)) {
+                    if (entry.separator) {
+                        menu.addItem(inWindowSeparatorComponent.createObject(null))
+                    }
+                    menu.addAction(inWindowActionComponent.createObject(menu, {
+                        actionId: entry.id, text: entry.title, shortcut: entry.shortcut }))
+                }
+                inWindowMenu.addMenu(menu)
+            }
+        }
+    }
+
+    /// Whatever the menu bar asked for that the session did not handle (it
+    /// does the Post menu and My Profile; main.cpp does editing, the window
+    /// and quitting).
+    function runAction(id) {
+        if (window.app.performAction(id)) {
+            return
+        }
+        switch (id) {
+        case "file.newPost":      if (window.app.signedIn) composerWindow.open(); break
+        case "file.openLink":     openLinkDialog.open(); break
+        case "edit.find":         sidebar.currentMode = sidebar.searchMode; break
+        case "app.settings":      settingsWindow.open(); break
+        case "view.home":         sidebar.currentMode = sidebar.homeMode; break
+        case "view.notifications":
+            if (window.app.signedIn) sidebar.currentMode = sidebar.notificationsMode
+            break
+        case "view.photos":       sidebar.currentMode = 2; break
+        case "view.video":        sidebar.currentMode = 3; break
+        case "view.shorts":       sidebar.currentMode = 4; break
+        case "view.audio":        sidebar.currentMode = 5; break
+        case "view.refresh":      window.refreshCurrentMode(); break
+        case "view.sidebar":      window.sidebarHidden = !window.sidebarHidden; break
+        case "account.signOut":   signOutConfirm.open(); break
+        }
+    }
+
+    /// Refresh means the list on screen, not always Home.
+    function refreshCurrentMode() {
+        const m = sidebar.currentMode
+        if (m === sidebar.homeMode) {
+            window.app.refresh()
+        } else if (m === sidebar.notificationsMode) {
+            window.app.refreshNotifications()
+        } else if (m === sidebar.messagesMode) {
+            window.app.conversations.refresh()
+        } else if (m === sidebar.listsMode) {
+            window.app.lists.refresh()
+        } else if (window.feedForMode(m)) {
+            window.feedForMode(m).refresh()
+        }
+    }
+
+    Connections {
+        target: window.actions
+        function onTriggered(actionId) { window.runAction(actionId) }
+    }
 
     Component.onCompleted: {
         if (typeof startupMode !== "undefined" && startupMode > 0) {
@@ -42,20 +131,20 @@ ApplicationWindow {
     property var visitedModes: ({})
 
     function feedForMode(m) {
-        return m === 2 ? session.photos
-             : m === 3 ? session.video
-             : m === 4 ? session.shorts
-             : m === 5 ? session.audio : null
+        return m === 2 ? window.app.photos
+             : m === 3 ? window.app.video
+             : m === 4 ? window.app.shorts
+             : m === 5 ? window.app.audio : null
     }
 
     function ensureModeLoaded() {
         const m = sidebar.currentMode
-        if (!session.connected || window.visitedModes[m]) {
+        if (!window.app.connected || window.visitedModes[m]) {
             return
         }
         if (m === 1) {
             window.visitedModes[m] = true
-            session.refreshNotifications()
+            window.app.refreshNotifications()
             return
         }
         const feed = window.feedForMode(m)
@@ -73,7 +162,7 @@ ApplicationWindow {
     // 10 §4 — the session replaces a translated body in place in every
     // list showing the post; only a failure needs saying here.
     Connections {
-        target: session
+        target: window.app
         function onTranslationFailed(statusId, reason) { toast.show(reason) }
         function onToast(message) { toast.show(message) }
         // A reply set up from any list, or from the Post menu.
@@ -85,6 +174,74 @@ ApplicationWindow {
         }
     }
 
+    // 09 §6 — File → Open Link…: a post or a profile on any server, opened
+    // here through the reader's own server. Never a browser: that is what
+    // the browser's own address bar is for.
+    Dialog {
+        id: openLinkDialog
+        property string error: ""
+        anchors.centerIn: parent
+        width: 460
+        modal: true
+        title: qsTr("Open Link")
+        onOpened: {
+            openLinkDialog.error = ""
+            addressField.text = ""
+            addressField.forceActiveFocus()
+        }
+        function go() {
+            openLinkDialog.error = ""
+            window.app.openAddress(addressField.text)
+        }
+        Connections {
+            target: window.app
+            function onAddressOpened() { openLinkDialog.close() }
+            function onAddressFailed(message) { openLinkDialog.error = message }
+        }
+        ColumnLayout {
+            width: openLinkDialog.availableWidth
+            spacing: Theme.s2
+            Text {
+                Layout.fillWidth: true
+                text: qsTr("Paste the address of a post or a profile on any server, "
+                           + "or a handle such as @name@server.")
+                color: Theme.secondaryLabel
+                font.pointSize: Theme.footnote
+                wrapMode: Text.Wrap
+            }
+            TextField {
+                id: addressField
+                Layout.fillWidth: true
+                placeholderText: "https://mastodon.social/@…"
+                Accessible.name: qsTr("Address")
+                selectByMouse: true
+                onAccepted: openLinkDialog.go()
+            }
+            Text {
+                Layout.fillWidth: true
+                visible: openLinkDialog.error.length > 0
+                text: openLinkDialog.error
+                color: Theme.destructive
+                font.pointSize: Theme.caption
+                wrapMode: Text.Wrap
+            }
+        }
+        footer: DialogButtonBox {
+            Button {
+                text: qsTr("Cancel")
+                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
+            }
+            Button {
+                text: window.app.openingAddress ? qsTr("Opening…") : qsTr("Open")
+                enabled: addressField.text.trim().length > 0 && !window.app.openingAddress
+                // Not the accept role: the dialog stays open until the
+                // address is found, and says so when it is not.
+                DialogButtonBox.buttonRole: DialogButtonBox.ApplyRole
+                onClicked: openLinkDialog.go()
+            }
+        }
+    }
+
     // 03 §4 — signing out removes the account and what it saved from this
     // computer and revokes its sign-in on the server; the posts stay there.
     Dialog {
@@ -92,10 +249,10 @@ ApplicationWindow {
         anchors.centerIn: parent
         width: 400
         modal: true
-        title: qsTr("Sign out of %1?").arg(session.handle)
+        title: qsTr("Sign out of %1?").arg(window.app.handle)
         standardButtons: Dialog.Cancel | Dialog.Ok
         Component.onCompleted: standardButton(Dialog.Ok).text = qsTr("Sign out")
-        onAccepted: session.signOut()
+        onAccepted: window.app.signOut()
         Text {
             width: signOutConfirm.availableWidth
             text: qsTr("This removes the account from this computer. Your posts stay "
@@ -117,7 +274,7 @@ ApplicationWindow {
         title: qsTr("Boost this post?")
         standardButtons: Dialog.Cancel | Dialog.Ok
         Component.onCompleted: standardButton(Dialog.Ok).text = qsTr("Boost")
-        onAccepted: session.confirmBoost(boostConfirm.statusId)
+        onAccepted: window.app.confirmBoost(boostConfirm.statusId)
         Text {
             width: boostConfirm.availableWidth
             text: boostConfirm.authorName.length > 0
@@ -173,7 +330,7 @@ ApplicationWindow {
         TapHandler { onTapped: toast.opacity = 0 }
     }
     Connections {
-        target: session
+        target: window.app
         function onStateChanged() { window.ensureModeLoaded() }
     }
 
@@ -185,17 +342,17 @@ ApplicationWindow {
         id: breakReminder
         z: 300
         anchors.fill: parent
-        clock: session.breakReminder
+        clock: window.app.breakReminder
     }
     Binding {
-        target: session.breakReminder
+        target: window.app.breakReminder
         property: "windowVisible"
         value: window.visible && window.visibility !== Window.Minimized
     }
     Binding {
-        target: session.breakReminder
+        target: window.app.breakReminder
         property: "held"
-        value: composerWindow.visible || reportSheet.visible || session.signingIn
+        value: composerWindow.visible || reportSheet.visible || window.app.signingIn
     }
 
     Connections {
@@ -218,38 +375,24 @@ ApplicationWindow {
         }
     }
 
-    Shortcut {
-        sequences: [StandardKey.New]
-        onActivated: if (session.signedIn) composerWindow.open()
-    }
-    Shortcut {
-        sequence: "Ctrl+R"
-        onActivated: session.refresh()
-    }
-    Shortcut {
-        sequences: [StandardKey.Preferences, "Ctrl+,"]
-        onActivated: settingsWindow.open()
-    }
-    Shortcut {
-        sequences: [StandardKey.Find]
-        onActivated: sidebar.currentMode = sidebar.searchMode
-    }
+    // New Post, Refresh, Find, Settings and the mode keys are the menu
+    // bar's (05 §9): one owner per key, or neither fires.
     Shortcut {
         // Escape closes whatever is on top of the detail column, innermost
         // first, rather than closing everything at once. The break reminder
         // owns Escape while it shows; two enabled shortcuts on one key are
         // ambiguous and neither fires.
         sequence: "Esc"
-        enabled: !session.breakReminder.showing
+        enabled: !window.app.breakReminder.showing
         onActivated: {
-            if (session.profile.peopleOpen) {
-                session.profile.closePeople()
-            } else if (session.profile.open) {
-                session.profile.close()
-            } else if (session.saved.open) {
-                session.saved.close()
+            if (window.app.profile.peopleOpen) {
+                window.app.profile.closePeople()
+            } else if (window.app.profile.open) {
+                window.app.profile.close()
+            } else if (window.app.saved.open) {
+                window.app.saved.close()
             } else {
-                session.closeThread()
+                window.app.closeThread()
             }
         }
     }
@@ -262,7 +405,7 @@ ApplicationWindow {
             id: sidebar
             Layout.preferredWidth: 216
             Layout.fillHeight: true
-            visible: window.medium
+            visible: window.medium && !window.sidebarHidden
             onSearchRequested: sidebar.currentMode = sidebar.searchMode
             onSettingsRequested: settingsWindow.open()
         }
@@ -302,8 +445,8 @@ ApplicationWindow {
                     }
                     spacing: Theme.s3
                     Text {
-                        text: session.connected && sidebar.currentMode === 0
-                              ? session.timelineName
+                        text: window.app.connected && sidebar.currentMode === 0
+                              ? window.app.timelineName
                               : sidebar.modes[sidebar.currentMode].name
                         color: Theme.label
                         font.pointSize: Theme.title3
@@ -313,17 +456,17 @@ ApplicationWindow {
 
                     Button {
                         text: qsTr("New Post")
-                        enabled: session.signedIn
+                        enabled: window.app.signedIn
                         onClicked: composerWindow.open()
                         ToolTip.text: qsTr("Sign in to post")
-                        ToolTip.visible: hovered && !session.signedIn
+                        ToolTip.visible: hovered && !window.app.signedIn
                     }
 
                     Text {
                         // 05 §11 — disconnected is distinct from offline, and
                         // a person who can see the difference will not report
                         // the second as the first.
-                        text: session.connected ? session.serverName
+                        text: window.app.connected ? window.app.serverName
                                                 : qsTr("Sample data — not connected")
                         color: Theme.tertiaryLabel
                         font.pointSize: Theme.caption
@@ -336,7 +479,7 @@ ApplicationWindow {
             // again is needed.
             Rectangle {
                 Layout.fillWidth: true
-                visible: session.sessionExpired
+                visible: window.app.sessionExpired
                 implicitHeight: expiredRow.implicitHeight + Theme.s3 * 2
                 color: Theme.accentMuted
                 Accessible.role: Accessible.AlertMessage
@@ -366,10 +509,10 @@ ApplicationWindow {
                         }
                     }
                     Button {
-                        text: session.signingIn ? qsTr("Waiting…") : qsTr("Sign in again")
-                        enabled: !session.signingIn
+                        text: window.app.signingIn ? qsTr("Waiting…") : qsTr("Sign in again")
+                        enabled: !window.app.signingIn
                         flat: true
-                        onClicked: session.signIn()
+                        onClicked: window.app.signIn()
                         Accessible.description: qsTr("Opens your server's sign-in page")
                     }
                 }
@@ -390,7 +533,7 @@ ApplicationWindow {
                 active: sidebar.currentMode === 1
                 visible: active
                 sourceComponent: NotificationPane {
-                    onOpenStatus: (id) => session.openThread(id)
+                    onOpenStatus: (id) => window.app.openThread(id)
                 }
             }
 
@@ -403,8 +546,8 @@ ApplicationWindow {
                 active: sidebar.currentMode === 2
                 visible: active
                 sourceComponent: PhotosMode {
-                    feed: session.photos
-                    onOpenStatus: (id) => session.openThread(id)
+                    feed: window.app.photos
+                    onOpenStatus: (id) => window.app.openThread(id)
                     onOpenMedia: (a, i, who) => mediaViewer.show(a, i, who)
                 }
             }
@@ -414,8 +557,8 @@ ApplicationWindow {
                 active: sidebar.currentMode === 3
                 visible: active
                 sourceComponent: VideoMode {
-                    feed: session.video
-                    onOpenStatus: (id) => session.openThread(id)
+                    feed: window.app.video
+                    onOpenStatus: (id) => window.app.openThread(id)
                 }
             }
             Loader {
@@ -424,8 +567,8 @@ ApplicationWindow {
                 active: sidebar.currentMode === 4
                 visible: active
                 sourceComponent: ShortsMode {
-                    feed: session.shorts
-                    onOpenStatus: (id) => session.openThread(id)
+                    feed: window.app.shorts
+                    onOpenStatus: (id) => window.app.openThread(id)
                 }
             }
             Loader {
@@ -434,8 +577,8 @@ ApplicationWindow {
                 active: sidebar.currentMode === 5
                 visible: active
                 sourceComponent: AudioMode {
-                    feed: session.audio
-                    onOpenStatus: (id) => session.openThread(id)
+                    feed: window.app.audio
+                    onOpenStatus: (id) => window.app.openThread(id)
                 }
             }
 
@@ -445,8 +588,8 @@ ApplicationWindow {
                 active: sidebar.currentMode === sidebar.searchMode
                 visible: active
                 sourceComponent: SearchPane {
-                    onOpenStatus: (id) => session.openThread(id)
-                    onOpenProfile: (id) => session.openProfile(id)
+                    onOpenStatus: (id) => window.app.openThread(id)
+                    onOpenProfile: (id) => window.app.openProfile(id)
                     onOpenMedia: (a, i, who) => mediaViewer.show(a, i, who)
                 }
             }
@@ -456,7 +599,7 @@ ApplicationWindow {
                 active: sidebar.currentMode === sidebar.messagesMode
                 visible: active
                 sourceComponent: ConversationsPane {
-                    onOpenStatus: (id) => session.openThread(id)
+                    onOpenStatus: (id) => window.app.openThread(id)
                     onReplyTo: (handles) => {
                         composer.reset()
                         composer.visibility = "direct"
@@ -471,7 +614,7 @@ ApplicationWindow {
                 active: sidebar.currentMode === sidebar.listsMode
                 visible: active
                 sourceComponent: ListsPane {
-                    onOpenList: (id, title) => session.saved.showList(id, title)
+                    onOpenList: (id, title) => window.app.saved.showList(id, title)
                 }
             }
 
@@ -491,19 +634,19 @@ ApplicationWindow {
                 ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
                 onContentYChanged: {
-                    if (!session.connected || count === 0) {
+                    if (!window.app.connected || count === 0) {
                         return
                     }
                     // Triggered ten rows from the end, one request in flight
                     // at a time (the controller drops re-entrant calls).
                     if (indexAt(contentX, contentY + height) >= count - 10) {
-                        session.loadOlder()
+                        window.app.loadOlder()
                     }
                 }
 
                 // The row wires its own post actions; see StatusRow.
                 delegate: StatusRow {
-                    onOpenRequested:  (id) => session.openThread(id)
+                    onOpenRequested:  (id) => window.app.openThread(id)
                     onMediaRequested: (a, i, who) => mediaViewer.show(a, i, who)
                 }
 
@@ -523,10 +666,10 @@ ApplicationWindow {
         // The detail column: the selected status's thread, a profile, or the
         // media viewer.
         Rectangle {
-            Layout.preferredWidth: session.profile.open || session.saved.open
+            Layout.preferredWidth: window.app.profile.open || window.app.saved.open
                                    ? 380 : 320
             Layout.fillHeight: true
-            visible: window.wide || session.profile.open || session.saved.open
+            visible: window.wide || window.app.profile.open || window.app.saved.open
             color: Theme.background
             Rectangle {
                 anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
@@ -538,18 +681,18 @@ ApplicationWindow {
             // thread and a profile side by side in 320 px is neither.
             ThreadPane {
                 anchors.fill: parent
-                visible: !session.profile.open && !session.saved.open
+                visible: !window.app.profile.open && !window.app.saved.open
             }
             ProfilePane {
                 anchors.fill: parent
-                visible: session.profile.open
-                onOpenStatus: (id) => session.openThread(id)
+                visible: window.app.profile.open
+                onOpenStatus: (id) => window.app.openThread(id)
                 onOpenMedia: (a, i, who) => mediaViewer.show(a, i, who)
             }
             SavedFeedPane {
                 anchors.fill: parent
-                visible: session.saved.open && !session.profile.open
-                onOpenStatus: (id) => session.openThread(id)
+                visible: window.app.saved.open && !window.app.profile.open
+                onOpenStatus: (id) => window.app.openThread(id)
                 onOpenMedia: (a, i, who) => mediaViewer.show(a, i, who)
             }
         }

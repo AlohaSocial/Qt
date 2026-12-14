@@ -985,6 +985,9 @@ bool SessionController::actionEnabled(const QString& actionId) const
     if (actionId == QLatin1String("view.refresh")) {
         return connected();
     }
+    if (actionId == QLatin1String("view.notifications")) {
+        return signedIn();   // as the sidebar's Activities row
+    }
     return true;
 }
 

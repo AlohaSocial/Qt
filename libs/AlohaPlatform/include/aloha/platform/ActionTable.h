@@ -20,12 +20,20 @@ struct ActionSpec {
     /// into the search field or the composer is a letter — 05 §4.
     QString listKey;
     bool separatorBefore = false;
+    /// The feature behind it is not built yet. A hidden item is not shown
+    /// in any menu and has no shortcut: a control that does nothing is worse
+    /// than one that is not there. The table keeps it so the gap stays
+    /// visible here, with the gap that brings it back named beside it.
+    bool hidden = false;
 };
 
 class ActionTable {
 public:
     [[nodiscard]] static const QList<ActionSpec>& all();
+    /// The specs a menu actually shows: all() without the hidden ones.
+    [[nodiscard]] static QList<ActionSpec> visible();
     [[nodiscard]] static QStringList menus();
+    /// The visible specs of one menu, in order.
     [[nodiscard]] static QList<ActionSpec> forMenu(const QString& menu);
 };
 
