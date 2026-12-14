@@ -7,9 +7,9 @@ import AlohaStyle
 // rectangles (no shader: the software renderer must draw it too).
 Item {
     id: frame
-    required property var palette
+    required property var colors
     property real radius: Look.popupRadius
-    property color fill: Look.dark ? Qt.lighter(frame.palette.window, 1.25) : frame.palette.base
+    property color fill: Look.dark ? Qt.lighter(frame.colors.window, 1.25) : frame.colors.base
 
     Repeater {
         model: 4
@@ -31,7 +31,7 @@ Item {
         color: frame.fill
         border.width: 1
         border.color: Look.dark ? Qt.rgba(1, 1, 1, 0.08)
-                                : Look.breeze ? Look.alpha(frame.palette.windowText, 0.2)
+                                : Look.breeze ? Look.alpha(frame.colors.windowText, 0.2)
                                               : Qt.rgba(0, 0, 0, 0.1)
     }
 }

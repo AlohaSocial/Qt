@@ -28,7 +28,7 @@ T.Menu {
     background: PopupFrame {
         implicitWidth: 200
         implicitHeight: 30
-        palette: control.palette
+        colors: control.palette
     }
     T.Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.3) }
     T.Overlay.modeless: Rectangle { color: "transparent" }

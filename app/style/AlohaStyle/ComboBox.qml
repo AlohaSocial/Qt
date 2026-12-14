@@ -81,6 +81,6 @@ T.ComboBox {
             highlightMoveDuration: 0
             T.ScrollIndicator.vertical: ScrollIndicator {}
         }
-        background: PopupFrame { palette: control.palette }
+        background: PopupFrame { colors: control.palette }
     }
 }

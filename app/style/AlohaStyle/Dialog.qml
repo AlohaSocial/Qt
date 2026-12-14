@@ -17,7 +17,7 @@ T.Dialog {
     padding: 24
     topPadding: Look.adwaita ? 12 : 16
     background: PopupFrame {
-        palette: control.palette
+        colors: control.palette
         radius: Look.breeze ? 6 : 14
         fill: Look.breeze ? control.palette.window
                           : (Look.dark ? Qt.lighter(control.palette.base, 1.35) : control.palette.base)

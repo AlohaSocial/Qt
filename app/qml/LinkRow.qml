@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 
 // G73, G74 — a link people are sharing: its title, where it is from, a

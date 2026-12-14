@@ -10,7 +10,7 @@ T.Popup {
     implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset,
                              contentHeight + topPadding + bottomPadding)
     padding: 12
-    background: PopupFrame { palette: control.palette }
+    background: PopupFrame { colors: control.palette }
     T.Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, Look.dark ? 0.45 : 0.3) }
     T.Overlay.modeless: Rectangle { color: "transparent" }
 }

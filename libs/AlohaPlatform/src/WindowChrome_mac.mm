@@ -3,6 +3,7 @@
 // title area, content running under it, and NSVisualEffectView-weight vibrancy
 // behind the sidebar.
 
+#include <QGuiApplication>
 #include "aloha/platform/WindowChrome.h"
 
 #include <QColor>
@@ -18,7 +19,9 @@ namespace {
 
 NSWindow* nativeWindow(QWindow* window)
 {
-    if (window == nullptr) {
+    // Only the cocoa platform has an NSView behind winId(): offscreen (CI,
+    // the screen tour) hands out a plain number.
+    if (window == nullptr || QGuiApplication::platformName() != QLatin1String("cocoa")) {
         return nil;
     }
     // QWindow::winId() is the NSView on macOS, not the NSWindow. ARC forbids
