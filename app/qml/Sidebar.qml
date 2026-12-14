@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
+pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 
 // 05 §1 — the search field at the top, as the web app has it; then the modes;
@@ -14,6 +16,9 @@ Rectangle {
     readonly property bool hasAccount: root.app.signedIn || root.app.sessionExpired
     signal searchRequested()
     signal settingsRequested()
+    /// G05 — the account menu's items the shell carries out.
+    signal followRequestsRequested()
+    signal signOutRequested()
 
     // 06 §9 rule 3 — a mode with no server support is hidden, not broken.
     // News is gated on the server's only_news filter, so it is absent until
@@ -62,6 +67,10 @@ Rectangle {
             if (root.modes[m].feed.length > 0 && root.shows(m)) return m
         }
         return root.searchMode
+    }
+    /// G05 — opens the account menu above its button.
+    function openAccountMenu() {
+        accountMenu.popup(accountButton, 0, -accountMenu.implicitHeight)
     }
     onEnabledFeedsChanged: if (!root.shows(root.currentMode)) root.currentMode = root.firstFeed()
 
@@ -201,36 +210,6 @@ Rectangle {
             }
         }
 
-        // 05 §10 — the saved timelines. Not modes: they open over whatever
-        // is showing and close back to it, because they are somewhere you
-        // visit rather than somewhere you live.
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 2
-            visible: session.signedIn
-
-            Text {
-                Layout.leftMargin: Theme.s2
-                Layout.topMargin: Theme.s2
-                text: qsTr("Saved")
-                color: Theme.tertiaryLabel
-                font.pointSize: Theme.caption
-                font.bold: true
-            }
-            SidebarLink {
-                Layout.fillWidth: true
-                glyph: "⚑"
-                label: qsTr("Bookmarks")
-                onActivated: session.saved.showBookmarks()
-            }
-            SidebarLink {
-                Layout.fillWidth: true
-                glyph: "★"
-                label: qsTr("Favourites")
-                onActivated: session.saved.showFavourites()
-            }
-        }
-
         Item { Layout.fillHeight: true }
 
         SidebarLink {
@@ -240,54 +219,211 @@ Rectangle {
             onActivated: root.settingsRequested()
         }
 
-        // The account drawer: Activities sits here rather than in the sidebar
-        // above, because the sidebar is feeds and this is about you — 05 §1.
-        RowLayout {
+        // G05 — the account menu: the reader's own profile, the places that
+        // are about them, Settings, the accounts to switch to (G04), and
+        // signing out. Saved, Drafts and Statistics are tabs of My profile,
+        // as on the web.
+        Rectangle {
+            id: accountButton
             Layout.fillWidth: true
-            spacing: Theme.s2
-            // This was a hardcoded name and handle. It is the signed-in
-            // account now, and says so honestly when there is not one.
-            Avatar {
-                initials: root.hasAccount
-                          ? root.app.displayName.substring(0, 1).toUpperCase() : "?"
-                hue: 24
-                size: 28
+            implicitHeight: footer.implicitHeight + Theme.s2 * 2
+            radius: 6
+            color: accountHover.hovered || accountMenu.visible ? Theme.sidebarHover
+                                                               : "transparent"
+            Accessible.role: Accessible.ButtonMenu
+            Accessible.name: root.hasAccount ? qsTr("%1, account menu").arg(root.app.displayName)
+                                             : qsTr("Account menu")
+            Accessible.onPressAction: root.openAccountMenu()
+            HoverHandler { id: accountHover; cursorShape: Qt.PointingHandCursor }
+            TapHandler {
+                onTapped: accountMenu.visible ? accountMenu.close() : root.openAccountMenu()
             }
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 0
-                Text {
-                    text: root.hasAccount ? root.app.displayName
-                                          : qsTr("Not signed in")
-                    color: Theme.label
-                    font.pointSize: Theme.caption
-                    font.bold: true
-                    elide: Text.ElideRight
+            ToolTip.visible: accountHover.hovered && !accountMenu.visible
+            ToolTip.delay: 800
+            ToolTip.text: qsTr("Account")
+
+            RowLayout {
+                id: footer
+                anchors { fill: parent; margins: Theme.s2 }
+                spacing: Theme.s2
+                Avatar {
+                    initials: root.hasAccount
+                              ? root.app.displayName.substring(0, 1).toUpperCase() : "?"
+                    hue: 24
+                    size: 28
+                    source: root.hasAccount ? root.app.avatarUrl : ""
+                }
+                ColumnLayout {
                     Layout.fillWidth: true
+                    spacing: 0
+                    Text {
+                        text: root.hasAccount ? root.app.displayName
+                                              : qsTr("Not signed in")
+                        color: Theme.label
+                        font.pointSize: Theme.caption
+                        font.bold: true
+                        elide: Text.ElideRight
+                        Layout.fillWidth: true
+                    }
+                    Text {
+                        // 03 §5 — an expired account is still this account.
+                        text: root.app.signedIn ? root.app.handle
+                            : root.app.sessionExpired ? qsTr("Needs a new sign-in")
+                            : root.app.connected ? qsTr("Reading as a guest")
+                                                : qsTr("No server")
+                        color: Theme.tertiaryLabel
+                        font.pointSize: Theme.caption
+                        elide: Text.ElideRight
+                        Layout.fillWidth: true
+                    }
+                    // 08 §2 — the sync line. Against Nextcloud Social this reads
+                    // "Checks every 90 seconds" rather than showing a live dot
+                    // that never lights.
+                    Text {
+                        visible: root.app.syncText.length > 0
+                        text: root.app.syncText
+                        color: root.app.live ? Theme.boost : Theme.tertiaryLabel
+                        font.pointSize: Theme.caption * 0.9
+                        elide: Text.ElideRight
+                        Layout.fillWidth: true
+                    }
                 }
                 Text {
-                    // 03 §5 — an expired account is still this account.
-                    text: root.app.signedIn ? root.app.handle
-                        : root.app.sessionExpired ? qsTr("Needs a new sign-in")
-                        : root.app.connected ? qsTr("Reading as a guest")
-                                            : qsTr("No server")
+                    text: "\u2303"
+                    rotation: 0
                     color: Theme.tertiaryLabel
                     font.pointSize: Theme.caption
-                    elide: Text.ElideRight
-                    Layout.fillWidth: true
-                }
-                // 08 §2 — the sync line. Against Nextcloud Social this reads
-                // "Checks every 90 seconds" rather than showing a live dot
-                // that never lights.
-                Text {
-                    visible: root.app.syncText.length > 0
-                    text: root.app.syncText
-                    color: root.app.live ? Theme.boost : Theme.tertiaryLabel
-                    font.pointSize: Theme.caption * 0.9
-                    elide: Text.ElideRight
-                    Layout.fillWidth: true
+                    Accessible.ignored: true
                 }
             }
+        }
+
+    }
+    Component {
+        id: accountItemComponent
+        MenuItem {
+            id: accountItem
+            property var account: ({})
+            checkable: true
+            checked: accountItem.account.active === true
+            text: accountItem.account.displayName ?? ""
+            Accessible.name: (accountItem.account.displayName ?? "") + " "
+                             + (accountItem.account.handle ?? "")
+            onTriggered: {
+                if (accountItem.account.active) accountItem.checked = true
+                else root.app.switchAccount(accountItem.account.accountId)
+            }
+            contentItem: RowLayout {
+                spacing: Theme.s3
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: accountItem.indicator ? accountItem.indicator.width : 0
+                    spacing: 0
+                    Text {
+                        Layout.fillWidth: true
+                        text: accountItem.account.displayName ?? ""
+                        color: Theme.label
+                        font.pointSize: Theme.footnote
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: accountItem.account.expired ? qsTr("Sign-in expired")
+                                                          : (accountItem.account.handle ?? "")
+                        color: accountItem.account.expired ? Theme.destructive
+                                                           : Theme.tertiaryLabel
+                        font.pointSize: Theme.caption
+                        elide: Text.ElideRight
+                    }
+                }
+                Text {
+                    text: accountItem.account.shortcut ?? ""
+                    color: Theme.tertiaryLabel
+                    font.pointSize: Theme.caption
+                }
+            }
+        }
+    }
+    Component {
+        id: againItemComponent
+        MenuItem {
+            id: againItem
+            property var account: ({})
+            text: qsTr("Sign in again as %1").arg(againItem.account.displayName ?? "")
+            onTriggered: root.app.signInAgain(againItem.account.accountId)
+        }
+    }
+
+    Menu {
+        id: accountMenu
+        width: Math.max(implicitWidth, 260)
+
+        MenuItem {
+            text: qsTr("My profile")
+            enabled: root.app.signedIn
+            onTriggered: root.app.openProfile(root.app.selfAccountId)
+        }
+        MenuItem {
+            text: qsTr("Follow requests")
+            enabled: root.app.signedIn
+            onTriggered: root.followRequestsRequested()
+        }
+        MenuItem {
+            text: qsTr("Your lists")
+            enabled: root.app.signedIn
+            onTriggered: root.currentMode = root.listsMode
+        }
+        MenuItem {
+            text: qsTr("Settings…")
+            onTriggered: root.settingsRequested()
+        }
+        MenuSeparator {}
+
+        // G04 — the accounts, the one showing checked, ⌃⌘1–9 (or
+        // Ctrl+Shift+1–9) beside the first nine; an expired one says so,
+        // with the way back. Built each time the menu opens, as the post
+        // menu is: a hidden item would leave a gap.
+        property list<MenuItem> accountItems
+        onAboutToShow: {
+            for (const item of accountMenu.accountItems) {
+                accountMenu.removeItem(item)
+                item.destroy()
+            }
+            const made = []
+            const accounts = root.app.accounts
+            for (let row = 0; row < accounts.count; ++row) {
+                made.push(accountItemComponent.createObject(null, { account: accounts.get(row) }))
+            }
+            for (let row = 0; row < accounts.count; ++row) {
+                const account = accounts.get(row)
+                if (account.expired) {
+                    made.push(againItemComponent.createObject(null, { account: account }))
+                }
+            }
+            for (let i = 0; i < made.length; ++i) {
+                accountMenu.insertItem(5 + i, made[i])
+            }
+            accountMenu.accountItems = made
+        }
+
+        MenuItem {
+            text: root.hasAccount ? qsTr("Add account…") : qsTr("Sign in…")
+            enabled: !root.app.signingIn
+            onTriggered: root.hasAccount || !root.app.connected ? root.app.addAccount()
+                                                                : root.app.signIn()
+        }
+        MenuItem {
+            text: qsTr("Use another server")
+            visible: root.app.connected && !root.hasAccount
+            height: visible ? implicitHeight : 0
+            onTriggered: root.app.disconnectFromServer()
+        }
+        MenuSeparator { visible: root.hasAccount }
+        MenuItem {
+            text: qsTr("Sign out…")
+            visible: root.hasAccount
+            height: visible ? implicitHeight : 0
+            onTriggered: root.signOutRequested()
         }
     }
 }

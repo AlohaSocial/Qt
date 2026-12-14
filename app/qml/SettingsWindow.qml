@@ -11,7 +11,7 @@ import QtQuick.Layouts
 Window {
     id: root
 
-    width: 720
+    width: 820
     height: 640
     minimumWidth: 460
     minimumHeight: 420
@@ -33,6 +33,8 @@ Window {
     /// 05 §10 / §12 — session.breakReminderPreference, handed in by Main.qml
     /// like the other context objects are held: typed, once.
     property var breakReminder: null
+    /// G04 — the session, for Settings → Accounts.
+    property var app: null
 
     // A break-reminder length changed on another device shows up here.
     onVisibleChanged: {
@@ -48,6 +50,7 @@ Window {
         TabBar {
             id: tabs
             Layout.fillWidth: true
+            TabButton { text: qsTr("Accounts") }
             TabButton { text: qsTr("Appearance") }
             TabButton { text: qsTr("Reading") }
             TabButton { text: qsTr("Feeds") }
@@ -62,6 +65,117 @@ Window {
             Layout.fillWidth: true
             Layout.fillHeight: true
             currentIndex: tabs.currentIndex
+
+            // -- Accounts (G04) ----------------------------------------------
+            SettingsPage {
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.s2
+
+                    SettingsLabel { text: qsTr("Accounts on this computer") }
+                    Repeater {
+                        model: root.app ? root.app.accounts : null
+                        delegate: Rectangle {
+                            id: accountRow
+                            required property string accountId
+                            required property string displayName
+                            required property string handle
+                            required property string avatarUrl
+                            required property string avatarInitials
+                            required property int avatarHue
+                            required property bool active
+                            required property bool expired
+                            required property string shortcut
+                            Layout.fillWidth: true
+                            implicitHeight: accountLine.implicitHeight + Theme.s2 * 2
+                            radius: Theme.radius
+                            color: accountRow.active ? Theme.surface : "transparent"
+                            RowLayout {
+                                id: accountLine
+                                anchors { fill: parent; margins: Theme.s2 }
+                                spacing: Theme.s3
+                                Avatar {
+                                    initials: accountRow.avatarInitials
+                                    hue: accountRow.avatarHue
+                                    source: accountRow.avatarUrl
+                                    size: 32
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 0
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: accountRow.displayName
+                                        color: Theme.label
+                                        font.pointSize: Theme.footnote
+                                        font.bold: accountRow.active
+                                        elide: Text.ElideRight
+                                    }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: accountRow.expired
+                                              ? qsTr("%1 · Sign-in expired").arg(accountRow.handle)
+                                              : accountRow.handle
+                                        color: accountRow.expired ? Theme.destructive
+                                                                  : Theme.tertiaryLabel
+                                        font.pointSize: Theme.caption
+                                        elide: Text.ElideRight
+                                    }
+                                }
+                                Text {
+                                    visible: accountRow.shortcut.length > 0
+                                    text: accountRow.shortcut
+                                    color: Theme.tertiaryLabel
+                                    font.pointSize: Theme.caption
+                                }
+                                Button {
+                                    visible: accountRow.expired
+                                    flat: true
+                                    text: qsTr("Sign in again")
+                                    onClicked: root.app.signInAgain(accountRow.accountId)
+                                }
+                                Button {
+                                    visible: !accountRow.active
+                                    flat: true
+                                    text: qsTr("Switch")
+                                    onClicked: root.app.switchAccount(accountRow.accountId)
+                                }
+                                Text {
+                                    visible: accountRow.active
+                                    text: qsTr("Showing")
+                                    color: Theme.secondaryLabel
+                                    font.pointSize: Theme.caption
+                                }
+                                Button {
+                                    flat: true
+                                    text: qsTr("Sign out…")
+                                    onClicked: {
+                                        removeConfirm.accountId = accountRow.accountId
+                                        removeConfirm.handle = accountRow.handle
+                                        removeConfirm.open()
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Text {
+                        visible: root.app !== null && root.app.accounts.count === 0
+                        text: qsTr("No account yet.")
+                        color: Theme.tertiaryLabel
+                        font.pointSize: Theme.footnote
+                    }
+                    Button {
+                        text: qsTr("Add account…")
+                        enabled: root.app !== null && !root.app.signingIn
+                        onClicked: root.app.addAccount()
+                    }
+                    SettingsHint {
+                        text: qsTr("Each account keeps its own feeds, settings and "
+                                   + "notifications. Switching shows what it had at once, "
+                                   + "then catches up.")
+                    }
+                }
+            }
 
             // -- Appearance -------------------------------------------------
             SettingsPage {
@@ -611,6 +725,29 @@ Window {
                     }
                 }
             }
+        }
+    }
+
+    // 03 §4 — the web app's words for signing out, asked here so the
+    // question is in the window the person is looking at.
+    Dialog {
+        id: removeConfirm
+        property string accountId: ""
+        property string handle: ""
+        anchors.centerIn: parent
+        width: Math.min(400, root.width - Theme.s6)
+        modal: true
+        title: qsTr("Sign out of %1?").arg(removeConfirm.handle)
+        standardButtons: Dialog.Cancel | Dialog.Ok
+        Component.onCompleted: standardButton(Dialog.Ok).text = qsTr("Sign out")
+        onAccepted: root.app.removeAccount(removeConfirm.accountId)
+        Text {
+            width: removeConfirm.availableWidth
+            text: qsTr("This removes the account from this computer. Your posts stay "
+                       + "on the server.")
+            color: Theme.secondaryLabel
+            font.pointSize: Theme.footnote
+            wrapMode: Text.Wrap
         }
     }
 }

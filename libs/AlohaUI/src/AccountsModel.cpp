@@ -44,6 +44,20 @@ int AccountsModel::indexOf(const QString& id) const
     return -1;
 }
 
+QVariantMap AccountsModel::get(int row) const
+{
+    QVariantMap out;
+    if (row < 0 || row >= count()) {
+        return out;
+    }
+    const QModelIndex at = index(row);
+    const auto names = roleNames();
+    for (auto it = names.constBegin(); it != names.constEnd(); ++it) {
+        out.insert(QString::fromLatin1(it.value()), data(at, it.key()));
+    }
+    return out;
+}
+
 QString AccountsModel::shortcutText(int row)
 {
     if (row < 0 || row > 8) {

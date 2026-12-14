@@ -44,6 +44,9 @@ public:
     /// The local id at a row, or empty.
     Q_INVOKABLE [[nodiscard]] QString idAt(int row) const;
     Q_INVOKABLE [[nodiscard]] int indexOf(const QString& id) const;
+    /// A row as {accountId, handle, displayName, avatarUrl, avatarInitials,
+    /// avatarHue, expired, active, shortcut}, for menus built when opened.
+    Q_INVOKABLE [[nodiscard]] QVariantMap get(int row) const;
     /// "⌃⌘1" on macOS, "Ctrl+Shift+1" elsewhere; empty past nine.
     [[nodiscard]] static QString shortcutText(int row);
 

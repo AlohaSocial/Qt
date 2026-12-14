@@ -11,7 +11,6 @@ set(ALOHA_QML
     Main.qml
     GateWindow.qml
     MpvGate.qml
-    ConnectBar.qml
     RemoteImage.qml
     ThreadPane.qml
     ComposerWindow.qml
@@ -63,7 +62,11 @@ set(ALOHA_QML
     NotificationRow.qml
     FollowRequestsSection.qml
     TrayPopover.qml
-    BreakReminderSetting.qml)
+    BreakReminderSetting.qml
+    SignInView.qml
+    SafetyPledgeDialog.qml
+    ProfileMenu.qml
+    EditProfileDialog.qml)
 
 foreach(f IN LISTS ALOHA_QML)
     set_source_files_properties(qml/${f} PROPERTIES QT_RESOURCE_ALIAS ${f})

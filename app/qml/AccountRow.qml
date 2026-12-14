@@ -80,13 +80,26 @@ Rectangle {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Theme.s1
+                // Takes the room its name needs and no more, and gives way
+                // (elided) when the row is narrow. Its width is the name's
+                // own, capped by the row: a maximum taken from the row's
+                // width made the row lay itself out again, and again
+                // (finding 6).
                 Text {
+                    id: nameText
                     text: root.displayName
                     color: Theme.label
                     font.pointSize: Theme.footnote
                     font.bold: true
                     elide: Text.ElideRight
-                    Layout.maximumWidth: parent.width * 0.6
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: nameMetrics.advanceWidth
+                    Layout.maximumWidth: nameMetrics.advanceWidth + 1
+                    TextMetrics {
+                        id: nameMetrics
+                        font: nameText.font
+                        text: nameText.text
+                    }
                 }
                 // 05 §6 — a locked account and a bot are both facts a reader
                 // acts on, so both are marked rather than only styled.

@@ -1,20 +1,47 @@
 // SPDX-License-Identifier: MIT
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// 05 §6 — header, relationship, three tabs. The header scrolls with the list
+// 05 §6 — header, relationship, tabs. The header scrolls with the list
 // rather than pinning: a desktop window is tall enough that a sticky header
 // costs more than it buys, and the tab bar is what has to stay reachable.
+// G59 — pinned posts, featured hashtags, "Followed by …", a moved account,
+// the private note, the people you feature. G60 — the ⋯ menu. G61 — the web
+// app's tabs. G58 — Edit profile on your own.
 Item {
     id: root
 
-    readonly property var profile: session.profile
+    readonly property var app: session
+    readonly property var profile: root.app.profile
+    readonly property var media: mediaActions
 
     signal openStatus(string statusId)
     signal openMedia(var attachments, int index, string author)
+    /// G58 — the shell opens the editor over the window.
+    signal editProfileRequested()
+    /// G60 — a direct message to them, in the composer.
+    signal messageRequested(string handle)
 
-    // -- The list of people, over the profile when open. 05 §6. -------------
+    /// One small rounded label, for the facts a reader acts on.
+    component Badge: Rectangle {
+        id: badge
+        property string text: ""
+        implicitWidth: badgeText.implicitWidth + Theme.s2 * 2
+        implicitHeight: badgeText.implicitHeight + 4
+        radius: height / 2
+        color: Theme.surfaceRaised
+        Text {
+            id: badgeText
+            anchors.centerIn: parent
+            text: badge.text
+            color: Theme.secondaryLabel
+            font.pointSize: Theme.caption
+        }
+    }
+
+    // -- The profile, with the list of people pushed over it when open. ------
     Item {
         anchors.fill: parent
         visible: !root.profile.peopleOpen
@@ -46,33 +73,29 @@ Item {
                         elide: Text.ElideRight
                     }
                     ToolButton {
+                        id: moreButton
+                        objectName: "profileMoreButton"
                         text: "⋯"
-                        onClicked: overflow.open()
+                        visible: root.profile.accountId.length > 0
+                        onClicked: {
+                            // Made for one opening, like the post menu.
+                            menuLoader.active = false
+                            menuLoader.active = true
+                            const menu = menuLoader.item as ProfileMenu
+                            menu.popup(moreButton, 0, moreButton.height)
+                        }
                         Accessible.name: qsTr("More actions")
-
-                        Menu {
-                            id: overflow
-                            MenuItem {
-                                text: root.profile.muting ? qsTr("Unmute")
-                                                          : qsTr("Mute")
-                                enabled: !root.profile.isSelf
-                                onTriggered: root.profile.toggleMute()
-                            }
-                            MenuItem {
-                                text: root.profile.blocking ? qsTr("Unblock")
-                                                            : qsTr("Block")
-                                enabled: !root.profile.isSelf
-                                onTriggered: root.profile.toggleBlock()
-                            }
-                            MenuSeparator {}
-                            MenuItem {
-                                // 11 §2 — reporting is final from this side,
-                                // so the sheet confirms rather than this menu.
-                                text: qsTr("Report")
-                                enabled: !root.profile.isSelf
-                                onTriggered: session.moderation.beginReport(
-                                                 root.profile.accountId,
-                                                 root.profile.handle, [])
+                        Loader {
+                            id: menuLoader
+                            active: false
+                            sourceComponent: ProfileMenu {
+                                app: root.app
+                                profile: root.profile
+                                media: root.media
+                                onNoteRequested: noteDialog.open()
+                                onRemoveFollowerRequested: removeFollowerConfirm.open()
+                                onBlockServerRequested: blockServerConfirm.open()
+                                onMessageRequested: root.messageRequested(root.profile.handle)
                             }
                         }
                     }
@@ -97,15 +120,27 @@ Item {
                 ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
                 onContentYChanged: {
+                    // Read before the header grows: its extras arrive after
+                    // the account, and a reader at the top stays there.
+                    list.wasAtTop = list.contentY <= list.originY + 4
                     if (count > 0
                         && indexAt(contentX, contentY + height) >= count - 10) {
                         root.profile.loadOlder()
+                    }
+                }
+                property bool wasAtTop: true
+                Connections {
+                    target: root.profile
+                    function onOpened() {
+                        list.wasAtTop = true
+                        list.positionViewAtBeginning()
                     }
                 }
 
                 header: ColumnLayout {
                     width: list.width
                     spacing: 0
+                    onImplicitHeightChanged: if (list.wasAtTop) list.positionViewAtBeginning()
 
                     // 05 §6 — the header image, at a fixed 3:1, cropped.
                     // A profile with no header gets the accent wash rather
@@ -143,9 +178,15 @@ Item {
 
                         Button {
                             Layout.alignment: Qt.AlignBottom
+                            visible: root.profile.isSelf && root.app.signedIn
+                            text: qsTr("Edit profile")
+                            onClicked: root.editProfileRequested()
+                        }
+                        Button {
+                            Layout.alignment: Qt.AlignBottom
                             visible: !root.profile.isSelf
                                      && root.profile.relationshipKnown
-                                     && session.signedIn
+                                     && root.app.signedIn
                             text: root.profile.followButtonText
                             highlighted: !root.profile.following
                                          && !root.profile.requested
@@ -173,29 +214,97 @@ Item {
                         font.bold: true
                         elide: Text.ElideRight
                     }
-                    RowLayout {
+                    Text {
                         Layout.fillWidth: true
                         Layout.leftMargin: Theme.s4
                         Layout.rightMargin: Theme.s4
-                        spacing: Theme.s2
-                        Text {
-                            text: root.profile.handle
-                            color: Theme.tertiaryLabel
-                            font.pointSize: Theme.caption
+                        text: root.profile.handle
+                        color: Theme.tertiaryLabel
+                        font.pointSize: Theme.caption
+                        elide: Text.ElideRight
+                    }
+                    // The facts a reader acts on, each said rather than styled.
+                    Flow {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: Theme.s4
+                        Layout.rightMargin: Theme.s4
+                        Layout.topMargin: Theme.s1
+                        spacing: Theme.s1
+                        visible: root.profile.locked || root.profile.bot
+                                 || root.profile.followedBy || root.profile.blocking
+                                 || root.profile.muting || root.profile.endorsedByMe
+                        Badge { visible: root.profile.followedBy; text: qsTr("Follows you") }
+                        Badge { visible: root.profile.locked; text: qsTr("Requires approval") }
+                        Badge { visible: root.profile.bot; text: qsTr("Automated account") }
+                        Badge {
+                            visible: root.profile.endorsedByMe
+                            text: qsTr("Featured on your profile")
                         }
-                        Text {
-                            visible: root.profile.locked
-                            text: qsTr("⚿ Requires approval")
-                            color: Theme.tertiaryLabel
-                            font.pointSize: Theme.caption
+                        Badge { visible: root.profile.blocking; text: qsTr("Blocked") }
+                        Badge { visible: root.profile.muting; text: qsTr("Muted") }
+                    }
+
+                    // G59 — a moved account points to the new one.
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: Theme.s4
+                        Layout.rightMargin: Theme.s4
+                        Layout.topMargin: Theme.s2
+                        visible: root.profile.movedHandle.length > 0
+                        implicitHeight: movedRow.implicitHeight + Theme.s2 * 2
+                        radius: Theme.radius
+                        color: Theme.surface
+                        RowLayout {
+                            id: movedRow
+                            anchors { fill: parent; margins: Theme.s2 }
+                            spacing: Theme.s2
+                            Text {
+                                Layout.fillWidth: true
+                                text: qsTr("This account has moved to %1.")
+                                          .arg(root.profile.movedHandle)
+                                color: Theme.label
+                                font.pointSize: Theme.caption
+                                wrapMode: Text.Wrap
+                            }
+                            Button {
+                                flat: true
+                                text: qsTr("Open the new account")
+                                onClicked: root.profile.openAccount(root.profile.movedAccountId)
+                            }
                         }
-                        Text {
-                            visible: root.profile.followedBy
-                            text: qsTr("Follows you")
-                            color: Theme.secondaryLabel
-                            font.pointSize: Theme.caption
+                    }
+
+                    // G59/G60 — the reader's private note, which only they see.
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: Theme.s4
+                        Layout.rightMargin: Theme.s4
+                        Layout.topMargin: Theme.s2
+                        visible: root.profile.note.length > 0
+                        implicitHeight: noteColumn.implicitHeight + Theme.s2 * 2
+                        radius: Theme.radius
+                        color: Theme.translucent(Theme.accent, 0.08)
+                        Accessible.role: Accessible.Button
+                        Accessible.name: qsTr("Your private note: %1. Edit").arg(root.profile.note)
+                        HoverHandler { cursorShape: Qt.PointingHandCursor }
+                        TapHandler { onTapped: noteDialog.open() }
+                        ColumnLayout {
+                            id: noteColumn
+                            anchors { fill: parent; margins: Theme.s2 }
+                            spacing: 2
+                            Text {
+                                text: qsTr("Your private note")
+                                color: Theme.secondaryLabel
+                                font.pointSize: Theme.caption
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: root.profile.note
+                                color: Theme.label
+                                font.pointSize: Theme.footnote
+                                wrapMode: Text.Wrap
+                            }
                         }
-                        Item { Layout.fillWidth: true }
                     }
 
                     Text {
@@ -209,7 +318,7 @@ Item {
                         color: Theme.label
                         font.pointSize: Theme.footnote
                         wrapMode: Text.Wrap
-                        onLinkActivated: (link) => session.activateLink(link, "url")
+                        onLinkActivated: (link) => root.app.activateLink(link, "url")
                     }
 
                     // 05 §6 — the field table. "Verified" is the server's
@@ -217,6 +326,7 @@ Item {
                     Repeater {
                         model: root.profile.fields
                         delegate: RowLayout {
+                            id: fieldRow
                             required property var modelData
                             Layout.fillWidth: true
                             Layout.leftMargin: Theme.s4
@@ -225,27 +335,58 @@ Item {
                             spacing: Theme.s2
                             Text {
                                 Layout.preferredWidth: 90
-                                text: modelData.name
+                                text: fieldRow.modelData.name
                                 color: Theme.tertiaryLabel
                                 font.pointSize: Theme.caption
                                 elide: Text.ElideRight
                             }
                             Text {
                                 Layout.fillWidth: true
-                                text: modelData.value
+                                text: fieldRow.modelData.value
                                 textFormat: Text.StyledText
-                                color: modelData.verified ? Theme.boost : Theme.label
+                                color: fieldRow.modelData.verified ? Theme.boost : Theme.label
                                 font.pointSize: Theme.caption
                                 elide: Text.ElideRight
-                                onLinkActivated: (link) =>
-                                    session.activateLink(link, "url")
+                                onLinkActivated: (link) => root.app.activateLink(link, "url")
                             }
                             Text {
-                                visible: modelData.verified
+                                visible: fieldRow.modelData.verified
                                 text: "✓"
                                 color: Theme.boost
                                 font.pointSize: Theme.caption
                             }
+                        }
+                    }
+
+                    // G59 — "Followed by …, who you follow".
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: Theme.s4
+                        Layout.rightMargin: Theme.s4
+                        Layout.topMargin: Theme.s2
+                        visible: root.profile.familiarText.length > 0
+                        spacing: Theme.s2
+                        Row {
+                            spacing: -6
+                            Repeater {
+                                model: root.profile.familiarFaces
+                                delegate: Avatar {
+                                    required property var modelData
+                                    initials: modelData.initials
+                                    hue: modelData.hue
+                                    source: modelData.avatarUrl
+                                    size: 20
+                                    border.width: 1
+                                    border.color: Theme.background
+                                }
+                            }
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: root.profile.familiarText
+                            color: Theme.secondaryLabel
+                            font.pointSize: Theme.caption
+                            wrapMode: Text.Wrap
                         }
                     }
 
@@ -273,22 +414,180 @@ Item {
                             onActivated: root.profile.showFollowers()
                         }
                         Item { Layout.fillWidth: true }
-                        Text {
-                            text: root.profile.joinedText
-                            color: Theme.tertiaryLabel
-                            font.pointSize: Theme.caption
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: Theme.s4
+                        Layout.rightMargin: Theme.s4
+                        Layout.topMargin: Theme.s1
+                        visible: text.length > 0
+                        text: root.profile.joinedText
+                        color: Theme.tertiaryLabel
+                        font.pointSize: Theme.caption
+                    }
+
+                    // G59 — featured hashtags; one narrows Posts to it.
+                    Flow {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: Theme.s4
+                        Layout.rightMargin: Theme.s4
+                        Layout.topMargin: Theme.s2
+                        visible: root.profile.featuredTags.length > 0
+                        spacing: Theme.s1
+                        Repeater {
+                            model: root.profile.featuredTags
+                            delegate: Rectangle {
+                                id: chip
+                                required property string modelData
+                                implicitWidth: chipText.implicitWidth + Theme.s2 * 2
+                                implicitHeight: chipText.implicitHeight + 6
+                                radius: height / 2
+                                color: root.profile.tagFilter === chip.modelData
+                                       ? Theme.translucent(Theme.hashtag, 0.18)
+                                       : Theme.translucent(Theme.hashtag, 0.08)
+                                Accessible.role: Accessible.Button
+                                Accessible.name: qsTr("Featured hashtag %1").arg(chip.modelData)
+                                HoverHandler { cursorShape: Qt.PointingHandCursor }
+                                TapHandler { onTapped: root.profile.tagFilter = chip.modelData }
+                                Text {
+                                    id: chipText
+                                    anchors.centerIn: parent
+                                    text: "#" + chip.modelData
+                                    color: Theme.hashtag
+                                    font.pointSize: Theme.caption
+                                }
+                            }
                         }
                     }
 
+                    // G59 — on your own profile, the people you feature.
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: Theme.s4
+                        Layout.rightMargin: Theme.s4
+                        Layout.topMargin: Theme.s3
+                        visible: root.profile.isSelf && root.profile.endorsed.length > 0
+                        spacing: Theme.s1
+                        Text {
+                            text: qsTr("People you feature")
+                            color: Theme.secondaryLabel
+                            font.pointSize: Theme.caption
+                            font.bold: true
+                        }
+                        Flow {
+                            Layout.fillWidth: true
+                            spacing: Theme.s2
+                            Repeater {
+                                model: root.profile.endorsed
+                                delegate: Avatar {
+                                    id: featured
+                                    required property var modelData
+                                    initials: featured.modelData.initials
+                                    hue: featured.modelData.hue
+                                    source: featured.modelData.avatarUrl
+                                    size: 32
+                                    Accessible.role: Accessible.Button
+                                    Accessible.name: featured.modelData.name
+                                    HoverHandler { id: featuredHover; cursorShape: Qt.PointingHandCursor }
+                                    TapHandler {
+                                        onTapped: root.profile.openAccount(featured.modelData.accountId)
+                                    }
+                                    ToolTip.visible: featuredHover.hovered
+                                    ToolTip.text: featured.modelData.name
+                                }
+                            }
+                        }
+                    }
+
+                    // G61 — the web app's tabs.
                     TabBar {
                         id: tabs
                         Layout.fillWidth: true
                         Layout.topMargin: Theme.s3
-                        currentIndex: root.profile.tab
-                        onCurrentIndexChanged: root.profile.tab = currentIndex
-                        TabButton { text: qsTr("Posts") }
-                        TabButton { text: qsTr("Replies") }
-                        TabButton { text: qsTr("Media") }
+                        Accessible.name: qsTr("Which of their posts to show")
+                        currentIndex: Math.max(0, root.profile.tabs.findIndex(
+                                                   (t) => t.value === root.profile.tab))
+                        Repeater {
+                            model: root.profile.tabs
+                            delegate: TabButton {
+                                id: tabButton
+                                required property var modelData
+                                text: tabButton.modelData.title
+                                onClicked: root.profile.tab = tabButton.modelData.value
+                            }
+                        }
+                    }
+
+                    // Posts: boosts in or out, and the hashtag it is narrowed to.
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: Theme.s4
+                        Layout.rightMargin: Theme.s4
+                        Layout.topMargin: Theme.s1
+                        visible: root.profile.tab === 0
+                        spacing: Theme.s2
+                        Button {
+                            visible: root.profile.tagFilter.length > 0
+                            flat: true
+                            text: "#" + root.profile.tagFilter + "  ✕"
+                            font.pointSize: Theme.caption
+                            onClicked: root.profile.tagFilter = ""
+                            Accessible.name: qsTr("Showing posts tagged %1. Show all posts")
+                                                 .arg(root.profile.tagFilter)
+                        }
+                        Item { Layout.fillWidth: true }
+                        CheckBox {
+                            text: qsTr("Boosts")
+                            font.pointSize: Theme.caption
+                            enabled: root.profile.tagFilter.length === 0
+                            checked: root.profile.showBoosts
+                            onToggled: root.profile.showBoosts = checked
+                            ToolTip.visible: hovered
+                            ToolTip.delay: 800
+                            ToolTip.text: qsTr("Shows or hides the posts this account boosted.")
+                        }
+                    }
+                    // Saved: favourites or bookmarks.
+                    RowLayout {
+                        Layout.alignment: Qt.AlignHCenter
+                        Layout.topMargin: Theme.s2
+                        visible: root.profile.tab === 4
+                        spacing: 0
+                        Accessible.name: qsTr("Which saved posts to show")
+                        Button {
+                            text: qsTr("Favourites")
+                            checkable: true
+                            checked: root.profile.savedKind === "favourites"
+                            flat: root.profile.savedKind !== "favourites"
+                            onClicked: root.profile.savedKind = "favourites"
+                        }
+                        Button {
+                            text: qsTr("Bookmarks")
+                            checkable: true
+                            checked: root.profile.savedKind === "bookmarks"
+                            flat: root.profile.savedKind !== "bookmarks"
+                            onClicked: root.profile.savedKind = "bookmarks"
+                        }
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: Theme.s4
+                        Layout.rightMargin: Theme.s4
+                        Layout.topMargin: Theme.s1
+                        Layout.bottomMargin: Theme.s1
+                        visible: root.profile.tab === 4 && root.profile.savedKind === "bookmarks"
+                        horizontalAlignment: Text.AlignHCenter
+                        // 05 §10 — a bookmark is private and a favourite is
+                        // not, and people conflate them.
+                        text: qsTr("Private to you.")
+                        color: Theme.tertiaryLabel
+                        font.pointSize: Theme.caption
+                    }
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.topMargin: Theme.s1
+                        implicitHeight: 1
+                        color: Theme.separator
                     }
                 }
 
@@ -298,21 +597,18 @@ Item {
                 }
 
                 // 05 §11 — three designed states, not a spinner.
-                ColumnLayout {
-                    anchors.centerIn: parent
-                    width: 280
+                footer: Text {
+                    width: list.width
+                    height: list.count === 0 ? implicitHeight + Theme.s6 * 2 : 0
                     visible: list.count === 0
-                    spacing: Theme.s2
-                    Text {
-                        Layout.fillWidth: true
-                        horizontalAlignment: Text.AlignHCenter
-                        text: root.profile.loading ? qsTr("Loading…")
-                            : root.profile.error.length > 0 ? root.profile.error
-                            : qsTr("No posts here.")
-                        color: Theme.tertiaryLabel
-                        font.pointSize: Theme.footnote
-                        wrapMode: Text.Wrap
-                    }
+                    topPadding: Theme.s6
+                    horizontalAlignment: Text.AlignHCenter
+                    text: root.profile.loading ? qsTr("Loading…")
+                        : root.profile.error.length > 0 ? root.profile.error
+                        : qsTr("Nothing here yet")
+                    color: Theme.tertiaryLabel
+                    font.pointSize: Theme.footnote
+                    wrapMode: Text.Wrap
                 }
             }
         }
@@ -390,12 +686,83 @@ Item {
     Dialog {
         id: unfollowConfirm
         anchors.centerIn: parent
+        width: 360
         modal: true
         title: qsTr("Unfollow %1?").arg(root.profile.displayName)
         standardButtons: Dialog.Cancel | Dialog.Ok
+        Component.onCompleted: standardButton(Dialog.Ok).text = qsTr("Unfollow")
         onAccepted: root.profile.toggleFollow()
         Text {
+            width: unfollowConfirm.availableWidth
             text: qsTr("Their posts will stop appearing in My Feed.")
+            color: Theme.secondaryLabel
+            font.pointSize: Theme.footnote
+            wrapMode: Text.Wrap
+        }
+    }
+
+    // G60 — the private note: seen by nobody else, emptied to remove it.
+    Dialog {
+        id: noteDialog
+        anchors.centerIn: parent
+        width: 360
+        modal: true
+        title: qsTr("Your private note")
+        standardButtons: Dialog.Cancel | Dialog.Save
+        onAboutToShow: noteField.text = root.profile.note
+        onOpened: noteField.forceActiveFocus()
+        onAccepted: root.profile.setNote(noteField.text)
+        ColumnLayout {
+            width: noteDialog.availableWidth
+            spacing: Theme.s2
+            TextArea {
+                id: noteField
+                Layout.fillWidth: true
+                Layout.preferredHeight: 96
+                wrapMode: TextEdit.Wrap
+                placeholderText: qsTr("Only you ever see this.")
+                Accessible.name: qsTr("Your private note")
+                background: Rectangle {
+                    color: Theme.background
+                    border.color: Theme.separator
+                    border.width: 1
+                    radius: 2
+                }
+            }
+        }
+    }
+
+    Dialog {
+        id: removeFollowerConfirm
+        anchors.centerIn: parent
+        width: 360
+        modal: true
+        title: qsTr("Remove this follower?")
+        standardButtons: Dialog.Cancel | Dialog.Ok
+        Component.onCompleted: standardButton(Dialog.Ok).text = qsTr("Remove from followers")
+        onAccepted: root.profile.removeFromFollowers()
+        Text {
+            width: removeFollowerConfirm.availableWidth
+            text: qsTr("They are not told, and can follow you again.")
+            color: Theme.secondaryLabel
+            font.pointSize: Theme.footnote
+            wrapMode: Text.Wrap
+        }
+    }
+
+    Dialog {
+        id: blockServerConfirm
+        anchors.centerIn: parent
+        width: 360
+        modal: true
+        title: qsTr("Block everyone on %1?").arg(root.profile.remoteHost)
+        standardButtons: Dialog.Cancel | Dialog.Ok
+        Component.onCompleted: standardButton(Dialog.Ok).text = qsTr("Block server")
+        onAccepted: root.profile.blockDomain()
+        Text {
+            width: blockServerConfirm.availableWidth
+            text: qsTr("You will not see posts from that server, and its people cannot "
+                       + "follow you.")
             color: Theme.secondaryLabel
             font.pointSize: Theme.footnote
             wrapMode: Text.Wrap

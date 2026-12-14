@@ -31,6 +31,9 @@ ApplicationWindow {
     readonly property var notes: notificationModel
     readonly property var posts: timelineModel
     readonly property var draft: composer
+    /// G06 — nothing signed in and no server being read: the sign-in screen
+    /// fills the content column.
+    readonly property bool showSignIn: !window.app.hasAccount && !window.app.connected
 
     // 05 §9 — the menu bar. Native on macOS; drawn here on Windows and
     // Linux from the same table, with the same ids and enabled states.
@@ -154,6 +157,7 @@ ApplicationWindow {
         case "view.sidebar":      window.sidebarHidden = !window.sidebarHidden; break
         case "view.back":         window.goBack(); break
         case "account.signOut":   signOutConfirm.open(); break
+        case "account.add":       window.app.addAccount(); break
         // G64 — the requests wait at the top of Activities, as on the web.
         case "account.requests":  window.showActivities(); break
         }
@@ -256,6 +260,55 @@ ApplicationWindow {
         id: settingsWindow
         visible: false
         breakReminder: window.app.breakReminderPreference
+        app: window.app
+    }
+
+    // G58 — over the window, from the reader's own profile.
+    EditProfileDialog {
+        id: editProfileDialog
+        editor: window.app.profileEditor
+        anchors.centerIn: parent
+        width: Math.min(520, window.width - Theme.s6)
+    }
+
+    // G04, G06 — another account, or an expired one again, without leaving
+    // the one showing until it has signed in.
+    Dialog {
+        id: signInDialog
+        anchors.centerIn: parent
+        width: Math.min(500, window.width - Theme.s6)
+        height: Math.min(620, window.height - Theme.s6)
+        modal: true
+        padding: 0
+        closePolicy: Popup.CloseOnEscape
+        contentItem: SignInView {
+            id: dialogSignIn
+            flow: window.app.signInFlow
+            pledge: window.app.pledge
+            onCancelRequested: signInDialog.close()
+        }
+        footer: DialogButtonBox {
+            Button {
+                text: qsTr("Cancel")
+                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
+            }
+        }
+        onOpened: dialogSignIn.focusField()
+        // Closed without finishing: the browser's page, if out, is not waited
+        // for any longer.
+        onClosed: if (window.app.signInFlow.phase !== 0) window.app.signInFlow.cancel()
+    }
+
+    // G04 — ⌃⌘1–9 on macOS, Ctrl+Shift+1–9 elsewhere: the account at that
+    // place in the list (Settings → Accounts, the account menu).
+    Instantiator {
+        model: 9
+        delegate: Shortcut {
+            required property int index
+            sequence: (Qt.platform.os === "osx" ? "Meta+Ctrl+" : "Ctrl+Shift+") + (index + 1)
+            enabled: window.app.accounts.count > index && !window.app.breakReminder.showing
+            onActivated: window.app.switchToAccountAt(index)
+        }
     }
     // 11 §2 — one report sheet for the whole window, driven by the
     // controller's own open state rather than by whoever opened it.
@@ -326,6 +379,19 @@ ApplicationWindow {
             moderationConfirm.open()
         }
         function onEditHistoryRequested() { editHistoryDialog.open() }
+        function onSignInRequested() {
+            if (!window.showSignIn && !signInDialog.opened) signInDialog.open()
+        }
+        // G04 — another account is showing: its modes load afresh when
+        // visited, and a sign-in that brought it here is done.
+        function onAccountSwitched() {
+            window.visitedModes = {}
+            window.ensureModeLoaded()
+            if (signInDialog.opened) signInDialog.close()
+            if (!window.app.signedIn && sidebar.modes[sidebar.currentMode].signedIn) {
+                sidebar.currentMode = sidebar.firstFeed()
+            }
+        }
         function onInteractionsRequested() {
             if (!interactionsDialog.opened) interactionsDialog.open()
         }
@@ -364,20 +430,46 @@ ApplicationWindow {
         title: moderationConfirm.blocking ? qsTr("Block %1?").arg(moderationConfirm.name)
                                           : qsTr("Mute %1?").arg(moderationConfirm.name)
         standardButtons: Dialog.Cancel | Dialog.Ok
-        onAboutToShow: standardButton(Dialog.Ok).text =
-            moderationConfirm.blocking ? qsTr("Block") : qsTr("Mute")
+        onAboutToShow: {
+            standardButton(Dialog.Ok).text = moderationConfirm.blocking ? qsTr("Block")
+                                                                        : qsTr("Mute")
+            muteDuration.currentIndex = 0
+            muteActivities.checked = true
+        }
         onAccepted: moderationConfirm.blocking
                     ? window.app.blockAccount(moderationConfirm.accountId)
-                    : window.app.muteAccount(moderationConfirm.accountId)
-        Text {
+                    : window.app.muteAccountFor(moderationConfirm.accountId,
+                                                muteDuration.seconds[muteDuration.currentIndex],
+                                                muteActivities.checked)
+        ColumnLayout {
             width: moderationConfirm.availableWidth
-            text: moderationConfirm.blocking
-                  ? qsTr("They won't be able to follow you or see your posts, and you "
-                         + "won't see theirs.")
-                  : qsTr("You won't see their posts. They won't be told.")
-            color: Theme.secondaryLabel
-            font.pointSize: Theme.footnote
-            wrapMode: Text.Wrap
+            spacing: Theme.s2
+            Text {
+                Layout.fillWidth: true
+                text: moderationConfirm.blocking
+                      ? qsTr("They won't be able to follow you or see your posts, and you "
+                             + "won't see theirs.")
+                      : qsTr("You won't see their posts. They won't be told.")
+                color: Theme.secondaryLabel
+                font.pointSize: Theme.footnote
+                wrapMode: Text.Wrap
+            }
+            // G60 — for how long, and whether Activities hears from them.
+            ComboBox {
+                id: muteDuration
+                Layout.fillWidth: true
+                visible: !moderationConfirm.blocking
+                readonly property var seconds: [0, 3600, 86400, 604800]
+                model: [qsTr("Until I unmute"), qsTr("For an hour"), qsTr("For a day"),
+                        qsTr("For a week")]
+                Accessible.name: qsTr("How long")
+            }
+            CheckBox {
+                id: muteActivities
+                visible: !moderationConfirm.blocking
+                text: qsTr("Hide them from Activities too")
+                checked: true
+            }
         }
     }
 
@@ -621,6 +713,8 @@ ApplicationWindow {
             visible: window.medium && !window.sidebarHidden
             onSearchRequested: sidebar.currentMode = sidebar.searchMode
             onSettingsRequested: settingsWindow.open()
+            onFollowRequestsRequested: window.showActivities()
+            onSignOutRequested: signOutConfirm.open()
         }
 
         Rectangle {
@@ -769,10 +863,70 @@ ApplicationWindow {
                 }
             }
 
-            ConnectBar {
+            // G06 — reading a server without an account says so, with the
+            // way in and the way out.
+            Rectangle {
                 Layout.fillWidth: true
-                visible: sidebar.currentMode === 0
-                onSignOutRequested: signOutConfirm.open()
+                visible: window.app.connected && !window.app.hasAccount
+                         && sidebar.currentMode === 0
+                implicitHeight: guestRow.implicitHeight + Theme.s2 * 2
+                color: Theme.surface
+                RowLayout {
+                    id: guestRow
+                    anchors { fill: parent; margins: Theme.s2
+                              leftMargin: Theme.s4; rightMargin: Theme.s4 }
+                    spacing: Theme.s2
+                    Text {
+                        Layout.fillWidth: true
+                        text: qsTr("You're reading %1 without signing in.")
+                                  .arg(window.app.serverName)
+                        color: Theme.secondaryLabel
+                        font.pointSize: Theme.caption
+                        elide: Text.ElideRight
+                    }
+                    Button {
+                        flat: true
+                        text: window.app.signingIn ? qsTr("Waiting…") : qsTr("Sign in…")
+                        enabled: !window.app.signingIn
+                        font.pointSize: Theme.caption
+                        onClicked: window.app.signIn()
+                    }
+                    Button {
+                        flat: true
+                        text: qsTr("Use another server")
+                        font.pointSize: Theme.caption
+                        onClicked: window.app.disconnectFromServer()
+                    }
+                }
+                Rectangle {
+                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                    height: 1
+                    color: Theme.separator
+                }
+            }
+
+            // A refresh the server refused (not offline): said once, over
+            // what is cached.
+            Rectangle {
+                Layout.fillWidth: true
+                visible: window.app.timelineError.length > 0 && !window.app.offline
+                         && sidebar.currentMode === 0
+                implicitHeight: errorText.implicitHeight + Theme.s2 * 2
+                color: Theme.surface
+                Text {
+                    id: errorText
+                    anchors { fill: parent; margins: Theme.s2
+                              leftMargin: Theme.s4; rightMargin: Theme.s4 }
+                    text: window.app.timelineError
+                    color: Theme.secondaryLabel
+                    font.pointSize: Theme.caption
+                    elide: Text.ElideRight
+                }
+                Rectangle {
+                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                    height: 1
+                    color: Theme.separator
+                }
             }
 
             // 06 §1 — each mode is a distinct destination rather than a
@@ -1082,6 +1236,22 @@ ApplicationWindow {
                 }
             }
         }
+
+            // G06 — nothing signed in: the sign-in screen, over the content
+            // column, until an account or a server is there.
+            Rectangle {
+                anchors.fill: parent
+                visible: window.showSignIn
+                color: Theme.background
+                SignInView {
+                    id: inlineSignIn
+                    anchors.fill: parent
+                    flow: window.app.signInFlow
+                    pledge: window.app.pledge
+                    offersGuest: true
+                    onLookAroundRequested: window.app.lookAround()
+                }
+            }
         }
 
         // The detail column: the selected status's thread, a profile, or the
@@ -1091,8 +1261,9 @@ ApplicationWindow {
             // field; it needs the room a profile has.
             Layout.preferredWidth: 380
             Layout.fillHeight: true
-            visible: window.wide || window.detailTop === "profile"
-                     || window.detailTop === "saved"
+            visible: !window.showSignIn
+                     && (window.wide || window.detailTop === "profile"
+                         || window.detailTop === "saved")
             color: Theme.background
             Rectangle {
                 anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
@@ -1112,6 +1283,17 @@ ApplicationWindow {
                 visible: window.detailTop === "profile"
                 onOpenStatus: (id) => window.app.openThread(id)
                 onOpenMedia: (a, i, who) => mediaViewer.show(a, i, who)
+                onEditProfileRequested: {
+                    window.app.profileEditor.begin()
+                    editProfileDialog.open()
+                }
+                // G60 — Message: a direct message to them, in the composer.
+                onMessageRequested: (handle) => {
+                    window.draft.reset()
+                    window.draft.visibility = "direct"
+                    window.draft.body = handle + " "
+                    composerWindow.open()
+                }
             }
             SavedFeedPane {
                 anchors.fill: parent
