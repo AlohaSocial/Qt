@@ -1,9 +1,13 @@
 # SPDX-License-Identifier: MIT
 set(ALOHA_PLATFORM_SOURCES
     src/ActionTable.cpp
+    src/AutostartService.cpp
+    src/BadgeService.cpp
     src/CredentialStore.cpp
     src/MenuBar.cpp
+    src/NotificationService.cpp
     src/ShareService.cpp
+    src/TrayService.cpp
     src/WindowChrome.cpp)
 
 if(APPLE)
@@ -11,23 +15,41 @@ if(APPLE)
     list(APPEND ALOHA_PLATFORM_SOURCES
         src/WindowChrome_mac.mm
         src/ShareService_mac.mm
-        src/CredentialStore_mac.mm)
+        src/CredentialStore_mac.mm
+        src/NotificationService_mac.mm
+        src/BadgeService_mac.mm
+        src/AutostartService_mac.mm)
+elseif(UNIX)
+    # 09 §3 — notifications and the launcher badge go over the session bus.
+    find_package(Qt6 REQUIRED COMPONENTS DBus)
+    list(APPEND ALOHA_PLATFORM_SOURCES src/NotificationService_linux.cpp)
 endif()
 
 aloha_library(AlohaPlatform
     SOURCES ${ALOHA_PLATFORM_SOURCES}
     HEADERS
         include/aloha/platform/ActionTable.h
+        include/aloha/platform/AutostartService.h
+        include/aloha/platform/BadgeService.h
         include/aloha/platform/CredentialStore.h
         include/aloha/platform/MenuBar.h
+        include/aloha/platform/NotificationService.h
         include/aloha/platform/ShareService.h
+        include/aloha/platform/TrayService.h
         include/aloha/platform/WindowChrome.h
     LINK Qt6::Core Qt6::Gui Qt6::Widgets)
 
 if(APPLE)
     set_source_files_properties(src/WindowChrome_mac.mm src/CredentialStore_mac.mm
-        src/ShareService_mac.mm
+        src/ShareService_mac.mm src/NotificationService_mac.mm src/BadgeService_mac.mm
+        src/AutostartService_mac.mm
         PROPERTIES COMPILE_FLAGS "-fobjc-arc")
     target_link_libraries(AlohaPlatform PRIVATE
-        "-framework AppKit" "-framework Security" "-framework Foundation")
+        "-framework AppKit" "-framework Security" "-framework Foundation"
+        "-framework UserNotifications" "-framework ServiceManagement")
+elseif(UNIX)
+    target_link_libraries(AlohaPlatform PRIVATE Qt6::DBus)
+elseif(WIN32)
+    # ITaskbarList3 for the taskbar overlay badge.
+    target_link_libraries(AlohaPlatform PRIVATE ole32 shell32 uuid)
 endif()
