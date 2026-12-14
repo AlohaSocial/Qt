@@ -25,6 +25,9 @@ struct StoredAccount {
     models::ServerCapabilities capabilities;
     bool    needsReauthentication = false;
     int     sortIndex = 0;
+    /// When this computer first signed in to it. G65 — nothing that happened
+    /// before then is raised as a desktop notification.
+    QDateTime addedAt;
 
     [[nodiscard]] bool isValid() const { return !id.isEmpty(); }
 };

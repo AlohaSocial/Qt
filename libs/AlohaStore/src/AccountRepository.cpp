@@ -4,6 +4,7 @@
 #include <QJsonDocument>
 #include <QSqlError>
 #include <QSqlQuery>
+#include <QTimeZone>
 
 namespace aloha::store {
 namespace {
@@ -22,12 +23,13 @@ StoredAccount readRow(const QSqlQuery& q)
         QJsonDocument::fromJson(q.value(7).toString().toUtf8()).object());
     a.needsReauthentication = q.value(8).toBool();
     a.sortIndex    = q.value(9).toInt();
+    a.addedAt      = QDateTime::fromSecsSinceEpoch(q.value(10).toLongLong(), QTimeZone::UTC);
     return a;
 }
 
 constexpr auto kColumns =
     "id, instance_host, api_base, handle, display_name, avatar_url, "
-    "server_account_id, capabilities_json, needs_reauthentication, sort_index";
+    "server_account_id, capabilities_json, needs_reauthentication, sort_index, added_at";
 
 }  // namespace
 

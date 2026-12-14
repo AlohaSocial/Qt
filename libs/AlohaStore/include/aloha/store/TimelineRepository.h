@@ -11,6 +11,7 @@
 
 #include "aloha/models/Status.h"
 
+#include <QHash>
 #include <QObject>
 
 namespace aloha::store {
@@ -98,6 +99,22 @@ public:
     [[nodiscard]] QString marker(const QString& accountId, const QString& timeline);
     void setMarker(const QString& accountId, const QString& timeline,
                    const QString& lastReadId);
+
+    /// G65 — 08 §5: a notification is raised at most once. What was raised
+    /// (or deliberately not: read, switched off, on screen) is kept in the
+    /// notification table, keyed by its server id (v2: the group key), with
+    /// the group's size then, so a group that grows is raised again in place.
+    struct RaisedNotification {
+        QString id;
+        QString kind;
+        QDateTime createdAt;
+        int groupCount = 1;
+    };
+    [[nodiscard]] QHash<QString, int> raisedNotifications(const QString& accountId);
+    /// Marks them raised_locally. Rows older than 30 days are dropped at the
+    /// same time: they can no longer come back in a first page.
+    void markNotificationsRaised(const QString& accountId,
+                                 const QList<RaisedNotification>&);
 
     [[nodiscard]] QList<TimelineRow> rows(const QString& accountId,
                                           const QString& timelineKey,

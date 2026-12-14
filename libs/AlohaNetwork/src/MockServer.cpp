@@ -79,6 +79,11 @@ QByteArray toJson(const QJsonObject& o)
     return QJsonDocument(o).toJson(QJsonDocument::Compact);
 }
 
+QByteArray toJson(const QJsonArray& a)
+{
+    return QJsonDocument(a).toJson(QJsonDocument::Compact);
+}
+
 QJsonObject account(const QString& id, const QString& username,
                     const QString& acct, bool emptyAvatar = false)
 {
@@ -457,6 +462,19 @@ MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& q
         return {200, page, link};
     }
 
+    if (path.startsWith(QLatin1String("/api/v2/notifications/"))
+        && path.endsWith(QLatin1String("/accounts"))) {
+        return {200, toJson(QJsonArray{
+                         account(QStringLiteral("2"), QStringLiteral("bob"),
+                                 QStringLiteral("bob@other.example")),
+                         account(QStringLiteral("3"), QStringLiteral("carol"),
+                                 QStringLiteral("carol@other.example")),
+                         account(QStringLiteral("4"), QStringLiteral("dan"),
+                                 QStringLiteral("dan@other.example"))})};
+    }
+    if (path.startsWith(QLatin1String("/api/v1/follow_requests"))) {
+        return followRequestsRoute(path, op);
+    }
     if (path.endsWith(QLatin1String("/unread_count"))) {
         if (unreadCountMissing_) {
             return {404, QByteArrayLiteral(R"({"error":"Not Found"})")};
@@ -482,6 +500,40 @@ MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& q
     }
 
     return {404, QByteArrayLiteral(R"({"error":"Not Found"})")};
+}
+
+void MockServer::setFollowRequests(int n)
+{
+    followRequests_.clear();
+    for (int i = 0; i < n; ++i) {
+        followRequests_.append(QString::number(60 + i));
+    }
+}
+
+MockServer::Route MockServer::followRequestsRoute(const QString& path, Operation op) const
+{
+    if (path == QLatin1String("/api/v1/follow_requests") && op == GetOperation) {
+        QJsonArray out;
+        for (const QString& id : std::as_const(followRequests_)) {
+            const QString name = QStringLiteral("asker%1").arg(id);
+            out.append(account(id, name, name + QStringLiteral("@other.example")));
+        }
+        return {200, toJson(out)};
+    }
+    const QString id = path.section(u'/', 4, 4);
+    const QString answer = path.section(u'/', 5, 5);
+    if (op != PostOperation || id.isEmpty()
+        || (answer != QLatin1String("authorize") && answer != QLatin1String("reject"))) {
+        return {404, QByteArrayLiteral(R"({"error":"Not Found"})")};
+    }
+    if (failFollowRequests_) {
+        return {500, QByteArrayLiteral(R"({"error":"Something went wrong"})")};
+    }
+    followRequests_.removeAll(id);
+    QJsonObject relationship;
+    relationship[u"id"] = id;
+    relationship[u"followed_by"] = answer == QLatin1String("authorize");
+    return {200, toJson(relationship)};
 }
 
 void MockServer::setTimeline(const QList<int>& posts)
@@ -581,8 +633,17 @@ MockServer::Route MockServer::notificationsPage(bool grouped, const QUrlQuery& q
     const int sinceId = std::max(bound(QStringLiteral("since_id"), 0),
                                  bound(QStringLiteral("min_id"), 0));
     const QStringList types = query.allQueryItemValues(QStringLiteral("types[]"));
-    const auto typeOf = [](int n) {
+    const auto typeOf = [this](int n) {
+        if (const auto it = notificationKinds_.constFind(n); it != notificationKinds_.cend()) {
+            return *it;
+        }
         return n % 2 == 0 ? QStringLiteral("mention") : QStringLiteral("favourite");
+    };
+    // A follow and a request are about a person, not a post.
+    const auto hasStatus = [&typeOf](int n) {
+        const QString kind = typeOf(n);
+        return kind != QLatin1String("follow") && kind != QLatin1String("follow_request")
+            && kind != QLatin1String("admin.sign_up");
     };
 
     QList<int> picked;
@@ -597,7 +658,9 @@ MockServer::Route MockServer::notificationsPage(bool grouped, const QUrlQuery& q
 
     const QJsonObject bob = account(QStringLiteral("2"), QStringLiteral("bob"),
                                     QStringLiteral("bob@other.example"));
-    const QString when = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
+    const QString when = (notificationTime_.isValid() ? notificationTime_
+                                                      : QDateTime::currentDateTimeUtc())
+                             .toString(Qt::ISODateWithMs);
     if (!grouped) {
         QJsonArray out;
         for (int n : std::as_const(picked)) {
@@ -606,7 +669,9 @@ MockServer::Route MockServer::notificationsPage(bool grouped, const QUrlQuery& q
             o[u"type"] = typeOf(n);
             o[u"created_at"] = when;
             o[u"account"] = bob;
-            o[u"status"] = status(n, true, false);
+            if (hasStatus(n)) {
+                o[u"status"] = status(n, true, false);
+            }
             out.append(o);
         }
         return {200, QJsonDocument(out).toJson(QJsonDocument::Compact)};
@@ -615,21 +680,28 @@ MockServer::Route MockServer::notificationsPage(bool grouped, const QUrlQuery& q
     QJsonArray statuses;
     for (int n : std::as_const(picked)) {
         QJsonObject g;
-        g[u"group_key"] = QStringLiteral("ungrouped-%1").arg(n);
-        g[u"notifications_count"] = 1;
+        const int size = groupSizes_.value(n, 1);
+        g[u"group_key"] = size > 1 ? QStringLiteral("group-%1").arg(n)
+                                   : QStringLiteral("ungrouped-%1").arg(n);
+        g[u"notifications_count"] = size;
         g[u"type"] = typeOf(n);
         g[u"most_recent_notification_id"] = n;   // a number, as Mastodon sends it
         g[u"page_min_id"] = QString::number(n);
         g[u"page_max_id"] = QString::number(n);
         g[u"latest_page_notification_at"] = when;
-        g[u"sample_account_ids"] = QJsonArray{QStringLiteral("2")};
-        g[u"status_id"] = QString::number(n);
+        g[u"sample_account_ids"] = size > 1
+            ? QJsonArray{QStringLiteral("2"), QStringLiteral("3")}
+            : QJsonArray{QStringLiteral("2")};
+        if (hasStatus(n)) {
+            g[u"status_id"] = QString::number(n);
+            statuses.append(status(n, true, false));
+        }
         groups.append(g);
-        statuses.append(status(n, true, false));
     }
     QJsonObject root;
     root[u"notification_groups"] = groups;
-    root[u"accounts"] = QJsonArray{bob};
+    root[u"accounts"] = QJsonArray{bob, account(QStringLiteral("3"), QStringLiteral("carol"),
+                                                QStringLiteral("carol@other.example"))};
     root[u"statuses"] = statuses;
     return {200, toJson(root)};
 }

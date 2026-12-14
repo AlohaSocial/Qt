@@ -499,6 +499,50 @@ void TimelineRepository::setMarker(const QString& accountId, const QString& time
     q.exec();
 }
 
+QHash<QString, int> TimelineRepository::raisedNotifications(const QString& accountId)
+{
+    QSqlQuery q(db_.connection());
+    q.prepare(QStringLiteral("SELECT server_id, group_count FROM notification "
+                             "WHERE account_id = ? AND raised_locally = 1"));
+    q.addBindValue(accountId);
+    QHash<QString, int> out;
+    if (q.exec()) {
+        while (q.next()) {
+            out.insert(q.value(0).toString(), q.value(1).toInt());
+        }
+    }
+    return out;
+}
+
+void TimelineRepository::markNotificationsRaised(const QString& accountId,
+                                                 const QList<RaisedNotification>& raised)
+{
+    QSqlDatabase db = db_.connection();
+    db.transaction();
+    QSqlQuery q(db);
+    q.prepare(QStringLiteral(
+        "INSERT INTO notification (account_id, server_id, kind, created_at, group_count, "
+        " raised_locally) VALUES (?,?,?,?,?,1) "
+        "ON CONFLICT(account_id, server_id) DO UPDATE SET "
+        " group_count = excluded.group_count, raised_locally = 1"));
+    for (const RaisedNotification& n : raised) {
+        q.addBindValue(accountId);
+        q.addBindValue(n.id);
+        q.addBindValue(n.kind);
+        q.addBindValue(n.createdAt.isValid() ? n.createdAt.toSecsSinceEpoch()
+                                             : QDateTime::currentSecsSinceEpoch());
+        q.addBindValue(n.groupCount);
+        q.exec();
+    }
+    QSqlQuery prune(db);
+    prune.prepare(QStringLiteral(
+        "DELETE FROM notification WHERE account_id = ? AND created_at < ?"));
+    prune.addBindValue(accountId);
+    prune.addBindValue(QDateTime::currentSecsSinceEpoch() - 30 * 24 * 3600);
+    prune.exec();
+    db.commit();
+}
+
 QList<TimelineRow> TimelineRepository::rows(const QString& accountId,
                                             const QString& timelineKey, int limit)
 {

@@ -6,6 +6,7 @@
 // configuration must produce a working app in the integration tests, and the
 // no-rewrite one is still the most important test in the suite.
 
+#include <QDateTime>
 #include <QHash>
 #include <QNetworkAccessManager>
 #include <QSet>
@@ -123,6 +124,26 @@ public:
     /// .../notifications/unread_count answers 404.
     void setUnreadCountMissing(bool missing) { unreadCountMissing_ = missing; }
 
+    // ---- Batch 4: notifications and presence. ----------------------------
+    /// What notification n is: "mention" (even n) and "favourite" (odd n)
+    /// unless told otherwise — "follow", "follow_request", "reblog",
+    /// "status", "tagged", … A follow or a request carries no post.
+    void setNotificationKind(int n, const QString& kind) { notificationKinds_.insert(n, kind); }
+    /// created_at for every notification; the moment of the request when
+    /// unset.
+    void setNotificationTime(const QDateTime& when) { notificationTime_ = when; }
+    /// v2: notification n is a group of `size` (group_key "group-n", sampled
+    /// bob and carol). GET /api/v2/notifications/group-n/accounts lists
+    /// bob, carol and dan.
+    void setNotificationGroupSize(int n, int size) { groupSizes_.insert(n, size); }
+    /// G64 — `n` people waiting (ids 60…), served by
+    /// GET /api/v1/follow_requests and answered by POST …/authorize|reject,
+    /// which takes them off the list.
+    void setFollowRequests(int n);
+    [[nodiscard]] QStringList followRequestIds() const { return followRequests_; }
+    /// The answers to a follow request fail with 500.
+    void setFailFollowRequests(bool fail) { failFollowRequests_ = fail; }
+
     /// G17 — serve two announcements, the first unread, the second read
     /// with a reaction. Off by default: an empty list.
     void setServeAnnouncements(bool serve) { serveAnnouncements_ = serve; }
@@ -181,6 +202,7 @@ private:
     [[nodiscard]] Route notificationsPage(bool grouped, const QUrlQuery&) const;
     [[nodiscard]] Route markersRoute(Operation, const QByteArray& body) const;
     [[nodiscard]] Route announcementsRoute(const QString& path, Operation) const;
+    [[nodiscard]] Route followRequestsRoute(const QString& path, Operation) const;
 
     Flavour flavour_;
     QString host_ = QStringLiteral("cloud.example");
@@ -205,6 +227,11 @@ private:
     bool serveAnnouncements_ = false;
     bool announcementsMissing_ = false;
     mutable QSet<QString> dismissedAnnouncements_;
+    QHash<int, QString> notificationKinds_;
+    QDateTime notificationTime_;
+    QHash<int, int> groupSizes_;
+    mutable QStringList followRequests_;
+    bool failFollowRequests_ = false;
 };
 
 }  // namespace aloha::network::testing
