@@ -88,6 +88,13 @@ Menu {
         text: qsTr("Add to Collection…")
         onTriggered: root.app.addToCollection(root.statusId)
     }
+    // G11 — with more than one account on this computer.
+    MenuItem {
+        visible: root.app.signedIn && root.app.accounts.count > 1
+        height: visible ? implicitHeight : 0
+        text: qsTr("As Another Account…")
+        onTriggered: root.app.chooseActAs(root.statusId)
+    }
     MenuItem {
         text: qsTr("Open in New Window")
         onTriggered: root.app.openInNewWindow(root.statusId)

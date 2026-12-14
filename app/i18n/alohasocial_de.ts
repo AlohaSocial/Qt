@@ -96,6 +96,33 @@
     </message>
 </context>
 <context>
+    <name>ActAsPopup</name>
+    <message>
+        <source>As Another Account</source>
+        <translation>Als anderes Konto</translation>
+    </message>
+    <message>
+        <source>The post is looked up on that account&apos;s server, then liked, boosted or bookmarked there.</source>
+        <translation>Der Beitrag wird auf dem Server dieses Kontos gesucht und dort favorisiert, geteilt oder als Lesezeichen gespeichert.</translation>
+    </message>
+    <message>
+        <source>Like</source>
+        <translation>Favorisieren</translation>
+    </message>
+    <message>
+        <source>Boost</source>
+        <translation>Teilen</translation>
+    </message>
+    <message>
+        <source>Bookmark</source>
+        <translation>Lesezeichen</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Schließen</translation>
+    </message>
+</context>
+<context>
     <name>ActionTable</name>
     <message>
         <source>New Post</source>
@@ -2978,6 +3005,10 @@
     <message>
         <source>Add to Collection…</source>
         <translation>Zu Sammlung hinzufügen …</translation>
+    </message>
+    <message>
+        <source>As Another Account…</source>
+        <translation>Als anderes Konto …</translation>
     </message>
     <message>
         <source>Open in New Window</source>
@@ -6547,6 +6578,30 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     <message>
         <source>Your post was removed from the quote</source>
         <translation>Dein Beitrag wurde aus dem Zitat entfernt</translation>
+    </message>
+    <message>
+        <source>Sign in again as @%1 first.</source>
+        <translation>Melde dich zuerst erneut als @%1 an.</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t do that as @%1: %2</source>
+        <translation>Das ging als @%1 nicht: %2</translation>
+    </message>
+    <message>
+        <source>their server can&apos;t find the post</source>
+        <translation>ihr Server findet den Beitrag nicht</translation>
+    </message>
+    <message>
+        <source>Boosted as @%1</source>
+        <translation>Als @%1 geteilt</translation>
+    </message>
+    <message>
+        <source>Bookmarked as @%1</source>
+        <translation>Als @%1 als Lesezeichen gespeichert</translation>
+    </message>
+    <message>
+        <source>Liked as @%1</source>
+        <translation>Als @%1 favorisiert</translation>
     </message>
     <message>
         <source>Couldn&apos;t write the file</source>

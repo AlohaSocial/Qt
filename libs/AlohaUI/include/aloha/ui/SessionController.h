@@ -432,6 +432,12 @@ public:
     Q_INVOKABLE void showModeration() { Q_EMIT moderationRequested(); }
     /// G94 — signs in again asking for admin:read and admin:write as well.
     Q_INVOKABLE void allowModeration();
+    /// G11 — like, boost or bookmark a post as another account on this
+    /// computer: the post is looked up on that account's server first
+    /// (search, resolve), then acted on there. `action`: favourite, reblog,
+    /// bookmark.
+    Q_INVOKABLE void actAs(const QString& localAccountId, const QString& statusId, const QString& action);
+    Q_INVOKABLE void chooseActAs(const QString& statusId) { Q_EMIT actAsRequested(statusId); }
     Q_INVOKABLE void addToCollection(const QString& statusId) { Q_EMIT collectionPickerRequested(statusId); }
     /// G34 — adds the reaction, or takes it back if it is the reader's.
     Q_INVOKABLE void toggleReaction(const QString& statusId, const QString& name);
@@ -605,6 +611,7 @@ public:
     void loadFromCache();
 
 Q_SIGNALS:
+    void actAsRequested(const QString& statusId);
     void moderationRequested();
     void blueskyRequested();
     void collectionsRequested();

@@ -346,6 +346,7 @@ ApplicationWindow {
         onOpenCollection: (id, title) => { window.bringForward(); window.app.openFeed("api/v1/collections/" + id + "/items", title) }
     }
     CollectionPicker { id: collectionPicker }
+    ActAsPopup { id: actAsPopup }
     // G94 — the moderator's desk.
     ModerationWindow {
         id: moderationWindow
@@ -487,6 +488,7 @@ ApplicationWindow {
         function onCollectionsRequested() { collectionsWindow.open() }
         function onBlueskyRequested() { blueskyWindow.open() }
         function onModerationRequested() { moderationWindow.open() }
+        function onActAsRequested(id) { actAsPopup.openFor(id) }
         function onCollectionPickerRequested(id) { collectionPicker.openFor(id) }
         // G09 — a thread in a window of its own.
         function onThreadWindowRequested(id) {

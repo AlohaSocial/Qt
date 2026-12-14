@@ -2361,6 +2361,59 @@ void SessionController::refreshRole()
         });
 }
 
+void SessionController::actAs(const QString& localAccountId, const QString& statusId, const QString& action)
+{
+    if (!accounts_ || localAccountId == account_.id) {
+        return;
+    }
+    const auto stored = accounts_->byId(localAccountId);
+    const auto status = findStatus(statusId);
+    if (!stored || !status) {
+        return;
+    }
+    const models::Status& shown = status->displayed();
+    const QString address = shown.url ? shown.url->toString() : shown.uri;
+    const auto token = platform::CredentialStore::instance().retrieve(
+        QString::fromLatin1(platform::CredentialStore::kTokenService), stored->id);
+    if (address.isEmpty() || !token || token->isEmpty() || stored->needsReauthentication) {
+        Q_EMIT toast(tr("Sign in again as @%1 first.").arg(stored->handle));
+        return;
+    }
+    // A client of its own, signed in as the other account, for these two
+    // requests only.
+    auto* other = new network::ApiClient(this);
+    other->setApiBase(stored->apiBase);
+    other->setAccessToken(*token);
+    const QString handle = stored->handle;
+    const auto fail = [this, other, handle](const QString& why) {
+        Q_EMIT toast(tr("Couldn't do that as @%1: %2").arg(handle, why));
+        other->deleteLater();
+    };
+    other->send(network::Endpoint::misc::search(address, QStringLiteral("statuses"), true, 1))
+        .then(this, [this, other, action, handle, fail](const network::Result<network::Response>& r) {
+            const QString id = r ? r->object().value(u"statuses").toArray().first().toObject()
+                                       .value(u"id").toString()
+                                 : QString();
+            if (id.isEmpty()) {
+                fail(r ? tr("their server can't find the post") : r.error().toString());
+                return;
+            }
+            const network::Endpoint e = action == QLatin1String("reblog")   ? network::Endpoint::statuses::reblog(id, true)
+                                      : action == QLatin1String("bookmark") ? network::Endpoint::statuses::bookmark(id, true)
+                                                                            : network::Endpoint::statuses::favourite(id, true);
+            other->send(e).then(this, [this, other, action, handle, fail](const network::Result<network::Response>& done) {
+                if (!done) {
+                    fail(done.error().toString());
+                    return;
+                }
+                Q_EMIT toast(action == QLatin1String("reblog")     ? tr("Boosted as @%1").arg(handle)
+                             : action == QLatin1String("bookmark") ? tr("Bookmarked as @%1").arg(handle)
+                                                                   : tr("Liked as @%1").arg(handle));
+                other->deleteLater();
+            });
+        });
+}
+
 void SessionController::allowModeration()
 {
     if (!signedIn() || !accounts_) {
