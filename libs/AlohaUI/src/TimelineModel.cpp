@@ -411,6 +411,139 @@ bool TimelineModel::isRebloggedAt(int row) const
         && rows_.at(row).status.displayed().reblogged;
 }
 
+namespace {
+
+bool& flagOf(models::Status& s, TimelineModel::Interaction which)
+{
+    switch (which) {
+    case TimelineModel::Interaction::Favourite: return s.favourited;
+    case TimelineModel::Interaction::Boost:     return s.reblogged;
+    case TimelineModel::Interaction::Bookmark:  return s.bookmarked;
+    }
+    return s.bookmarked;
+}
+
+bool flagValue(const models::Status& s, TimelineModel::Interaction which)
+{
+    switch (which) {
+    case TimelineModel::Interaction::Favourite: return s.favourited;
+    case TimelineModel::Interaction::Boost:     return s.reblogged;
+    case TimelineModel::Interaction::Bookmark:  return s.bookmarked;
+    }
+    return false;
+}
+
+int* countOf(models::Status& s, TimelineModel::Interaction which)
+{
+    switch (which) {
+    case TimelineModel::Interaction::Favourite: return &s.favouritesCount;
+    case TimelineModel::Interaction::Boost:     return &s.reblogsCount;
+    case TimelineModel::Interaction::Bookmark:  return nullptr;
+    }
+    return nullptr;
+}
+
+QList<int> rolesOf(TimelineModel::Interaction which)
+{
+    switch (which) {
+    case TimelineModel::Interaction::Favourite:
+        return {TimelineModel::FavouritedRole, TimelineModel::FavouritesCountRole};
+    case TimelineModel::Interaction::Boost:
+        return {TimelineModel::RebloggedRole, TimelineModel::ReblogsCountRole};
+    case TimelineModel::Interaction::Bookmark:
+        return {TimelineModel::BookmarkedRole};
+    }
+    return {};
+}
+
+}  // namespace
+
+bool TimelineModel::setInteraction(const QString& statusId, Interaction which, bool on)
+{
+    if (statusId.isEmpty()) {
+        return false;
+    }
+    bool found = false;
+    for (qsizetype i = 0; i < rows_.size(); ++i) {
+        if (rows_.at(i).status.displayed().id != statusId) {
+            continue;
+        }
+        found = true;
+        if (flagValue(rows_.at(i).status.displayed(), which) == on) {
+            continue;
+        }
+        models::Status& s = mutableDisplayed(rows_[i].status);
+        flagOf(s, which) = on;
+        if (int* count = countOf(s, which)) {
+            *count = std::max(0, *count + (on ? 1 : -1));
+        }
+        const QModelIndex idx = index(static_cast<int>(i));
+        Q_EMIT dataChanged(idx, idx, rolesOf(which));
+    }
+    return found;
+}
+
+std::optional<bool> TimelineModel::interaction(const QString& statusId,
+                                               Interaction which) const
+{
+    for (const Row& row : rows_) {
+        if (row.status.displayed().id == statusId) {
+            return flagValue(row.status.displayed(), which);
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<models::Status> TimelineModel::statusById(const QString& statusId) const
+{
+    if (statusId.isEmpty()) {
+        return std::nullopt;
+    }
+    for (const Row& row : rows_) {
+        if (row.status.displayed().id == statusId) {
+            return row.status.displayed();
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<models::Status> TimelineModel::statusWithPoll(const QString& pollId) const
+{
+    if (pollId.isEmpty()) {
+        return std::nullopt;
+    }
+    for (const Row& row : rows_) {
+        const models::Status& s = row.status.displayed();
+        if (s.poll && s.poll->id == pollId) {
+            return s;
+        }
+    }
+    return std::nullopt;
+}
+
+void TimelineModel::setPoll(const models::Poll& poll)
+{
+    for (qsizetype i = 0; i < rows_.size(); ++i) {
+        const models::Status& shown = rows_.at(i).status.displayed();
+        if (!shown.poll || shown.poll->id != poll.id) {
+            continue;
+        }
+        mutableDisplayed(rows_[i].status).poll = poll;
+        const QModelIndex idx = index(static_cast<int>(i));
+        Q_EMIT dataChanged(idx, idx, {PollRole});
+    }
+}
+
+QVariantMap TimelineModel::linkTarget(const QString& statusId, const QString& href) const
+{
+    const int row = indexOfStatus(statusId);
+    if (row < 0) {
+        return QVariantMap{{QStringLiteral("kind"), QStringLiteral("url")},
+                           {QStringLiteral("url"), href}};
+    }
+    return linkTargetAt(row, href);
+}
+
 void TimelineModel::toggleFavourite(int rowIndex)
 {
     if (rowIndex < 0 || rowIndex >= rows_.size()) {

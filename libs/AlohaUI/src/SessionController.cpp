@@ -4,10 +4,15 @@
 #include "aloha/design/DesignTokens.h"
 #include "aloha/html/Parser.h"
 #include "aloha/platform/CredentialStore.h"
+#include "aloha/ui/LinkRouter.h"
 
+#include <QClipboard>
+#include <QDesktopServices>
+#include <QGuiApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QLoggingCategory>
+#include <QRegularExpression>
 #include <QSettings>
 #include <QLocale>
 #include <QVariantMap>
@@ -26,9 +31,11 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
                                      ComposerController* composer,
                                      NotificationModel* notifications,
                                      design::DesignTokens* tokens,
+                                     QNetworkAccessManager* network,
                                      QObject* parent)
     : QObject(parent), model_(model), thread_(thread), composer_(composer),
-      notifications_(notifications), tokens_(tokens)
+      notifications_(notifications), tokens_(tokens),
+      openExternal_([](const QUrl& url) { QDesktopServices::openUrl(url); })
 {
     db_ = std::make_unique<store::Database>(store::Database::defaultFilePath());
     QString error;
@@ -56,6 +63,9 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
         q.exec();
     }
     client_ = new ApiClient(this);
+    if (network != nullptr) {
+        client_->setNetworkAccessManager(network);
+    }
     probe_  = new ServerProbe(client_->networkAccessManager(), this);
     oauth_  = new network::OAuthFlow(client_, this);
     uploader_ = new network::MediaUploader(client_, this);
@@ -103,12 +113,26 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
     connect(translation_, &intelligence::TranslationService::translated, this,
             [this](const QString& statusId, const intelligence::Translation& t) {
                 // 10 §4 — attributed, always. A person should know where
-                // their words went even when there is only one answer.
-                Q_EMIT statusTranslated(statusId, t.content,
-                                        tr("Translated by %1").arg(t.providerName));
+                // their words went even when there is only one answer. The
+                // body is replaced in whichever lists show the post.
+                const QString attribution = tr("Translated by %1").arg(t.providerName);
+                for (TimelineModel* m : timelineModels()) {
+                    m->setTranslation(statusId, t.content, attribution);
+                }
+                Q_EMIT statusTranslated(statusId, t.content, attribution);
             });
     connect(translation_, &intelligence::TranslationService::failed, this,
             &SessionController::translationFailed);
+
+    // 03 §5 — a 401 on any call may mean the sign-in has expired.
+    connect(client_, &ApiClient::authenticationFailed, this,
+            &SessionController::handleAuthenticationFailure);
+    connect(this, &SessionController::stateChanged, this,
+            &SessionController::actionsChanged);
+    if (thread_ != nullptr) {
+        connect(thread_, &ThreadModel::countChanged, this,
+                &SessionController::actionsChanged);
+    }
 
     profile_.setClient(client_);
     search_.setClient(client_);
@@ -279,7 +303,9 @@ bool SessionController::translationAvailable() const
 
 QString SessionController::timelineName() const
 {
-    return signedIn() ? tr("Home") : tr("Federated");
+    // The web app's words: "My Feed" for the home timeline, "Global" for the
+    // federated one a guest reads.
+    return signedIn() || expired_ ? tr("My Feed") : tr("Global");
 }
 
 QNetworkAccessManager* SessionController::networkAccessManager() const
@@ -297,6 +323,10 @@ void SessionController::adoptAccount(const store::StoredAccount& stored,
 {
     account_ = stored;
     token_   = token;
+    // A fresh sign-in is the answer to an expired one; the row upserted
+    // below carries needs_reauthentication = false.
+    expired_ = false;
+    account_.needsReauthentication = false;
 
     if (accounts_) {
         account_.id = accounts_->upsert(account_);
@@ -337,20 +367,29 @@ void SessionController::restoreLastAccount()
     }
     const auto token = platform::CredentialStore::instance().retrieve(
         QString::fromLatin1(platform::CredentialStore::kTokenService), lastId);
-    if (!token) {
-        // The row survives with its cache intact and is marked, rather than
-        // being deleted — 03 §6.
-        accounts_->setNeedsReauthentication(lastId, true);
-        return;
-    }
     account_     = *stored;
-    token_       = *token;
     accountId_   = stored->id;
     timelineKey_ = QStringLiteral("home");
     apiBase_     = stored->apiBase;
     serverName_  = stored->instanceHost;
     capabilities_ = stored->capabilities;
     client_->setApiBase(stored->apiBase);
+    if (!token) {
+        // The row survives with its cache intact and is marked, rather than
+        // being deleted — 03 §6. Its posts stay on screen and the shell
+        // offers to sign in again.
+        accounts_->setNeedsReauthentication(lastId, true);
+        account_.needsReauthentication = true;
+        expired_ = true;
+        // What is on screen is this account's cache or nothing: never the
+        // sample posts under a real account's name.
+        model_->setStatuses({});
+        setState(State::Connected, tr("Your sign-in has expired"));
+        rewireForAccount();
+        loadFromCache();
+        return;
+    }
+    token_       = *token;
     client_->setAccessToken(*token);
 
     setState(State::Connected, tr("Signed in as %1").arg(stored->handle));
@@ -397,6 +436,8 @@ void SessionController::signIn()
 void SessionController::signOut()
 {
     const QString id = account_.id;
+    const QString revokedToken = token_;
+    const QString instanceHost = account_.instanceHost;
     if (!id.isEmpty()) {
         platform::CredentialStore::instance().remove(
             QString::fromLatin1(platform::CredentialStore::kTokenService), id);
@@ -407,6 +448,7 @@ void SessionController::signOut()
     QSettings().remove(QStringLiteral("session/lastAccountId"));
     account_ = {};
     token_.clear();
+    expired_ = false;
     breakReminder_->setSignedIn(false);
     client_->setAccessToken({});
     accountId_   = QStringLiteral("local-public");
@@ -427,10 +469,79 @@ void SessionController::signOut()
     if (composer_ != nullptr) {
         composer_->setSignedIn(false);
     }
+    // 03 §4 — the token is revoked on the server too, so a copy that
+    // leaked anywhere stops working. Sent after the local token is gone, so
+    // it carries no bearer; a failure does not block signing out.
+    if (!revokedToken.isEmpty()) {
+        revokeToken(instanceHost, revokedToken);
+    }
     if (!apiBase_.isEmpty()) {
         loadFromCache();
         fetch(true);
     }
+}
+
+void SessionController::revokeToken(const QString& instanceHost, const QString& token)
+{
+    const auto stored = platform::CredentialStore::instance().retrieve(
+        QString::fromLatin1(platform::CredentialStore::kClientService), instanceHost);
+    if (!stored) {
+        return;   // no registration to revoke with
+    }
+    const network::ClientRegistration registration = network::ClientRegistration::fromJson(
+        QJsonDocument::fromJson(stored->toUtf8()).object());
+    if (!registration.isValid()) {
+        return;
+    }
+    client_->send(Endpoint::oauth::revoke(registration.clientId,
+                                          registration.clientSecret, token))
+        .then(this, [](const network::Result<network::Response>& r) {
+            if (!r) {
+                qCInfo(lcSession) << "token revocation failed:" << r.error().toString();
+            }
+        });
+}
+
+void SessionController::handleAuthenticationFailure()
+{
+    if (!signedIn()) {
+        return;   // a guest's 401 is the server's policy, not an expiry
+    }
+    const QString accountId = account_.id;
+    client_->account(Endpoint::accounts::verifyCredentials())
+        .then(this, [this, accountId](const network::Result<models::Account>& r) {
+            if (account_.id != accountId || !signedIn()) {
+                return;
+            }
+            if (r || r.error().httpStatus != 401) {
+                // The token is good, or the server could not say: re-arm, so
+                // the next 401 is looked at again.
+                client_->setAccessToken(token_);
+                return;
+            }
+            expireSession();
+        });
+}
+
+void SessionController::expireSession()
+{
+    expired_ = true;
+    token_.clear();
+    client_->setAccessToken({});
+    account_.needsReauthentication = true;
+    if (accounts_ && !account_.id.isEmpty()) {
+        accounts_->setNeedsReauthentication(account_.id, true);
+    }
+    stopSync();
+    // The account, its row and its cache stay; only what would act as it
+    // stops, until the person signs in again.
+    breakReminder_->setSignedIn(false);
+    search_.setSignedIn(false);
+    if (composer_ != nullptr) {
+        composer_->setSignedIn(false);
+    }
+    configureFeeds();
+    setState(State::Connected, tr("Your sign-in has expired"));
 }
 
 SessionController::~SessionController()
@@ -534,7 +645,9 @@ void SessionController::loadOlder()
 
 void SessionController::fetch(bool atHead)
 {
-    if (fetching_) {
+    // An expired account keeps showing its cached feed; fetching now would
+    // read the public timeline into it.
+    if (fetching_ || expired_) {
         return;
     }
     fetching_ = true;
@@ -640,60 +753,239 @@ void SessionController::closeThread()
     }
 }
 
-void SessionController::toggleFavourite(int row)
+// ---- Post actions. 05 §4, 08 §8 rule 5. -----------------------------------
+
+QList<TimelineModel*> SessionController::timelineModels()
 {
-    const QString id = model_->statusIdAt(row);
-    const bool nowOn = !model_->isFavouritedAt(row);
-    model_->toggleFavourite(row);          // optimistic
-    if (repo_) {
-        repo_->setInteraction(accountId_, id, QStringLiteral("favourited"), nowOn,
-                              nowOn ? 1 : -1);
+    QList<TimelineModel*> out{model_};
+    for (FeedController* feed : std::as_const(feeds_)) {
+        out.append(feed->model());
     }
-    if (!signedIn()) {
-        // Reading anonymously: the action cannot reach the server, so it is
-        // rolled straight back rather than left looking as if it stuck.
-        model_->toggleFavourite(row);
-        setState(State::Connected, tr("Sign in to favourite posts."));
-        return;
-    }
-    client_->send(network::Endpoint::statuses::favourite(id, nowOn))
-        .then(this, [this, row, nowOn](const network::Result<network::Response>& r) {
-            if (!r) {
-                model_->toggleFavourite(row);   // revert and explain
-                setState(State::Connected,
-                         tr("Couldn't %1: %2")
-                             .arg(nowOn ? tr("favourite") : tr("unfavourite"),
-                                  r.error().serverMessage.isEmpty()
-                                      ? r.error().toString()
-                                      : r.error().serverMessage));
-            }
-        });
+    out.append(profile_.timeline());
+    out.append(saved_.model());
+    out.append(search_.statuses());
+    return out;
 }
 
-void SessionController::toggleReblog(int row)
+std::optional<models::Status> SessionController::findStatus(const QString& statusId)
 {
-    const QString id = model_->statusIdAt(row);
-    const bool nowOn = !model_->isRebloggedAt(row);
-    model_->toggleReblog(row);
+    if (statusId.isEmpty()) {
+        return std::nullopt;
+    }
+    for (const TimelineModel* m : timelineModels()) {
+        if (auto s = m->statusById(statusId)) {
+            return s;
+        }
+    }
+    if (thread_ != nullptr) {
+        if (auto s = thread_->statusById(statusId)) {
+            return s;
+        }
+    }
     if (repo_) {
-        repo_->setInteraction(accountId_, id, QStringLiteral("reblogged"), nowOn,
-                              nowOn ? 1 : -1);
+        if (auto s = repo_->status(accountId_, statusId)) {
+            return s->displayed();
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<bool> SessionController::currentInteraction(
+    const QString& statusId, TimelineModel::Interaction which)
+{
+    const auto status = findStatus(statusId);
+    if (!status) {
+        return std::nullopt;
+    }
+    switch (which) {
+    case TimelineModel::Interaction::Favourite: return status->favourited;
+    case TimelineModel::Interaction::Boost:     return status->reblogged;
+    case TimelineModel::Interaction::Bookmark:  return status->bookmarked;
+    }
+    return std::nullopt;
+}
+
+void SessionController::setInteractionEverywhere(const QString& statusId,
+                                                 TimelineModel::Interaction which,
+                                                 bool on)
+{
+    for (TimelineModel* m : timelineModels()) {
+        m->setInteraction(statusId, which, on);
+    }
+    if (thread_ != nullptr) {
+        thread_->setInteraction(statusId, which, on);
+    }
+    if (repo_) {
+        const QString column = which == TimelineModel::Interaction::Favourite
+                                   ? QStringLiteral("favourited")
+                             : which == TimelineModel::Interaction::Boost
+                                   ? QStringLiteral("reblogged")
+                                   : QStringLiteral("bookmarked");
+        repo_->setInteraction(accountId_, statusId, column, on, on ? 1 : -1);
+    }
+}
+
+void SessionController::runInteraction(const QString& statusId,
+                                       TimelineModel::Interaction which)
+{
+    using Interaction = TimelineModel::Interaction;
+    const auto current = currentInteraction(statusId, which);
+    if (!current) {
+        return;   // nothing on screen holds this post
     }
     if (!signedIn()) {
-        model_->toggleReblog(row);
-        setState(State::Connected, tr("Sign in to boost posts."));
+        // Reading anonymously, or after the sign-in expired: the action
+        // cannot reach the server, so nothing changes and the reason is said.
+        Q_EMIT toast(which == Interaction::Favourite ? tr("Sign in to like posts.")
+                     : which == Interaction::Boost   ? tr("Sign in to boost posts.")
+                                                     : tr("Sign in to bookmark posts."));
         return;
     }
-    client_->send(network::Endpoint::statuses::reblog(id, nowOn))
-        .then(this, [this, row](const network::Result<network::Response>& r) {
-            if (!r) {
-                model_->toggleReblog(row);
-                setState(State::Connected,
-                         tr("Couldn't boost: %1").arg(r.error().serverMessage.isEmpty()
-                                                          ? r.error().toString()
-                                                          : r.error().serverMessage));
+    const bool on = !*current;
+    setInteractionEverywhere(statusId, which, on);   // optimistic
+
+    const Endpoint endpoint =
+        which == Interaction::Favourite ? Endpoint::statuses::favourite(statusId, on)
+        : which == Interaction::Boost   ? Endpoint::statuses::reblog(statusId, on)
+                                        : Endpoint::statuses::bookmark(statusId, on);
+    const QString accountId = account_.id;
+    client_->send(endpoint).then(this, [this, statusId, which, on, accountId](
+                                           const network::Result<network::Response>& r) {
+        if (r || account_.id != accountId) {
+            return;
+        }
+        setInteractionEverywhere(statusId, which, !on);   // put it back, and say why
+        const QString why = r.error().serverMessage.isEmpty() ? r.error().toString()
+                                                              : r.error().serverMessage;
+        QString what;
+        switch (which) {
+        case Interaction::Favourite:
+            what = on ? tr("Couldn't like this post: %1") : tr("Couldn't unlike this post: %1");
+            break;
+        case Interaction::Boost:
+            what = on ? tr("Couldn't boost this post: %1")
+                      : tr("Couldn't undo the boost: %1");
+            break;
+        case Interaction::Bookmark:
+            what = on ? tr("Couldn't bookmark this post: %1")
+                      : tr("Couldn't remove the bookmark: %1");
+            break;
+        }
+        Q_EMIT toast(what.arg(why));
+    });
+}
+
+void SessionController::toggleFavourite(const QString& statusId)
+{
+    runInteraction(statusId, TimelineModel::Interaction::Favourite);
+}
+
+void SessionController::toggleBoost(const QString& statusId)
+{
+    const auto boosted = currentInteraction(statusId, TimelineModel::Interaction::Boost);
+    if (!boosted) {
+        return;
+    }
+    // Settings → Reading → Ask before boosting. A boost puts someone else's
+    // post in front of everyone who follows you, so it can be made to ask;
+    // taking one back never needs asking.
+    if (!*boosted && signedIn() && settings_->confirmBeforeBoosting()) {
+        const auto status = findStatus(statusId);
+        Q_EMIT boostConfirmationRequested(statusId,
+                                          status ? status->account.bestName() : QString());
+        return;
+    }
+    runInteraction(statusId, TimelineModel::Interaction::Boost);
+}
+
+void SessionController::confirmBoost(const QString& statusId)
+{
+    const auto boosted = currentInteraction(statusId, TimelineModel::Interaction::Boost);
+    if (boosted && !*boosted) {
+        runInteraction(statusId, TimelineModel::Interaction::Boost);
+    }
+}
+
+void SessionController::toggleBookmark(const QString& statusId)
+{
+    runInteraction(statusId, TimelineModel::Interaction::Bookmark);
+}
+
+void SessionController::openInBrowser(const QString& statusId)
+{
+    const auto status = findStatus(statusId);
+    if (status && status->url && status->url->isValid()) {
+        openExternally(*status->url);
+    }
+}
+
+bool SessionController::performAction(const QString& actionId)
+{
+    const QString focused = thread_ != nullptr ? thread_->focusedStatusId() : QString();
+    if (actionId.startsWith(QLatin1String("post."))) {
+        if (!actionEnabled(actionId)) {
+            return true;   // ours, but there is nothing to act on
+        }
+        if (actionId == QLatin1String("post.reply")) {
+            reply(focused);
+        } else if (actionId == QLatin1String("post.boost")) {
+            toggleBoost(focused);
+        } else if (actionId == QLatin1String("post.favourite")) {
+            toggleFavourite(focused);
+        } else if (actionId == QLatin1String("post.bookmark")) {
+            toggleBookmark(focused);
+        } else if (actionId == QLatin1String("post.translate")) {
+            translateStatus(focused);
+        } else if (actionId == QLatin1String("post.copyLink")) {
+            if (const auto status = findStatus(focused); status && status->url) {
+                QGuiApplication::clipboard()->setText(status->url->toString());
             }
-        });
+        } else if (actionId == QLatin1String("post.openInBrowser")) {
+            openInBrowser(focused);
+        } else if (actionId == QLatin1String("post.report")) {
+            report(focused);
+        } else {
+            return false;
+        }
+        return true;
+    }
+    if (actionId == QLatin1String("account.profile")) {
+        if (signedIn()) {
+            openProfile(account_.serverAccountId);
+        }
+        return true;
+    }
+    return false;
+}
+
+bool SessionController::actionEnabled(const QString& actionId) const
+{
+    if (actionId.startsWith(QLatin1String("post."))) {
+        const auto status = thread_ != nullptr ? thread_->focusedStatus() : std::nullopt;
+        if (!status) {
+            return false;
+        }
+        if (actionId == QLatin1String("post.copyLink")
+            || actionId == QLatin1String("post.openInBrowser")) {
+            return status->url.has_value() && status->url->isValid();
+        }
+        if (actionId == QLatin1String("post.translate")) {
+            return signedIn() && translationAvailable() && !status->language.isEmpty();
+        }
+        return signedIn();
+    }
+    if (actionId == QLatin1String("file.newPost")
+        || actionId == QLatin1String("file.openLink")
+        || actionId == QLatin1String("account.profile")) {
+        return signedIn();
+    }
+    if (actionId == QLatin1String("account.signOut")) {
+        return signedIn() || expired_;
+    }
+    if (actionId == QLatin1String("view.refresh")) {
+        return connected();
+    }
+    return true;
 }
 
 void SessionController::refreshNotifications()
@@ -761,31 +1053,60 @@ void SessionController::refreshNotifications()
         });
 }
 
-void SessionController::replyToRow(int row)
+void SessionController::reply(const QString& statusId)
 {
     if (composer_ == nullptr) {
         return;
     }
-    const QString id = model_->statusIdAt(row);
-    if (id.isEmpty() || !repo_) {
-        return;
-    }
-    const auto status = repo_->status(accountId_, id);
+    const auto status = findStatus(statusId);
     if (!status) {
         return;
     }
     const QString excerpt = html::Parser::parseStatus(*status).plain.left(140);
-    composer_->replyTo(id, u'@' + status->account.acct, excerpt,
+    composer_->replyTo(status->id, u'@' + status->account.acct, excerpt,
                        status->visibilityRaw.isEmpty() ? QStringLiteral("public")
                                                        : status->visibilityRaw);
+    Q_EMIT composeRequested();
 }
 
-// ---- Routing. 05 §5. ------------------------------------------------------
+// ---- Routing. 05 §5, 09 §6. -------------------------------------------------
+
+void SessionController::setExternalUrlOpener(std::function<void(const QUrl&)> opener)
+{
+    openExternal_ = std::move(opener);
+}
+
+void SessionController::openExternally(const QUrl& url)
+{
+    if (openExternal_ && url.isValid()) {
+        openExternal_(url);
+    }
+}
+
+void SessionController::activateStatusLink(const QString& statusId, const QString& href)
+{
+    // The parser resolved the target at parse time, so nothing is re-parsed
+    // here — 01 §3. The row is found by id in whichever list holds it.
+    QVariantMap target;
+    for (const TimelineModel* m : timelineModels()) {
+        if (m->indexOfStatus(statusId) >= 0) {
+            target = m->linkTarget(statusId, href);
+            break;
+        }
+    }
+    const QString kind = target.value(QStringLiteral("kind"), QStringLiteral("url")).toString();
+    if (kind == QLatin1String("mention")) {
+        activateLink(target.value(QStringLiteral("acct")).toString(), kind);
+    } else if (kind == QLatin1String("hashtag")) {
+        activateLink(target.value(QStringLiteral("tag")).toString(), kind);
+    } else {
+        const QString url = target.value(QStringLiteral("url")).toString();
+        openUrl(url.isEmpty() ? href : url);
+    }
+}
 
 void SessionController::activateLink(const QString& href, const QString& kind)
 {
-    // The parser resolved the target at parse time, so nothing is re-parsed
-    // here — 01 §3. The shell passes the kind it was given.
     if (kind == QLatin1String("mention")) {
         profile_.openHandle(href);
         return;
@@ -794,9 +1115,133 @@ void SessionController::activateLink(const QString& href, const QString& kind)
         openHashtag(href);
         return;
     }
-    // A plain URL is the operating system's business, and opening it here
-    // would need QDesktopServices in a library that must not depend on it.
-    Q_EMIT toast(tr("Opening %1").arg(href));
+    openUrl(href);
+}
+
+void SessionController::openUrl(const QString& address)
+{
+    const QUrl url(address);
+    if (!url.isValid() || url.scheme().isEmpty()) {
+        return;
+    }
+    const LinkShape shape = classifyLink(url);
+    // Looking an address up needs a signed-in account: a guest's search
+    // cannot resolve, and an anonymous lookup would tell the server what the
+    // reader clicked for no gain.
+    if (shape.kind == LinkShape::Kind::Web || !signedIn()) {
+        openExternally(url);
+        return;
+    }
+    if (shape.kind == LinkShape::Kind::Hashtag) {
+        // A /tags/ page on the reader's own server is that tag; on another
+        // host it may be any website's tag page, which is not the reader's
+        // to reinterpret.
+        const QString own = apiBase_.host().toLower();
+        if (!shape.tag.isEmpty() && url.host().toLower() == own) {
+            openHashtag(shape.tag);
+        } else {
+            openExternally(url);
+        }
+        return;
+    }
+
+    const int ticket = ++linkLookup_;
+    Q_EMIT toast(tr("Opening in Aloha Social…"));
+    // A lookup that has not answered in four seconds is not worth waiting
+    // for; the browser is.
+    QTimer::singleShot(4000, this, [this, ticket, url] {
+        if (ticket == linkLookup_) {
+            ++linkLookup_;
+            openExternally(url);
+        }
+    });
+    client_->send(Endpoint::misc::search(url.toString(), {}, true, 5))
+        .then(this, [this, ticket, url, shape](const network::Result<network::Response>& r) {
+            if (ticket != linkLookup_) {
+                return;   // timed out, or another link was clicked since
+            }
+            ++linkLookup_;
+            if (!r) {
+                openExternally(url);
+                return;
+            }
+            const QJsonObject o = r->object();
+            const LinkRoute route = routeFromSearch(
+                url, shape,
+                models::lossyArray<models::Status>(o.value(u"statuses").toArray()),
+                models::lossyArray<models::Account>(o.value(u"accounts").toArray()));
+            switch (route.kind) {
+            case LinkRoute::Kind::Thread:
+                openThread(route.id);
+                break;
+            case LinkRoute::Kind::Profile:
+                openProfile(route.id);
+                break;
+            case LinkRoute::Kind::Browser:
+                openExternally(url);
+                break;
+            }
+        });
+}
+
+void SessionController::openAddress(const QString& typed)
+{
+    const QString input = typed.trimmed();
+    if (input.isEmpty()) {
+        return;
+    }
+    if (!signedIn()) {
+        Q_EMIT addressFailed(tr("Sign in to open posts and profiles from other servers."));
+        return;
+    }
+    // @name@server or name@server: a handle, resolved by the profile itself.
+    static const QRegularExpression handle(
+        QStringLiteral("^@?[^@\\s/]+@[^@\\s/]+\\.[^@\\s/]+$"));
+    if (handle.match(input).hasMatch()) {
+        profile_.openHandle(input);
+        Q_EMIT addressOpened();
+        return;
+    }
+    QUrl url(input.contains(QLatin1String("://")) ? input
+                                                  : QStringLiteral("https://") + input);
+    if (!url.isValid()
+        || (url.scheme() != QLatin1String("https") && url.scheme() != QLatin1String("http"))
+        || !url.host().contains(u'.')) {
+        Q_EMIT addressFailed(tr("That doesn't look like the address of a post or a "
+                                "profile."));
+        return;
+    }
+    openingAddress_ = true;
+    Q_EMIT openingAddressChanged();
+    const QString accountId = account_.id;
+    client_->send(Endpoint::misc::search(url.toString(), {}, true, 1))
+        .then(this, [this, accountId](const network::Result<network::Response>& r) {
+            openingAddress_ = false;
+            Q_EMIT openingAddressChanged();
+            if (account_.id != accountId) {
+                return;
+            }
+            const QString notFound =
+                tr("Your server could not find a post or a profile at that address.");
+            if (!r) {
+                Q_EMIT addressFailed(notFound);
+                return;
+            }
+            const QJsonObject o = r->object();
+            const auto statuses =
+                models::lossyArray<models::Status>(o.value(u"statuses").toArray());
+            const auto accounts =
+                models::lossyArray<models::Account>(o.value(u"accounts").toArray());
+            if (!statuses.isEmpty()) {
+                openThread(statuses.front().id);
+            } else if (!accounts.isEmpty()) {
+                openProfile(accounts.front().id);
+            } else {
+                Q_EMIT addressFailed(notFound);
+                return;
+            }
+            Q_EMIT addressOpened();
+        });
 }
 
 void SessionController::openProfile(const QString& accountId)
@@ -813,15 +1258,15 @@ void SessionController::openHashtag(const QString& tag)
 
 void SessionController::translateStatus(const QString& statusId)
 {
-    if (!translationAvailable() || statusId.isEmpty() || !repo_) {
+    if (!translationAvailable() || statusId.isEmpty()) {
         return;
     }
-    const auto status = repo_->status(accountId_, statusId);
+    const auto status = findStatus(statusId);
     if (!status) {
         return;
     }
     const QString target = intelligence::TranslationService::targetLanguageFor(
-        status->displayed().language,
+        status->language,
         intelligence::TranslationService::systemPreferredLanguages(), capabilities_);
     if (target.isEmpty()) {
         // 10 §4 — a pair the server does not offer means the action is
@@ -829,30 +1274,29 @@ void SessionController::translateStatus(const QString& statusId)
         // to report to the person.
         return;
     }
-    translation_->translate(statusId, status->displayed().language, target);
+    translation_->translate(statusId, status->language, target);
 }
 
 void SessionController::undoTranslation(const QString& statusId)
 {
     translation_->forget(statusId);
+    for (TimelineModel* m : timelineModels()) {
+        m->clearTranslation(statusId);
+    }
 }
 
 // ---- Safety and polls -----------------------------------------------------
 
-void SessionController::reportRow(int row)
+void SessionController::report(const QString& statusId)
 {
-    const QString id = model_->statusIdAt(row);
-    if (id.isEmpty() || !repo_) {
-        return;
-    }
-    const auto status = repo_->status(accountId_, id);
+    const auto status = findStatus(statusId);
     if (!status) {
         return;
     }
-    const models::Account& author = status->displayed().account;
     // The reported post travels with the report: a moderator needs to see
     // what was reported, not just who.
-    moderation_.beginReport(author.id, u'@' + author.acct, {status->displayed().id});
+    moderation_.beginReport(status->account.id, u'@' + status->account.acct,
+                            {status->id});
 }
 
 void SessionController::voteInPoll(const QString& pollId, const QList<int>& choices)
@@ -869,9 +1313,24 @@ void SessionController::voteInPoll(const QString& pollId, const QList<int>& choi
                                           : r.error().serverMessage));
                 return;
             }
-            // A vote changes the poll on a status already in the cache, so
-            // the timeline is re-read rather than patched in two places.
-            fetch(true);
+            // The answer is the poll with the vote counted. It replaces the
+            // poll in every list that shows it, and in the cache, so a
+            // refresh does not bring back the unvoted copy.
+            const auto poll = models::Poll::fromJson(r->object());
+            if (!poll) {
+                return;
+            }
+            std::optional<models::Status> carrier;
+            for (TimelineModel* m : timelineModels()) {
+                if (!carrier) {
+                    carrier = m->statusWithPoll(poll->id);
+                }
+                m->setPoll(*poll);
+            }
+            if (carrier && repo_) {
+                carrier->poll = *poll;
+                repo_->updateStatus(accountId_, *carrier);
+            }
         });
 }
 

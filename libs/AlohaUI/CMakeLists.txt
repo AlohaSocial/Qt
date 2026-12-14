@@ -21,6 +21,7 @@ aloha_library(AlohaUI
         src/FeedController.cpp
         src/MediaActions.cpp
         src/BreakReminderClock.cpp
+        src/LinkRouter.cpp
     HEADERS
         include/aloha/ui/TimelineModel.h
         include/aloha/ui/SampleData.h
@@ -42,6 +43,7 @@ aloha_library(AlohaUI
         include/aloha/ui/FeedController.h
         include/aloha/ui/MediaActions.h
         include/aloha/ui/BreakReminderClock.h
+        include/aloha/ui/LinkRouter.h
     LINK AlohaModels AlohaHTML AlohaNetwork AlohaStore AlohaPlatform AlohaDesign AlohaIntelligence Qt6::Quick Qt6::Gui Qt6::Sql Qt6::Widgets)
 
 aloha_test(tst_AlohaUI
@@ -51,3 +53,12 @@ aloha_test(tst_AlohaUI
 aloha_test(tst_AlohaBreakReminder
     SOURCES tests/tst_BreakReminder.cpp
     LINK AlohaUI)
+
+aloha_test(tst_AlohaSession
+    SOURCES tests/tst_Session.cpp
+    LINK AlohaUI)
+if(TARGET tst_AlohaSession)
+    # Offscreen, so the suite never reaches the person's clipboard or screen.
+    set_tests_properties(tst_AlohaSession PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()

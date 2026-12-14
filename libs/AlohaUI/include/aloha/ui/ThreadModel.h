@@ -7,6 +7,7 @@
 
 #include "aloha/html/Parser.h"
 #include "aloha/models/Status.h"
+#include "aloha/ui/TimelineModel.h"
 
 #include <QAbstractListModel>
 
@@ -18,6 +19,9 @@ class ThreadModel : public QAbstractListModel {
     Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged)
     Q_PROPERTY(QString error READ error NOTIFY loadingChanged)
     Q_PROPERTY(int focusedRow READ focusedRow NOTIFY countChanged)
+    /// The post the thread is about. It is also the "current post" the Post
+    /// menu acts on — 05 §9 — until timelines have a selection of their own.
+    Q_PROPERTY(QString focusedStatusId READ focusedStatusId NOTIFY countChanged)
 
 public:
     /// 05 §5 — capped at 5 levels; deeper replies collapse behind
@@ -69,6 +73,12 @@ public:
     void clear();
 
     [[nodiscard]] int focusedRow() const { return focusedRow_; }
+    [[nodiscard]] QString focusedStatusId() const;
+    [[nodiscard]] std::optional<models::Status> focusedStatus() const;
+    [[nodiscard]] std::optional<models::Status> statusById(const QString& id) const;
+    /// As TimelineModel::setInteraction, so a post liked from a list is
+    /// liked in the open thread too.
+    bool setInteraction(const QString& statusId, TimelineModel::Interaction, bool on);
 
 Q_SIGNALS:
     void countChanged();

@@ -71,6 +71,10 @@ public:
     bool setInteraction(const QString& accountId, const QString& serverId,
                         const QString& column, bool value, int countDelta);
 
+    /// Writes a fresher copy of one status — a poll after voting — without
+    /// touching any timeline's entries or positions.
+    bool updateStatus(const QString& accountId, const models::Status&);
+
     [[nodiscard]] int count(const QString& accountId, const QString& timelineKey);
 
 Q_SIGNALS:

@@ -1,0 +1,520 @@
+// SPDX-License-Identifier: MIT
+// The session against MockServer: post actions by status id from every list
+// (05 §4, 08 §8 rule 5), Settings → Reading → Ask before boosting, link
+// routing (05 §5, 09 §6), the Post menu (05 §9), revoking on sign-out and
+// treating a 401 as an expired sign-in (03 §4, §5).
+//
+// Nothing here touches the person's keychain, settings or cache: the
+// credential store is an in-memory one, QSettings writes to a temporary
+// directory, and QStandardPaths is in test mode.
+
+#include <QTest>
+#include <QSettings>
+#include <QSignalSpy>
+#include <QStandardPaths>
+#include <QTemporaryDir>
+#include <QJsonDocument>
+#include <QUrlQuery>
+
+#include "aloha/network/OAuthFlow.h"
+#include "aloha/network/testing/MockServer.h"
+#include "aloha/platform/CredentialStore.h"
+#include "aloha/store/AccountRepository.h"
+#include "aloha/store/Database.h"
+#include "aloha/ui/ComposerController.h"
+#include "aloha/ui/NotificationModel.h"
+#include "aloha/ui/SessionController.h"
+#include "aloha/ui/ThreadModel.h"
+#include "aloha/ui/TimelineModel.h"
+
+using namespace aloha;
+using namespace aloha::ui;
+using network::testing::MockServer;
+
+namespace {
+
+const QString kToken = QStringLiteral("mock-access-token");
+const QString kHost = QStringLiteral("cloud.example");
+
+}  // namespace
+
+class TestSession : public QObject {
+    Q_OBJECT
+
+private:
+    QTemporaryDir settingsDir_;
+    std::unique_ptr<platform::MemoryCredentialStore> credentials_;
+    std::unique_ptr<MockServer> server_;
+    std::unique_ptr<TimelineModel> timeline_;
+    std::unique_ptr<ThreadModel> thread_;
+    std::unique_ptr<ComposerController> composer_;
+    std::unique_ptr<NotificationModel> notifications_;
+    std::unique_ptr<SessionController> session_;
+    QList<QUrl> opened_;
+    QString accountId_;
+
+    static void removeCache()
+    {
+        const QString path = store::Database::defaultFilePath();
+        for (const QString& suffix : {QString(), QStringLiteral("-wal"),
+                                      QStringLiteral("-shm")}) {
+            QFile::remove(path + suffix);
+        }
+    }
+
+    /// A signed-in account on the mock server, as a previous run left it.
+    void seedAccount(bool withToken = true)
+    {
+        store::Database db(store::Database::defaultFilePath());
+        QVERIFY(db.open());
+        store::AccountRepository accounts(db);
+        store::StoredAccount a;
+        a.instanceHost = kHost;
+        a.apiBase = QUrl(QStringLiteral("https://cloud.example/"));
+        a.handle = QStringLiteral("alice@cloud.example");
+        a.displayName = QStringLiteral("alice");
+        a.serverAccountId = QStringLiteral("1");
+        a.capabilities.apiBase = a.apiBase;
+        a.capabilities.onlyVideoFilter = true;
+        accountId_ = accounts.upsert(a);
+        QVERIFY(!accountId_.isEmpty());
+        if (withToken) {
+            credentials_->store(
+                QString::fromLatin1(platform::CredentialStore::kTokenService),
+                accountId_, kToken);
+        }
+        network::ClientRegistration registration;
+        registration.clientId = QStringLiteral("mock-client-id");
+        registration.clientSecret = QStringLiteral("mock-client-secret");
+        registration.redirectUri = QStringLiteral("http://127.0.0.1:41337/oauth-callback");
+        credentials_->store(
+            QString::fromLatin1(platform::CredentialStore::kClientService), kHost,
+            QString::fromUtf8(QJsonDocument(registration.toJson()).toJson()));
+        QSettings().setValue(QStringLiteral("session/lastAccountId"), accountId_);
+    }
+
+    void start()
+    {
+        timeline_ = std::make_unique<TimelineModel>();
+        thread_ = std::make_unique<ThreadModel>();
+        composer_ = std::make_unique<ComposerController>();
+        notifications_ = std::make_unique<NotificationModel>();
+        session_ = std::make_unique<SessionController>(
+            timeline_.get(), thread_.get(), composer_.get(), notifications_.get(),
+            nullptr, server_.get());
+        session_->setExternalUrlOpener([this](const QUrl& url) { opened_.append(url); });
+    }
+
+    /// Signed in, Home loaded.
+    void startSignedIn()
+    {
+        seedAccount();
+        start();
+        QVERIFY(session_->signedIn());
+        QTRY_COMPARE(timeline_->rowCount(), 20);
+    }
+
+    [[nodiscard]] int posts(const QString& suffix) const
+    {
+        return static_cast<int>(server_->requestsTo("POST", suffix).size());
+    }
+    [[nodiscard]] int gets(const QString& suffix) const
+    {
+        return static_cast<int>(server_->requestsTo("GET", suffix).size());
+    }
+
+private slots:
+    void initTestCase()
+    {
+        QVERIFY(settingsDir_.isValid());
+        QStandardPaths::setTestModeEnabled(true);
+        QCoreApplication::setOrganizationName(QStringLiteral("AlohaTests"));
+        QCoreApplication::setApplicationName(QStringLiteral("tst_AlohaSession"));
+        QSettings::setDefaultFormat(QSettings::IniFormat);
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settingsDir_.path());
+    }
+
+    void init()
+    {
+        removeCache();
+        QSettings().clear();
+        credentials_ = std::make_unique<platform::MemoryCredentialStore>();
+        platform::CredentialStore::setOverride(credentials_.get());
+        server_ = std::make_unique<MockServer>(MockServer::Flavour::NextcloudRewritten);
+        opened_.clear();
+    }
+
+    void cleanup()
+    {
+        session_.reset();
+        composer_.reset();
+        thread_.reset();
+        notifications_.reset();
+        timeline_.reset();
+        server_.reset();
+        platform::CredentialStore::setOverride(nullptr);
+        credentials_.reset();
+        removeCache();
+    }
+
+    // ---- G28: bookmarks reach the server --------------------------------
+
+    void aBookmarkReachesTheServerAndBack()
+    {
+        startSignedIn();
+        const QString id = timeline_->statusIdAt(0);
+        session_->toggleBookmark(id);
+        QCOMPARE(timeline_->interaction(id, TimelineModel::Interaction::Bookmark), true);
+        QTRY_COMPARE(posts(QStringLiteral("/statuses/%1/bookmark").arg(id)), 1);
+
+        session_->toggleBookmark(id);
+        QCOMPARE(timeline_->interaction(id, TimelineModel::Interaction::Bookmark), false);
+        QTRY_COMPARE(posts(QStringLiteral("/statuses/%1/unbookmark").arg(id)), 1);
+    }
+
+    // ---- G29: every list acts on its own post ---------------------------
+
+    void aSavedFeedLikesItsOwnPost()
+    {
+        startSignedIn();
+        session_->saved()->showFavourites();
+        TimelineModel* saved = session_->saved()->model();
+        QTRY_VERIFY(saved->rowCount() > 0);
+        const QString id = saved->statusIdAt(2);
+        QCOMPARE(id, QStringLiteral("303"));   // the favourites page, not Home's row 2
+
+        session_->toggleFavourite(id);
+        QVERIFY(saved->isFavouritedAt(2));
+        QTRY_COMPARE(posts(QStringLiteral("/statuses/303/favourite")), 1);
+        QVERIFY(!timeline_->isFavouritedAt(2));
+    }
+
+    void aProfileBoostsItsOwnPost()
+    {
+        startSignedIn();
+        session_->openProfile(QStringLiteral("1"));
+        TimelineModel* profile = session_->profile()->timeline();
+        QTRY_VERIFY(profile->rowCount() > 0);
+        const QString id = profile->statusIdAt(0);
+        QCOMPARE(id, QStringLiteral("401"));
+
+        session_->toggleBoost(id);
+        QVERIFY(profile->isRebloggedAt(0));
+        QTRY_COMPARE(posts(QStringLiteral("/statuses/401/reblog")), 1);
+    }
+
+    void searchResultsBookmarkTheirOwnPost()
+    {
+        startSignedIn();
+        session_->search()->setQuery(QStringLiteral("qt"));
+        session_->search()->searchNow();
+        TimelineModel* results = session_->search()->statuses();
+        QTRY_COMPARE(results->rowCount(), 3);
+        const QString id = results->statusIdAt(1);
+        QCOMPARE(id, QStringLiteral("802"));
+
+        session_->toggleBookmark(id);
+        QTRY_COMPARE(posts(QStringLiteral("/statuses/802/bookmark")), 1);
+        QCOMPARE(results->interaction(id, TimelineModel::Interaction::Bookmark), true);
+    }
+
+    void shortsActOnTheShortNotOnHome()
+    {
+        // G21's bug: the rail used the row index against Home's model.
+        startSignedIn();
+        session_->shorts()->refresh();
+        TimelineModel* shorts = session_->shorts()->model();
+        QTRY_VERIFY(shorts->rowCount() > 3);
+        const QString id = shorts->statusIdAt(3);
+        QVERIFY(id.toInt() > 500);
+
+        session_->toggleFavourite(id);
+        QTRY_COMPARE(posts(QStringLiteral("/statuses/%1/favourite").arg(id)), 1);
+        QVERIFY(shorts->isFavouritedAt(3));
+        QVERIFY(!timeline_->isFavouritedAt(3));
+        QCOMPARE(posts(QStringLiteral("/statuses/%1/favourite")
+                           .arg(timeline_->statusIdAt(3))), 0);
+    }
+
+    void aPostIsUpdatedInEveryListShowingIt()
+    {
+        startSignedIn();
+        const QString id = timeline_->statusIdAt(4);
+        session_->openThread(id);
+        QTRY_COMPARE(thread_->focusedStatusId(), id);
+
+        session_->toggleFavourite(id);
+        QVERIFY(timeline_->isFavouritedAt(4));
+        QCOMPARE(thread_->focusedStatus()->favourited, true);
+    }
+
+    void aFailedActionIsPutBackAndSaysWhy()
+    {
+        startSignedIn();
+        server_->setFailStatusActions(true);
+        QSignalSpy toasts(session_.get(), &SessionController::toast);
+        const QString id = timeline_->statusIdAt(0);
+        const QString before =
+            timeline_->data(timeline_->index(0), TimelineModel::FavouritesCountRole).toString();
+
+        session_->toggleFavourite(id);
+        QVERIFY(timeline_->isFavouritedAt(0));          // optimistic
+        QTRY_VERIFY(!timeline_->isFavouritedAt(0));     // reverted
+        QCOMPARE(timeline_->data(timeline_->index(0),
+                                 TimelineModel::FavouritesCountRole).toString(),
+                 before);
+        QVERIFY(!toasts.isEmpty());
+        QVERIFY(toasts.last().at(0).toString().startsWith(QStringLiteral("Couldn't like")));
+    }
+
+    void aGuestIsAskedToSignInAndNothingChanges()
+    {
+        start();   // nobody signed in, sample data only
+        timeline_->setStatuses({});
+        QSignalSpy toasts(session_.get(), &SessionController::toast);
+        session_->toggleFavourite(QStringLiteral("1"));   // nothing holds it
+        QCOMPARE(toasts.count(), 0);
+        QCOMPARE(server_->requests().size(), 0);
+    }
+
+    // ---- G80: Ask before boosting ---------------------------------------
+
+    void boostingAsksFirstWhenTheSettingSaysSo()
+    {
+        startSignedIn();
+        session_->settings()->setConfirmBeforeBoosting(true);
+        QSignalSpy asked(session_.get(), &SessionController::boostConfirmationRequested);
+        const QString id = timeline_->statusIdAt(0);
+
+        session_->toggleBoost(id);
+        QCOMPARE(asked.count(), 1);
+        QCOMPARE(asked.first().at(0).toString(), id);
+        QVERIFY(!timeline_->isRebloggedAt(0));
+        QTest::qWait(20);
+        QCOMPARE(posts(QStringLiteral("/statuses/%1/reblog").arg(id)), 0);
+
+        session_->confirmBoost(id);
+        QVERIFY(timeline_->isRebloggedAt(0));
+        QTRY_COMPARE(posts(QStringLiteral("/statuses/%1/reblog").arg(id)), 1);
+
+        // Taking a boost back never asks.
+        session_->toggleBoost(id);
+        QCOMPARE(asked.count(), 1);
+        QTRY_COMPARE(posts(QStringLiteral("/statuses/%1/unreblog").arg(id)), 1);
+    }
+
+    void boostingDoesNotAskByDefault()
+    {
+        startSignedIn();
+        QSignalSpy asked(session_.get(), &SessionController::boostConfirmationRequested);
+        const QString id = timeline_->statusIdAt(0);
+        session_->toggleBoost(id);
+        QCOMPARE(asked.count(), 0);
+        QTRY_COMPARE(posts(QStringLiteral("/statuses/%1/reblog").arg(id)), 1);
+    }
+
+    // ---- G07: links ------------------------------------------------------
+
+    void aWebLinkOpensInTheBrowser()
+    {
+        startSignedIn();
+        server_->clearLog();
+        session_->openUrl(QStringLiteral("https://www.example.org/article"));
+        QCOMPARE(opened_.size(), 1);
+        QCOMPARE(opened_.front(), QUrl(QStringLiteral("https://www.example.org/article")));
+        QCOMPARE(gets(QStringLiteral("/api/v2/search")), 0);
+    }
+
+    void aPostLinkIsResolvedAndOpensItsThread()
+    {
+        startSignedIn();
+        const QString link = QStringLiteral("https://other.example/@bob/12");
+        session_->openUrl(link);
+        QTRY_COMPARE(thread_->focusedStatusId(), QStringLiteral("912"));
+        QVERIFY(opened_.isEmpty());
+        const auto searches = server_->requestsTo("GET", QStringLiteral("/api/v2/search"));
+        QCOMPARE(searches.size(), 1);
+        const QUrlQuery query(searches.front().url);
+        QCOMPARE(query.queryItemValue(QStringLiteral("resolve")), QStringLiteral("true"));
+        QCOMPARE(query.queryItemValue(QStringLiteral("q"), QUrl::FullyDecoded), link);
+    }
+
+    void aProfileLinkIsResolvedAndOpensTheProfile()
+    {
+        startSignedIn();
+        session_->openUrl(QStringLiteral("https://other.example/@bob"));
+        QTRY_VERIFY(session_->profile()->open());
+        QTRY_COMPARE(session_->profile()->accountId(), QStringLiteral("77"));
+        QVERIFY(opened_.isEmpty());
+    }
+
+    void aLinkTheServerCannotPlaceFallsBackToTheBrowser()
+    {
+        startSignedIn();
+        const QUrl link(QStringLiteral("https://other.example/notice/AbC123"));
+        session_->openUrl(link.toString());
+        QTRY_COMPARE(opened_.size(), 1);
+        QCOMPARE(opened_.front(), link);
+        QVERIFY(thread_->focusedStatusId().isEmpty());
+    }
+
+    void aGuestsLinksGoStraightToTheBrowser()
+    {
+        start();
+        session_->openUrl(QStringLiteral("https://other.example/@bob/12"));
+        QCOMPARE(opened_.size(), 1);
+        QCOMPARE(server_->requests().size(), 0);
+    }
+
+    void aTagPageOnTheOwnServerOpensTheTag()
+    {
+        startSignedIn();
+        session_->openUrl(QStringLiteral("https://cloud.example/tags/qt"));
+        QVERIFY(opened_.isEmpty());
+        QVERIFY(session_->saved()->open());
+        QCOMPARE(session_->saved()->title(), QStringLiteral("#qt"));
+
+        // Another site's /tags/ page is that site's, not a hashtag.
+        session_->openUrl(QStringLiteral("https://blog.example/tags/qt"));
+        QCOMPARE(opened_.size(), 1);
+    }
+
+    void aMentionInAPostOpensTheProfile()
+    {
+        startSignedIn();
+        session_->activateLink(QStringLiteral("bob@other.example"), QStringLiteral("mention"));
+        QTRY_VERIFY(session_->profile()->open());
+        QVERIFY(opened_.isEmpty());
+    }
+
+    void openLinkTakesAHandleOrAnAddress()
+    {
+        startSignedIn();
+        QSignalSpy ok(session_.get(), &SessionController::addressOpened);
+        QSignalSpy failed(session_.get(), &SessionController::addressFailed);
+
+        session_->openAddress(QStringLiteral("other.example/@bob/7"));
+        QTRY_COMPARE(ok.count(), 1);
+        QTRY_COMPARE(thread_->focusedStatusId(), QStringLiteral("907"));
+
+        session_->openAddress(QStringLiteral("@bob@other.example"));
+        QCOMPARE(ok.count(), 2);
+        QVERIFY(session_->profile()->open());
+
+        session_->openAddress(QStringLiteral("https://other.example/about"));
+        QTRY_COMPARE(failed.count(), 1);
+        QVERIFY(opened_.isEmpty());   // Open Link… never falls back to a browser
+    }
+
+    // ---- G01: the Post menu acts on the open post -----------------------
+
+    void thePostMenuActsOnTheOpenThread()
+    {
+        startSignedIn();
+        QVERIFY(!session_->actionEnabled(QStringLiteral("post.favourite")));
+        QVERIFY(session_->performAction(QStringLiteral("post.favourite")));   // ours, no-op
+        QTest::qWait(20);
+        QCOMPARE(server_->requestsTo("POST", QStringLiteral("/favourite")).size(), 0);
+
+        const QString id = timeline_->statusIdAt(6);
+        session_->openThread(id);
+        QTRY_COMPARE(thread_->focusedStatusId(), id);
+        QVERIFY(session_->actionEnabled(QStringLiteral("post.favourite")));
+        QVERIFY(session_->performAction(QStringLiteral("post.favourite")));
+        QTRY_COMPARE(posts(QStringLiteral("/statuses/%1/favourite").arg(id)), 1);
+        QVERIFY(session_->performAction(QStringLiteral("post.bookmark")));
+        QTRY_COMPARE(posts(QStringLiteral("/statuses/%1/bookmark").arg(id)), 1);
+
+        QVERIFY(session_->performAction(QStringLiteral("post.openInBrowser")));
+        QCOMPARE(opened_.size(), 1);
+        QCOMPARE(opened_.front().toString(), QStringLiteral("https://cloud.example/@alice/7"));
+
+        QSignalSpy compose(session_.get(), &SessionController::composeRequested);
+        QVERIFY(session_->performAction(QStringLiteral("post.reply")));
+        QCOMPARE(compose.count(), 1);
+        QVERIFY(composer_->replying());
+
+        // The shell's own items are left to the shell.
+        QVERIFY(!session_->performAction(QStringLiteral("view.sidebar")));
+    }
+
+    void myProfileOpensTheReadersOwnProfile()
+    {
+        startSignedIn();
+        QVERIFY(session_->performAction(QStringLiteral("account.profile")));
+        QTRY_VERIFY(session_->profile()->open());
+        QTRY_COMPARE(session_->profile()->accountId(), QStringLiteral("1"));
+    }
+
+    // ---- G90: sign-out revokes, a 401 expires ---------------------------
+
+    void signingOutRevokesTheToken()
+    {
+        startSignedIn();
+        session_->signOut();
+        QVERIFY(!session_->signedIn());
+        QTRY_COMPARE(posts(QStringLiteral("/oauth/revoke")), 1);
+        const auto revoke = server_->requestsTo("POST", QStringLiteral("/oauth/revoke")).front();
+        const QUrlQuery form(QString::fromUtf8(revoke.body));
+        QCOMPARE(form.queryItemValue(QStringLiteral("token")), kToken);
+        QCOMPARE(form.queryItemValue(QStringLiteral("client_id")),
+                 QStringLiteral("mock-client-id"));
+        QCOMPARE(form.queryItemValue(QStringLiteral("client_secret")),
+                 QStringLiteral("mock-client-secret"));
+        // A token being revoked is not also sent as the bearer.
+        QVERIFY(revoke.authorization.isEmpty());
+
+        QVERIFY(!credentials_->retrieve(
+            QString::fromLatin1(platform::CredentialStore::kTokenService), accountId_));
+    }
+
+    void anExpiredTokenKeepsTheAccountAndItsPosts()
+    {
+        startSignedIn();
+        QSignalSpy state(session_.get(), &SessionController::stateChanged);
+        server_->setRejectTokens(true);
+        session_->refresh();
+
+        QTRY_VERIFY(session_->sessionExpired());
+        // 03 §5 — confirmed against verify_credentials before marking.
+        QVERIFY(gets(QStringLiteral("/api/v1/accounts/verify_credentials")) >= 1);
+        QVERIFY(!session_->signedIn());
+        QCOMPARE(session_->handle(), QStringLiteral("alice@cloud.example"));
+        QCOMPARE(timeline_->rowCount(), 20);   // nothing was lost
+
+        store::Database db(store::Database::defaultFilePath());
+        QVERIFY(db.open());
+        store::AccountRepository accounts(db);
+        const auto row = accounts.byId(accountId_);
+        QVERIFY(row.has_value());
+        QVERIFY(row->needsReauthentication);
+
+        // Nothing more is sent as the expired account.
+        server_->clearLog();
+        session_->refresh();
+        QTest::qWait(20);
+        QCOMPARE(server_->requests().size(), 0);
+    }
+
+    void aMissingTokenAtLaunchShowsTheAccountAsExpired()
+    {
+        seedAccount(false);
+        start();
+        QVERIFY(session_->sessionExpired());
+        QVERIFY(!session_->signedIn());
+        QCOMPARE(session_->timelineName(), QStringLiteral("My Feed"));
+        QCOMPARE(server_->requestsTo("GET", QStringLiteral("/api/v1/timelines/home")).size(),
+                 0);
+    }
+
+    void aGuestIsNeverExpired()
+    {
+        start();
+        server_->setRejectTokens(true);
+        QVERIFY(!session_->sessionExpired());
+        QCOMPARE(session_->timelineName(), QStringLiteral("Global"));
+    }
+};
+
+QTEST_MAIN(TestSession)
+#include "tst_Session.moc"

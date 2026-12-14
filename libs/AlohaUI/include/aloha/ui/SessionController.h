@@ -31,6 +31,9 @@
 #include <QObject>
 #include <QTimer>
 
+#include <functional>
+#include <optional>
+
 namespace aloha::design {
 class DesignTokens;
 }
@@ -81,6 +84,12 @@ class SessionController : public QObject {
     /// 10 §4 — hidden entirely where the server has no provider.
     Q_PROPERTY(bool translationAvailable READ translationAvailable NOTIFY stateChanged)
     Q_PROPERTY(QString selfAccountId READ selfAccountId NOTIFY stateChanged)
+    /// 03 §5 — the server refused this account's token. The account, its
+    /// row and its cache are kept; the shell shows a banner offering to sign
+    /// in again.
+    Q_PROPERTY(bool sessionExpired READ sessionExpired NOTIFY stateChanged)
+    /// 09 §6 — true while an Open Link… address is being looked up.
+    Q_PROPERTY(bool openingAddress READ openingAddress NOTIFY openingAddressChanged)
 
 public:
     enum class State { Idle, Probing, Connected, Failed, SigningIn };
@@ -89,6 +98,7 @@ public:
     SessionController(TimelineModel* model, ThreadModel* thread,
                       ComposerController* composer, NotificationModel* notifications,
                       design::DesignTokens* tokens = nullptr,
+                      QNetworkAccessManager* network = nullptr,
                       QObject* parent = nullptr);
     ~SessionController() override;
 
@@ -128,6 +138,8 @@ public:
     [[nodiscard]] bool live() const;
     [[nodiscard]] bool translationAvailable() const;
     [[nodiscard]] QString selfAccountId() const { return account_.serverAccountId; }
+    [[nodiscard]] bool sessionExpired() const { return expired_; }
+    [[nodiscard]] bool openingAddress() const { return openingAddress_; }
     [[nodiscard]] network::MediaUploader* uploader() { return uploader_; }
 
     /// Runs 03 §2's discovery and then loads a timeline. Unauthenticated, so
@@ -147,26 +159,58 @@ public:
     Q_INVOKABLE void openThread(const QString& statusId);
     Q_INVOKABLE void closeThread();
 
-    /// Optimistic, reconciled against the server's reply — 08 §8 rule 5.
-    Q_INVOKABLE void toggleFavourite(int row);
-    Q_INVOKABLE void toggleReblog(int row);
-    /// Opens the composer as a reply to a row, carrying the parent's handle,
-    /// an excerpt and its visibility so 07 §3's clamp can apply.
-    Q_INVOKABLE void replyToRow(int row);
+    // ---- Post actions, by status id. 05 §4. ------------------------------
+    // Every list — Home, the modes, a profile, a saved feed, search results,
+    // the open thread — acts through these, addressed by the id of the post
+    // the row shows (the boosted post, for a boost). Each is optimistic and
+    // reconciled against the server's reply (08 §8 rule 5), and the change
+    // is applied to every list currently showing that post, so a post liked
+    // in a profile is liked in Home too.
+    Q_INVOKABLE void toggleFavourite(const QString& statusId);
+    /// Asks first when Settings → Reading → Ask before boosting is on: the
+    /// shell gets boostConfirmationRequested and answers with confirmBoost.
+    /// Undoing a boost never asks.
+    Q_INVOKABLE void toggleBoost(const QString& statusId);
+    Q_INVOKABLE void confirmBoost(const QString& statusId);
+    Q_INVOKABLE void toggleBookmark(const QString& statusId);
+    /// Opens the composer as a reply, carrying the parent's handle, an
+    /// excerpt and its visibility so 07 §3's clamp can apply.
+    Q_INVOKABLE void reply(const QString& statusId);
+    /// 11 §2 — opens the report sheet for the author of a post.
+    Q_INVOKABLE void report(const QString& statusId);
+    /// The post's own public page, in the person's browser.
+    Q_INVOKABLE void openInBrowser(const QString& statusId);
+
+    /// 05 §9 — the menu bar's actions that are not the shell's own: the Post
+    /// menu acts on the post open in the thread pane. Returns false for an
+    /// id this does not handle, which the shell then handles.
+    Q_INVOKABLE bool performAction(const QString& actionId);
+    /// Whether a menu item can do anything right now.
+    Q_INVOKABLE [[nodiscard]] bool actionEnabled(const QString& actionId) const;
     /// 05 §7 — v2 grouped where the capability is present, v1 otherwise.
     Q_INVOKABLE void refreshNotifications();
 
-    /// 05 §5 — a link in a post routes here rather than to a browser. The
-    /// parser resolved the target at parse time, so this takes the resolved
-    /// href rather than re-parsing one.
+    /// 05 §5 — a link in a post's body. The parser resolved its target at
+    /// parse time; this looks it up by the post, in whichever list shows it.
+    Q_INVOKABLE void activateStatusLink(const QString& statusId, const QString& href);
+    /// A mention opens the profile, a hashtag the tag's timeline, and a URL
+    /// goes through openUrl().
     Q_INVOKABLE void activateLink(const QString& href, const QString& kind);
+    /// 09 §6 — a web link opens in the browser; a link shaped like a post or
+    /// a profile is looked up through the reader's server and opened here,
+    /// falling back to the browser when the server cannot place it.
+    Q_INVOKABLE void openUrl(const QString& url);
+    /// File → Open Link…: a pasted post or profile address, or a handle.
+    /// Answers with addressOpened or addressFailed; never opens a browser.
+    Q_INVOKABLE void openAddress(const QString& typed);
+    /// Where a link goes when it leaves the app. QDesktopServices by
+    /// default; tests replace it.
+    void setExternalUrlOpener(std::function<void(const QUrl&)>);
     Q_INVOKABLE void openProfile(const QString& accountId);
     Q_INVOKABLE void openHashtag(const QString& tag);
     /// 10 §4 — translate a status in place, with an undo.
     Q_INVOKABLE void translateStatus(const QString& statusId);
     Q_INVOKABLE void undoTranslation(const QString& statusId);
-    /// 11 §2 — opens the report sheet for the author of a row.
-    Q_INVOKABLE void reportRow(int row);
     /// 05 §4 — the poll a status carries. Indices into its option list.
     Q_INVOKABLE void voteInPoll(const QString& pollId, const QList<int>& choices);
 
@@ -183,6 +227,14 @@ Q_SIGNALS:
                           const QString& attribution);
     void translationFailed(const QString& statusId, const QString& reason);
     void toast(const QString& message);
+    /// The composer has been set up (a reply) and the shell should show it.
+    void composeRequested();
+    void boostConfirmationRequested(const QString& statusId, const QString& authorName);
+    void addressOpened();
+    void addressFailed(const QString& message);
+    void openingAddressChanged();
+    /// Something a menu item's enabled state depends on changed.
+    void actionsChanged();
 
 private:
     void setState(State, const QString& text);
@@ -202,6 +254,24 @@ private:
     /// Today that covers the one value an administrator is expected to
     /// change under a signed-in account: the break reminder's limit.
     void refreshInstance();
+
+    /// Every list model that can show a post, for actions that must reach
+    /// all of them.
+    [[nodiscard]] QList<TimelineModel*> timelineModels();
+    /// The post as some list shows it, else as the cache holds it.
+    [[nodiscard]] std::optional<models::Status> findStatus(const QString& statusId);
+    [[nodiscard]] std::optional<bool> currentInteraction(const QString& statusId,
+                                                         TimelineModel::Interaction);
+    void setInteractionEverywhere(const QString& statusId, TimelineModel::Interaction,
+                                  bool on);
+    void runInteraction(const QString& statusId, TimelineModel::Interaction);
+    void openExternally(const QUrl&);
+    /// 03 §5 — a 401 is confirmed with verify_credentials before the
+    /// account is marked: a stray 401 from one route is not an expired
+    /// sign-in.
+    void handleAuthenticationFailure();
+    void expireSession();
+    void revokeToken(const QString& instanceHost, const QString& token);
 
     TimelineModel* model_ = nullptr;
     ThreadModel* thread_ = nullptr;
@@ -242,6 +312,12 @@ private:
     /// category. Read from the instance document, not fetched separately.
     QVariantList serverRules_;
     bool fetching_ = false;
+    bool expired_ = false;
+    bool openingAddress_ = false;
+    /// Bumped by every link lookup, so a slow answer for an earlier click
+    /// is dropped rather than opening something nobody is waiting for.
+    int linkLookup_ = 0;
+    std::function<void(const QUrl&)> openExternal_;
     bool storeAvailable_ = false;
     QString storeError_;
 };

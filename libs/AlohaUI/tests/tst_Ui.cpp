@@ -8,6 +8,7 @@
 #include "aloha/network/ApiClient.h"
 #include "aloha/ui/AttachmentModel.h"
 #include "aloha/ui/ComposerController.h"
+#include "aloha/ui/LinkRouter.h"
 #include "aloha/ui/ModerationController.h"
 #include "aloha/ui/NotificationModel.h"
 #include "aloha/ui/ThreadModel.h"
@@ -737,6 +738,148 @@ private slots:
         QCOMPARE(model.indexOfStatus(QStringLiteral("inner")), 0);
         QCOMPARE(model.indexOfStatus(QStringLiteral("outer")), 0);
         QCOMPARE(model.indexOfStatus(QStringLiteral("nope")), -1);
+    }
+
+    // ---- Interactions by status id: 05 §4, 08 §8 rule 5 -----------------
+
+    void anInteractionReachesEveryRowShowingThePost()
+    {
+        Status inner = makeStatus(QStringLiteral("9"), QStringLiteral("bob"));
+        inner.favouritesCount = 2;
+        Status boost = makeStatus(QStringLiteral("1"));
+        boost.reblog = std::make_shared<const Status>(inner);
+        TimelineModel model;
+        model.setStatuses({boost, inner, makeStatus(QStringLiteral("3"))});
+
+        // The boost row and the original both show post 9.
+        QVERIFY(model.setInteraction(QStringLiteral("9"),
+                                     TimelineModel::Interaction::Favourite, true));
+        QVERIFY(model.isFavouritedAt(0));
+        QVERIFY(model.isFavouritedAt(1));
+        QVERIFY(!model.isFavouritedAt(2));
+        QCOMPARE(model.data(model.index(1), TimelineModel::FavouritesCountRole).toString(),
+                 QStringLiteral("3"));
+        // The shared payload other models may hold is untouched.
+        QVERIFY(!inner.favourited);
+    }
+
+    void settingAnInteractionTwiceCountsOnce()
+    {
+        Status s = makeStatus(QStringLiteral("1"));
+        s.reblogsCount = 4;
+        TimelineModel model;
+        model.setStatuses({s});
+        model.setInteraction(QStringLiteral("1"), TimelineModel::Interaction::Boost, true);
+        model.setInteraction(QStringLiteral("1"), TimelineModel::Interaction::Boost, true);
+        QCOMPARE(model.data(model.index(0), TimelineModel::ReblogsCountRole).toString(),
+                 QStringLiteral("5"));
+        model.setInteraction(QStringLiteral("1"), TimelineModel::Interaction::Boost, false);
+        QCOMPARE(model.data(model.index(0), TimelineModel::ReblogsCountRole).toString(),
+                 QStringLiteral("4"));
+        QVERIFY(!model.setInteraction(QStringLiteral("nope"),
+                                      TimelineModel::Interaction::Bookmark, true));
+        QVERIFY(!model.interaction(QStringLiteral("nope"),
+                                   TimelineModel::Interaction::Bookmark).has_value());
+    }
+
+    void aLinkIsResolvedByThePostItIsIn()
+    {
+        Status s = makeStatus(QStringLiteral("5"));
+        s.content = QStringLiteral(
+            "<p>See <a href=\"https://example.org/x\">this</a></p>");
+        TimelineModel model;
+        model.setStatuses({makeStatus(QStringLiteral("1")), s});
+        const QVariantMap target =
+            model.linkTarget(QStringLiteral("5"), QStringLiteral("https://example.org/x"));
+        QCOMPARE(target.value(QStringLiteral("kind")).toString(), QStringLiteral("url"));
+        QCOMPARE(target.value(QStringLiteral("url")).toString(),
+                 QStringLiteral("https://example.org/x"));
+    }
+
+    // ---- Link shapes: 05 §5, 09 §6 --------------------------------------
+
+    void linkShapesAreClassifiedBeforeAnyLookup_data()
+    {
+        QTest::addColumn<QString>("url");
+        QTest::addColumn<int>("kind");
+        using K = LinkShape::Kind;
+        QTest::newRow("mastodon profile") << "https://m.example/@bob" << int(K::Profile);
+        QTest::newRow("remote profile") << "https://m.example/@bob@x.example" << int(K::Profile);
+        QTest::newRow("mastodon post") << "https://m.example/@bob/1234" << int(K::Post);
+        QTest::newRow("activitypub user") << "https://m.example/users/bob" << int(K::Profile);
+        QTest::newRow("activitypub status")
+            << "https://m.example/users/bob/statuses/9" << int(K::Post);
+        QTest::newRow("pleroma") << "https://p.example/notice/AbC" << int(K::Post);
+        QTest::newRow("akkoma object") << "https://p.example/objects/a-b-c" << int(K::Post);
+        QTest::newRow("misskey") << "https://k.example/notes/9xyz" << int(K::Post);
+        QTest::newRow("pixelfed") << "https://px.example/p/bob/123" << int(K::Post);
+        QTest::newRow("peertube") << "https://pt.example/videos/watch/uuid" << int(K::Post);
+        QTest::newRow("nextcloud no rewrite")
+            << "https://cloud.example/index.php/apps/social/@alice/7" << int(K::Post);
+        QTest::newRow("nextcloud apps path")
+            << "https://cloud.example/apps/social/@alice" << int(K::Profile);
+        QTest::newRow("tag") << "https://m.example/tags/qt" << int(K::Hashtag);
+        QTest::newRow("article") << "https://news.example/2026/12/story" << int(K::Web);
+        QTest::newRow("root") << "https://m.example/" << int(K::Web);
+        QTest::newRow("file") << "https://m.example/users/report.pdf" << int(K::Web);
+        QTest::newRow("plain http") << "http://m.example/@bob/1" << int(K::Web);
+        QTest::newRow("known site") << "https://www.youtube.com/@channel" << int(K::Web);
+        QTest::newRow("too deep") << "https://m.example/@bob/1/2" << int(K::Web);
+    }
+
+    void linkShapesAreClassifiedBeforeAnyLookup()
+    {
+        QFETCH(QString, url);
+        QFETCH(int, kind);
+        QCOMPARE(int(classifyLink(QUrl(url)).kind), kind);
+    }
+
+    void aTagLinkCarriesItsTag()
+    {
+        QCOMPARE(classifyLink(QUrl(QStringLiteral("https://m.example/tags/Qt"))).tag,
+                 QStringLiteral("Qt"));
+    }
+
+    void anExactMatchWinsTheRoute()
+    {
+        const QUrl link(QStringLiteral("https://m.example/@bob/12/"));
+        Status other = makeStatus(QStringLiteral("1"));
+        other.url = QUrl(QStringLiteral("https://m.example/@bob/11"));
+        Status right = makeStatus(QStringLiteral("2"));
+        right.url = QUrl(QStringLiteral("https://M.example/@bob/12"));
+        const LinkRoute route = routeFromSearch(link, classifyLink(link), {other, right}, {});
+        QCOMPARE(int(route.kind), int(LinkRoute::Kind::Thread));
+        QCOMPARE(route.id, QStringLiteral("2"));
+    }
+
+    void aSingleAnswerOfTheRightKindIsAccepted()
+    {
+        const QUrl post(QStringLiteral("https://m.example/notice/AbC"));
+        Status s = makeStatus(QStringLiteral("44"));
+        QCOMPARE(routeFromSearch(post, classifyLink(post), {s}, {}).id, QStringLiteral("44"));
+
+        // A profile-shaped link is never answered by a lone post.
+        const QUrl profile(QStringLiteral("https://m.example/@bob"));
+        QCOMPARE(int(routeFromSearch(profile, classifyLink(profile), {s}, {}).kind),
+                 int(LinkRoute::Kind::Browser));
+
+        Account bob;
+        bob.id = QStringLiteral("8");
+        bob.acct = QStringLiteral("bob@m.example");
+        const LinkRoute r = routeFromSearch(profile, classifyLink(profile), {}, {bob});
+        QCOMPARE(int(r.kind), int(LinkRoute::Kind::Profile));
+        QCOMPARE(r.id, QStringLiteral("8"));
+    }
+
+    void aPostThatOnlyMentionsTheAddressIsNotThePost()
+    {
+        const QUrl link(QStringLiteral("https://m.example/notice/AbC"));
+        Status quoting = makeStatus(QStringLiteral("5"));
+        quoting.content = QStringLiteral("<p>look at m.example/notice/AbC</p>");
+        QCOMPARE(int(routeFromSearch(link, classifyLink(link), {quoting}, {}).kind),
+                 int(LinkRoute::Kind::Browser));
+        QCOMPARE(int(routeFromSearch(link, classifyLink(link), {}, {}).kind),
+                 int(LinkRoute::Kind::Browser));
     }
 
     void anUnknownLinkIsTreatedAsAUrlRatherThanDropped()

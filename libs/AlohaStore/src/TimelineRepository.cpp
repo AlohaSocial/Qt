@@ -478,6 +478,12 @@ bool TimelineRepository::setInteraction(const QString& accountId,
     return q.exec();
 }
 
+bool TimelineRepository::updateStatus(const QString& accountId, const models::Status& s)
+{
+    QSqlDatabase db = db_.connection();
+    return writeStatus(db, accountId, s);
+}
+
 int TimelineRepository::count(const QString& accountId, const QString& timelineKey)
 {
     QSqlDatabase db = db_.connection();

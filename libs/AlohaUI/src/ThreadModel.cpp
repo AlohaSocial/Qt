@@ -146,6 +146,74 @@ void ThreadModel::setThread(const models::Status& focused,
     Q_EMIT countChanged();
 }
 
+QString ThreadModel::focusedStatusId() const
+{
+    if (focusedRow_ < 0 || focusedRow_ >= rows_.size()) {
+        return {};
+    }
+    return rows_.at(focusedRow_).status.id;
+}
+
+std::optional<models::Status> ThreadModel::focusedStatus() const
+{
+    if (focusedRow_ < 0 || focusedRow_ >= rows_.size()) {
+        return std::nullopt;
+    }
+    return rows_.at(focusedRow_).status;
+}
+
+std::optional<models::Status> ThreadModel::statusById(const QString& id) const
+{
+    for (const Row& row : rows_) {
+        if (row.status.id == id) {
+            return row.status;
+        }
+    }
+    return std::nullopt;
+}
+
+bool ThreadModel::setInteraction(const QString& statusId,
+                                 TimelineModel::Interaction which, bool on)
+{
+    bool found = false;
+    for (qsizetype i = 0; i < rows_.size(); ++i) {
+        models::Status& s = rows_[i].status;
+        if (s.id != statusId) {
+            continue;
+        }
+        found = true;
+        bool* flag = &s.bookmarked;
+        int* count = nullptr;
+        QList<int> roles;
+        switch (which) {
+        case TimelineModel::Interaction::Favourite:
+            flag = &s.favourited;
+            count = &s.favouritesCount;
+            roles = {FavouritedRole, FavouritesCountRole};
+            break;
+        case TimelineModel::Interaction::Boost:
+            flag = &s.reblogged;
+            count = &s.reblogsCount;
+            roles = {RebloggedRole, ReblogsCountRole};
+            break;
+        case TimelineModel::Interaction::Bookmark:
+            break;
+        }
+        if (*flag == on) {
+            continue;
+        }
+        *flag = on;
+        if (count != nullptr) {
+            *count = std::max(0, *count + (on ? 1 : -1));
+        }
+        if (!roles.isEmpty()) {
+            const QModelIndex idx = index(static_cast<int>(i));
+            Q_EMIT dataChanged(idx, idx, roles);
+        }
+    }
+    return found;
+}
+
 void ThreadModel::clear()
 {
     beginResetModel();

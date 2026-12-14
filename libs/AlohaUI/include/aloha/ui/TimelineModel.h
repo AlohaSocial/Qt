@@ -15,6 +15,8 @@
 
 #include <QAbstractListModel>
 
+#include <optional>
+
 namespace aloha::ui {
 
 class TimelineModel : public QAbstractListModel {
@@ -78,13 +80,33 @@ public:
     /// every page, which is the classic infinite-scroll bug.
     void appendStatuses(const QList<models::Status>&);
 
-    /// Optimistic local action: writes immediately and carries a pending
-    /// flag, to be reconciled against the server's response — 08 §8 rule 5.
-    Q_INVOKABLE void toggleFavourite(int row);
-    Q_INVOKABLE void toggleReblog(int row);
-    Q_INVOKABLE void toggleBookmark(int row);
+    /// Optimistic local action: writes immediately, to be reconciled
+    /// against the server's response — 08 §8 rule 5. Row-based, for tests
+    /// and for the model's own use; the UI acts by status id through
+    /// SessionController, which keeps every list showing the post in step.
+    void toggleFavourite(int row);
+    void toggleReblog(int row);
+    void toggleBookmark(int row);
 
-    [[nodiscard]] QString statusIdAt(int row) const;
+    /// The three per-reader flags a post action changes.
+    enum class Interaction { Favourite, Boost, Bookmark };
+    /// Sets a flag on every row showing `statusId` (a boost row counts as
+    /// showing the post it boosts), moving the count with it. Idempotent: a
+    /// row already in that state is left alone, so a revert after a failed
+    /// request restores exactly what was there. Returns whether any row
+    /// holds the post.
+    bool setInteraction(const QString& statusId, Interaction, bool on);
+    /// The flag as this model shows it, or nullopt when no row holds it.
+    [[nodiscard]] std::optional<bool> interaction(const QString& statusId,
+                                                  Interaction) const;
+    /// The post a row shows (the boosted one for a boost), by id.
+    [[nodiscard]] std::optional<models::Status> statusById(const QString& statusId) const;
+    /// The post carrying this poll, if a row shows it.
+    [[nodiscard]] std::optional<models::Status> statusWithPoll(const QString& pollId) const;
+    /// Replaces the poll on every row showing a post that carries it.
+    void setPoll(const models::Poll&);
+
+    Q_INVOKABLE [[nodiscard]] QString statusIdAt(int row) const;
     /// The attachment set for a row, in the shape 06 §8's viewer takes.
     Q_INVOKABLE [[nodiscard]] QVariantList attachmentsAt(int row) const;
     Q_INVOKABLE [[nodiscard]] QString authorNameAt(int row) const;
@@ -97,6 +119,10 @@ public:
     /// {kind, url, accountId, acct, tag}.
     Q_INVOKABLE [[nodiscard]] QVariantMap linkTargetAt(int row,
                                                        const QString& href) const;
+    /// The same, addressed by the status a row shows rather than its index,
+    /// so the answer does not depend on which list the click came from.
+    [[nodiscard]] QVariantMap linkTarget(const QString& statusId,
+                                         const QString& href) const;
 
     /// 10 §4 — replaces the rendered body in place, keeping the original so
     /// the undo is exact rather than a re-fetch.
