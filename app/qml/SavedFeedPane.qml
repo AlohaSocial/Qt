@@ -18,7 +18,9 @@ Item {
                                   && root.saved.title.substring(1).toLowerCase()
                                      === String(session.currentTag.name).toLowerCase()
 
-    readonly property var saved: session.saved
+    /// The detail column's feed, or (G26) a pinned feed in the main column.
+    property var saved: session.saved
+    property bool pinned: false
 
     signal openStatus(string statusId)
     signal openMedia(var attachments, int index, string author)
@@ -49,6 +51,7 @@ Item {
                 spacing: Theme.s2
 
                 ToolButton {
+                    visible: !root.pinned
                     text: "‹"
                     contentItem: Icon { name: "back"; fallback: "‹"; size: 16; color: Theme.label }
                     onClicked: root.saved.close()

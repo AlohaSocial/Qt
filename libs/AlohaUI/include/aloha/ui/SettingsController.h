@@ -86,6 +86,9 @@ class SettingsController : public QObject {
 
     // Feeds. G16, G14, G83 — per account.
     Q_PROPERTY(bool showBoosts READ showBoosts WRITE setShowBoosts NOTIFY feedsChanged)
+    /// G26 — feeds pinned beside My Feed, per account: [{kind: list | tag |
+    /// bookmarks | favourites, title, id, any, all, none, local}].
+    Q_PROPERTY(QVariantList pinnedFeeds READ pinnedFeeds WRITE setPinnedFeeds NOTIFY feedsChanged)
     Q_PROPERTY(bool showReplies READ showReplies WRITE setShowReplies NOTIFY feedsChanged)
     /// G14 — new posts wait behind "N new posts" while the reader is not at
     /// the top. Off, they join the timeline as they arrive, above what is
@@ -203,6 +206,8 @@ public:
     void setConfirmBeforeBoosting(bool);
 
     [[nodiscard]] bool showBoosts() const { return showBoosts_; }
+    [[nodiscard]] QVariantList pinnedFeeds() const;
+    void setPinnedFeeds(const QVariantList& feeds);
     void setShowBoosts(bool);
     [[nodiscard]] bool showReplies() const { return showReplies_; }
     void setShowReplies(bool);

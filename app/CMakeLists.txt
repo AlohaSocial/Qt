@@ -131,6 +131,7 @@ set(ALOHA_QML
     CollectionsWindow.qml
     CollectionPicker.qml
     MediaEditor.qml
+    PinnedFeedsEditor.qml
     DiscoverPane.qml
     ListKeys.js
     MiniPlayer.qml

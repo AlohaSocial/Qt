@@ -181,6 +181,7 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
     search_.setClient(client_);
     moderation_.setClient(client_);
     saved_.setClient(client_);
+    pinned_.setClient(client_);
     conversations_.setClient(client_);
     lists_.setClient(client_);
     filters_.setClient(client_);
@@ -448,6 +449,7 @@ void SessionController::rewireForAccount()
     search_.setSignedIn(signedIn());
     search_.clear();
     saved_.close();
+    pinned_.close();
     conversations_.clear();
     lists_.clear();
     editHistory_.clear();
@@ -833,6 +835,7 @@ void SessionController::showNoAccount()
     // A guest's settings and source from here on.
     settings_->setAccountId(accountId_);
     saved_.close();
+    pinned_.close();
     conversations_.clear();
     lists_.clear();
     editHistory_.clear();
@@ -1759,6 +1762,7 @@ QList<TimelineModel*> SessionController::timelineModels()
     out.append(saved_.model());
     out.append(search_.statuses());
     out.append(&catchUp_);
+    out.append(pinned_.model());
     // G30 — the open thread is a list like any other.
     if (thread_ != nullptr) {
         out.append(thread_);
@@ -2544,6 +2548,41 @@ QString SessionController::threadPlainText()
         }
     }
     return lines.join(u'\n');
+}
+
+void SessionController::showPinned(const QVariantMap& feed)
+{
+    const QString kind = feed.value(QStringLiteral("kind")).toString();
+    const QString title = feed.value(QStringLiteral("title")).toString();
+    if (kind == QLatin1String("list")) {
+        pinned_.showList(feed.value(QStringLiteral("id")).toString(), title);
+    } else if (kind == QLatin1String("bookmarks")) {
+        pinned_.showBookmarks();
+    } else if (kind == QLatin1String("favourites")) {
+        pinned_.showFavourites();
+    } else if (kind == QLatin1String("tag")) {
+        // GET /api/v1/timelines/tag/:tag?any[]=…&all[]=…&none[]=…&local=
+        QString tag = feed.value(QStringLiteral("id")).toString();
+        while (tag.startsWith(u'#')) {
+            tag.remove(0, 1);
+        }
+        if (tag.isEmpty()) {
+            return;
+        }
+        network::Endpoint e = network::Endpoint::timelines::tag(tag);
+        for (const char* key : {"any", "all", "none"}) {
+            for (const QVariant& t : feed.value(QString::fromLatin1(key)).toList()) {
+                const QString name = t.toString().remove(u'#').trimmed();
+                if (!name.isEmpty()) {
+                    e.query.addQueryItem(QString::fromLatin1(key) + QStringLiteral("[]"), name);
+                }
+            }
+        }
+        if (feed.value(QStringLiteral("local")).toBool()) {
+            e.query.addQueryItem(QStringLiteral("local"), QStringLiteral("true"));
+        }
+        pinned_.show(e, title.isEmpty() ? u'#' + tag : title);
+    }
 }
 
 QVariantMap SessionController::catchUp(const QString& sort, const QString& person, const QString& kind)

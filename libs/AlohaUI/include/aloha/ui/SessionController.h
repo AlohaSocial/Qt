@@ -105,6 +105,8 @@ class SessionController : public QObject {
     Q_PROPERTY(NextcloudConnection* nextcloud READ nextcloud CONSTANT)
     /// G27 — Catch up: what arrived in My Feed since you last read it.
     Q_PROPERTY(TimelineModel* catchUpModel READ catchUpModel CONSTANT)
+    /// G26 — the pinned feed showing in place of My Feed.
+    Q_PROPERTY(EndpointFeed* pinnedFeed READ pinnedFeed CONSTANT)
     /// G20 — videos started and not finished, newest first:
     /// [{statusId, url, title, author, preview, position, duration}]
     Q_PROPERTY(QVariantList continueWatching READ continueWatching NOTIFY watchingChanged)
@@ -250,6 +252,9 @@ public:
     [[nodiscard]] StoriesController* stories() { return &stories_; }
     [[nodiscard]] NextcloudConnection* nextcloud() { return nextcloud_; }
     [[nodiscard]] TimelineModel* catchUpModel() { return &catchUp_; }
+    [[nodiscard]] EndpointFeed* pinnedFeed() { return &pinned_; }
+    /// G26 — one of settings.pinnedFeeds, shown in the pinned feed.
+    Q_INVOKABLE void showPinned(const QVariantMap& feed);
     /// G27 — fills catchUpModel with My Feed's posts newer than where this
     /// visit began: `sort` newest | replies | boosts; `person` an account id
     /// or empty; `kind` "" | text | photo | video | link. Answers {total,
@@ -761,6 +766,7 @@ private:
     QVariantMap currentTag_;
     QStringList followedTags_;
     EndpointFeed saved_;
+    EndpointFeed pinned_;
     ConversationsModel conversations_;
     ChatController chat_;
     MediaSession media_;

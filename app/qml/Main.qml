@@ -29,6 +29,12 @@ ApplicationWindow {
 
     readonly property bool wide:   width >= 1000
     readonly property bool medium: width >= 700
+    // G26 — the pinned feeds as switcher choices, and the one showing.
+    property string pinnedKey: ""
+    readonly property var pinnedChoices: window.app.signedIn
+        ? settings.pinnedFeeds.map((f, i) => ({ key: "pinned:" + i, name: f.title,
+                                                description: qsTr("A feed you pinned") }))
+        : []
     readonly property int extraColumnsWidth: (settings.showColumns && width >= 1280 ? 380 : 0)
                                            + (settings.showTrends && width >= 1500 ? 320 : 0)
     readonly property int readingMax: settings.readingWidth === "narrow" ? 560
@@ -329,6 +335,10 @@ ApplicationWindow {
     Component { id: threadWindowComponent; ThreadWindow {} }
     Component { id: feedWindowComponent; FeedWindow {} }
     Component { id: catchUpComponent; CatchUpWindow {} }
+    PinnedFeedsEditor {
+        id: pinnedEditor
+        onChanged: window.pinnedKey = ""
+    }
     // G77 — collections.
     CollectionsWindow {
         id: collectionsWindow
@@ -1226,10 +1236,27 @@ ApplicationWindow {
                     SourceSwitcher {
                         id: sourceSwitcher
                         visible: window.app.connected && sidebar.currentMode === 0
-                                 && window.app.sourceChoices.length > 1
-                        choices: window.app.sourceChoices
-                        current: window.app.source
-                        onChosen: (key) => window.app.setSource(key)
+                                 && (window.app.sourceChoices.length > 1 || window.pinnedChoices.length > 0)
+                        // G26 — the pinned feeds follow My Feed, Local, Global.
+                        choices: window.app.sourceChoices.concat(window.pinnedChoices)
+                        current: window.pinnedKey.length > 0 ? window.pinnedKey : window.app.source
+                        onChosen: (key) => {
+                            if (key.startsWith("pinned:")) {
+                                window.pinnedKey = key
+                                window.app.showPinned(settings.pinnedFeeds[Number(key.substring(7))])
+                            } else {
+                                window.pinnedKey = ""
+                                window.app.setSource(key)
+                            }
+                        }
+                    }
+                    ToolButton {
+                        visible: window.app.signedIn && sidebar.currentMode === 0
+                        contentItem: Icon { name: "add"; fallback: "+"; size: 14; color: Theme.secondaryLabel }
+                        Accessible.name: qsTr("Pin a feed")
+                        ToolTip.text: qsTr("Pin a list, a hashtag or your bookmarks beside My Feed")
+                        ToolTip.visible: hovered
+                        onClicked: pinnedEditor.open()
                     }
                     Item { Layout.fillWidth: true }
 
@@ -1552,6 +1579,18 @@ ApplicationWindow {
 
             }
 
+            // G26 — a pinned feed, in place of My Feed while it is chosen.
+            SavedFeedPane {
+                Layout.fillWidth: true
+                Layout.fillHeight: visible
+                Layout.preferredHeight: visible ? -1 : 0
+                visible: sidebar.currentMode === 0 && window.pinnedKey.length > 0
+                saved: window.app.pinnedFeed
+                pinned: true
+                onOpenStatus: (id) => window.app.openThread(id)
+                onOpenMedia: (a, i, who) => mediaViewer.show(a, i, who)
+            }
+
             ListView {
                 id: timeline
 
@@ -1562,10 +1601,10 @@ ApplicationWindow {
                 currentIndex: -1
 
                 Keys.onPressed: (event) => { if (ListKeys.handle(timeline, event, window.app)) event.accepted = true }
-                visible: sidebar.currentMode === 0
+                visible: sidebar.currentMode === 0 && window.pinnedKey.length === 0
                 Layout.fillWidth: true
-                Layout.fillHeight: sidebar.currentMode === 0
-                Layout.preferredHeight: sidebar.currentMode === 0 ? -1 : 0
+                Layout.fillHeight: visible
+                Layout.preferredHeight: visible ? -1 : 0
                 clip: true
                 model: window.posts
                 // 05 §4 — reuseItems, and a cacheBuffer of roughly two screens.

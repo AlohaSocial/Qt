@@ -1793,6 +1793,10 @@
         <translation>Aloha Social</translation>
     </message>
     <message>
+        <source>A feed you pinned</source>
+        <translation>Ein von dir angehefteter Feed</translation>
+    </message>
+    <message>
         <source>Cancel</source>
         <translation>Abbrechen</translation>
     </message>
@@ -1995,6 +1999,14 @@
     <message>
         <source>Everyone who follows you will see this post.</source>
         <translation>Alle, die dir folgen, sehen diesen Beitrag.</translation>
+    </message>
+    <message>
+        <source>Pin a feed</source>
+        <translation>Feed anheften</translation>
+    </message>
+    <message>
+        <source>Pin a list, a hashtag or your bookmarks beside My Feed</source>
+        <translation>Eine Liste, einen Hashtag oder deine Lesezeichen neben Mein Feed anheften</translation>
     </message>
     <message>
         <source>New post</source>
@@ -2541,6 +2553,73 @@
     <message>
         <source>Photo by %1</source>
         <translation>Foto von %1</translation>
+    </message>
+</context>
+<context>
+    <name>PinnedFeedsEditor</name>
+    <message>
+        <source>Pinned Feeds</source>
+        <translation>Angeheftete Feeds</translation>
+    </message>
+    <message>
+        <source>Nothing pinned yet. Pinned feeds sit beside My Feed, Local and Global.</source>
+        <translation>Noch nichts angeheftet. Angeheftete Feeds stehen neben Mein Feed, Lokal und Global.</translation>
+    </message>
+    <message>
+        <source>Move up</source>
+        <translation>Nach oben</translation>
+    </message>
+    <message>
+        <source>Unpin %1</source>
+        <translation>%1 lösen</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Hinzufügen</translation>
+    </message>
+    <message>
+        <source>Bookmarks</source>
+        <translation>Lesezeichen</translation>
+    </message>
+    <message>
+        <source>Favourites</source>
+        <translation>Favoriten</translation>
+    </message>
+    <message>
+        <source>Hashtag</source>
+        <translation>hashtag</translation>
+    </message>
+    <message>
+        <source>photography</source>
+        <translation>fotografie</translation>
+    </message>
+    <message>
+        <source>Or any of</source>
+        <translation>Oder einer von</translation>
+    </message>
+    <message>
+        <source>film, analog</source>
+        <translation>film, analog</translation>
+    </message>
+    <message>
+        <source>And all of</source>
+        <translation>Und alle von</translation>
+    </message>
+    <message>
+        <source>But none of</source>
+        <translation>Aber keiner von</translation>
+    </message>
+    <message>
+        <source>This server only</source>
+        <translation>Nur dieser Server</translation>
+    </message>
+    <message>
+        <source>Pin Hashtag</source>
+        <translation>Hashtag anheften</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Fertig</translation>
     </message>
 </context>
 <context>

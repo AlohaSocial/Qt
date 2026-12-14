@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "aloha/ui/SettingsController.h"
+#include <QJsonArray>
+#include <QJsonDocument>
 
 #include "aloha/design/DesignTokens.h"
 #include "aloha/intelligence/ServerTranslationService.h"
@@ -535,6 +537,21 @@ void SettingsController::setConfirmBeforeBoosting(bool value)
 }
 
 // ---- Feeds. G16, G14, G83. ------------------------------------------------
+
+QVariantList SettingsController::pinnedFeeds() const
+{
+    return QJsonDocument::fromJson(QSettings().value(scopedKey(QStringLiteral("account/pinnedFeeds")))
+                                       .toByteArray())
+        .array()
+        .toVariantList();
+}
+
+void SettingsController::setPinnedFeeds(const QVariantList& feeds)
+{
+    store(QStringLiteral("account/pinnedFeeds"),
+          QJsonDocument(QJsonArray::fromVariantList(feeds)).toJson(QJsonDocument::Compact));
+    Q_EMIT feedsChanged();
+}
 
 void SettingsController::setShowBoosts(bool value)
 {
