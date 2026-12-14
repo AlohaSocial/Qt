@@ -216,6 +216,7 @@ ApplicationWindow {
         case "view.sidebar":      window.sidebarHidden = !window.sidebarHidden; break
         case "view.columns":      settings.showColumns = !settings.showColumns; break
         case "view.trends":       settings.showTrends = !settings.showTrends; break
+        case "view.focus":        desktop.focusMode = !desktop.focusMode; break
         case "file.newWindow":    window.openFeedWindow(false); break
         case "window.mini":       window.openFeedWindow(true); break
         case "view.back":         window.goBack(); break
@@ -1854,7 +1855,7 @@ ApplicationWindow {
         Rectangle {
             Layout.preferredWidth: 320
             Layout.fillHeight: true
-            visible: settings.showTrends && window.width >= 1500 && !window.showSignIn
+            visible: settings.showTrends && !desktop.focusMode && window.width >= 1500 && !window.showSignIn
                      && sidebar.currentMode !== sidebar.searchMode
             color: Theme.sidebarFill
             Rectangle { anchors { left: parent.left; top: parent.top; bottom: parent.bottom }

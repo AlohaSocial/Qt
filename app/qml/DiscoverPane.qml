@@ -23,6 +23,17 @@ Item {
         anchors.fill: parent
         spacing: 0
 
+        // G91 — trends wait while Focus is on.
+        Text {
+            Layout.fillWidth: true
+            Layout.margins: Theme.s3
+            Layout.bottomMargin: 0
+            visible: desktop.focusMode && tabs.currentIndex > 0
+            text: qsTr("Trends are hidden while Focus is on.")
+            color: Theme.secondaryLabel
+            font.pointSize: Theme.footnote
+            wrapMode: Text.Wrap
+        }
         TabBar {
             id: tabs
             Layout.fillWidth: true
@@ -125,7 +136,7 @@ Item {
             // Hashtags being used now.
             ListView {
                 clip: true
-                model: root.search.trendingTags
+                model: desktop.focusMode ? null : root.search.trendingTags
                 delegate: TagRow {
                     required property string name
                     required property string usesText
@@ -146,7 +157,7 @@ Item {
             // Posts being shared.
             ListView {
                 clip: true
-                model: root.search.trendingStatuses
+                model: desktop.focusMode ? null : root.search.trendingStatuses
                 reuseItems: true
                 delegate: StatusRow {
                     onOpenRequested: (id) => root.openStatus(id)
@@ -164,7 +175,7 @@ Item {
             // Links being shared.
             ListView {
                 clip: true
-                model: root.search.trendingLinks
+                model: desktop.focusMode ? null : root.search.trendingLinks
                 delegate: LinkRow { width: ListView.view.width }
                 Text {
                     anchors.centerIn: parent

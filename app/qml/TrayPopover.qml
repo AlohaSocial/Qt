@@ -194,6 +194,10 @@ Window {
         Menu {
             id: moreMenu
             MenuItem {
+                text: root.presence.focusMode ? qsTr("Turn Focus off") : qsTr("Focus")
+                onTriggered: root.presence.focusMode = !root.presence.focusMode
+            }
+            MenuItem {
                 text: root.presence.paused ? qsTr("Resume notifications")
                                            : qsTr("Pause notifications for an hour")
                 enabled: root.app.signedIn || root.presence.paused

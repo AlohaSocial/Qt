@@ -170,7 +170,7 @@ Item {
                 SearchSection {
                     Layout.fillWidth: true
                     visible: root.search.showingDiscovery
-                             && root.search.trendingTags.count > 0
+                             && root.search.trendingTags.count > 0 && !desktop.focusMode
                     title: qsTr("Trending now")
                 }
                 Repeater {

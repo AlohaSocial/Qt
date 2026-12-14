@@ -202,6 +202,10 @@
         <translation>Trends anzeigen</translation>
     </message>
     <message>
+        <source>Focus</source>
+        <translation>Fokus</translation>
+    </message>
+    <message>
         <source>Back</source>
         <translation>Zurück</translation>
     </message>
@@ -990,6 +994,10 @@
 </context>
 <context>
     <name>DiscoverPane</name>
+    <message>
+        <source>Trends are hidden while Focus is on.</source>
+        <translation>Trends sind ausgeblendet, solange Fokus an ist.</translation>
+    </message>
     <message>
         <source>People</source>
         <translation>Personen</translation>
@@ -4345,6 +4353,14 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Dein Jahr</translation>
     </message>
     <message>
+        <source>Turn Focus off</source>
+        <translation>Fokus ausschalten</translation>
+    </message>
+    <message>
+        <source>Focus</source>
+        <translation>Fokus</translation>
+    </message>
+    <message>
         <source>Settings…</source>
         <translation>Einstellungen …</translation>
     </message>
@@ -4744,6 +4760,14 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     <message>
         <source>More</source>
         <translation>Mehr</translation>
+    </message>
+    <message>
+        <source>Turn Focus off</source>
+        <translation>Fokus ausschalten</translation>
+    </message>
+    <message>
+        <source>Focus</source>
+        <translation>Fokus</translation>
     </message>
     <message>
         <source>Resume notifications</source>
@@ -5230,6 +5254,10 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     <message>
         <source>Notifications are not available on this system.</source>
         <translation>Benachrichtigungen sind auf diesem System nicht verfügbar.</translation>
+    </message>
+    <message>
+        <source>Notifications wait while Focus is on</source>
+        <translation>Benachrichtigungen warten, solange Fokus an ist</translation>
     </message>
     <message>
         <source>Notifications resume at %1</source>

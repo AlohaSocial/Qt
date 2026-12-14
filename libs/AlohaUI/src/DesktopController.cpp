@@ -42,6 +42,7 @@ DesktopController::DesktopController(SessionController* session,
     closeToTray_ = settings.value(kCloseToTray, true).toBool();
     pausedUntil_ = settings.value(kPausedUntil).toDateTime();
     globalShortcut_ = settings.value(QStringLiteral("desktop/globalShortcut"), false).toBool();
+    focusMode_ = settings.value(QStringLiteral("focus/on"), false).toBool();
     if (services_.shortcut != nullptr) {
         connect(services_.shortcut, &platform::GlobalShortcut::activated, this, [this] {
             if (globalShortcut_) {
@@ -213,13 +214,40 @@ QString DesktopController::notificationsUnavailableReason() const
 
 bool DesktopController::paused() const
 {
-    return pausedUntil_.isValid() && pausedUntil_ > clock_();
+    return focusMode_ || (pausedUntil_.isValid() && pausedUntil_ > clock_());
+}
+
+void DesktopController::setFocusMode(bool on)
+{
+    if (on == focusMode_) {
+        return;
+    }
+    focusMode_ = on;
+    QSettings settings;
+    settings.setValue(QStringLiteral("focus/on"), on);
+    // The numbers and boosts come back as they were before Focus.
+    if (SettingsController* prefs = session_ != nullptr ? session_->settings() : nullptr) {
+        if (on) {
+            settings.setValue(QStringLiteral("focus/counts"), prefs->showCounts());
+            settings.setValue(QStringLiteral("focus/boosts"), prefs->showBoosts());
+            prefs->setShowCounts(false);
+            prefs->setShowBoosts(false);
+        } else {
+            prefs->setShowCounts(settings.value(QStringLiteral("focus/counts"), true).toBool());
+            prefs->setShowBoosts(settings.value(QStringLiteral("focus/boosts"), true).toBool());
+        }
+    }
+    rebuildMenus();
+    Q_EMIT changed();
 }
 
 QString DesktopController::pausedText() const
 {
     if (!paused()) {
         return {};
+    }
+    if (focusMode_ && !(pausedUntil_.isValid() && pausedUntil_ > clock_())) {
+        return tr("Notifications wait while Focus is on");
     }
     return tr("Notifications resume at %1")
         .arg(QLocale().toString(pausedUntil_.toLocalTime().time(),

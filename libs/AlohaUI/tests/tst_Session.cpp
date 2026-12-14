@@ -510,7 +510,7 @@ private slots:
             QStringLiteral("help.shortcuts"), QStringLiteral("help.palette"),
             QStringLiteral("help.aboutServer"), QStringLiteral("help.issue"),
             QStringLiteral("app.about"), QStringLiteral("file.newWindow"),
-            QStringLiteral("view.columns"), QStringLiteral("view.trends"), QStringLiteral("window.mini"),
+            QStringLiteral("view.columns"), QStringLiteral("view.trends"), QStringLiteral("window.mini"), QStringLiteral("view.focus"),
             QStringLiteral("edit.find"), QStringLiteral("app.settings"),
             QStringLiteral("view.home"), QStringLiteral("view.notifications"),
             QStringLiteral("view.audio"),

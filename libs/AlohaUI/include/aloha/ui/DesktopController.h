@@ -76,6 +76,9 @@ class DesktopController : public QObject {
     Q_PROPERTY(QString globalShortcutKey READ globalShortcutKey CONSTANT)
     Q_PROPERTY(bool globalShortcut READ globalShortcut WRITE setGlobalShortcut NOTIFY changed)
     Q_PROPERTY(bool globalShortcutRefused READ globalShortcutRefused NOTIFY changed)
+    /// G91 — Focus: no numbers, no boosts, no trends, notifications held
+    /// until it is switched off.
+    Q_PROPERTY(bool focusMode READ focusMode WRITE setFocusMode NOTIFY changed)
 
 public:
     struct Services {
@@ -95,6 +98,8 @@ public:
     [[nodiscard]] bool globalShortcut() const { return globalShortcut_; }
     void setGlobalShortcut(bool on);
     [[nodiscard]] bool globalShortcutRefused() const { return shortcutRefused_; }
+    [[nodiscard]] bool focusMode() const { return focusMode_; }
+    void setFocusMode(bool on);
 
     [[nodiscard]] bool notificationsAvailable() const;
     [[nodiscard]] QString notificationsUnavailableReason() const;
@@ -169,6 +174,7 @@ private:
     int badgeCount_ = 0;
     bool globalShortcut_ = false;
     bool shortcutRefused_ = false;
+    bool focusMode_ = false;
 };
 
 }  // namespace aloha::ui

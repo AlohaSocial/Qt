@@ -436,6 +436,11 @@ Rectangle {
             text: qsTr("Your year")
             onTriggered: root.yearRequested()
         }
+        // G91 — Focus, from the account menu as from the tray.
+        MenuItem {
+            text: desktop.focusMode ? qsTr("Turn Focus off") : qsTr("Focus")
+            onTriggered: desktop.focusMode = !desktop.focusMode
+        }
         MenuItem {
             text: qsTr("Settings…")
             onTriggered: root.settingsRequested()
