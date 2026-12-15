@@ -162,8 +162,9 @@ or `ALOHA_LANG=de` to see another look or language.
 **Pre-release.** The app is developed and tested on macOS, against a mock server written
 from the same specification as the servers it talks to, and every look is checked
 screen by screen. It has not yet been packaged or run on real Windows and Linux
-machines, and there the sign-in is kept for the session only — storing it in Windows
-Credential Manager and the Secret Service is still to be written.
+machines. There the sign-in goes to Windows Credential Manager and the Secret Service
+(GNOME Keyring, KDE Wallet, KeePassXC); the Windows store has not been compiled yet,
+and the Secret Service one is tested only against a stand-in service.
 [docs/14](docs/14-open-questions.md) lists what live servers and real desktops still
 have to settle.
 
