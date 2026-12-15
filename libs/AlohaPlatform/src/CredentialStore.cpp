@@ -3,6 +3,10 @@
 
 #include <QObject>
 
+#if defined(Q_OS_UNIX) && !defined(Q_OS_MACOS)
+#include "SecretServiceCredentialStore.h"
+#endif
+
 namespace aloha::platform {
 namespace {
 
@@ -47,11 +51,22 @@ CredentialStore& CredentialStore::instance()
     return platformInstance();
 }
 
-#if !defined(Q_OS_MACOS)
+#if defined(Q_OS_UNIX) && !defined(Q_OS_MACOS)
 CredentialStore& CredentialStore::platformInstance()
 {
-    // Windows Credential Manager and libsecret belong here. Until they are
-    // written the app runs, and says the sign-in will not survive a restart.
+    // The system keyring when a Secret Service provider is there; otherwise
+    // (a headless session, a container, a bare window manager) the sign-in
+    // is held for this session only and Settings says so.
+    static SecretServiceCredentialStore secretService;
+    static MemoryCredentialStore memory;
+    static CredentialStore* const chosen =
+        secretService.available() ? static_cast<CredentialStore*>(&secretService)
+                                  : &memory;
+    return *chosen;
+}
+#elif !defined(Q_OS_MACOS) && !defined(Q_OS_WIN)
+CredentialStore& CredentialStore::platformInstance()
+{
     static MemoryCredentialStore store;
     return store;
 }

@@ -34,10 +34,11 @@ elseif(UNIX)
         src/WindowChrome_linux.cpp
         src/Icons_theme.cpp
         src/NowPlayingService_linux.cpp
-        src/GlobalShortcut_linux.cpp)
+        src/GlobalShortcut_linux.cpp
+        src/CredentialStore_secretservice.cpp)
 elseif(WIN32)
     list(APPEND ALOHA_PLATFORM_SOURCES src/WindowChrome_win.cpp src/Icons_win.cpp
-        src/GlobalShortcut_win.cpp)
+        src/GlobalShortcut_win.cpp src/CredentialStore_win.cpp)
 endif()
 
 aloha_library(AlohaPlatform
@@ -73,7 +74,8 @@ elseif(UNIX)
     target_link_libraries(AlohaPlatform PRIVATE Qt6::DBus)
 elseif(WIN32)
     # ITaskbarList3 for the taskbar overlay badge; DWM for the title bar.
-    target_link_libraries(AlohaPlatform PRIVATE ole32 shell32 uuid dwmapi)
+    # advapi32 for Credential Manager.
+    target_link_libraries(AlohaPlatform PRIVATE ole32 shell32 uuid dwmapi advapi32)
 endif()
 
 aloha_test(tst_AlohaSystemLook
@@ -85,4 +87,22 @@ aloha_test(tst_AlohaGlobalShortcut
     LINK AlohaPlatform)
 if(TARGET tst_AlohaGlobalShortcut)
     set_tests_properties(tst_AlohaGlobalShortcut PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()
+
+# The Secret Service store is part of AlohaPlatform on Linux; elsewhere the
+# test compiles it in itself, so it is exercised on every build machine that
+# has QtDBus.
+find_package(Qt6 QUIET COMPONENTS DBus)
+if(TARGET Qt6::DBus AND NOT WIN32)
+    if(APPLE)
+        set(_aloha_secret_sources tests/tst_SecretService.cpp src/CredentialStore_secretservice.cpp)
+    else()
+        set(_aloha_secret_sources tests/tst_SecretService.cpp)
+    endif()
+    aloha_test(tst_AlohaSecretService
+        SOURCES ${_aloha_secret_sources}
+        LINK AlohaPlatform Qt6::DBus)
+    if(TARGET tst_AlohaSecretService)
+        target_include_directories(tst_AlohaSecretService PRIVATE src)
+    endif()
 endif()

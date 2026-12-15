@@ -398,7 +398,7 @@ The interfaces, and their per-OS implementations:
 | `TrayService` | `NSStatusItem` via `QSystemTrayIcon` | `QSystemTrayIcon` | `QSystemTrayIcon` + StatusNotifierItem |
 | `MenuBarService` | `QMenuBar` (native) | in-window QML `MenuBar` | in-window QML `MenuBar`, or global menu over DBusMenu |
 | `TaskbarProgress` | `NSDockTile` (.mm) | `ITaskbarList3` | `com.canonical.Unity.LauncherEntry` |
-| `CredentialStore` | Keychain via QtKeychain | Credential Manager via QtKeychain | libsecret / KWallet via QtKeychain |
+| `CredentialStore` | Keychain, Security.framework (.mm) | Credential Manager, `wincred.h` | Secret Service over QtDBus (GNOME Keyring, KDE Wallet, KeePassXC) |
 | `GlobalHotkey` | `RegisterEventHotKey` (.mm) | `RegisterHotKey` | X11 `XGrabKey`; Wayland: a portal where present, otherwise unavailable and the setting says so |
 | `UpdateService` | Sparkle (.mm) | WinSparkle | no-op; Flatpak updates |
 | `FileHandlerRegistration` | `Info.plist` `CFBundleDocumentTypes` | registry / MSIX manifest | `.desktop` MimeType |

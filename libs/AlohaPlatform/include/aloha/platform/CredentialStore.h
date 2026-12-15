@@ -4,9 +4,14 @@
 // 03 §5 — tokens, client ids and client secrets live in the OS credential
 // store, never in the database and never in a file.
 //
-// macOS Keychain is used directly through Security.framework rather than
-// through QtKeychain: it is a handful of calls, it keeps the dependency list
-// in 01 §1 shorter, and it is exactly what the platform layer is for.
+// Each OS store is used directly rather than through QtKeychain: it is a
+// handful of calls, it keeps the dependency list in 01 §1 shorter, and it is
+// exactly what the platform layer is for.
+//   macOS    Keychain, through Security.framework
+//   Windows  Credential Manager, through wincred.h
+//   Linux    the freedesktop Secret Service over the session bus (GNOME
+//            Keyring, KDE Wallet, KeePassXC), with the memory store when no
+//            provider is running
 
 #include <QHash>
 #include <QString>
@@ -40,7 +45,7 @@ public:
     static void setOverride(CredentialStore*);
 
 private:
-    /// The OS store: Keychain on macOS, the memory store elsewhere for now.
+    /// The OS store, or the memory store where none is available.
     [[nodiscard]] static CredentialStore& platformInstance();
 
 public:

@@ -3721,6 +3721,18 @@
         <translation>deinem Schlüsselbund</translation>
     </message>
     <message>
+        <source>your system keyring</source>
+        <translation>deinem Systemschlüsselbund</translation>
+    </message>
+    <message>
+        <source>Windows Credential Manager</source>
+        <translation>der Windows-Anmeldeinformationsverwaltung</translation>
+    </message>
+    <message>
+        <source>Aloha Social sign-in</source>
+        <translation>Anmeldung bei Aloha Social</translation>
+    </message>
+    <message>
         <source>Notifications are turned off for Aloha Social in System Settings → Notifications.</source>
         <translation>Benachrichtigungen für Aloha Social sind in Systemeinstellungen → Mitteilungen ausgeschaltet.</translation>
     </message>

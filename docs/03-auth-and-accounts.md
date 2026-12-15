@@ -229,6 +229,14 @@ QtKeychain:
   securely on this system, and offers to keep it for this session only —
   in memory, gone on quit. It does **not** silently fall back to a file. See
   [11 §3](11-safety-privacy-distribution.md).
+- *As built,* without QtKeychain: Security.framework on macOS, `CredWriteW` /
+  `CredReadW` with `CRED_PERSIST_LOCAL_MACHINE` on Windows, and the Secret
+  Service spoken directly over QtDBus on Linux (items carry the attributes
+  `xdg:schema=com.nextcloud.AlohaSocial`, `service`, `account`; "plain"
+  session; the default collection; unlock prompts waited for in a local event
+  loop). KDE Wallet is reached through its Secret Service interface, not its
+  own KWallet D-Bus API. When no provider answers, the memory store is used
+  and Settings → Accounts shows "this session only".
 - Non-secret account metadata — handle, display name, avatar URL, API base,
   capabilities — lives in SQLite, not the credential store.
 - Nothing that contains a token, code or verifier is ever logged. The network
