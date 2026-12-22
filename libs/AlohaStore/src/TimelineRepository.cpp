@@ -195,7 +195,7 @@ struct TimelineRepository::Slot {
     /// Unset for a row that is new or has to move.
     std::optional<qint64> position;
 
-    [[nodiscard]] QString rowId() const { return gap ? u"gap:" + id : id; }
+    [[nodiscard]] QString rowId() const { return gap ? QLatin1String("gap:") + id : id; }
 };
 
 namespace {
