@@ -12,6 +12,7 @@
 #include "aloha/store/AccountRepository.h"
 #include "aloha/store/Database.h"
 #include "aloha/store/DraftRepository.h"
+#include "aloha/store/Maintenance.h"
 #include "aloha/store/TimelineRepository.h"
 
 using namespace aloha::store;
@@ -677,6 +678,100 @@ private slots:
         const QList<Status> left = repo_->statuses(kAccount, kTimeline);
         QCOMPARE(left.size(), 1);
         QCOMPARE(left.front().id, mine.id);
+    }
+
+    // ---- 04 §4: what the cache keeps --------------------------------------
+
+    MaintenanceReport maintainInBackground(const CachePolicy& policy = {})
+    {
+        MaintenanceReport report;
+        const std::atomic_bool cancelled = false;
+        std::unique_ptr<QThread> worker(QThread::create(
+            [&] { report = maintain(*db_, policy, cancelled); }));
+        worker->start();
+        worker->wait();
+        return report;
+    }
+
+    void age(int days)
+    {
+        QSqlQuery q(db_->connection());
+        q.prepare(QStringLiteral("UPDATE status SET cached_at = cached_at - ?"));
+        q.addBindValue(days * 24 * 3600);
+        QVERIFY(q.exec());
+    }
+
+    void theOldestEntriesOfALongListGo()
+    {
+        repo_->merge(kAccount, kTimeline, range(700, 1), true, false);
+        repo_->merge(kAccount, QStringLiteral("public:local"), range(700, 401), true, false);
+        repo_->merge(kAccount, QStringLiteral("mode:photos:home"), range(700, 401), true, false);
+        CachePolicy policy;
+        policy.shown.insert(CachePolicy::shownKey(kAccount, QStringLiteral("mode:photos:home")), 250);
+        const auto report = maintainInBackground(policy);
+        QVERIFY(report.healthy);
+        QCOMPARE(report.entriesRemoved, 200 + 100 + 50);
+        QCOMPARE(repo_->count(kAccount, kTimeline), 500);
+        QCOMPARE(repo_->newestId(kAccount, kTimeline), makeStatus(700).id);
+        QCOMPARE(repo_->oldestId(kAccount, kTimeline), makeStatus(201).id);
+        QCOMPARE(repo_->count(kAccount, QStringLiteral("public:local")), 200);
+        QCOMPARE(repo_->count(kAccount, QStringLiteral("mode:photos:home")), 250);
+        // Posts nothing shows stay a week: 700…201 are in a list, 200…1 not.
+        QCOMPARE(report.statusesRemoved, 0);
+        age(8);
+        QCOMPARE(maintainInBackground(policy).statusesRemoved, 200);
+        QVERIFY(repo_->status(kAccount, makeStatus(201).id).has_value());
+        QVERIFY(!repo_->status(kAccount, makeStatus(200).id).has_value());
+    }
+
+    void whatIsStillWantedIsNotSwept()
+    {
+        QSqlQuery q(db_->connection());
+        QVERIFY(q.exec(QStringLiteral("UPDATE account SET server_account_id = '42'")));
+        Status bookmarked = makeStatus(1);
+        bookmarked.bookmarked = true;
+        Status own = makeStatus(2);
+        own.account.id = QStringLiteral("42");
+        const Status answered = makeStatus(3);
+        const Status quotedInDraft = makeStatus(4);
+        const Status forgotten = makeStatus(5);
+        for (const Status& s : {bookmarked, own, answered, quotedInDraft, forgotten}) {
+            QVERIFY(repo_->updateStatus(kAccount, s));
+        }
+        Status boost = makeStatus(20);
+        Status target = makeStatus(10);
+        target.quote = std::make_shared<const Status>(makeStatus(9));
+        target.quoteOfId = makeStatus(9).id;
+        boost.reblog = std::make_shared<const Status>(target);
+        repo_->merge(kAccount, kTimeline, {boost}, true, false);
+        DraftRepository drafts(*db_);
+        Draft draft;
+        draft.id = QStringLiteral("d");
+        draft.accountId = kAccount;
+        draft.inReplyToId = answered.id;
+        draft.extra = {{QStringLiteral("quote"), QJsonObject{{QStringLiteral("id"), quotedInDraft.id}}}};
+        QVERIFY(drafts.save(draft));
+
+        age(8);
+        QCOMPARE(maintainInBackground().statusesRemoved, 1);
+        QVERIFY(!repo_->status(kAccount, forgotten.id).has_value());
+        for (const Status& s : {bookmarked, own, answered, quotedInDraft}) {
+            QVERIFY(repo_->status(kAccount, s.id).has_value());
+        }
+        const Status shown = repo_->statuses(kAccount, kTimeline).first().displayed();
+        QCOMPARE(shown.id, target.id);
+        QVERIFY(shown.quote);
+    }
+
+    void aListNobodyOpensAnyMoreGoes()
+    {
+        const QString profile = QStringLiteral("account:9:0");
+        repo_->merge(kAccount, kTimeline, range(3, 1), true, false);
+        repo_->merge(kAccount, profile, range(13, 11), true, false);
+        age(31);
+        maintainInBackground();
+        QCOMPARE(repo_->count(kAccount, profile), 0);
+        QCOMPARE(repo_->count(kAccount, kTimeline), 3);
     }
 
     void contentKindIsClassifiedOnInsert()
