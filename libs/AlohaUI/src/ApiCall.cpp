@@ -3,12 +3,17 @@
 
 #include "aloha/network/Endpoint.h"
 
+#include <QFuture>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QPointer>
+#include <QPromise>
 #include <QSaveFile>
 #include <QStringDecoder>
+#include <QThreadPool>
 #include <QTimer>
 
+#include <memory>
 #include <utility>
 
 namespace aloha::ui {
@@ -101,6 +106,25 @@ ApiCall::ApiCall(network::ApiClient* client, const network::Endpoint& endpoint, 
     start(client, endpoint);
 }
 
+ApiCall::ApiCall(network::ApiClient* client, Prepare prepare, QObject* parent, Shape shape)
+    : QObject(parent), shape_(std::move(shape)), starting_(false)
+{
+    using Prepared = std::expected<network::Endpoint, QString>;
+    auto promise = std::make_shared<QPromise<Prepared>>();
+    promise->future().then(this, [this, client = QPointer(client)](const Prepared& endpoint) {
+        if (endpoint) {
+            start(client, *endpoint);
+        } else {
+            finish(false, {}, endpoint.error());
+        }
+    });
+    promise->start();
+    QThreadPool::globalInstance()->start([promise, prepare = std::move(prepare)] {
+        promise->addResult(prepare());
+        promise->finish();
+    });
+}
+
 void ApiCall::finish(bool ok, const QVariant& data, const QString& error)
 {
     if (starting_) {
@@ -123,6 +147,7 @@ void ApiCall::start(network::ApiClient* client, const network::Endpoint& endpoin
     client->send(endpoint).then(this, [this, endpoint](const network::Result<network::Response>& r) {
         if (!r) {
             status_ = r.error().httpStatus;
+            code_ = r.error().code;
             needsNextcloud_ = r.error().kind == network::ApiError::Kind::NeedsNextcloud;
             finish(false, {}, readable(r.error(), endpoint));
             return;

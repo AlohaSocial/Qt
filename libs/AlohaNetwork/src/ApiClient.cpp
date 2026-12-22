@@ -306,6 +306,7 @@ QFuture<Result<Response>> ApiClient::dispatch(const QNetworkRequest& request,
             ApiError error = ApiError::http(status, errorBodyMessage(payload));
             error.heldForReview = status == 422
                 && QJsonDocument::fromJson(payload).object().value(u"held_for_review").toBool();
+            error.code = QJsonDocument::fromJson(payload).object().value(u"code").toString();
             if (status == 429) {
                 const QDateTime answered = QDateTime::currentDateTimeUtc();
                 const auto seconds = retryAfterFrom(reply->rawHeader("Retry-After"), answered);

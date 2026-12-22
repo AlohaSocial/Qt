@@ -3,6 +3,7 @@
 
 #include "aloha/html/Parser.h"
 #include "aloha/network/SocialEndpoints.h"
+#include "aloha/ui/AccountMoving.h"
 #include "aloha/ui/ForYou.h"
 #include "aloha/ui/VideoDetails.h"
 
@@ -20,7 +21,10 @@ namespace aloha::ui {
 
 namespace social = network::social;
 
-ServerPages::ServerPages(QObject* parent) : QObject(parent), calls_(new QObject(this)), forYou_(new ForYou(this)) {}
+ServerPages::ServerPages(QObject* parent)
+    : QObject(parent), calls_(new QObject(this)), forYou_(new ForYou(this)), moving_(new AccountMoving(this))
+{
+}
 
 void ServerPages::setAccount(network::ApiClient* client, const QString& accountId, const QString& username)
 {
@@ -276,6 +280,11 @@ void ServerPages::importEvent(const QString& statusId)
                        : calendar.isEmpty() ? tr("Added to your calendar.")
                                             : tr("Added to your calendar “%1”.").arg(calendar));
     });
+}
+
+ApiCall* ServerPages::prepared(ApiCall::Prepare prepare, ApiCall::Shape shape)
+{
+    return forQml(new ApiCall(client_, std::move(prepare), calls_, std::move(shape)));
 }
 
 // -- Switches ----------------------------------------------------------------------------

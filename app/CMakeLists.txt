@@ -112,6 +112,8 @@ set(ALOHA_QML
     ForYouUndo.qml
     InterestsWindow.qml
     MemoriesWindow.qml
+    MovingWindow.qml
+    BringThingsHere.qml
     PersonLine.qml
     PostExtras.qml
     PostLine.qml

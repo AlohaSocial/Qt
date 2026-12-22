@@ -529,6 +529,81 @@ std::optional<MockServer::Route> MockServer::socialRoute(const QString& rawPath,
         return Route{200, json(page)};
     }
 
+    // ---- Bringing things here -----------------------------------------------------
+    if (path == QLatin1String("/api/v1/migration/video") && isPost) {
+        const QString url = body.value(u"url").toString();
+        const auto refuse = [](const char* sentence, const char* code) {
+            return Route{422, json(QJsonObject{{QStringLiteral("error"), QLatin1String(sentence)}, {QStringLiteral("code"), QLatin1String(code)}})};
+        };
+        if (!url.startsWith(QLatin1String("http"))) {
+            return refuse("that is not a video address", "video-address-invalid");
+        }
+        return Route{200, json(QJsonObject{{QStringLiteral("imported"), url.endsWith(QLatin1String("again")) ? 0 : 1}, {QStringLiteral("skipped"), 0},
+                                           {QStringLiteral("already"), url.endsWith(QLatin1String("again")) ? 1 : 0}, {QStringLiteral("media"), 1},
+                                           {QStringLiteral("failed"), 0}, {QStringLiteral("failures"), QJsonArray{}}, {QStringLiteral("total"), 1}})};
+    }
+    if (path.startsWith(QLatin1String("/api/v1/migration/imports"))) {
+        QJsonArray jobs = state.value(u"imports").toArray();
+        if (method == "DELETE") {
+            const int id = path.section(u'/', -1).toInt();
+            const auto gone = std::ranges::find_if(jobs, [&](const QJsonValue& job) {
+                return job[u"id"].toInt() == id && (job[u"status"] == QLatin1String("done") || job[u"status"] == QLatin1String("failed"));
+            });
+            if (gone == jobs.end()) {
+                return Route{404, json(QJsonObject{{QStringLiteral("error"), QStringLiteral("no finished import of yours has that id")},
+                                                   {QStringLiteral("code"), QStringLiteral("import-not-found")}})};
+            }
+            jobs.erase(gone);
+            state[u"imports"] = jobs;
+        } else {
+            // The background job is done by the time it is asked about again.
+            QJsonArray later;
+            for (QJsonValue each : std::as_const(jobs)) {
+                QJsonObject job = each.toObject();
+                if (job.value(u"status") == QLatin1String("queued")) {
+                    job[u"status"] = QStringLiteral("running");
+                    job[u"total"] = 4;
+                    job[u"done"] = 1;
+                } else if (job.value(u"status") == QLatin1String("running")) {
+                    job[u"status"] = QStringLiteral("done");
+                    job[u"done"] = 2;
+                    job[u"skipped"] = 1;
+                    job[u"failed"] = 1;
+                    job[u"report"] = QJsonObject{{QStringLiteral("failed"), QJsonObject{{QStringLiteral("gone@old.example"), QStringLiteral("not found")}}}};
+                }
+                later.append(job);
+            }
+            state[u"imports"] = later;
+        }
+        return Route{200, json(QJsonObject{{QStringLiteral("imports"), jobs}})};
+    }
+    static const QStringList imported{QStringLiteral("import"), QStringLiteral("follows"), QStringLiteral("blocks"), QStringLiteral("bookmarks"),
+                                      QStringLiteral("domain_blocks"), QStringLiteral("mutes"), QStringLiteral("lists"), QStringLiteral("posts")};
+    if (path.startsWith(QLatin1String("/api/v1/migration/")) && imported.contains(path.section(u'/', 4)) && isPost) {
+        if (!request.body.contains("name=\"file\"; filename=\"")) {
+            return Route{400, json(QJsonObject{{QStringLiteral("error"), QStringLiteral("no file was uploaded")}, {QStringLiteral("code"), QStringLiteral("no-file")}})};
+        }
+        const QString kind = path.section(u'/', 4) == QLatin1String("import") ? QStringLiteral("archive") : path.section(u'/', 4);
+        if (kind == QLatin1String("archive") && !request.body.contains("PK")) {
+            return Route{400, json(QJsonObject{{QStringLiteral("error"), QStringLiteral("this is not a zip archive")},
+                                               {QStringLiteral("code"), QStringLiteral("archive-unreadable")}})};
+        }
+        QJsonArray jobs = state.value(u"imports").toArray();
+        for (const QJsonValue& job : std::as_const(jobs)) {
+            if (job[u"kind"] == kind && (job[u"status"] == QLatin1String("queued") || job[u"status"] == QLatin1String("running"))) {
+                return Route{409, json(QJsonObject{{QStringLiteral("error"), QStringLiteral("an import of this kind is already running; wait for it to finish")},
+                                                   {QStringLiteral("code"), QStringLiteral("import-running")}})};
+            }
+        }
+        const QJsonObject job{{QStringLiteral("id"), 40 + jobs.size()}, {QStringLiteral("kind"), kind}, {QStringLiteral("status"), QStringLiteral("queued")},
+                              {QStringLiteral("total"), 0}, {QStringLiteral("done"), 0}, {QStringLiteral("skipped"), 0}, {QStringLiteral("failed"), 0},
+                              {QStringLiteral("report"), QJsonObject{}}, {QStringLiteral("options"), QJsonObject{}},
+                              {QStringLiteral("created_at"), QStringLiteral("2026-12-22T10:00:00Z")}, {QStringLiteral("updated_at"), QStringLiteral("2026-12-22T10:00:00Z")}};
+        jobs.prepend(job);
+        state[u"imports"] = jobs;
+        return Route{202, json(QJsonObject{{QStringLiteral("import"), job}})};
+    }
+
     // ---- About one post ---------------------------------------------------------
     if (path.startsWith(QLatin1String("/api/v1/places/")) && path.endsWith(QLatin1String("/statuses")) && get) {
         // Two pages, told apart by max_id: no Link header here either.

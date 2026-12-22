@@ -73,6 +73,18 @@ namespace aloha::network::social {
 /// In the owner's order, so it pages by `offset`.
 [[nodiscard]] Endpoint collectionItems(const QString& id);               // :157
 
+// -- Bringing things here. MigrationController.php. --------------------------------
+/// kind: "archive" (:204), "follows" (:222), "blocks" (:532), "bookmarks"
+/// (:542), "domain_blocks" (:552), "mutes" (:562), "lists" (:576) or "posts"
+/// (:744). The file is the multipart part `file`; an archive or posts may be
+/// 100 MB, a list 10. Answers 202 {import}; 409 while one of its kind runs.
+[[nodiscard]] Endpoint importFile(const QString& kind, const QByteArray& content, const QString& name,
+                                  bool fetchMedia);
+[[nodiscard]] Endpoint importVideo(const QString& url, bool fetchMedia);  // :713
+/// {imports: [{id, kind, status, total, done, skipped, failed, report, …}]}
+[[nodiscard]] Endpoint imports();                                         // :437
+[[nodiscard]] Endpoint dismissImport(const QString& id);                  // :449
+
 // -- About one post -----------------------------------------------------------------
 /// Pages by `max_id`, without a Link header.
 [[nodiscard]] Endpoint placeTimeline(const QString& placeId);            // PlaceController :84

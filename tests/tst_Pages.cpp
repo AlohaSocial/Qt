@@ -640,6 +640,29 @@ private Q_SLOTS:
         picture(window(), QStringLiteral("watch"));
     }
 
+    void importsAreWatchedUntilTheyAreDone()
+    {
+        const auto job = [](int id, const char* kind, const char* status, const QJsonObject& report) {
+            return QJsonObject{{QStringLiteral("id"), id}, {QStringLiteral("kind"), QLatin1String(kind)}, {QStringLiteral("status"), QLatin1String(status)},
+                               {QStringLiteral("total"), 4}, {QStringLiteral("done"), 3}, {QStringLiteral("skipped"), 0}, {QStringLiteral("failed"), 1},
+                               {QStringLiteral("report"), report}};
+        };
+        server_->setSocial(QStringLiteral("imports"),
+                           QJsonArray{job(9, "follows", "running", {}),
+                                      job(8, "posts", "failed", {{QStringLiteral("code"), QStringLiteral("export-instagram-html")}, {QStringLiteral("error"), QStringLiteral("this is the HTML download")}})});
+        start();
+        QQuickWindow* w = open(QStringLiteral("moving"), QStringLiteral("Moving your account"));
+        QTRY_VERIFY(shows(w, QStringLiteral("Instagram made this as web pages")));
+        QVERIFY(shows(w, QStringLiteral("Running")));
+        picture(w, QStringLiteral("moving"));
+        QTRY_VERIFY(shows(w, QStringLiteral("gone@old.example: not found")));   // asked again by itself
+        press(w, QStringLiteral("Clear"));
+        QTRY_VERIFY(!shows(w, QStringLiteral("gone@old.example: not found")));
+        type(w, QStringLiteral("Address of a video elsewhere"), QStringLiteral("https://tube.example/w/1"));
+        press(w, QStringLiteral("Bring it here"));
+        QTRY_VERIFY(shows(w, QStringLiteral("The video is among your posts now.")));
+    }
+
     void theSwitchesOnTheServer()
     {
         start();

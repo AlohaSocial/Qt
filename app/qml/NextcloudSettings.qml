@@ -168,6 +168,12 @@ ColumnLayout {
     VideoChannels { visible: root.social }
     SettingsLabel { visible: root.social; text: qsTr("Take a copy") }
     YourData { visible: root.social }
+    Button {
+        visible: root.social
+        text: qsTr("Bring things here…")
+        flat: true
+        onClicked: session.pages.open("moving")
+    }
     SettingsHint {
         visible: root.social
         text: qsTr("Moving to or from another server, and deleting the account, are done on "

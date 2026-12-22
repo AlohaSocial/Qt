@@ -9,6 +9,7 @@
 #include <QJsonObject>
 #include <QSignalSpy>
 #include <QTemporaryDir>
+#include <QTemporaryFile>
 #include <QTest>
 #include <QUrlQuery>
 
@@ -18,6 +19,7 @@
 #include "aloha/ui/ForYou.h"
 #include "aloha/ui/ServerPages.h"
 #include "aloha/ui/VideoDetails.h"
+#include "aloha/ui/AccountMoving.h"
 #include "aloha/ui/TimelineModel.h"
 
 using namespace aloha;
@@ -32,6 +34,7 @@ struct Answer {
     QString error;
     int status = 0;
     bool needsNextcloud = false;
+    QString code;
     [[nodiscard]] QVariantMap map() const { return data.toMap(); }
     [[nodiscard]] QVariantList list() const { return data.toList(); }
 };
@@ -55,7 +58,7 @@ private:
         Answer a;
         bool done = false;
         connect(call, &ApiCall::finished, call, [&](bool ok, const QVariant& data, const QString& error) {
-            a = {ok, data, error, call->status(), call->needsNextcloud()};
+            a = {ok, data, error, call->status(), call->needsNextcloud(), call->code()};
             done = true;
         });
         [&] { QTRY_VERIFY(done); }();
@@ -280,6 +283,70 @@ private Q_SLOTS:
         QVERIFY(!video::secondsIn(QStringLiteral("999999:00")));
         QCOMPARE(video::secondsIn(QStringLiteral("90:05")), 5405.0);
         QCOMPARE(video::clock(-4), QStringLiteral("0:00"));
+    }
+
+    // -- Bringing things here ----------------------------------------------------------
+
+    void aListIsSentAsItsFileAndWatched()
+    {
+        QTemporaryDir dir;
+        const auto file = [&](const QString& name, const QByteArray& content) {
+            QFile out(dir.filePath(name));
+            [&] { QVERIFY(out.open(QIODevice::WriteOnly)); }();
+            out.write(content);
+            return QUrl::fromLocalFile(out.fileName());
+        };
+        AccountMoving* moving = pages_->moving();
+        const QUrl follows = file(QStringLiteral("following \"accounts\".csv"), "Account address\nbob@old.example\n");
+        const Answer sent = ask(moving->bring(QStringLiteral("follows"), follows, true));
+        QVERIFY2(sent.ok, qPrintable(sent.error));
+        QCOMPARE(sent.status, 202);
+        QVERIFY(lastPath().endsWith(QLatin1String("/api/v1/migration/follows")));
+        QCOMPARE(lastAuth(), kBearer);
+        QVERIFY(server_->requests().last().body.contains("bob@old.example\n"));
+        QVERIFY(server_->requests().last().body.contains("filename=\"following accounts.csv\""));
+
+        const Answer again = ask(moving->bring(QStringLiteral("follows"), follows, true));
+        QCOMPARE(again.status, 409);
+        QCOMPARE(again.code, QStringLiteral("import-running"));
+        QVERIFY(AccountMoving::reason(again.code, again.error) != again.error);
+        QCOMPARE(AccountMoving::reason(QStringLiteral("something-new"), again.error), again.error);
+
+        QVERIFY(ask(moving->imports()).list().first().toMap().value(QStringLiteral("active")).toBool());
+        ask(moving->imports());
+        const QVariantMap done = ask(moving->imports()).list().first().toMap();
+        QVERIFY(!done.value(QStringLiteral("active")).toBool());
+        QCOMPARE(done.value(QStringLiteral("title")).toString(), QStringLiteral("People you follow"));
+        QCOMPARE(done.value(QStringLiteral("lines")).toStringList(), QStringList{QStringLiteral("gone@old.example: not found")});
+        QVERIFY(ask(moving->dismissImport(done.value(QStringLiteral("id")).toString())).list().isEmpty());
+    }
+
+    void whatCannotBeSentIsSaidHere()
+    {
+        const qsizetype before = server_->requests().size();
+        const Answer missing = ask(pages_->moving()->bring(QStringLiteral("blocks"), QUrl::fromLocalFile(QStringLiteral("/nowhere/at/all.csv")), true));
+        QVERIFY(!missing.ok);
+        QTemporaryFile large;
+        QVERIFY(large.open());
+        QVERIFY(large.resize(11 * 1024 * 1024));
+        const Answer tooLarge = ask(pages_->moving()->bring(QStringLiteral("blocks"), QUrl::fromLocalFile(large.fileName()), true));
+        QVERIFY(tooLarge.error.contains(QStringLiteral("10 MB")));
+        QCOMPARE(server_->requests().size(), before);
+        // An archive may be ten times that; this one is no ZIP.
+        const Answer archive = ask(pages_->moving()->bring(QStringLiteral("archive"), QUrl::fromLocalFile(large.fileName()), true));
+        QCOMPARE(archive.code, QStringLiteral("archive-unreadable"));
+        QVERIFY(lastPath().endsWith(QLatin1String("/migration/import")));
+        // Pictures of posts are the only ones there is a choice about.
+        QVERIFY(ask(pages_->moving()->bring(QStringLiteral("posts"), QUrl::fromLocalFile(large.fileName()), false)).ok);
+        QCOMPARE(server_->requests().last().url.query(), QStringLiteral("fetch_media=0"));
+    }
+
+    void aVideoIsBroughtByItsAddress()
+    {
+        const Answer brought = ask(pages_->moving()->bringVideo(QStringLiteral(" https://tube.example/w/1 "), false));
+        QCOMPARE(brought.map().value(QStringLiteral("imported")).toInt(), 1);
+        QCOMPARE(lastBody(), (QJsonObject{{QStringLiteral("url"), QStringLiteral("https://tube.example/w/1")}, {QStringLiteral("fetch_media"), QStringLiteral("0")}}));
+        QCOMPARE(ask(pages_->moving()->bringVideo(QStringLiteral("tube"), true)).code, QStringLiteral("video-address-invalid"));
     }
 
     // -- About one post ---------------------------------------------------------------

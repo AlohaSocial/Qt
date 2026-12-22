@@ -29,6 +29,9 @@ struct ApiError {
     /// person after a lead-in: the server knows why it refused, and
     /// paraphrasing loses that.
     QString serverMessage;
+    /// Nextcloud Social's name for a refusal a person can act on, beside the
+    /// English sentence; empty where it gives none.
+    QString code;
     std::optional<QString> errorDescription;
     std::optional<std::chrono::seconds> retryAfter;
     /// Nextcloud Social — the post was taken, and waits for a moderator. It
