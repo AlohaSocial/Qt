@@ -2038,7 +2038,7 @@ ApplicationWindow {
                         textFormat: Text.PlainText
                         text: newPostsPill.text
                         font: newPostsPill.font
-                        color: Theme.dark ? "#241d19" : "#ffffff"
+                        color: Theme.accentText
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                     }

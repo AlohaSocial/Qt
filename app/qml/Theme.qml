@@ -111,6 +111,8 @@ QtObject {
     readonly property color secondaryLabel: tokens.secondaryLabel
     readonly property color tertiaryLabel:  tokens.tertiaryLabel
     readonly property color accent:         tokens.accent
+    /// Text on the accent: white, or black on a light one.
+    readonly property color accentText:     tokens.accentText
     readonly property color accentMuted:    tokens.accentMuted
     readonly property color destructive:    tokens.destructive
 

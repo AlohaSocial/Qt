@@ -280,7 +280,7 @@ Rectangle {
                                 anchors.centerIn: parent
                                 textFormat: Text.PlainText
                                 text: modeRow.unread
-                                color: Theme.dark ? "#241d19" : "#ffffff"
+                                color: Theme.accentText
                                 font.pointSize: Theme.caption
                                 font.bold: true
                             }

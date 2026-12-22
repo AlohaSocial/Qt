@@ -199,8 +199,8 @@ Item {
                                 text: bubble.modelData.styled
                                 textFormat: Text.StyledText
                                 wrapMode: Text.Wrap
-                                color: bubble.modelData.mine ? palette.highlightedText : Theme.label
-                                linkColor: bubble.modelData.mine ? palette.highlightedText : Theme.accent
+                                color: bubble.modelData.mine ? Theme.accentText : Theme.label
+                                linkColor: bubble.modelData.mine ? Theme.accentText : Theme.accent
                                 font.pointSize: Theme.body
                                 onLinkActivated: (link) => session.activateLink(link, "url")
                             }

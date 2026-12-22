@@ -28,6 +28,7 @@ private Q_SLOTS:
     void tokensFollowTheLook();
     void everyVariantKeepsItsContrast();
     void blackAndDimOnlyChangeDark();
+    void textOnTheAccentIsReadable();
 };
 
 void TestDesign::luminanceAnchors()
@@ -45,6 +46,17 @@ void TestDesign::contrastIsSymmetric()
     const Palette p = Palette::light();
     QCOMPARE(contrastRatio(p.label, p.background),
              contrastRatio(p.background, p.label));
+}
+
+void TestDesign::textOnTheAccentIsReadable()
+{
+    // A desktop's accent can be any colour: a yellow one takes black text.
+    for (const QColor& accent : {Palette::light().accent, Palette::dark().accent, QColor(0xffc800),
+                                 QColor(0x3584e4), QColor(0xe62d42), QColor(0xf0f0f0)}) {
+        QVERIFY2(contrastRatio(accentText(accent), accent) >= kContrastLargeAA, qPrintable(accent.name()));
+    }
+    QCOMPARE(accentText(QColor(0x3584e4)), QColor(Qt::white));
+    QCOMPARE(accentText(QColor(0xffc800)), QColor(Qt::black));
 }
 
 void TestDesign::bodyTextMeetsAA_data()

@@ -96,7 +96,7 @@ ColumnLayout {
                 anchors.centerIn: parent
                 textFormat: Text.PlainText
                 text: dayCell.model.day
-                color: dayCell.chosen ? "#ffffff" : dayCell.past ? Theme.tertiaryLabel : Theme.label
+                color: dayCell.chosen ? Theme.accentText : dayCell.past ? Theme.tertiaryLabel : Theme.label
                 font.pointSize: Theme.footnote
                 font.bold: dayCell.model.today
             }
