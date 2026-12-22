@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# 11 §7, 09 §3 — the Flatpak.
+#
+#   flatpak-builder --user --install --install-deps-from=flathub build-flatpak \
+#       app/packaging/linux/com.nextcloud.AlohaSocial.yml
+#
+# It builds this checkout. For Flathub, replace the last source with the
+# release's tag and commit.
+id: com.nextcloud.AlohaSocial
+runtime: org.kde.Platform
+runtime-version: '6.11'
+sdk: org.kde.Sdk
+command: alohasocial
+
+finish-args:
+  - --share=network
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --socket=pulseaudio
+  - --device=dri
+  # The password store, notifications, the tray and the media keys. Files,
+  # links, the shortcut and "open at login" go through portals and need
+  # nothing here.
+  - --talk-name=org.freedesktop.secrets
+  - --talk-name=org.freedesktop.Notifications
+  - --talk-name=org.kde.StatusNotifierWatcher
+  - --own-name=org.mpris.MediaPlayer2.alohasocial
+
+cleanup:
+  - /include
+  - /lib/cmake
+  - /lib/pkgconfig
+  - /share/man
+  - /share/doc
+  - '*.a'
+  - '*.la'
+
+modules:
+  # libmpv without its GPL parts; FFmpeg comes from the runtime.
+  - name: libass
+    config-opts:
+      - --disable-static
+    sources:
+      - type: archive
+        url: https://github.com/libass/libass/releases/download/0.17.5/libass-0.17.5.tar.gz
+        sha256: caab4b993dd7be6187c55623b789ed75dddefea6e65938af134637c732fe094a
+
+  - name: libplacebo
+    buildsystem: meson
+    config-opts:
+      - -Ddemos=false
+    sources:
+      - type: git
+        url: https://github.com/haasn/libplacebo.git
+        tag: v7.387.0
+        commit: 275f7dea27924cdd34ab2e6c20e448b6bc4fab65
+
+  - name: libmpv
+    buildsystem: meson
+    config-opts:
+      - -Dgpl=false
+      - -Dcplayer=false
+      - -Dlibmpv=true
+      - -Dlua=disabled
+      - -Dbuild-date=false
+      - -Dalsa=disabled
+      - -Dmanpage-build=disabled
+    sources:
+      - type: archive
+        url: https://github.com/mpv-player/mpv/archive/refs/tags/v0.42.0.tar.gz
+        sha256: bcfebbfa2b65a6d88dc97ea18117831072373e38b5785a2afb874ed4df5070dd
+
+  - name: alohasocial
+    buildsystem: cmake-ninja
+    builddir: true
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=RelWithDebInfo
+      - -DALOHA_BUILD_TESTS=OFF
+      # The Flatpak is updated by its store.
+      - -DALOHA_UPDATE_CHECK=OFF
+    sources:
+      - type: dir
+        path: ../../..
+        skip:
+          - build

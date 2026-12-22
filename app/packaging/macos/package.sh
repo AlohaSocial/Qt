@@ -22,6 +22,13 @@ app="$stage/Aloha Social.app"
 ditto "$build/bin/alohasocial.app" "$app"
 macdeployqt "$app" -qmldir="$source_dir/app/qml" -qmldir="$source_dir/app/style" \
     -verbose=1 -no-codesign
+# Qt's own words, "Cancel" and the like. macdeployqt leaves them out.
+qm=$(qtpaths --query QT_INSTALL_TRANSLATIONS)/qtbase_de.qm
+if [ -f "$qm" ]; then
+    mkdir -p "$app/Contents/Resources/translations"
+    cp "$qm" "$app/Contents/Resources/translations/"
+    echo "Translations = Resources/translations" >>"$app/Contents/Resources/qt.conf"
+fi
 # The app uses SQLite; the other drivers want libraries nobody has.
 find "$app/Contents/PlugIns/sqldrivers" -name '*.dylib' ! -name '*sqlite*' -delete
 "$here/bundle-dylibs.py" "$app"

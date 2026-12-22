@@ -3,6 +3,7 @@
 
 #include <algorithm>
 
+#include <QFile>
 #include <QOpenGLContext>
 #include <QOpenGLFramebufferObject>
 #include <QQuickWindow>
@@ -293,6 +294,20 @@ MpvPlayer::MpvPlayer(QQuickItem* parent)
     // 11 §3 — certificates are checked here as everywhere else in the app.
     // libmpv's own default only since 0.41.
     setOption(mpv_, "tls-verify", "yes");
+#ifdef Q_OS_LINUX
+    // The AppImage brings Ubuntu's FFmpeg, which looks for the certificates
+    // where Ubuntu keeps them.
+    if (qEnvironmentVariableIsSet("APPIMAGE")) {
+        for (const char* file : {"/etc/ssl/certs/ca-certificates.crt",
+                                 "/etc/pki/tls/certs/ca-bundle.crt", "/etc/ssl/ca-bundle.pem",
+                                 "/etc/ssl/cert.pem"}) {
+            if (QFile::exists(QString::fromLatin1(file))) {
+                setOption(mpv_, "tls-ca-file", file);
+                break;
+            }
+        }
+    }
+#endif
     // A playlist from a server may name anything. FFmpeg is held to the
     // network here, so none of them reaches a file on this computer.
     setProtocols(mpv_, localFiles_);
