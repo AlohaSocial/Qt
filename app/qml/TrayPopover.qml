@@ -147,6 +147,7 @@ Window {
                 Layout.fillWidth: true
                 Layout.margins: Theme.s3
                 visible: root.app.signedIn
+                Accessible.name: placeholderText
                 placeholderText: qsTr("What's happening?")
                 font.pointSize: Theme.footnote
                 onActiveFocusChanged: if (activeFocus) {

@@ -17,7 +17,6 @@ Item {
 
     Accessible.role: Accessible.Button
     Accessible.name: root.description
-    Accessible.onPressAction: root.triggered()
 
     ColumnLayout {
         id: column
@@ -48,4 +47,5 @@ Item {
 
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
     TapHandler { onTapped: root.triggered() }
+    KeyboardPress { onPressed: root.triggered() }
 }

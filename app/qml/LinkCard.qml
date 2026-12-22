@@ -25,7 +25,6 @@ Rectangle {
 
     Accessible.role: Accessible.Link
     Accessible.name: root.card.title + ", " + root.card.host
-    Accessible.onPressAction: root.activated(root.card.url)
 
     ColumnLayout {
         id: column
@@ -56,7 +55,7 @@ Rectangle {
                 }
                 Accessible.role: Accessible.Button
                 Accessible.name: reveal.text
-                Accessible.onPressAction: root.revealRequested()
+                KeyboardPress { enabled: root.covered; onPressed: root.revealRequested() }
             }
             TapHandler {
                 enabled: root.covered
@@ -103,5 +102,6 @@ Rectangle {
     }
 
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-    TapHandler { onTapped: root.activated(root.card.url) }
+    TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: root.activated(root.card.url) }
+    KeyboardPress { onPressed: root.activated(root.card.url) }
 }

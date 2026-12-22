@@ -83,10 +83,10 @@ ColumnLayout {
                         color: Theme.accent
                         size: 14
                     }
-                    TapHandler { onTapped: root.playFrom(track.index) }
+                    TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: root.playFrom(track.index) }
+                    KeyboardPress { onPressed: root.playFrom(track.index) }
                     Accessible.role: Accessible.Button
                     Accessible.name: qsTr("Play")
-                    Accessible.onPressAction: root.playFrom(track.index)
                     HoverHandler { cursorShape: Qt.PointingHandCursor }
                 }
 
@@ -117,7 +117,10 @@ ColumnLayout {
                     font.pointSize: Theme.caption
                 }
             }
+            Accessible.role: Accessible.Button
+            Accessible.name: track.contentPlain.split("\n")[0] + ", " + track.authorName
             TapHandler { onTapped: root.openStatus(track.statusId) }
+            KeyboardPress { onPressed: root.openStatus(track.statusId) }
         }
 
         FeedEmptyState { anchors.centerIn: parent; feed: root.feed

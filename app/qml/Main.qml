@@ -125,7 +125,22 @@ ApplicationWindow {
     function revealContent() {
         sidebarSheet.close()
         if (!window.wide) window.closeDetail()
+        Qt.callLater(window.focusContent)
     }
+    /// The keyboard on the mode showing, so that its keys work at once.
+    function focusContent() {
+        if (window.showSignIn || window.detailPushed || mediaViewer.open) return
+        if (timeline.visible) { timeline.forceActiveFocus(); return }
+        if (pinnedPane.visible) { pinnedPane.focusList(); return }
+        for (const child of modePanes.children) {
+            if (child instanceof Loader && child.active && child.item) {
+                if (child.item.focusContent) child.item.focusContent()
+                else child.item.forceActiveFocus()
+                return
+            }
+        }
+    }
+    onShowSignInChanged: Qt.callLater(window.focusContent)
     function closeDetail() {
         for (const kind of window.detailStack) {
             if (kind === "thread") window.app.closeThread()
@@ -138,7 +153,7 @@ ApplicationWindow {
     // content, and back to the list when it is closed.
     onDetailPushedChanged: {
         if (window.detailPushed) detailColumn.focusTop()
-        else if (timeline.visible) timeline.forceActiveFocus()
+        else Qt.callLater(window.focusContent)
     }
     function goBack() {
         if (window.detailTop === "thread") {
@@ -379,6 +394,7 @@ ApplicationWindow {
         if (!sidebar.shows(sidebar.currentMode)) {
             sidebar.currentMode = sidebar.firstFeed()
         }
+        Qt.callLater(window.focusContent)
     }
 
     ComposerWindow { id: composerWindow; visible: false }
@@ -722,6 +738,7 @@ ApplicationWindow {
             }
             ComboBox {
                 id: filterChoice
+                Accessible.name: qsTr("Filter")
                 Layout.fillWidth: true
                 model: window.app.filters.filters.map((f) => Theme.plain(f.title)).concat([qsTr("A new filter…")])
                 currentIndex: 0
@@ -730,6 +747,7 @@ ApplicationWindow {
                 id: newFilterTitle
                 Layout.fillWidth: true
                 visible: filterChoice.currentIndex === window.app.filters.filters.length
+                Accessible.name: placeholderText
                 placeholderText: qsTr("Name of the new filter")
             }
         }
@@ -1176,11 +1194,15 @@ ApplicationWindow {
         color: Theme.dark ? "#3a3330" : "#2b2320"
         opacity: 0
         visible: opacity > 0
+        // A screen reader says it, wherever its cursor is.
+        Accessible.role: Accessible.AlertMessage
+        Accessible.name: toastText.text
 
         function show(message) {
             toastText.text = message
             toast.opacity = 1
             hideTimer.restart()
+            toast.Accessible.announce(message, Accessible.Assertive)
         }
 
         Text {
@@ -1334,6 +1356,8 @@ ApplicationWindow {
     RowLayout {
         id: columns
         anchors.fill: parent
+        // Behind the media viewer nothing is reached with Tab.
+        enabled: !mediaViewer.open
         spacing: 0
         layer.enabled: window.roundedCorners
         layer.effect: cornerMask
@@ -1411,8 +1435,7 @@ ApplicationWindow {
                     Text {
                         // The switcher names the source itself.
                         visible: !sourceSwitcher.visible && !window.showSignIn
-                        Layout.fillWidth: true
-                        Layout.maximumWidth: implicitWidth
+                        Layout.maximumWidth: toolbar.width / 2
                         elide: Text.ElideRight
                         textFormat: Text.PlainText
                         text: window.app.connected && sidebar.currentMode === 0
@@ -1548,6 +1571,7 @@ ApplicationWindow {
 
         // Everything a server or an account shows.
         ColumnLayout {
+            id: modePanes
             Layout.fillWidth: true
             Layout.fillHeight: true
             visible: !window.showSignIn
@@ -1563,6 +1587,7 @@ ApplicationWindow {
                 color: Theme.accentMuted
                 Accessible.role: Accessible.AlertMessage
                 Accessible.name: qsTr("Your sign-in has expired")
+                onVisibleChanged: if (visible) Accessible.announce(Accessible.name, Accessible.Assertive)
                 RowLayout {
                     id: expiredRow
                     anchors { fill: parent; margins: Theme.s3
@@ -1609,6 +1634,7 @@ ApplicationWindow {
                 color: Theme.surface
                 Accessible.role: Accessible.AlertMessage
                 Accessible.name: offlineText.text
+                onVisibleChanged: if (visible) Accessible.announce(offlineText.text, Accessible.Polite)
                 Text {
                     id: offlineText
                     anchors { fill: parent; margins: Theme.s2
@@ -1676,6 +1702,9 @@ ApplicationWindow {
                          && sidebar.currentMode === 0
                 implicitHeight: errorText.implicitHeight + Theme.s2 * 2
                 color: Theme.surface
+                Accessible.role: Accessible.AlertMessage
+                Accessible.name: errorText.text
+                onVisibleChanged: if (visible) Accessible.announce(errorText.text, Accessible.Polite)
                 Text {
                     id: errorText
                     anchors { fill: parent; margins: Theme.s2
@@ -1850,6 +1879,7 @@ ApplicationWindow {
 
             // G26 — a pinned feed, in place of My Feed while it is chosen.
             SavedFeedPane {
+                id: pinnedPane
                 Layout.fillWidth: true
                 Layout.fillHeight: visible
                 Layout.preferredHeight: visible ? -1 : 0

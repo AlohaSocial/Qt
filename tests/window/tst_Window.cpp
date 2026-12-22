@@ -349,6 +349,288 @@ private slots:
         app_->click(close);
         QTRY_VERIFY(!closing.isEmpty());
     }
+
+    // ---- 12 §3 — the keyboard ----------------------------------------------
+
+    /// Goes round `window` with Tab: everything it stops at can be seen, and
+    /// a screen reader has a name and a role for it. Returns the names.
+    QStringList goRound(QQuickWindow* window, int most = 400)
+    {
+        QStringList names;
+        QSet<QQuickItem*> seen;
+        for (int i = 0; i < most; ++i) {
+            QTest::keyClick(window, Qt::Key_Tab);
+            QQuickItem* on = window->activeFocusItem();
+            if (on == nullptr || seen.contains(on)) {
+                break;
+            }
+            seen.insert(on);
+            const QString name = WindowApp::accessibleName(on);
+            QString what = u'"' + name + u'"';
+            for (const QQuickItem* p = on; p != nullptr; p = p->parentItem()) {
+                what += u' ' + QString::fromLatin1(p->metaObject()->className());
+            }
+            const bool list = on->inherits("QQuickItemView");   // the rows have the names
+            if (name.isEmpty() && !list) {
+                QTest::qFail(qPrintable(QStringLiteral("no name: ") + what), __FILE__, __LINE__);
+            }
+            if (WindowApp::accessibleRole(on) == QAccessible::NoRole && !list) {
+                QTest::qFail(qPrintable(QStringLiteral("no role: ") + what), __FILE__, __LINE__);
+            }
+            if (!on->isVisible()) {
+                QTest::qFail(qPrintable(QStringLiteral("not shown: ") + what), __FILE__, __LINE__);
+            }
+            names.append(name);
+        }
+        return names;
+    }
+
+    void tabGoesEverywhere_data()
+    {
+        QTest::addColumn<int>("mode");
+        const QStringList modes{QStringLiteral("home"), QStringLiteral("activities"), QStringLiteral("photos"),
+                                QStringLiteral("videos"), QStringLiteral("shorts"), QStringLiteral("audio"),
+                                QStringLiteral("search"), QStringLiteral("messages"), QStringLiteral("lists"),
+                                QStringLiteral("news"), QStringLiteral("discover")};
+        for (int i = 0; i < modes.size(); ++i) {
+            QTest::addRow("%s", qPrintable(modes.at(i))) << i;
+        }
+    }
+    void tabGoesEverywhere()
+    {
+        QFETCH(int, mode);
+        start({}, [](auto& server) { server.setNotificationCount(6); });
+        app_->eval(QStringLiteral("window.showMode(%1)").arg(mode));
+        QTest::qWait(300);
+        const QStringList names = goRound(app_->window);
+        QVERIFY2(names.contains(QStringLiteral("My Feed")), qPrintable(names.join(u'\n')));
+        QVERIFY(names.contains(QStringLiteral("Settings")));
+        QVERIFY(names.contains(QStringLiteral("alice, account menu")));
+        QVERIFY(QTest::currentTestFailed() || names.size() > 12);
+        app_->shot(QStringLiteral("mode-%1").arg(mode));
+    }
+
+    void theSidebarIsWalkedWithTheArrows()
+    {
+        start();
+        QQuickItem* photos = app_->named(QStringLiteral("Photos"), QAccessible::Button);
+        QVERIFY(photos != nullptr);
+        QQuickItem* home = app_->named(QStringLiteral("My Feed"), QAccessible::Button);
+        QVERIFY(home != nullptr);
+        home->forceActiveFocus(Qt::TabFocusReason);
+        app_->shot(QStringLiteral("sidebar-ring"));
+        QTest::keyClick(app_->window, Qt::Key_Down);
+        QTest::keyClick(app_->window, Qt::Key_Down);
+        QCOMPARE(app_->window->activeFocusItem(), photos);
+        QCOMPARE(app_->item(QStringLiteral("sidebar"))->property("currentMode").toInt(), 0);
+        QTest::keyClick(app_->window, Qt::Key_Return);
+        QCOMPARE(app_->item(QStringLiteral("sidebar"))->property("currentMode").toInt(), 2);
+        // A screen reader's press does the same.
+        QAccessible::queryAccessibleInterface(home)->actionInterface()->doAction(
+            QAccessibleActionInterface::pressAction());
+        QTRY_COMPARE(app_->item(QStringLiteral("sidebar"))->property("currentMode").toInt(), 0);
+    }
+
+    void aContentWarningOpensWithTheKeyboard()
+    {
+        start();
+        models::Status s = post(QStringLiteral("1"));
+        s.spoilerText = QStringLiteral("spiders");
+        s.content = QStringLiteral("<p>eight legs</p>");
+        s.sensitive = true;
+        models::MediaAttachment m;
+        m.id = QStringLiteral("m");
+        m.url = QUrl(QStringLiteral("https://cloud.example/spider.jpg"));
+        m.description = QStringLiteral("a big spider");
+        s.attachments = {m};
+        show({s});
+        QQuickItem* row = app_->ofType(QStringLiteral("StatusRow"), app_->item(QStringLiteral("timeline")));
+        QVERIFY(row != nullptr);
+        // Folded: the warning is said, what it hides is not.
+        QVERIFY(WindowApp::accessibleName(row).contains(QStringLiteral("Content warning: spiders")));
+        QVERIFY(!WindowApp::accessibleName(row).contains(QStringLiteral("eight legs")));
+        QVERIFY(app_->named(QStringLiteral("a big spider")) == nullptr);
+        QQuickItem* show = app_->named(QStringLiteral("Show"), QAccessible::Button);
+        QVERIFY(show != nullptr);
+        show->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(app_->window, Qt::Key_Space);
+        QTRY_VERIFY(WindowApp::accessibleName(row).contains(QStringLiteral("eight legs")));
+        QVERIFY(app_->thread.focusedStatusId().isEmpty());   // and it did not open the post
+        QTest::qWait(50);
+        QQuickItem* cover = app_->named(QStringLiteral("Sensitive content. Show"), QAccessible::Button);
+        QVERIFY(cover != nullptr);
+        app_->shot(QStringLiteral("cw-open"));
+        cover->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(app_->window, Qt::Key_Return);
+        QTRY_VERIFY(app_->named(QStringLiteral("a big spider")) != nullptr);
+
+        // With a click it is the same, and the post stays closed.
+        QQuickItem* hide = app_->named(QStringLiteral("Hide"), QAccessible::Button);
+        QVERIFY(hide != nullptr);
+        QVERIFY(WindowApp::uncovered(hide));
+        app_->shot(QStringLiteral("cw-revealed"));
+        app_->click(hide);
+        QTRY_VERIFY(!WindowApp::accessibleName(row).contains(QStringLiteral("eight legs")));
+        QTest::qWait(50);
+        QVERIFY(app_->thread.focusedStatusId().isEmpty());
+    }
+
+    /// A click in a post is for what was clicked, not for the post too.
+    void aClickInAPostStaysThere()
+    {
+        start();
+        models::Status s = post(QStringLiteral("1"));
+        models::Poll poll;
+        poll.id = QStringLiteral("p");
+        poll.expiresAt = QDateTime::currentDateTimeUtc().addDays(1);
+        poll.options = {models::PollOption{QStringLiteral("Tea"), 1}, models::PollOption{QStringLiteral("Coffee"), 2}};
+        s.poll = poll;
+        s.editedAt = QDateTime::currentDateTimeUtc();
+        s.reactions = {models::Reaction{QStringLiteral("🎉"), 2, false, {}}};
+        models::MediaAttachment m;
+        m.id = QStringLiteral("m");
+        m.url = QUrl(QStringLiteral("https://cloud.example/tea.jpg"));
+        m.description = QStringLiteral("a cup");
+        s.attachments = {m};
+        show({s});
+        app_->shot(QStringLiteral("post-parts"));
+        for (const QString& name : {QStringLiteral("Tea"), QStringLiteral("🎉, 2"), QStringLiteral("Edited"),
+                                    QStringLiteral("a cup"), QStringLiteral("Bookmark")}) {
+            QQuickItem* part = app_->named(name);
+            QVERIFY2(part != nullptr, qPrintable(name));
+            app_->click(part);
+            QTest::qWait(80);
+            QVERIFY2(app_->thread.focusedStatusId().isEmpty(), qPrintable(name));
+            if (name == QLatin1String("Edited")) {
+                QTRY_VERIFY(app_->eval(QStringLiteral("editHistoryDialog.visible")).toBool());
+            } else if (name == QLatin1String("a cup")) {
+                QTRY_VERIFY(app_->eval(QStringLiteral("mediaViewer.open")).toBool());
+            }
+            app_->eval(QStringLiteral("mediaViewer.close(); editHistoryDialog.close()"));
+            QTest::qWait(250);
+        }
+        // The body opens the post.
+        QQuickItem* row = app_->ofType(QStringLiteral("StatusRow"), app_->item(QStringLiteral("timeline")));
+        QTest::mouseClick(app_->window, Qt::LeftButton, {}, row->mapToScene(QPointF(row->width() - 20, 60)).toPoint());
+        QTRY_COMPARE(app_->thread.focusedStatusId(), QStringLiteral("1"));
+    }
+
+    void aFilteredPostIsNotReadOut()
+    {
+        start();
+        models::Status s = post(QStringLiteral("1"));
+        s.content = QStringLiteral("<p>the ending</p>");
+        models::FilterV2 films;
+        films.title = QStringLiteral("films");
+        films.action = models::FilterAction::Warn;
+        films.contexts = {models::FilterContext::HomeTimeline};
+        films.statusIds = {s.id};
+        app_->timeline.setFilters({films});
+        show({s});
+        QQuickItem* row = app_->ofType(QStringLiteral("StatusRow"), app_->item(QStringLiteral("timeline")));
+        QVERIFY(row != nullptr);
+        QVERIFY2(WindowApp::accessibleName(row).contains(QStringLiteral("Filtered: films")),
+                 qPrintable(WindowApp::accessibleName(row)));
+        QVERIFY(!WindowApp::accessibleName(row).contains(QStringLiteral("the ending")));
+    }
+
+    void escapeClosesTheTopLayerFirst()
+    {
+        start({.size = {900, 760}});
+        app_->session->openThread(app_->timeline.statusIdAt(0));
+        QTRY_COMPARE(app_->eval(QStringLiteral("window.detailTop")).toString(), QStringLiteral("thread"));
+        const auto threadOpen = [this] {
+            return app_->eval(QStringLiteral("window.detailTop")).toString() == QLatin1String("thread");
+        };
+        const auto escape = [this] { QTest::keyClick(app_->window, Qt::Key_Escape); QTest::qWait(250); };
+
+        app_->eval(QStringLiteral("mediaViewer.show([{url: '', description: '', isVideo: false}], 0, 'Bob')"));
+        QVERIFY(app_->eval(QStringLiteral("mediaViewer.open")).toBool());
+        escape();
+        QVERIFY(!app_->eval(QStringLiteral("mediaViewer.open")).toBool());
+        QVERIFY(threadOpen());
+
+        app_->session->peek(app_->timeline.statusIdAt(1));
+        QTRY_VERIFY(app_->eval(QStringLiteral("peek.opened")).toBool());
+        escape();
+        QVERIFY(!app_->eval(QStringLiteral("peek.opened")).toBool());
+        QVERIFY(threadOpen());
+
+        for (const QString& dialog : {QStringLiteral("shortcutsSheet"), QStringLiteral("signOutConfirm"),
+                                      QStringLiteral("openLinkDialog"), QStringLiteral("palette")}) {
+            app_->eval(dialog + (dialog == QLatin1String("palette") ? QStringLiteral(".openPalette()")
+                                                                    : QStringLiteral(".open()")));
+            QTRY_VERIFY2(app_->eval(dialog + QStringLiteral(".opened")).toBool(), qPrintable(dialog));
+            QTest::qWait(150);
+            escape();
+            QVERIFY2(!app_->eval(dialog + QStringLiteral(".opened")).toBool(), qPrintable(dialog));
+            QVERIFY2(threadOpen(), qPrintable(dialog));
+        }
+        escape();
+        QVERIFY(!threadOpen());
+    }
+
+    void shortsHasTheKeyboardAtOnce()
+    {
+        start();
+        QTest::keyClick(app_->window, Qt::Key_4, Qt::ControlModifier);
+        app_->eval(QStringLiteral("window.showMode(4)"));
+        QTest::qWait(300);
+        QQuickItem* shorts = app_->ofType(QStringLiteral("ShortsMode"));
+        QVERIFY(shorts != nullptr);
+        const bool muted = shorts->property("muted").toBool();
+        QTest::keyClick(app_->window, Qt::Key_M);
+        QCOMPARE(shorts->property("muted").toBool(), !muted);
+        app_->server.clearLog();
+        QTest::keyClick(app_->window, Qt::Key_L);
+        QTRY_VERIFY(!app_->server.requestsTo("POST", QStringLiteral("/favourite")).isEmpty());
+    }
+
+    void theSettingsSectionsAreAList()
+    {
+        start();
+        app_->eval(QStringLiteral("settingsWindow.open()"));
+        auto* settings = qobject_cast<QQuickWindow*>(app_->object(QStringLiteral("settingsWindow")));
+        QVERIFY(settings != nullptr);
+        QVERIFY(QTest::qWaitForWindowExposed(settings));
+        settings->requestActivate();
+        QTRY_VERIFY(settings->isActive());
+        for (int i = 0; i < 12; ++i) {
+            const QStringList names = goRound(settings);
+            QVERIFY(!names.isEmpty());
+            QQuickItem* on = app_->named(QStringLiteral("Search settings"), QAccessible::EditableText, settings);
+            QVERIFY(on != nullptr);
+            on->forceActiveFocus();
+            QTest::keyClick(settings, Qt::Key_Down);   // into the sections
+            if (i == 1) {
+                app_->shot(QStringLiteral("settings-ring"));
+            }
+            QTest::keyClick(settings, Qt::Key_Down);   // the next one
+            QTest::qWait(50);
+        }
+        settings->close();
+    }
+
+    // ---- 12 §3 — a screen reader -------------------------------------------
+
+    void whatHappensIsAnnounced()
+    {
+        static QStringList said;
+        said.clear();
+        QAccessible::installUpdateHandler([](QAccessibleEvent* e) {
+            if (e->type() == QAccessible::Announcement) {
+                said.append(static_cast<QAccessibleAnnouncementEvent*>(e)->message());
+            }
+        });
+        start();
+        app_->session->toast(QStringLiteral("Link copied"));
+        QTRY_VERIFY(said.contains(QStringLiteral("Link copied")));
+        QTRY_VERIFY(app_->named(QStringLiteral("Link copied"), QAccessible::AlertMessage) != nullptr);
+        app_->server.setOffline(true);
+        app_->session->refresh();
+        QTRY_VERIFY(said.contains(QStringLiteral("Offline — showing what's cached")));
+        QAccessible::installUpdateHandler(nullptr);
+    }
 };
 
 int main(int argc, char* argv[])

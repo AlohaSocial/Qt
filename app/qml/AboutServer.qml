@@ -221,6 +221,7 @@ ApplicationWindow {
                 id: peerFilter
                 Layout.fillWidth: true
                 visible: root.peers.length > 8
+                Accessible.name: placeholderText
                 placeholderText: qsTr("Find a server")
             }
             Text {

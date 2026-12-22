@@ -122,9 +122,13 @@ Rectangle {
                                 }
                             }
                             HoverHandler { cursorShape: Qt.PointingHandCursor }
-                            TapHandler {
-                                onTapped: root.announcements.toggleReaction(
+                            KeyboardPress {
+                                id: press
+                                onPressed: root.announcements.toggleReaction(
                                               item.announcementId, chip.modelData.name)
+                            }
+                            TapHandler {
+                                onTapped: press.pressed()
                             }
                             Accessible.role: Accessible.Button
                             Accessible.name: chip.modelData.me

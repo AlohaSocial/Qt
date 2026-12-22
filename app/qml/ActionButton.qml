@@ -31,7 +31,6 @@ Item {
 
     Accessible.role: Accessible.Button
     Accessible.name: root.description
-    Accessible.onPressAction: root.triggered()
 
     Rectangle {
         anchors.fill: parent
@@ -71,20 +70,9 @@ Item {
     }
 
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-    TapHandler { onTapped: root.triggered() }
+    TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: root.triggered() }
 
     // G109 — every action is reachable with Tab and pressed with Space or
     // Return, with a visible ring.
-    activeFocusOnTab: true
-    Keys.onSpacePressed: root.triggered()
-    Keys.onReturnPressed: root.triggered()
-    Accessible.focusable: true
-    Rectangle {
-        anchors.fill: parent
-        visible: root.activeFocus
-        radius: 6
-        color: "transparent"
-        border.width: 2
-        border.color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.6)
-    }
+    KeyboardPress { radius: 6; onPressed: root.triggered() }
 }

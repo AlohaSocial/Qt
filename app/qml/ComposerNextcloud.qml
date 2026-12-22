@@ -89,6 +89,7 @@ Item {
         contentItem: ColumnLayout {
             TextField {
                 Layout.fillWidth: true
+                Accessible.name: placeholderText
                 placeholderText: qsTr("Search GIFs")
                 onTextEdited: gifTimer.restart()
                 Timer { id: gifTimer; interval: 300; onTriggered: gifs.search(parent.text) }
@@ -113,6 +114,7 @@ Item {
                     }
                     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: { composer.attachGif(gif.modelData.slug, gif.modelData.title); gifs.close() } }
+                    KeyboardPress { onPressed: { composer.attachGif(gif.modelData.slug, gif.modelData.title); gifs.close() } }
                     Accessible.role: Accessible.Button
                     Accessible.name: gif.modelData.title
                 }
@@ -144,6 +146,7 @@ Item {
             TextField {
                 id: placeQuery
                 Layout.fillWidth: true
+                Accessible.name: placeholderText
                 placeholderText: qsTr("Search for a place")
                 onTextEdited: placeTimer.restart()
                 Timer {

@@ -52,8 +52,8 @@ Item {
                       : root.count === 2 ? grid.height
                       : (grid.height - grid.spacing) / 2
 
-                Accessible.role: Accessible.Graphic
-                Accessible.name: root.covered ? qsTr("Sensitive content")
+                Accessible.role: root.covered ? Accessible.Button : Accessible.Graphic
+                Accessible.name: root.covered ? qsTr("Sensitive content. Show")
                                : cell.described ? cell.item.description
                                : qsTr("Media without a description")
 
@@ -157,11 +157,16 @@ Item {
                 }
 
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
+                KeyboardPress {
+                    id: press
+                    onPressed: root.covered ? root.revealRequested()
+                                           : root.openRequested(cell.index)
+                }
                 TapHandler {
+                    gesturePolicy: TapHandler.ReleaseWithinBounds
                     // Revealing is consent, not a request to see it full
                     // screen: one click uncovers, the next opens.
-                    onTapped: root.covered ? root.revealRequested()
-                                           : root.openRequested(cell.index)
+                    onTapped: press.pressed()
                 }
             }
         }

@@ -43,10 +43,10 @@ Rectangle {
 
     Accessible.role: Accessible.Button
     Accessible.name: root.displayName + " " + root.handle
-    Accessible.onPressAction: root.openRequested(root.accountId)
 
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
     TapHandler { onTapped: root.openRequested(root.accountId) }
+    KeyboardPress { onPressed: root.openRequested(root.accountId) }
 
     Rectangle {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }

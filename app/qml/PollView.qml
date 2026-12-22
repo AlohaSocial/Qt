@@ -104,8 +104,9 @@ ColumnLayout {
                 Accessible.checked: option.picked
 
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
-                TapHandler {
-                    onTapped: {
+                KeyboardPress {
+                    id: press
+                    onPressed: {
                         let next = root.pendingChoices.slice()
                         const at = next.indexOf(option.index)
                         if (at >= 0) {
@@ -120,6 +121,10 @@ ColumnLayout {
                         }
                         root.pendingChoices = next
                     }
+                }
+                TapHandler {
+                    gesturePolicy: TapHandler.ReleaseWithinBounds
+                    onTapped: press.pressed()
                 }
 
                 RowLayout {
@@ -181,11 +186,11 @@ ColumnLayout {
             size: 14
             Accessible.role: Accessible.Button
             Accessible.name: qsTr("Refresh results")
-            Accessible.onPressAction: root.refreshRequested(root.poll.id)
             HoverHandler { id: refreshHover; cursorShape: Qt.PointingHandCursor }
             ToolTip.visible: refreshHover.hovered
             ToolTip.text: qsTr("Refresh results")
-            TapHandler { onTapped: root.refreshRequested(root.poll.id) }
+            TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: root.refreshRequested(root.poll.id) }
+            KeyboardPress { outset: 4; onPressed: root.refreshRequested(root.poll.id) }
         }
     }
 }

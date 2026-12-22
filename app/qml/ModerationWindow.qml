@@ -157,7 +157,10 @@ ApplicationWindow {
                                         text: qsTr("Post %1").arg(index + 1)
                                         color: Theme.accent; font.pointSize: Theme.caption
                                         HoverHandler { cursorShape: Qt.PointingHandCursor }
+                                        Accessible.role: Accessible.Link
+                                        Accessible.name: text
                                         TapHandler { onTapped: root.openStatus(modelData.id) }
+                                        KeyboardPress { onPressed: root.openStatus(modelData.id) }
                                     }
                                 }
                                 Text {
@@ -165,7 +168,10 @@ ApplicationWindow {
                                     text: qsTr("Their profile")
                                     color: Theme.accent; font.pointSize: Theme.caption
                                     HoverHandler { cursorShape: Qt.PointingHandCursor }
+                                    Accessible.role: Accessible.Link
+                                    Accessible.name: text
                                     TapHandler { onTapped: root.openProfile(report.target.account ? report.target.account.id : report.target.id) }
+                                    KeyboardPress { onPressed: root.openProfile(report.target.account ? report.target.account.id : report.target.id) }
                                 }
                             }
                             Text {
@@ -199,6 +205,7 @@ ApplicationWindow {
             ColumnLayout {
                 spacing: 0
                 TextField { id: accountFilter; Layout.fillWidth: true; Layout.margins: Theme.s4
+                            Accessible.name: placeholderText
                             placeholderText: qsTr("Find an account") }
                 ListView {
                     Layout.fillWidth: true

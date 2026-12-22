@@ -91,6 +91,13 @@ Item {
         cursorShape: entry.opens.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
     }
     TapHandler { onTapped: entry.open() }
+    KeyboardPress {
+        id: press
+        enabled: entry.opens.length > 0
+        hasMenu: entry.canMute && !entry.compact
+        onPressed: entry.open()
+        onMenuRequested: rowMenu.popup(entry, 0, entry.height)
+    }
     TapHandler {
         acceptedButtons: Qt.RightButton
         enabled: entry.canMute && !entry.compact
@@ -146,6 +153,7 @@ Item {
                 enabled: entry.accountId.length > 0
                 onTapped: entry.openProfile(entry.accountId)
             }
+            KeyboardPress { enabled: entry.accountId.length > 0; onPressed: entry.openProfile(entry.accountId) }
         }
 
         ColumnLayout {
@@ -173,7 +181,7 @@ Item {
                 }
                 // "⋯" — the menu, for a pointer without a second button.
                 ToolButton {
-                    visible: entry.canMute && !entry.compact && rowHover.hovered
+                    visible: entry.canMute && !entry.compact && (rowHover.hovered || press.active || activeFocus)
                     text: "⋯"
                     contentItem: Icon { name: "more"; fallback: "⋯"; size: 16; color: Theme.label }
                     font.pointSize: Theme.caption
@@ -237,10 +245,7 @@ Item {
                 Accessible.role: Accessible.Link
                 Accessible.name: text
                 HoverHandler { id: groupHover; cursorShape: Qt.PointingHandCursor }
-                TapHandler {
-                    gesturePolicy: TapHandler.ReleaseWithinBounds
-                    onTapped: entry.openGroup(entry.groupKey)
-                }
+                KeyboardPress { clicks: true; onPressed: entry.openGroup(entry.groupKey) }
             }
         }
     }

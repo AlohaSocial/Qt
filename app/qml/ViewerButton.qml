@@ -16,7 +16,6 @@ Rectangle {
 
     Accessible.role: Accessible.Button
     Accessible.name: root.label
-    Accessible.onPressAction: root.triggered()
 
     Icon {
         anchors.centerIn: parent
@@ -37,4 +36,5 @@ Rectangle {
     }
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
     TapHandler { onTapped: root.triggered() }
+    KeyboardPress { onPressed: root.triggered() }
 }

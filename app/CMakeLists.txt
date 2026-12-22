@@ -91,7 +91,7 @@ set(ALOHA_QML
     PollView.qml
     SidebarLink.qml
     SidebarButton.qml
-    KeyboardRing.qml
+    KeyboardPress.qml
     BreakReminder.qml
     MediaGrid.qml
     LinkCard.qml

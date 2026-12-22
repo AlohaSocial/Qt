@@ -124,14 +124,8 @@ Item {
             Accessible.name: segment.modelData.name
             Accessible.description: segment.modelData.description
             Accessible.checked: segment.selected
-            Accessible.onPressAction: root.chosen(segment.modelData.key)
-            Accessible.focusable: true
-            activeFocusOnTab: true
             onActiveFocusChanged: if (segment.activeFocus) strip.reveal(segment)
-            Keys.onSpacePressed: root.chosen(segment.modelData.key)
-            Keys.onReturnPressed: root.chosen(segment.modelData.key)
-            Keys.onEnterPressed: root.chosen(segment.modelData.key)
-            KeyboardRing { radius: segment.radius }
+            KeyboardPress { onPressed: root.chosen(segment.modelData.key) }
         }
     }
     }

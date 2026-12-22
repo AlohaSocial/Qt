@@ -76,6 +76,28 @@ Popup {
                     }
                 }
                 HoverHandler { cursorShape: Qt.CrossCursor }
+                // The same with the arrow keys, a twentieth at a time.
+                activeFocusOnTab: true
+                Accessible.role: Accessible.Slider
+                Accessible.name: qsTr("Where the subject is")
+                Accessible.description: qsTr("The arrow keys move the mark.")
+                Accessible.focusable: true
+                function nudge(dx, dy) {
+                    const clamp = (v) => Math.max(-1, Math.min(1, v))
+                    root.focusPoint = Qt.point(clamp(root.focusPoint.x + dx), clamp(root.focusPoint.y + dy))
+                    composer.attachments.setFocus(root.row, root.focusPoint.x, root.focusPoint.y)
+                }
+                Keys.onLeftPressed: painted.nudge(-0.1, 0)
+                Keys.onRightPressed: painted.nudge(0.1, 0)
+                Keys.onUpPressed: painted.nudge(0, 0.1)
+                Keys.onDownPressed: painted.nudge(0, -0.1)
+                Rectangle {
+                    anchors.fill: parent
+                    visible: painted.activeFocus
+                    color: "transparent"
+                    border.width: 2
+                    border.color: Theme.accent
+                }
             }
         }
         Text {
@@ -106,11 +128,15 @@ Popup {
                             fillMode: Image.PreserveAspectCrop
                             cache: false
                         }
-                        TapHandler {
-                            onTapped: {
+                        KeyboardPress {
+                            id: press
+                            onPressed: {
                                 root.filter = choice.modelData.name
                                 root.attachments.applyFilter(root.row, choice.modelData.name)
                             }
+                        }
+                        TapHandler {
+                            onTapped: press.pressed()
                         }
                         HoverHandler { cursorShape: Qt.PointingHandCursor }
                         Accessible.role: Accessible.RadioButton

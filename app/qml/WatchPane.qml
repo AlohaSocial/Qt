@@ -80,11 +80,15 @@ Item {
             PauseWhenHidden { onHidden: player.pause() }
             HoverHandler { id: videoHover }
             TapHandler { onTapped: player.togglePlay() }
+            KeyboardPress { id: videoPress; onPressed: player.togglePlay() }
+            Accessible.role: Accessible.Button
+            Accessible.name: player.playing ? qsTr("Pause") : qsTr("Play")
             VideoControls {
+                id: controls
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.s2 }
                 player: player
                 canPopOut: true
-                opacity: videoHover.hovered || !player.playing ? 1 : 0
+                opacity: videoHover.hovered || !player.playing || videoPress.active || controls.keyboardInside ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Theme.fast } }
                 onPopOutRequested: { player.pause(); root.remember()
                                      root.popOutRequested(root.video.url, player.position, root.video.title,
@@ -108,7 +112,10 @@ Item {
                         text: root.video.author
                         color: Theme.secondaryLabel
                         font.pointSize: Theme.footnote
+                        Accessible.role: Accessible.Link
+                        Accessible.name: qsTr("Open %1's profile").arg(root.video.author)
                         TapHandler { onTapped: session.openProfile(root.video.accountId) }
+                        KeyboardPress { onPressed: session.openProfile(root.video.accountId) }
                     }
                     Button { text: qsTr("Comments"); flat: true
                              onClicked: session.openThread(root.video.statusId) }

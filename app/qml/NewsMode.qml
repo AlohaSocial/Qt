@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "ListKeys.js" as ListKeys
 
 // G23 — News: posts that share an article, which only a server that can
 // pick them out offers (only_news). The same rows as My Feed, as Android
@@ -14,10 +15,16 @@ ColumnLayout {
     signal openMedia(var attachments, int index, string author)
     spacing: 0
 
+    function focusContent() { list.forceActiveFocus() }
+
     ModeToolbar { Layout.fillWidth: true; feed: root.feed }
 
     ListView {
         id: list
+        // G02 — J/K, O, L, B, R, D: the same keys in every list of posts.
+        activeFocusOnTab: true
+        currentIndex: -1
+        Keys.onPressed: (event) => { if (ListKeys.handle(list, event, session)) event.accepted = true }
         Layout.fillWidth: true
         Layout.fillHeight: true
         clip: true

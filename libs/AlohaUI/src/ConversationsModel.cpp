@@ -153,8 +153,12 @@ void ConversationsModel::refresh()
                 !last.isEmpty()) {
                 if (auto status = models::Status::fromJson(last)) {
                     row.lastStatus = std::move(status.value());
-                    row.excerpt =
-                        html::Parser::parseStatus(*row.lastStatus).plain.simplified();
+                    // Behind a content warning only the warning, as in every list.
+                    row.excerpt = row.lastStatus->spoilerText.simplified();
+                    if (row.excerpt.isEmpty()) {
+                        row.excerpt =
+                            html::Parser::parseStatus(*row.lastStatus).plain.simplified();
+                    }
                 }
             }
             if (!row.participants.isEmpty()) {

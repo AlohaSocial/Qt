@@ -10,6 +10,7 @@ import QtQuick.Layouts
 Item {
     id: root
 
+    function focusContent() { field.forceActiveFocus() }
     readonly property var search: session.search
 
     signal openStatus(string statusId)

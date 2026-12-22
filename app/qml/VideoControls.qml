@@ -13,6 +13,11 @@ Rectangle {
     property bool canPopOut: false
     property bool canFullScreen: false
     property color ink: "#ffffff"
+    /// One of the controls has the keyboard: the bar must not hide.
+    readonly property bool keyboardInside: {
+        for (let i = root.Window.activeFocusItem; i; i = i.parent) if (i === root) return true
+        return false
+    }
     signal popOutRequested()
     signal fullScreenRequested()
 

@@ -30,15 +30,11 @@ Rectangle {
                 width: 52; height: 52; radius: 26
                 color: Theme.controlFill
                 Icon { anchors.centerIn: parent; name: "add"; fallback: "+"; size: 22; color: Theme.accent }
-                border { width: activeFocus ? 2 : 0; color: Theme.accent }
-                activeFocusOnTab: true
-                Keys.onReturnPressed: storyComposer.begin()
-                Keys.onSpacePressed: storyComposer.begin()
                 TapHandler { onTapped: storyComposer.begin() }
+                KeyboardPress { onPressed: storyComposer.begin() }
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                 Accessible.role: Accessible.Button
                 Accessible.name: qsTr("Post a story")
-                Accessible.onPressAction: storyComposer.begin()
             }
             Text {
                 anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 8 }
@@ -79,6 +75,7 @@ Rectangle {
                 elide: Text.ElideRight
             }
             TapHandler { onTapped: root.playRequested(person.index) }
+            KeyboardPress { onPressed: root.playRequested(person.index) }
             HoverHandler { cursorShape: Qt.PointingHandCursor }
             Accessible.role: Accessible.Button
             Accessible.name: qsTr("Stories from %1").arg(person.modelData.name)

@@ -67,7 +67,10 @@ Rectangle {
                 font.pointSize: Theme.footnote
                 font.bold: true
                 elide: Text.ElideRight
+                Accessible.role: Accessible.Link
+                Accessible.name: text
                 TapHandler { onTapped: root.openRequested() }
+                KeyboardPress { onPressed: root.openRequested() }
             }
             RowLayout {
                 Layout.fillWidth: true

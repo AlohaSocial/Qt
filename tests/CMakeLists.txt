@@ -82,4 +82,9 @@ if(ALOHA_BUILD_TESTS AND Python3_Interpreter_FOUND)
     add_test(NAME check_text_format
         COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tools/check-text-format.py --self-test
                 ${CMAKE_SOURCE_DIR}/app/qml ${CMAKE_SOURCE_DIR}/app/style)
+    # 12 §3 — nothing works with a pointer alone.
+    add_test(NAME check_keyboard
+        COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tools/check-keyboard.py)
+    add_test(NAME check_keyboard_self_test
+        COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tools/check-keyboard.py --self-test)
 endif()

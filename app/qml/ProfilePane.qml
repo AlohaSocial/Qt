@@ -310,6 +310,7 @@ Item {
                         Accessible.name: qsTr("Your private note: %1. Edit").arg(root.profile.note)
                         HoverHandler { cursorShape: Qt.PointingHandCursor }
                         TapHandler { onTapped: noteDialog.open() }
+                        KeyboardPress { onPressed: noteDialog.open() }
                         ColumnLayout {
                             id: noteColumn
                             anchors { fill: parent; margins: Theme.s2 }
@@ -479,6 +480,7 @@ Item {
                                 Accessible.name: qsTr("Featured hashtag %1").arg(chip.modelData)
                                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                                 TapHandler { onTapped: root.profile.tagFilter = chip.modelData }
+                                KeyboardPress { onPressed: root.profile.tagFilter = chip.modelData }
                                 Text {
                                     id: chipText
                                     anchors.centerIn: parent
@@ -531,6 +533,7 @@ Item {
                                     TapHandler {
                                         onTapped: root.profile.openAccount(featured.modelData.accountId)
                                     }
+                                    KeyboardPress { onPressed: root.profile.openAccount(featured.modelData.accountId) }
                                     ToolTip.visible: featuredHover.hovered
                                     ToolTip.text: Theme.plain(featured.modelData.name)
                                 }

@@ -688,6 +688,18 @@ private slots:
                             NotificationModel::GroupCountRole).toInt(), 36);
     }
 
+    void aNoteOnAPostBehindAWarningShowsTheWarning()
+    {
+        auto n = makeNotification(NotificationKind::Mention, QStringLiteral("3"));
+        n.status = makeStatus(QStringLiteral("s"));
+        n.status->content = QStringLiteral("<p>it was the butler</p>");
+        n.status->spoilerText = QStringLiteral("the ending");
+        NotificationModel model;
+        model.setNotifications({n});
+        QCOMPARE(model.data(model.index(0), NotificationModel::StatusExcerptRole).toString(),
+                 QStringLiteral("the ending"));
+    }
+
     void anUnknownKindStillRendersARow()
     {
         // 04 §2 rule 3 — it never disappears silently.

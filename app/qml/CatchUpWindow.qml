@@ -2,6 +2,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "ListKeys.js" as ListKeys
 
 // G27 — Catch up: what arrived in My Feed since you last read it, by
 // person and by kind, newest first or by how much people talked about it.
@@ -48,11 +49,11 @@ ApplicationWindow {
         Accessible.role: Accessible.RadioButton
         Accessible.name: chip.label
         Accessible.checked: chip.selected
-        Accessible.onPressAction: chip.picked()
         Text { id: chipText; anchors.centerIn: parent; textFormat: Text.PlainText; text: chip.label
                color: chip.selected ? Theme.accent : Theme.secondaryLabel; font.pointSize: Theme.caption }
         HoverHandler { id: chipHover; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: chip.picked() }
+        KeyboardPress { onPressed: chip.picked() }
     }
 
     ColumnLayout {
@@ -121,6 +122,12 @@ ApplicationWindow {
         }
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.separator }
         ListView {
+            id: list
+            focus: true
+            // G02 — J/K, O, L, B, R, D: the same keys in every list of posts.
+            activeFocusOnTab: true
+            currentIndex: -1
+            Keys.onPressed: (event) => { if (ListKeys.handle(list, event, session)) event.accepted = true }
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true

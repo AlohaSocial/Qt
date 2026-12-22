@@ -105,6 +105,7 @@ ColumnLayout {
                 enabled: !dayCell.past
                 onTapped: root.setDay(dayCell.model.date)
             }
+            KeyboardPress { enabled: !dayCell.past; onPressed: root.setDay(dayCell.model.date) }
             Accessible.role: Accessible.Button
             Accessible.name: dayCell.model.date.toLocaleDateString(Qt.locale(), Locale.LongFormat)
         }

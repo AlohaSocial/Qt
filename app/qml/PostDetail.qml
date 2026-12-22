@@ -45,10 +45,9 @@ ColumnLayout {
                 enabled: root.applicationUrl.length > 0
                 cursorShape: Qt.PointingHandCursor
             }
-            TapHandler {
-                enabled: root.applicationUrl.length > 0
-                onTapped: root.app.openLinkInBrowser(root.applicationUrl)
-            }
+            Accessible.role: root.applicationUrl.length > 0 ? Accessible.Link : Accessible.StaticText
+            Accessible.name: text
+            KeyboardPress { clicks: true; enabled: root.applicationUrl.length > 0; onPressed: root.app.openLinkInBrowser(root.applicationUrl) }
         }
         Text {
             visible: root.editedAtText.length > 0
@@ -60,9 +59,8 @@ ColumnLayout {
             Accessible.role: Accessible.Link
             Accessible.name: root.editedAtText
             Accessible.description: qsTr("Shows the edit history")
-            Accessible.onPressAction: root.app.openEditHistory(root.statusId)
             HoverHandler { id: editHover; cursorShape: Qt.PointingHandCursor }
-            TapHandler { onTapped: root.app.openEditHistory(root.statusId) }
+            KeyboardPress { clicks: true; onPressed: root.app.openEditHistory(root.statusId) }
         }
     }
 
@@ -80,9 +78,8 @@ ColumnLayout {
             font.underline: likedHover.hovered
             Accessible.role: Accessible.Link
             Accessible.name: text
-            Accessible.onPressAction: root.app.openInteractions(root.statusId, "favourites")
             HoverHandler { id: likedHover; cursorShape: Qt.PointingHandCursor }
-            TapHandler { onTapped: root.app.openInteractions(root.statusId, "favourites") }
+            KeyboardPress { clicks: true; onPressed: root.app.openInteractions(root.statusId, "favourites") }
         }
         Text {
             visible: root.reblogsNumber > 0
@@ -93,9 +90,8 @@ ColumnLayout {
             font.underline: boostedHover.hovered
             Accessible.role: Accessible.Link
             Accessible.name: text
-            Accessible.onPressAction: root.app.openInteractions(root.statusId, "boosts")
             HoverHandler { id: boostedHover; cursorShape: Qt.PointingHandCursor }
-            TapHandler { onTapped: root.app.openInteractions(root.statusId, "boosts") }
+            KeyboardPress { clicks: true; onPressed: root.app.openInteractions(root.statusId, "boosts") }
         }
     }
 
