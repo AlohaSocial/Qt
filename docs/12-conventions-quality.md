@@ -2,7 +2,7 @@
 
 ## 1. C++ conventions
 
-- **C++20**, `-std=c++20` / `/std:c++20`, no compiler extensions. Warnings as
+- **C++23**, `-std=c++23` / `/std:c++latest`, no compiler extensions. Warnings as
   errors in CI for **every** target, not a chosen few — the Apple app learned
   that the narrower rule lets through exactly the warnings that matter, and the
   same is true of `-Wshadow` and `-Wunused-result` here.

@@ -28,12 +28,11 @@ the same rule one step weaker:
 
 ### Non-Qt runtime dependencies — the whole list
 
-> **Built against Qt 6.11.2 and C++23, not 6.10/C++20.** Two deviations found
-> while implementing: `std::expected` — which [§3](#3-library-layout) makes the
-> decoder's return type — is C++23, not C++20, and all three of the minimum
-> compilers (Clang 17, GCC 13, MSVC 19.38) support it. Qt 6.11.2 is what the
-> reference build environment had; 6.10 LTS remains the target and nothing
-> below depends on a 6.11 feature.
+> **C++23, and Qt 6.8 or newer.** `std::expected` — which
+> [§3](#3-library-layout) makes the decoder's return type — is C++23, and all
+> three minimum compilers (Clang 17, GCC 13, MSVC 19.38) support it. Qt 6.8 is
+> the oldest version the app is built and tested against, 6.10 is what the
+> packages ship (12 §6); nothing below depends on a newer feature.
 
 | Library | Licence | Why Qt is not enough |
 |---|---|---|

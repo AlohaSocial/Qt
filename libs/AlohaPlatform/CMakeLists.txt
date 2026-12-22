@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 set(ALOHA_PLATFORM_SOURCES
     src/ActionTable.cpp
+    src/AppIdentity.cpp
     src/AutostartService.cpp
     src/BadgeService.cpp
     src/CredentialStore.cpp
@@ -45,6 +46,7 @@ aloha_library(AlohaPlatform
     SOURCES ${ALOHA_PLATFORM_SOURCES}
     HEADERS
         include/aloha/platform/ActionTable.h
+        include/aloha/platform/AppIdentity.h
         include/aloha/platform/AutostartService.h
         include/aloha/platform/BadgeService.h
         include/aloha/platform/CredentialStore.h
@@ -59,6 +61,10 @@ aloha_library(AlohaPlatform
         include/aloha/platform/TrayService.h
         include/aloha/platform/WindowChrome.h
     LINK Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network)
+
+# The one version: PROJECT_VERSION, read by everything through AppIdentity.
+set_source_files_properties(src/AppIdentity.cpp PROPERTIES
+    COMPILE_DEFINITIONS "ALOHA_VERSION=\"${PROJECT_VERSION}\"")
 
 if(APPLE)
     set_source_files_properties(src/WindowChrome_mac.mm src/CredentialStore_mac.mm

@@ -27,3 +27,14 @@ if(TARGET tst_AlohaCatalog)
         ALOHA_DE_QM="${CMAKE_BINARY_DIR}/app/alohasocial_de.qm")
     add_dependencies(tst_AlohaCatalog release_translations)
 endif()
+
+# 11 §7 — the version in the binary and in the AppStream metadata.
+aloha_test(tst_AlohaRelease
+    SOURCES tst_Release.cpp
+    LINK AlohaPlatform)
+
+if(TARGET tst_AlohaRelease)
+    target_compile_definitions(tst_AlohaRelease PRIVATE
+        ALOHA_PROJECT_VERSION="${PROJECT_VERSION}"
+        ALOHA_METAINFO="${CMAKE_SOURCE_DIR}/app/packaging/linux/com.nextcloud.AlohaSocial.metainfo.xml")
+endif()

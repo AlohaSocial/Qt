@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/ui/AboutInfo.h"
 
+#include "aloha/platform/AppIdentity.h"
+
 #include <QCoreApplication>
 #include <QFile>
 #include <QSysInfo>
@@ -30,8 +32,8 @@ QString AboutInfo::platform() const
 
 QString AboutInfo::sourceUrl() const
 {
-    // docs/03 §4 — the website the app registers with servers.
-    return QStringLiteral("https://github.com/nextcloud/aloha-social");
+    // docs/03 §4 — also the website the app registers with servers.
+    return QString::fromLatin1(platform::kRepositoryUrl);
 }
 
 QString AboutInfo::issueUrl() const

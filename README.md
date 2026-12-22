@@ -139,9 +139,10 @@ Aloha Social speaks the Mastodon API, so it works with any compatible server. On
 
 ## Build it
 
-You need Qt 6.7 or newer (Qt Quick, Quick Controls, Multimedia, Network, Sql,
-ShaderTools, and DBus on Linux), CMake 3.28+, Ninja, a C++20 compiler, and libmpv
-for video.
+You need Qt 6.8 or newer (Qt Quick, Quick Controls, SVG, Multimedia, WebSockets,
+Network, Sql, Shader Tools and Linguist Tools, and DBus on Linux), CMake 3.28+,
+Ninja, a C++23 compiler (Clang 17, GCC 13 or Visual Studio 2022), and libmpv for
+video. `-DALOHA_WITH_MPV=OFF` builds without libmpv and without video.
 
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
@@ -154,7 +155,7 @@ On macOS with Homebrew, add `-DCMAKE_PREFIX_PATH=$(brew --prefix)`. The app is
 `build/bin/alohasocial` (an `.app` bundle on macOS).
 
 Handy for trying things: `alohasocial --compose "Hello"`, `alohasocial --open <link>`,
-`alohasocial alohasocial://tag/photography`, and `ALOHA_LOOK=adwaita|breeze|fluent|mac`
+`alohasocial alohasocial://tag/photography`, `alohasocial --help`, and `ALOHA_LOOK=adwaita|breeze|fluent|mac`
 or `ALOHA_LANG=de` to see another look or language.
 
 ## Status
@@ -173,7 +174,7 @@ have to settle.
 | | |
 |---|---|
 | UI | Qt 6, Qt Quick / QML, the platform's own Quick Controls style where there is one |
-| Language | C++20 |
+| Language | C++23 |
 | Storage | SQLite (WAL), and a disk cache for pictures |
 | Video and audio | libmpv, dynamically linked |
 | Platform layer | one library, `AlohaPlatform`, for everything per-OS: window chrome, tray, notifications, media keys, global shortcut, credentials |

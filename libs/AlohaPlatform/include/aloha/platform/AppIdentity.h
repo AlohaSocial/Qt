@@ -1,0 +1,28 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+
+// Who the app is, said once: its id, its version (the CMake project's), where
+// its source lives, and how it names itself to servers. Everything that shows
+// or sends one of these reads it here.
+
+#include <QByteArray>
+#include <QString>
+
+namespace aloha::platform {
+
+/// The Flatpak and AppStream id, the macOS bundle id and the Windows AUMID.
+inline constexpr auto kAppId = "com.nextcloud.AlohaSocial";
+/// The source, the issue tracker and the releases.
+inline constexpr auto kRepositoryUrl = "https://github.com/AlohaSocial/Qt";
+
+/// "0.1.0" — PROJECT_VERSION in the top CMakeLists.txt.
+[[nodiscard]] QString appVersion();
+/// "AlohaSocial/0.1.0 (Qt)": the name and the version, nothing about the
+/// computer or the person.
+[[nodiscard]] QByteArray userAgent();
+
+/// Windows: the AUMID, so the task bar groups the windows as one app and
+/// toasts carry its name. Before any window is shown. Elsewhere a no-op.
+void claimAppIdentity();
+
+}  // namespace aloha::platform

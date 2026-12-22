@@ -46,7 +46,7 @@ public:
     static constexpr auto kModerationScopes = "read write follow push admin:read admin:write";
     void setScopes(const QString& scopes) { scopes_ = scopes; }
     [[nodiscard]] QString scopes() const { return scopes_; }
-    static constexpr auto kWebsite    = "https://github.com/nextcloud/aloha-social";
+    static constexpr auto kWebsite    = "https://github.com/AlohaSocial/Qt";
 
     explicit OAuthFlow(ApiClient* client, QObject* parent = nullptr);
 

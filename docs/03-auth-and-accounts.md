@@ -139,7 +139,7 @@ never `Any`, and shuts down after 5 minutes whatever happens.
      client_name    = "Aloha Social"
      redirect_uris  = <the list above, newline-separated>
      scopes         = "read write follow push"
-     website        = "https://github.com/nextcloud/aloha-social"
+     website        = "https://github.com/AlohaSocial/Qt"
    ```
    Cache `client_id`/`client_secret` **per instance host** in the credential
    store and reuse them for every subsequent account on that host. Re-register
