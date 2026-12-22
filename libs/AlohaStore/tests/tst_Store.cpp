@@ -5,11 +5,13 @@
 
 #include <QTest>
 #include <QSignalSpy>
+#include <QSqlError>
 #include <QSqlQuery>
 #include <QTemporaryDir>
 
 #include "aloha/store/AccountRepository.h"
 #include "aloha/store/Database.h"
+#include "aloha/store/DraftRepository.h"
 #include "aloha/store/TimelineRepository.h"
 
 using namespace aloha::store;
@@ -704,6 +706,31 @@ private slots:
         }
     }
 
+    void aDatabaseOfVersion2IsUpgraded()
+    {
+        const QString path = dir_.filePath(QStringLiteral("v2.sqlite"));
+        {
+            Database db(path);
+            QVERIFY(db.open());
+            QSqlQuery q(db.connection());
+            QVERIFY(q.exec(QStringLiteral("DROP INDEX status_by_reblog")));
+            for (const char* column : {"event_json", "application_json", "quote_state",
+                                       "dislikes_count"}) {
+                QVERIFY(q.exec(QStringLiteral("ALTER TABLE status DROP COLUMN %1")
+                                   .arg(QLatin1String(column))));
+            }
+            QVERIFY(q.exec(QStringLiteral("UPDATE schema_meta SET version = 2")));
+        }
+        Database db(path);
+        QString error;
+        QVERIFY2(db.open(&error), qPrintable(error));
+        QVERIFY(!db.wasRecreated());
+        QCOMPARE(db.schemaVersion(), Database::kSchemaVersion);
+        QSqlQuery q(db.connection());
+        QVERIFY(q.exec(QStringLiteral(
+            "SELECT event_json, application_json, quote_state, dislikes_count FROM status")));
+    }
+
     void aCorruptFileIsMovedAsideRatherThanAborting()
     {
         const QString path = dir_.filePath(QStringLiteral("corrupt.sqlite"));
@@ -717,6 +744,131 @@ private slots:
         // It must come up working rather than refusing to start.
         QVERIFY2(broken.open(&error), qPrintable(error));
         QCOMPARE(broken.schemaVersion(), Database::kSchemaVersion);
+        QVERIFY(broken.wasRecreated());
+        QCOMPARE(broken.salvagedAccounts(), 0);
+        QCOMPARE(QDir(dir_.path()).entryList({QStringLiteral("corrupt.sqlite.corrupt-*")}).size(), 1);
+    }
+
+    void aDamagedDatabaseKeepsItsAccountsAndDrafts()
+    {
+        const QString path = dir_.filePath(QStringLiteral("damaged.sqlite"));
+        {
+            Database db(path);
+            QVERIFY(db.open());
+            AccountRepository accounts(db);
+            StoredAccount alice;
+            alice.id = QStringLiteral("a1");
+            alice.instanceHost = QStringLiteral("e.example");
+            alice.apiBase = QUrl(QStringLiteral("https://e.example/"));
+            alice.handle = QStringLiteral("alice@e.example");
+            QCOMPARE(accounts.upsert(alice), QStringLiteral("a1"));
+            DraftRepository drafts(db);
+            Draft draft;
+            draft.id = QStringLiteral("d1");
+            draft.accountId = QStringLiteral("a1");
+            draft.body = QStringLiteral("half a thought");
+            QVERIFY(drafts.save(draft));
+            // What a failed quick_check, or a read that hit a damaged page,
+            // leaves for the next start.
+            db.markDamaged();
+        }
+        Database again(path);
+        QVERIFY(again.open());
+        QVERIFY(again.wasRecreated());
+        QCOMPARE(again.salvagedAccounts(), 1);
+        AccountRepository accounts(again);
+        QCOMPARE(accounts.all().size(), 1);
+        QCOMPARE(accounts.all().first().handle, QStringLiteral("alice@e.example"));
+        DraftRepository drafts(again);
+        QVERIFY(drafts.get(QStringLiteral("d1")).has_value());
+        QCOMPARE(drafts.get(QStringLiteral("d1"))->body, QStringLiteral("half a thought"));
+        again.close();
+        // Repaired once, not on every start.
+        Database third(path);
+        QVERIFY(third.open());
+        QVERIFY(!third.wasRecreated());
+    }
+
+    void aDatabaseFromANewerVersionIsLeftAlone()
+    {
+        const QString path = dir_.filePath(QStringLiteral("newer.sqlite"));
+        {
+            Database db(path);
+            QVERIFY(db.open());
+            QSqlQuery q(db.connection());
+            QVERIFY(q.exec(QStringLiteral("UPDATE schema_meta SET version = 999")));
+        }
+        Database db(path);
+        QString error;
+        QVERIFY(!db.open(&error));
+        QCOMPARE(db.problem(), StoreProblem::NewerVersion);
+        QVERIFY(!db.wasRecreated());
+        QVERIFY(QFile::exists(path));
+        // The app still works for this session, in memory.
+        QVERIFY(db.openInMemory());
+        QVERIFY(db.isInMemory());
+        QCOMPARE(db.problem(), StoreProblem::NewerVersion);
+        db.close();
+        QSqlDatabase raw = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), QStringLiteral("raw"));
+        raw.setDatabaseName(path);
+        QVERIFY(raw.open());
+        {
+            QSqlQuery q(raw);
+            QVERIFY(q.exec(QStringLiteral("SELECT version FROM schema_meta")) && q.next());
+            QCOMPARE(q.value(0).toInt(), 999);
+        }
+        raw.close();
+        raw = {};
+        QSqlDatabase::removeDatabase(QStringLiteral("raw"));
+    }
+
+    void aFileThatCannotBeOpenedIsNotCalledDamaged()
+    {
+        // A directory in its place is what SQLite cannot open: the same
+        // answer as a missing permission or a failing disk.
+        const QString path = dir_.filePath(QStringLiteral("blocked.sqlite"));
+        QVERIFY(QDir().mkpath(path));
+        Database db(path);
+        QVERIFY(!db.open());
+        QCOMPARE(db.problem(), StoreProblem::Unavailable);
+        QVERIFY(!db.wasRecreated());
+        QVERIFY(QFileInfo(path).isDir());
+    }
+
+    void aDamagedPageIsReportedOnceAndRepairedNextTime()
+    {
+        const QString path = dir_.filePath(QStringLiteral("page.sqlite"));
+        Database db(path);
+        QVERIFY(db.open());
+        QList<StoreProblem> said;
+        db.setProblemHandler([&said](StoreProblem p) { said.append(p); });
+        const QSqlError corrupt(QStringLiteral("x"), QStringLiteral("malformed"),
+                                QSqlError::StatementError, QStringLiteral("11"));
+        db.report(QSqlError(QStringLiteral("x"), QStringLiteral("no such column"),
+                            QSqlError::StatementError, QStringLiteral("1")));
+        QVERIFY(said.isEmpty());
+        db.report(corrupt);
+        db.report(corrupt);
+        QCOMPARE(said, QList<StoreProblem>{StoreProblem::Damaged});
+        db.close();
+        Database again(path);
+        QVERIFY(again.open());
+        QVERIFY(again.wasRecreated());
+    }
+
+    void theFilesAreReadableByTheirOwnerOnly()
+    {
+#ifdef Q_OS_WIN
+        QSKIP("Windows keeps the profile private by its access lists.");
+#endif
+        const auto others = QFileDevice::ReadGroup | QFileDevice::WriteGroup
+                          | QFileDevice::ReadOther | QFileDevice::WriteOther;
+        repo_->merge(kAccount, kTimeline, range(3, 1), true, false);
+        for (const char* suffix : {"", "-wal", "-shm"}) {
+            const QString path = db_->filePath() + QLatin1String(suffix);
+            QVERIFY2(QFile::exists(path), qPrintable(path));
+            QVERIFY2(!(QFile::permissions(path) & others), qPrintable(path));
+        }
     }
 };
 
