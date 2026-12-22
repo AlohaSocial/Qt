@@ -52,6 +52,7 @@ Q_IMPORT_QML_PLUGIN(AlohaStylePlugin)
 #include "aloha/ui/AboutInfo.h"
 #include "aloha/ui/StylePalette.h"
 #include "aloha/ui/ThreadModel.h"
+#include "aloha/ui/UpdateChecker.h"
 #include "aloha/ui/TimelineModel.h"
 
 namespace {
@@ -367,6 +368,12 @@ int main(int argc, char* argv[])
         }
         return out;
     });
+#ifdef ALOHA_UPDATE_CHECK
+    constexpr bool updateCheck = true;
+#else
+    constexpr bool updateCheck = false;
+#endif
+    aloha::ui::UpdateChecker updates(updateCheck, aloha::platform::appVersion());
     QQmlApplicationEngine engine;
     engine.setNetworkAccessManagerFactory(&imageCache);
     engine.addImageProvider(QString::fromLatin1(aloha::media::BlurHashProvider::kId),
@@ -396,6 +403,10 @@ int main(int argc, char* argv[])
                                              session.settings());
     engine.rootContext()->setContextProperty(QStringLiteral("desktop"), &desktop);
     engine.rootContext()->setContextProperty(QStringLiteral("aboutApp"), &about);
+    engine.rootContext()->setContextProperty(QStringLiteral("updates"), &updates);
+    if (!tooling) {
+        updates.start();
+    }
     engine.rootContext()->setContextProperty(QStringLiteral("startupOpenMedia"),
                                              parser.isSet(mediaOption));
     engine.rootContext()->setContextProperty(

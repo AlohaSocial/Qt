@@ -565,6 +565,13 @@ ApplicationWindow {
             if (!interactionsDialog.opened) interactionsDialog.open()
         }
     }
+    // 11 §7 — once per version, in passing; Settings → About keeps it.
+    Connections {
+        target: updates
+        function onFound(version) {
+            toast.show(qsTr("Aloha Social %1 is available. See Settings → About.").arg(version))
+        }
+    }
 
     // G31 — the web app's words.
     Dialog {

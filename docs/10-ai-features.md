@@ -125,7 +125,12 @@ The app's privacy screen states, in these terms:
 > your own Nextcloud's Assistant — the AI provider its administrator chose —
 > and nowhere else. Nothing else you write is ever sent anywhere except to the
 > server you posted it to.
+>
+> If you downloaded Aloha Social from its releases page, it asks GitHub once a
+> day whether there is a newer version. It sends the version you have and
+> nothing about you, and you can switch it off in Settings → About.
 
+The last paragraph came with the update check ([11 §7](11-safety-privacy-distribution.md)).
 The Assistant paragraph was added in Batch 13 (G97–G99), at the owner's
 decision that the server-side Nextcloud Assistant is in scope while on-device
 models stay out: it runs on the person's own Nextcloud, is off until switched

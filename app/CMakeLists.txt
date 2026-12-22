@@ -248,6 +248,10 @@ target_link_libraries(alohasocial PRIVATE
     AlohaDesign AlohaIntelligence
     Qt6::Quick Qt6::QuickControls2 Qt6::Widgets Qt6::Multimedia)
 
+if(ALOHA_UPDATE_CHECK)
+    target_compile_definitions(alohasocial PRIVATE ALOHA_UPDATE_CHECK=1)
+endif()
+
 aloha_set_warnings(alohasocial)
 
 set_target_properties(alohasocial PROPERTIES

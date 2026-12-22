@@ -19,6 +19,7 @@ aloha_library(AlohaUI
         src/RoundImageProvider.cpp
         src/ImageCache.cpp
         src/AboutInfo.cpp
+        src/UpdateChecker.cpp
         src/PhotoFilters.cpp
         src/StylePalette.cpp
         src/ChromeBridge.cpp
@@ -66,6 +67,7 @@ aloha_library(AlohaUI
         include/aloha/ui/RoundImageProvider.h
         include/aloha/ui/ImageCache.h
         include/aloha/ui/AboutInfo.h
+        include/aloha/ui/UpdateChecker.h
         include/aloha/ui/PhotoFilters.h
         include/aloha/ui/StylePalette.h
         include/aloha/ui/ChromeBridge.h
@@ -168,4 +170,8 @@ aloha_test(tst_AlohaFeatures
 
 aloha_test(tst_AlohaRoundImage
     SOURCES tests/tst_RoundImage.cpp
+    LINK AlohaUI)
+
+aloha_test(tst_AlohaUpdateChecker
+    SOURCES tests/tst_UpdateChecker.cpp
     LINK AlohaUI)

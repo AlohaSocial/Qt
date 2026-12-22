@@ -1263,6 +1263,42 @@ Window {
                         Button { text: qsTr("Keyboard Shortcuts"); onClicked: appMenu.trigger("help.shortcuts") }
                     }
 
+                    // 11 §7 — only in the copies that look for updates themselves.
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.s2
+                        visible: updates.offered
+                        SettingsSeparator {}
+                        SettingsLabel { text: qsTr("New versions") }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            visible: updates.available.length > 0
+                            Text {
+                                Layout.fillWidth: true
+                                text: qsTr("Version %1 is available.").arg(updates.available)
+                                textFormat: Text.PlainText
+                                color: Theme.label
+                                font.pointSize: Theme.footnote
+                                wrapMode: Text.Wrap
+                            }
+                            Button {
+                                text: qsTr("Open Download Page")
+                                flat: true
+                                onClicked: updates.openReleasePage()
+                            }
+                        }
+                        CheckBox {
+                            Layout.fillWidth: true
+                            text: qsTr("Look for new versions once a day")
+                            checked: updates.enabled
+                            onToggled: updates.enabled = checked
+                        }
+                        SettingsHint {
+                            text: qsTr("Asks github.com, where Aloha Social is published. It sends the version you "
+                                       + "have and nothing about you. You decide whether to download anything.")
+                        }
+                    }
+
                     SettingsSeparator {}
                     SettingsLabel { text: qsTr("Licences") }
                     SettingsHint {

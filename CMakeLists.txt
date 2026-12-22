@@ -25,6 +25,10 @@ endif()
 
 option(ALOHA_BUILD_TESTS "Build the test suites" ON)
 option(ALOHA_WITH_MPV     "Build the libmpv video backend" ON)
+# 11 §7 — for the packages people download from the releases page. Off for
+# everything that is kept up to date by something else: a Flatpak, a
+# distribution's package, a build of one's own.
+option(ALOHA_UPDATE_CHECK "Ask GitHub once a day for a newer version" OFF)
 
 # 6.8 is the oldest Qt the app is built and tested against (12 §6): the long
 # term support release, and the one with the Fluent style Windows needs.

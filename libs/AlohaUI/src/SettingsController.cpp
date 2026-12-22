@@ -900,7 +900,12 @@ QString SettingsController::privacyStatement() const
         "Describe and Summarize do the same: when you press one, that text or "
         "picture goes to your own Nextcloud's Assistant — the AI provider its "
         "administrator chose — and nowhere else. Nothing else you write is ever "
-        "sent anywhere except to the server you posted it to.");
+        "sent anywhere except to the server you posted it to.")
+        + QStringLiteral("\n\n")
+        + tr("If you downloaded Aloha Social from its releases page, it asks "
+             "GitHub once a day whether there is a newer version. It sends the "
+             "version you have and nothing about you, and you can switch it off "
+             "in Settings → About.");
 }
 
 }  // namespace aloha::ui
