@@ -108,7 +108,7 @@ Decoded<Instance> Instance::fromJsonV2(const QJsonObject& o)
     i.shortDescription = i.description;
     i.version          = readString(o[u"version"]);
     i.sourceUrl        = readString(o[u"source_url"]);
-    i.thumbnail        = readUrl(readObject(o[u"thumbnail"])[u"url"]);
+    i.thumbnail        = readMediaUrl(readObject(o[u"thumbnail"])[u"url"]);
 
     const QJsonObject usage = readObject(o[u"usage"]);
     i.userCount = readInt(readObject(usage[u"users"])[u"active_month"]);
@@ -156,7 +156,7 @@ Decoded<Instance> Instance::fromJsonV1(const QJsonObject& o)
     i.description      = readString(o[u"description"]);
     i.shortDescription = readString(o[u"short_description"], i.description);
     i.version          = readString(o[u"version"]);
-    i.thumbnail        = readUrl(o[u"thumbnail"]);
+    i.thumbnail        = readMediaUrl(o[u"thumbnail"]);
 
     const QJsonObject stats = readObject(o[u"stats"]);
     i.userCount   = readInt(stats[u"user_count"]);

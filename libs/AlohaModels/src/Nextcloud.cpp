@@ -31,8 +31,8 @@ Decoded<Story> Story::fromJson(const QJsonObject& o)
     if (auto a = Account::fromJson(readObject(o[u"account"]))) {
         s.account = std::move(a.value());
     }
-    s.mediaUrl   = readUrl(o[u"media_url"]).value_or(QUrl{});
-    s.previewUrl = readUrl(o[u"preview_url"]);
+    s.mediaUrl   = readMediaUrl(o[u"media_url"]).value_or(QUrl{});
+    s.previewUrl = readMediaUrl(o[u"preview_url"]);
     s.caption    = readString(o[u"caption"]);
     s.kind       = attachmentKindFromString(readString(o[u"type"],
                                                        QStringLiteral("image")));

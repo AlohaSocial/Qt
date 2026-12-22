@@ -147,6 +147,25 @@ private slots:
         QCOMPARE(a.error().pointer, QStringLiteral("/id"));
     }
 
+    void namesAndPicturesFromElsewhereAreMadeSafe()
+    {
+        QJsonObject o;
+        o[u"id"] = QStringLiteral("1");
+        o[u"username"] = QStringLiteral("al\u202Eice");
+        o[u"acct"] = QStringLiteral("al\u200Fice@a.example");
+        o[u"display_name"] = QStringLiteral("Bob \u202Emoc.live\u2066\n\n\nX");
+        // Windows would sign in to that server to fetch it.
+        o[u"avatar"] = QStringLiteral("file://fileserver/share/a.png");
+        o[u"header"] = QStringLiteral("https://a.example/h.png");
+        const auto a = Account::fromJson(o);
+        QVERIFY(a.has_value());
+        QCOMPARE(a->username, QStringLiteral("alice"));
+        QCOMPARE(a->acct, QStringLiteral("alice@a.example"));
+        QCOMPARE(a->displayName, QStringLiteral("Bob moc.live X"));
+        QVERIFY(!a->avatar.has_value());
+        QVERIFY(a->header.has_value());
+    }
+
     void displayNameFallsBackToUsername()
     {
         const auto a = Account::fromJson(obj(kMinimalAccount));

@@ -83,11 +83,11 @@ Decoded<MediaAttachment> MediaAttachment::fromJson(const QJsonObject& o)
     }
     a.kindRaw = readString(o[u"type"]);
     a.kind    = attachmentKindFromString(a.kindRaw);
-    a.url     = readUrl(o[u"url"]).value_or(QUrl{});
-    a.previewUrl = readUrl(o[u"preview_url"]);
-    a.remoteUrl  = readUrl(o[u"remote_url"]);
+    a.url     = readMediaUrl(o[u"url"]).value_or(QUrl{});
+    a.previewUrl = readMediaUrl(o[u"preview_url"]);
+    a.remoteUrl  = readMediaUrl(o[u"remote_url"]);
     a.textUrl    = readUrl(o[u"text_url"]);
-    a.hlsUrl     = readUrl(o[u"hls_url"]);
+    a.hlsUrl     = readMediaUrl(o[u"hls_url"]);
     a.mimeType    = readString(o[u"media_type"]);
     a.description = readString(o[u"description"]);
     a.blurhash    = readString(o[u"blurhash"]);
