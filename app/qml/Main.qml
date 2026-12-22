@@ -416,7 +416,6 @@ ApplicationWindow {
             id: dialogSignIn
             flow: window.app.signInFlow
             pledge: window.app.pledge
-            onCancelRequested: signInDialog.close()
         }
         footer: DialogButtonBox {
             Button {
@@ -428,6 +427,18 @@ ApplicationWindow {
         // Closed without finishing: the browser's page, if out, is not waited
         // for any longer.
         onClosed: if (window.app.signInFlow.phase !== 0) window.app.signInFlow.cancel()
+    }
+
+    // A new account's first steps. Moving in lives with the Nextcloud settings.
+    GettingStarted {
+        id: gettingStarted
+        guide: window.app.gettingStarted
+        handle: window.app.handle
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        onLookAroundRequested: sidebar.currentMode = sidebar.discoverMode
+        onMoveInRequested: settingsWindow.openPage("nextcloud")
+        onBlueskyRequested: window.app.showBluesky()
     }
 
     // G04 — ⌃⌘1–9 on macOS, Ctrl+Shift+1–9 elsewhere: the account at that
@@ -1869,6 +1880,15 @@ ApplicationWindow {
                         text: qsTr("Try again")
                         onClicked: window.app.refresh()
                     }
+                    Button {
+                        Layout.alignment: Qt.AlignHCenter
+                        visible: window.app.signedIn && !window.app.timelineLoading
+                                 && !window.app.offline && window.app.timelineError.length === 0
+                                 && window.app.source === "home"
+                        flat: true
+                        text: qsTr("Find people to follow")
+                        onClicked: gettingStarted.start()
+                    }
                     // Android's way out of an empty My Feed.
                     Button {
                         Layout.alignment: Qt.AlignHCenter
@@ -1906,8 +1926,7 @@ ApplicationWindow {
                     anchors.fill: parent
                     flow: window.app.signInFlow
                     pledge: window.app.pledge
-                    offersGuest: true
-                    onLookAroundRequested: window.app.lookAround()
+                    standalone: true
                 }
             }
         }

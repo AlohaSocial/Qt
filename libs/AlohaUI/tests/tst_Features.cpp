@@ -170,11 +170,14 @@ private Q_SLOTS:
     void showTheNumbersTellsTheSessionOnlyWhenThePersonChangesIt()
     {
         ui::SettingsController settings(nullptr);
+        QVERIFY(!settings.showCounts());   // off until asked for
         QSignalSpy edited(&settings, &ui::SettingsController::showCountsEdited);
-        settings.setShowCounts(false);
-        settings.setShowCounts(false);   // no change, no word
+        settings.setShowCounts(true);
+        settings.setShowCounts(true);   // no change, no word
         QCOMPARE(edited.count(), 1);
-        QCOMPARE(edited.front().front().toBool(), false);
+        QCOMPARE(edited.front().front().toBool(), true);
+        // Somebody who chose keeps their choice.
+        QVERIFY(ui::SettingsController(nullptr).showCounts());
     }
 
     void pinnedFeedsAndThePlaceArePerAccount()

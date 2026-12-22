@@ -43,25 +43,20 @@ class SignInController : public QObject {
     Q_PROPERTY(QString purpose READ purpose NOTIFY changed)
     /// For "again": whose sign-in this renews.
     Q_PROPERTY(QString againHandle READ againHandle NOTIFY changed)
-    /// The address being tried right now, while probing.
-    Q_PROPERTY(QString candidate READ candidate NOTIFY changed)
+    /// What the address field starts with: the server of a sign-in begun by
+    /// beginAt(), empty for a new one.
+    Q_PROPERTY(QString address READ address NOTIFY changed)
+    /// From Continue until the account is there or the attempt has ended:
+    /// the button says "Connecting…" and the field waits.
+    Q_PROPERTY(bool working READ working NOTIFY changed)
+    /// The server's own sign-in page, while the browser is out: "Copy link"
+    /// for when it did not open, or opened in the wrong browser.
+    Q_PROPERTY(QString approvalUrl READ approvalUrl NOTIFY changed)
+    /// The system said it could not open a browser at all.
+    Q_PROPERTY(bool browserDidNotOpen READ browserDidNotOpen NOTIFY changed)
 
-    // The server's card, once found.
+    // The server, once found.
     Q_PROPERTY(QString serverTitle READ serverTitle NOTIFY changed)
-    Q_PROPERTY(QString serverDomain READ serverDomain NOTIFY changed)
-    Q_PROPERTY(QString serverDescription READ serverDescription NOTIFY changed)
-    Q_PROPERTY(QString thumbnailUrl READ thumbnailUrl NOTIFY changed)
-    /// "1,234 people · Registrations open" — what the card says under the
-    /// name.
-    Q_PROPERTY(QString serverFacts READ serverFacts NOTIFY changed)
-    /// [{id, text, hint}].
-    Q_PROPERTY(QVariantList rules READ rules NOTIFY changed)
-    /// The server itself: Nextcloud Social cannot create an account through
-    /// the client API, so this is only ever a way out to the server.
-    Q_PROPERTY(QString createAccountUrl READ createAccountUrl NOTIFY changed)
-    /// "Found at Nextcloud Social, without the rewrite rules." when it was
-    /// not the domain root; empty otherwise.
-    Q_PROPERTY(QString foundAt READ foundAt NOTIFY changed)
     Q_PROPERTY(QString apiBase READ apiBase NOTIFY changed)
 
     // A failure.
@@ -79,15 +74,16 @@ public:
     [[nodiscard]] Phase phase() const { return phase_; }
     [[nodiscard]] QString purpose() const { return purpose_; }
     [[nodiscard]] QString againHandle() const { return againHandle_; }
-    [[nodiscard]] QString candidate() const { return candidate_; }
+    [[nodiscard]] QString address() const { return knownBase_.host(); }
+    [[nodiscard]] bool working() const
+    {
+        return phase_ == Phase::Probing || phase_ == Phase::Found || phase_ == Phase::Authorising;
+    }
+    [[nodiscard]] QString approvalUrl() const { return approvalUrl_.toString(QUrl::FullyEncoded); }
+    [[nodiscard]] bool browserDidNotOpen() const { return browserDidNotOpen_; }
     [[nodiscard]] QString serverTitle() const;
-    [[nodiscard]] QString serverDomain() const { return instance_.domain; }
-    [[nodiscard]] QString serverDescription() const;
-    [[nodiscard]] QString thumbnailUrl() const;
-    [[nodiscard]] QString serverFacts() const;
+    /// {id, text, hint}, for the report sheet.
     [[nodiscard]] QVariantList rules() const { return rules_; }
-    [[nodiscard]] QString createAccountUrl() const;
-    [[nodiscard]] QString foundAt() const { return foundAt_; }
     [[nodiscard]] QString apiBase() const { return apiBase_.toString(); }
     [[nodiscard]] QString errorMessage() const { return error_; }
     [[nodiscard]] QStringList attempted() const { return attempted_; }
@@ -101,10 +97,6 @@ public:
     /// What "Copy server setup instructions" copies: the Apache and nginx
     /// rules that serve the client API at the domain root.
     [[nodiscard]] static QString serverSnippet();
-    /// The plain-language name of a candidate base: "the domain root",
-    /// "Nextcloud Social, without the rewrite rules", …
-    [[nodiscard]] static QString explain(const QUrl& candidate, const QString& typed);
-
     /// Starts over for "first" or "add".
     Q_INVOKABLE void begin(const QString& purpose);
     /// G94 — the next authorisation also asks for the admin API.
@@ -114,16 +106,26 @@ public:
     /// page. Its own API base first: a manual one from Advanced would not
     /// be found again by discovery; discovery from the host if it moved.
     void beginAt(const QString& purpose, const QString& handle, const QUrl& apiBase);
-    Q_INVOKABLE void probe(const QString& typed);
-    /// Advanced → API address → Use this address.
+    /// "Continue", the screen's one action: finds the server and goes
+    /// straight on to its own sign-in page. There is no stop in between:
+    /// the address was the person's whole answer.
+    Q_INVOKABLE void connectTo(const QString& typed);
+    /// "Read without signing in": finds the server and says readyToLook.
+    Q_INVOKABLE void lookAt(const QString& typed);
+    /// Advanced → API address → Use this address: continues as connectTo.
     Q_INVOKABLE void useManualBase(const QString& base);
-    /// "Sign in": the person's own browser, waiting on loopback.
-    Q_INVOKABLE void authorise();
-    /// "Use a different server": back to the field.
+    /// Finds the server and stops at Found.
+    void probe(const QString& typed);
+    /// The person's own browser, waiting on loopback.
+    void authorise();
+    /// The field is being edited after a failure, or the attempt is over:
+    /// back to the field, for the same purpose.
     Q_INVOKABLE void reset();
-    /// Closed without signing in.
+    /// "Cancel" while waiting, or the dialog closed: back to the field with
+    /// nothing to apologise for.
     Q_INVOKABLE void cancel();
     Q_INVOKABLE void copyServerSnippet();
+    Q_INVOKABLE void copyApprovalLink();
 
     /// For tests: where a finished OAuth flow would hand over.
     void finish(const QString& token, const models::Account& me,
@@ -132,14 +134,22 @@ public:
 Q_SIGNALS:
     void changed();
     void succeeded(const aloha::ui::SignInResult& result);
+    /// begin() or beginAt(): the field starts over with this address.
+    void started(const QString& address);
+    /// lookAt() found the server.
+    void readyToLook();
     void snippetCopied();
 
 private:
+    /// What finding the server leads to.
+    enum class Then { Stop, Authorise, Look };
+    void discover(const QString& typed, Then then);
+    /// The server signed in to before (or being read), by its own API base.
+    void resume(Then then);
     void setPhase(Phase);
     void fail(const QString& message, const QStringList& attempted, bool snippet);
-    /// The server found: its card, then its capabilities.
-    void adopt(const QUrl& apiBase, const models::Instance&, const QString& typed,
-               bool authoriseWhenReady);
+    /// The server found: its capabilities, then what comes next.
+    void adopt(const QUrl& apiBase, const models::Instance&, Then then);
 
     network::ApiClient* client_ = nullptr;
     network::ServerProbe* probe_ = nullptr;
@@ -148,13 +158,14 @@ private:
     Phase phase_ = Phase::Idle;
     QString purpose_ = QStringLiteral("first");
     QString againHandle_;
-    QString typed_;
-    QString candidate_;
+    /// beginAt()'s server, kept for another try.
+    QUrl knownBase_;
+    QUrl approvalUrl_;
+    bool browserDidNotOpen_ = false;
     QUrl apiBase_;
     models::Instance instance_;
     models::ServerCapabilities capabilities_;
     QVariantList rules_;
-    QString foundAt_;
     QString error_;
     QStringList attempted_;
     bool offersSnippet_ = false;

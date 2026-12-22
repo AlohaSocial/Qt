@@ -133,7 +133,7 @@ void SettingsController::load()
     variant_ = settings.value(QStringLiteral("appearance/variant"), QStringLiteral("standard")).toString();
     density_ = settings.value(QStringLiteral("appearance/density"), QStringLiteral("comfortable")).toString();
     serif_ = settings.value(QStringLiteral("appearance/serif"), false).toBool();
-    showCounts_ = settings.value(QStringLiteral("appearance/showCounts"), true).toBool();
+    showCounts_ = settings.value(QStringLiteral("appearance/showCounts"), false).toBool();
     readingWidth_ = settings.value(QStringLiteral("appearance/readingWidth"), QStringLiteral("medium")).toString();
     restorePlace_ = settings.value(QStringLiteral("appearance/restorePlace"), true).toBool();
     playSounds_ = settings.value(QStringLiteral("appearance/playSounds"), false).toBool();

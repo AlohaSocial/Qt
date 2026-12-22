@@ -405,7 +405,7 @@ Window {
                         onToggled: root.prefs.showCounts = checked
                     }
                     SettingsHint {
-                        text: qsTr("Off, posts show no reply, boost or like counts. "
+                        text: qsTr("How many likes, boosts, replies and followers there are. "
                                    + "On a Nextcloud server this follows you to every app.")
                     }
 
@@ -1257,6 +1257,7 @@ Window {
                         Layout.fillWidth: true
                         spacing: Theme.s2
                         Button { text: qsTr("Source code"); onClicked: Qt.openUrlExternally(aboutApp.sourceUrl) }
+                        Button { text: qsTr("Privacy policy"); onClicked: Qt.openUrlExternally(aboutApp.privacyUrl) }
                         Button { text: qsTr("Report an Issue"); onClicked: Qt.openUrlExternally(aboutApp.issueUrl) }
                         Button { text: qsTr("About This Server…"); enabled: session.connected
                                  onClicked: aboutServerWindow.open() }

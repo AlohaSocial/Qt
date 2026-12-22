@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/ui/SignInController.h"
 
-#include "aloha/html/Parser.h"
-
 #include <QClipboard>
 #include <QGuiApplication>
+#include <QLoggingCategory>
 #include <QVariantMap>
 
 namespace aloha::ui {
 
 using network::ServerProbe;
+
+Q_LOGGING_CATEGORY(lcSignIn, "aloha.ui.signin")
 
 SignInController::SignInController(QNetworkAccessManager* network, QObject* parent)
     : QObject(parent)
@@ -21,11 +22,17 @@ SignInController::SignInController(QNetworkAccessManager* network, QObject* pare
     probe_ = new ServerProbe(client_->networkAccessManager(), this);
     oauth_ = new network::OAuthFlow(client_, this);
 
-    connect(oauth_, &network::OAuthFlow::failed, this, [this](const QString& why) {
-        // Back to the card: the server is still the right one, and "Sign in"
-        // tries again.
-        error_ = why;
-        setPhase(Phase::Found);
+    connect(oauth_, &network::OAuthFlow::failed, this,
+            [this](const QString& why) { fail(why, {}, false); });
+    // "No" on the server's page is a change of mind, not a failure.
+    connect(oauth_, &network::OAuthFlow::declined, this, &SignInController::cancel);
+    connect(oauth_, &network::OAuthFlow::browserOpened, this, [this](const QUrl& url) {
+        approvalUrl_ = url;
+        Q_EMIT changed();
+    });
+    connect(oauth_, &network::OAuthFlow::browserDidNotOpen, this, [this] {
+        browserDidNotOpen_ = true;
+        Q_EMIT changed();
     });
     connect(oauth_, &network::OAuthFlow::succeeded, this,
             [this](const QString& token, const models::Account& me,
@@ -57,66 +64,9 @@ QString SignInController::serverSnippet()
         "location ^~ /oauth/ { rewrite ^/oauth/(.*)$ /index.php/apps/social/oauth/$1 last; }\n");
 }
 
-QString SignInController::explain(const QUrl& candidate, const QString& typed)
-{
-    const QString path = candidate.path();
-    const QString normalised = ServerProbe::normaliseInput(typed);
-    const QString hint = normalised.contains(u'/') ? normalised.section(u'/', 1) : QString();
-    if (path == QLatin1String("/")) {
-        return tr("the domain root");
-    }
-    if (path == QLatin1String("/index.php/apps/social/")) {
-        return tr("Nextcloud Social, without the rewrite rules");
-    }
-    if (path == QLatin1String("/apps/social/")) {
-        return tr("Nextcloud Social with pretty URLs, without the rewrite rules");
-    }
-    if (!hint.isEmpty() && path == u'/' + hint + QStringLiteral("/index.php/apps/social/")) {
-        return tr("Nextcloud Social in a subdirectory");
-    }
-    if (!hint.isEmpty() && path == u'/' + hint + u'/') {
-        return tr("the address you typed");
-    }
-    return tr("the API address you entered");
-}
-
 QString SignInController::serverTitle() const
 {
     return instance_.title.isEmpty() ? instance_.domain : instance_.title;
-}
-
-QString SignInController::serverDescription() const
-{
-    // The description is HTML on Mastodon; the card shows its words.
-    const QString text = instance_.shortDescription.isEmpty() ? instance_.description
-                                                              : instance_.shortDescription;
-    return html::Parser::plainText(text).trimmed();
-}
-
-QString SignInController::thumbnailUrl() const
-{
-    return instance_.thumbnail ? instance_.thumbnail->toString() : QString();
-}
-
-QString SignInController::serverFacts() const
-{
-    QStringList parts;
-    if (instance_.userCount > 0) {
-        parts.append(tr("%Ln people", nullptr, instance_.userCount));
-    }
-    if (instance_.registrationsEnabled) {
-        parts.append(instance_.approvalRequired ? tr("Registrations open, approval required")
-                                                : tr("Registrations open"));
-    }
-    return parts.join(QStringLiteral(" · "));
-}
-
-QString SignInController::createAccountUrl() const
-{
-    if (instance_.domain.isEmpty()) {
-        return {};
-    }
-    return QStringLiteral("https://%1/").arg(instance_.domain);
 }
 
 void SignInController::setPhase(Phase phase)
@@ -127,10 +77,14 @@ void SignInController::setPhase(Phase phase)
 
 void SignInController::fail(const QString& message, const QStringList& attempted, bool snippet)
 {
+    // What was tried is for whoever runs the server, not for the screen: the
+    // log keeps it, the screen keeps one line.
+    qCInfo(lcSignIn) << "sign-in stopped:" << message << attempted;
     error_ = message;
     attempted_ = attempted;
     offersSnippet_ = snippet;
-    candidate_.clear();
+    approvalUrl_.clear();
+    browserDidNotOpen_ = false;
     setPhase(Phase::Failed);
 }
 
@@ -144,37 +98,45 @@ void SignInController::askForModeration(bool on)
 
 void SignInController::begin(const QString& purpose)
 {
+    knownBase_.clear();
     reset();
     askForModeration(false);
     purpose_ = purpose == QLatin1String("add") ? purpose : QStringLiteral("first");
     againHandle_.clear();
     Q_EMIT changed();
+    Q_EMIT started({});
 }
 
 void SignInController::beginAt(const QString& purpose, const QString& handle,
                                const QUrl& apiBase)
 {
-    reset();
+    knownBase_ = apiBase;
     askForModeration(false);
     purpose_ = purpose;
     againHandle_ = handle;
-    typed_ = apiBase.host();
-    candidate_ = apiBase.toString();
+    Q_EMIT started(address());
+    resume(Then::Authorise);
+}
+
+void SignInController::resume(Then then)
+{
+    reset();
     setPhase(Phase::Probing);
     const int attempt = attempt_;
+    const QUrl apiBase = knownBase_;
     client_->setApiBase(apiBase);
     client_->setAccessToken({});
-    client_->instance().then(this, [this, attempt, apiBase](
+    client_->instance().then(this, [this, attempt, apiBase, then](
                                        const network::Result<models::Instance>& r) {
         if (attempt != attempt_) {
             return;
         }
         if (r) {
-            adopt(apiBase, *r, apiBase.host(), true);
+            adopt(apiBase, *r, then);
             return;
         }
         // The server moved: discovery from the host, as if it were typed.
-        probe(apiBase.host());
+        discover(apiBase.host(), then);
     });
 }
 
@@ -186,11 +148,11 @@ void SignInController::reset()
     instance_ = {};
     capabilities_ = {};
     rules_.clear();
-    foundAt_.clear();
     error_.clear();
     attempted_.clear();
     offersSnippet_ = false;
-    candidate_.clear();
+    approvalUrl_.clear();
+    browserDidNotOpen_ = false;
     setPhase(Phase::Idle);
 }
 
@@ -199,45 +161,63 @@ void SignInController::cancel()
     reset();
 }
 
-void SignInController::probe(const QString& typed)
+void SignInController::connectTo(const QString& typed)
 {
-    if (!isValidAddress(typed)) {
-        fail(tr("That doesn't look like a server address. Try cloud.example.com or "
-                "@you@cloud.example.com."),
-             {}, false);
+    if (working()) {
         return;
     }
-    ++attempt_;
+    if (!knownBase_.isEmpty() && typed.trimmed() == knownBase_.host()) {
+        resume(Then::Authorise);
+        return;
+    }
+    discover(typed, Then::Authorise);
+}
+
+void SignInController::lookAt(const QString& typed)
+{
+    if (!working()) {
+        discover(typed, Then::Look);
+    }
+}
+
+void SignInController::probe(const QString& typed)
+{
+    discover(typed, Then::Stop);
+}
+
+void SignInController::discover(const QString& typed, Then then)
+{
+    if (!isValidAddress(typed)) {
+        fail(tr("That doesn't look like a server address."), {}, false);
+        return;
+    }
+    reset();
     const int attempt = attempt_;
-    typed_ = typed;
-    error_.clear();
-    attempted_.clear();
-    const QList<QUrl> candidates = ServerProbe::candidatesFor(typed);
-    candidate_ = candidates.isEmpty() ? QString() : candidates.first().toString();
     setPhase(Phase::Probing);
 
-    probe_->discover(typed).then(this, [this, attempt, typed, candidates](
+    probe_->discover(typed).then(this, [this, attempt, typed, then](
                                            const network::Result<ServerProbe::Outcome>& r) {
         if (attempt != attempt_) {
             return;
         }
         if (!r) {
             QStringList tried;
-            for (const QUrl& c : candidates) {
+            for (const QUrl& c : ServerProbe::candidatesFor(typed)) {
                 tried.append(c.toString());
             }
-            fail(tr("Couldn't find a Mastodon API at that address. If this is a Nextcloud, "
-                    "its administrator may still need to apply the web-server rules."),
-                 tried, true);
+            fail(tr("No Nextcloud or Mastodon server answered at that address."), tried, true);
             return;
         }
         attempted_ = r->attempted;
-        adopt(r->apiBase, r->instance, typed, false);
+        adopt(r->apiBase, r->instance, then);
     });
 }
 
 void SignInController::useManualBase(const QString& base)
 {
+    if (phase_ == Phase::Probing || phase_ == Phase::Authorising) {
+        return;
+    }
     QString text = base.trimmed();
     if (!text.contains(QLatin1String("://"))) {
         text.prepend(QStringLiteral("https://"));
@@ -250,9 +230,8 @@ void SignInController::useManualBase(const QString& base)
         fail(tr("That address couldn't be understood."), attempted_, offersSnippet_);
         return;
     }
-    ++attempt_;
+    reset();
     const int attempt = attempt_;
-    candidate_ = url.toString();
     setPhase(Phase::Probing);
     client_->setApiBase(url);
     client_->setAccessToken({});
@@ -262,15 +241,14 @@ void SignInController::useManualBase(const QString& base)
             return;
         }
         if (!r) {
-            fail(tr("No Mastodon API answered at that address."), {url.toString()}, true);
+            fail(tr("Nothing answered at that address."), {url.toString()}, true);
             return;
         }
-        adopt(url, *r, QString(), false);
+        adopt(url, *r, Then::Authorise);
     });
 }
 
-void SignInController::adopt(const QUrl& apiBase, const models::Instance& instance,
-                             const QString& typed, bool authoriseWhenReady)
+void SignInController::adopt(const QUrl& apiBase, const models::Instance& instance, Then then)
 {
     const int attempt = attempt_;
     apiBase_ = apiBase;
@@ -281,16 +259,10 @@ void SignInController::adopt(const QUrl& apiBase, const models::Instance& instan
                                   {QStringLiteral("text"), rule.text},
                                   {QStringLiteral("hint"), rule.hint}});
     }
-    const QString explanation =
-        typed.isEmpty() ? tr("the API address you entered") : explain(apiBase, typed);
-    foundAt_ = apiBase.path() == QLatin1String("/")
-                   ? QString()
-                   : tr("Found at %1.").arg(explanation);
-    candidate_.clear();
-    // The capabilities go with the account; the card waits for them, which
-    // costs a moment and spares a half-configured account.
+    // The capabilities go with the account; waiting for them costs a moment
+    // and spares a half-configured account.
     probe_->detectCapabilities(apiBase, instance)
-        .then(this, [this, attempt, apiBase, instance, authoriseWhenReady](
+        .then(this, [this, attempt, apiBase, instance, then](
                         const network::Result<models::ServerCapabilities>& caps) {
             if (attempt != attempt_) {
                 return;
@@ -298,8 +270,10 @@ void SignInController::adopt(const QUrl& apiBase, const models::Instance& instan
             capabilities_ = caps ? *caps
                                  : models::ServerCapabilities::fromInstance(instance, apiBase);
             setPhase(Phase::Found);
-            if (authoriseWhenReady) {
+            if (then == Then::Authorise) {
                 authorise();
+            } else if (then == Then::Look) {
+                Q_EMIT readyToLook();
             }
         });
 }
@@ -310,6 +284,8 @@ void SignInController::authorise()
         return;
     }
     error_.clear();
+    approvalUrl_.clear();
+    browserDidNotOpen_ = false;
     setPhase(Phase::Authorising);
     oauth_->start(apiBase_, apiBase_.host());
 }
@@ -335,6 +311,13 @@ void SignInController::copyServerSnippet()
         clipboard->setText(serverSnippet());
     }
     Q_EMIT snippetCopied();
+}
+
+void SignInController::copyApprovalLink()
+{
+    if (auto* clipboard = QGuiApplication::clipboard(); clipboard != nullptr && !approvalUrl_.isEmpty()) {
+        clipboard->setText(approvalUrl());
+    }
 }
 
 }  // namespace aloha::ui

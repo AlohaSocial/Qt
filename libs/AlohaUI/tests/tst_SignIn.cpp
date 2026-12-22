@@ -5,7 +5,9 @@
 // unnoticed. Also what a sign-in must never do: show one server's token to
 // another, use a Nextcloud's cookies, or lose an account to a locked keyring.
 
+#include <QClipboard>
 #include <QDesktopServices>
+#include <QGuiApplication>
 #include <QJsonDocument>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
@@ -221,6 +223,68 @@ private Q_SLOTS:
         const auto exchanges = server_->requestsTo("POST", QStringLiteral("/oauth/token"));
         QVERIFY(!exchanges.isEmpty());
         QCOMPARE(exchanges.last().url.path(), tokenPath);
+    }
+
+    void oneContinueGoesFromTheAddressToTheAccount()
+    {
+        SignInController flow(server_.get());
+        QSignalSpy succeeded(&flow, &SignInController::succeeded);
+        QVERIFY(!flow.working());
+        flow.connectTo(QStringLiteral("@alice@") + kHost);
+        QVERIFY(flow.working());
+        flow.connectTo(kHost);   // pressed twice: once is enough
+        QTRY_COMPARE(browser_.size(), 1);
+        QCOMPARE(flow.phase(), SignInController::Phase::Authorising);
+        // The page for when no browser came up, or the wrong one did.
+        QCOMPARE(flow.approvalUrl(), browser_.last().toString(QUrl::FullyEncoded));
+        QVERIFY(!flow.browserDidNotOpen());
+        flow.copyApprovalLink();
+        QCOMPARE(QGuiApplication::clipboard()->text(), flow.approvalUrl());
+        QCOMPARE(answerFromBrowser(), 200);
+        QTRY_COMPARE(succeeded.count(), 1);
+        QVERIFY(!flow.working());
+        QVERIFY(flow.approvalUrl().isEmpty());
+    }
+
+    void aFailureKeepsTheScreenAndContinueWorksAgain()
+    {
+        SignInController flow(server_.get());
+        flow.connectTo(QStringLiteral("nobody.example"));
+        QTRY_COMPARE(flow.phase(), SignInController::Phase::Failed);
+        QVERIFY(!flow.errorMessage().isEmpty());
+        QVERIFY(!flow.working());
+        flow.connectTo(kHost);
+        QVERIFY(flow.errorMessage().isEmpty());
+        QTRY_COMPARE(browser_.size(), 1);
+    }
+
+    void sayingNoInTheBrowserIsNotAnError()
+    {
+        SignInController flow(server_.get());
+        flow.connectTo(kHost);
+        QTRY_COMPARE(browser_.size(), 1);
+        const QUrlQuery asked(browser_.last());
+        QUrl url(asked.queryItemValue(QStringLiteral("redirect_uri"), QUrl::FullyDecoded));
+        QUrlQuery q;
+        q.addQueryItem(QStringLiteral("error"), QStringLiteral("access_denied"));
+        q.addQueryItem(QStringLiteral("state"), asked.queryItemValue(QStringLiteral("state")));
+        url.setQuery(q);
+        QNetworkAccessManager nam;
+        std::unique_ptr<QNetworkReply> reply(nam.get(QNetworkRequest(url)));
+        QTRY_COMPARE(flow.phase(), SignInController::Phase::Idle);
+        QVERIFY(flow.errorMessage().isEmpty());
+        flow.connectTo(kHost);
+        QTRY_COMPARE(browser_.size(), 2);
+    }
+
+    void readingWithoutSigningInFindsTheServerAndOpensNoBrowser()
+    {
+        startSession(server_.get());
+        session_->signInFlow()->lookAt(kHost);
+        QTRY_VERIFY(session_->connected());
+        QVERIFY(!session_->signedIn());
+        QTRY_VERIFY(timeline_->rowCount() > 0);
+        QCOMPARE(browser_.size(), 0);
     }
 
     void aSecondSignInWorksAndNeverSeesTheFirstToken()

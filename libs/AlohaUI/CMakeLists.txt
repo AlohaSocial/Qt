@@ -18,6 +18,7 @@ aloha_library(AlohaUI
         src/ChatController.cpp
         src/MediaSession.cpp
         src/StoriesController.cpp
+        src/GettingStartedController.cpp
         src/ApiCall.cpp
         src/NextcloudConnection.cpp
         src/RouteResolver.cpp
@@ -69,6 +70,7 @@ aloha_library(AlohaUI
         include/aloha/ui/ChatController.h
         include/aloha/ui/MediaSession.h
         include/aloha/ui/StoriesController.h
+        include/aloha/ui/GettingStartedController.h
         include/aloha/ui/ApiCall.h
         include/aloha/ui/NextcloudConnection.h
         include/aloha/ui/RouteResolver.h
@@ -174,6 +176,14 @@ aloha_test(tst_AlohaSignIn
     LINK AlohaUI AlohaPlatform AlohaStore AlohaNetwork)
 if(TARGET tst_AlohaSignIn)
     set_tests_properties(tst_AlohaSignIn PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()
+
+aloha_test(tst_AlohaGettingStarted
+    SOURCES tests/tst_GettingStarted.cpp
+    LINK AlohaUI AlohaPlatform AlohaStore AlohaNetwork)
+if(TARGET tst_AlohaGettingStarted)
+    set_tests_properties(tst_AlohaGettingStarted PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
 

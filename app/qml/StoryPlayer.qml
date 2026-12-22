@@ -131,7 +131,7 @@ Popup {
                 font.pointSize: Theme.footnote
             }
             Text {
-                visible: root.current !== null && root.current.views >= 0
+                visible: Theme.showCounts && root.current !== null && root.current.views >= 0
                 text: root.current ? qsTr("Seen by %n", "", root.current.views) : ""
                 color: "white"
                 font.pointSize: Theme.caption

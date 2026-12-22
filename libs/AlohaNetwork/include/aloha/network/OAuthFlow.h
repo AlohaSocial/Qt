@@ -61,6 +61,10 @@ Q_SIGNALS:
     /// The URL the person's own browser was sent to. Surfaced so the UI can
     /// offer it as copyable text when the browser does not open.
     void browserOpened(const QUrl& authorizeUrl);
+    /// The system has no browser to open it with, or refused to.
+    void browserDidNotOpen();
+    /// The person said no on the server's page.
+    void declined();
     void succeeded(const QString& accessToken, const models::Account& account,
                    const ClientRegistration&);
     void failed(const QString& message);
