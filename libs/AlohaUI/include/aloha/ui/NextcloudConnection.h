@@ -49,7 +49,9 @@ public:
     [[nodiscard]] bool connected() const { return !appPassword_.isEmpty(); }
     [[nodiscard]] bool connecting() const { return polling_.isActive(); }
     [[nodiscard]] QString server() const { return server_.toString(); }
+    [[nodiscard]] QUrl serverUrl() const { return server_; }
     [[nodiscard]] QString user() const { return user_; }
+    [[nodiscard]] QString appPassword() const { return appPassword_; }
     [[nodiscard]] QString error() const { return error_; }
     [[nodiscard]] QVariantList listing() const { return listing_; }
     [[nodiscard]] QString listingPath() const { return listingPath_; }

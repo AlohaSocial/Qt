@@ -20,6 +20,7 @@ struct ApiError {
         Cancelled,
         RateLimited,   // 429
         Unauthorised,  // 401
+        NeedsNextcloud, // the route takes a Nextcloud login, and none is connected
     };
 
     Kind    kind = Kind::Transport;
@@ -35,6 +36,7 @@ struct ApiError {
     [[nodiscard]] static ApiError http(int status, QString serverMessage = {});
     [[nodiscard]] static ApiError decode(QString detail);
     [[nodiscard]] static ApiError cancelled();
+    [[nodiscard]] static ApiError needsNextcloudLogin();
 
     /// True when retrying the identical request could plausibly succeed.
     /// A 4xx other than 429 is not retryable; a transport failure is.

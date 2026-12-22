@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/network/OAuthFlow.h"
 
+#include "aloha/network/NetworkManager.h"
 #include "aloha/platform/CredentialStore.h"
 
 #include <QDesktopServices>
@@ -43,15 +44,18 @@ AuthorisationServer AuthorisationServer::fromMetadata(const QJsonObject& o,
                                                        const QUrl& apiBase)
 {
     AuthorisationServer s = defaultsFor(apiBase);
-    if (const QString v = o.value(u"authorization_endpoint").toString(); !v.isEmpty()) {
-        s.authorizationEndpoint = QUrl(v);
-    }
-    if (const QString v = o.value(u"token_endpoint").toString(); !v.isEmpty()) {
-        s.tokenEndpoint = QUrl(v);
-    }
-    if (const QString v = o.value(u"revocation_endpoint").toString(); !v.isEmpty()) {
-        s.revocationEndpoint = QUrl(v);
-    }
+    // Taken only on the server's own secure origin. The code, the client
+    // secret and the token go to these addresses, and the first is opened in
+    // the browser: a reply must not be able to point them anywhere else.
+    const auto take = [&o, &apiBase](QLatin1StringView key, QUrl& into) {
+        const QUrl url(o.value(key).toString());
+        if (url.isValid() && isSameOrigin(url, apiBase)) {
+            into = url;
+        }
+    };
+    take(QLatin1StringView("authorization_endpoint"), s.authorizationEndpoint);
+    take(QLatin1StringView("token_endpoint"), s.tokenEndpoint);
+    take(QLatin1StringView("revocation_endpoint"), s.revocationEndpoint);
     return s;
 }
 
@@ -62,12 +66,47 @@ OAuthFlow::OAuthFlow(ApiClient* client, QObject* parent)
 
 void OAuthFlow::cancel()
 {
+    closeReceiver();
+    // Whatever is still under way belongs to the attempt given up.
+    ++attempt_;
+    running_ = false;
+}
+
+void OAuthFlow::closeReceiver()
+{
     if (receiver_ != nullptr) {
+        receiver_->disconnect(this);
         receiver_->stop();
         receiver_->deleteLater();
         receiver_ = nullptr;
     }
+}
+
+void OAuthFlow::fail(const QString& message)
+{
+    closeReceiver();
+    ++attempt_;
     running_ = false;
+    Q_EMIT failed(message);
+}
+
+bool OAuthFlow::listen()
+{
+    // Made anew for every attempt, and connected here, in the one place it
+    // is made: a receiver from an earlier attempt has stopped listening, and
+    // one nobody is connected to takes the browser's answer and drops it.
+    closeReceiver();
+    receiver_ = new LoopbackReceiver(this);
+    connect(receiver_, &LoopbackReceiver::redirectReceived, this, &OAuthFlow::exchange);
+    connect(receiver_, &LoopbackReceiver::failed, this, &OAuthFlow::fail);
+    const auto bound = receiver_->listen();
+    if (!bound) {
+        fail(tr("The browser's answer could not be received: every local port Aloha Social "
+                "may use is taken by other programs."));
+        return false;
+    }
+    redirectUri_ = bound->toString();
+    return true;
 }
 
 void OAuthFlow::start(const QUrl& apiBase, const QString& instanceHost)
@@ -80,125 +119,123 @@ void OAuthFlow::start(const QUrl& apiBase, const QString& instanceHost)
     host_     = instanceHost;
     pkce_     = Pkce::generate();
     state_    = Pkce::generateState();
+    registration_ = {};
+    const int attempt = ++attempt_;
+
+    // This server, as nobody: the client may still hold what an earlier
+    // sign-in left, and another server must never see that token.
+    client_->setApiBase(apiBase);
+    client_->setAccessToken({});
+
+    // The loopback port is bound before registering, because the redirect URI
+    // registered has to be the one actually listened on.
+    if (!listen()) {
+        return;
+    }
 
     // 03 §4 step 1 — use the server's published metadata where it has any.
     QUrl metadata = apiBase;
     metadata.setPath(QStringLiteral("/.well-known/oauth-authorization-server"));
-    client_->get(metadata).then(this, [this, apiBase, instanceHost](
-                                          const Result<Response>& r) {
+    client_->get(metadata).then(this, [this, attempt, apiBase](const Result<Response>& r) {
+        if (attempt != attempt_) {
+            return;
+        }
         endpoints_ = r ? AuthorisationServer::fromMetadata(r->object(), apiBase)
                        : AuthorisationServer::defaultsFor(apiBase);
-        registerClient(apiBase, instanceHost);
+        useCachedRegistration();
     });
 }
 
-void OAuthFlow::registerClient(const QUrl& apiBase, const QString& host)
+QString OAuthFlow::registrationKey() const
 {
-    // The base is carried on the flow rather than passed through: it is
-    // taken from apiBase_ below, and the parameter is kept so the signature
-    // matches the step in 03 §4 it implements.
-    Q_UNUSED(apiBase)
-    auto& credentials = platform::CredentialStore::instance();
+    // G94 — an app registered with the admin scopes is a registration of
+    // its own: a server refuses scopes its app row was not registered with.
+    return scopes_ == QLatin1String(kScopes) ? host_ : host_ + QStringLiteral("#moderation");
+}
 
+void OAuthFlow::useCachedRegistration()
+{
     // 03 §4 step 2 — the app row is cached per instance host and reused for
     // every subsequent account there. Nextcloud Social stores authorisations
     // in a table of their own, so one registered app holds many tokens.
-    // G94 — an app registered with the admin scopes is a registration of
-    // its own: a server refuses scopes its app row was not registered with.
-    const QString cacheKey = scopes_ == QLatin1String(kScopes) ? host : host + QStringLiteral("#moderation");
-    const auto cached = credentials.retrieve(
-        QString::fromLatin1(platform::CredentialStore::kClientService), cacheKey);
+    const auto cached = platform::CredentialStore::instance().retrieve(
+        QString::fromLatin1(platform::CredentialStore::kClientService), registrationKey());
     if (cached) {
         registration_ = ClientRegistration::fromJson(
             QJsonDocument::fromJson(cached->toUtf8()).object());
-        if (registration_.isValid()) {
-            authorise();
+    }
+    if (!registration_.isValid()) {
+        registerClient();
+        return;
+    }
+    // A server forgets apps (Mastodon clears unused ones, a Nextcloud is set
+    // up again), and then its sign-in page only says "unknown client". Asked
+    // first; anything but that very answer keeps the registration.
+    Endpoint probe = Endpoint::oauth::token(QJsonObject{
+        {QStringLiteral("grant_type"), QStringLiteral("client_credentials")},
+        {QStringLiteral("client_id"), registration_.clientId},
+        {QStringLiteral("client_secret"), registration_.clientSecret}});
+    probe.path = endpoints_.tokenEndpoint.path();
+    const int attempt = attempt_;
+    client_->send(probe).then(this, [this, attempt](const Result<Response>& r) {
+        if (attempt != attempt_) {
             return;
         }
+        if (!r && (r.error().httpStatus == 400 || r.error().httpStatus == 401)
+            && r.error().serverMessage.contains(QLatin1String("invalid_client"))) {
+            registerClient();
+            return;
+        }
+        authorise();
+    });
+}
+
+void OAuthFlow::registerClient(bool singleUri)
+{
+    QStringList uris{redirectUri_};
+    if (!singleUri) {
+        uris = LoopbackReceiver::candidateRedirectUris();
     }
-
-    // The loopback port is bound before registering, because the redirect URI
-    // registered has to be the one actually listened on.
-    receiver_ = new LoopbackReceiver(this);
-    const auto bound = receiver_->listen();
-    redirectUri_ = bound ? bound->toString()
-                         : LoopbackReceiver::customSchemeRedirectUri();
-
-    QStringList uris = LoopbackReceiver::candidateRedirectUris();
-    if (!uris.contains(redirectUri_)) {
-        uris.prepend(redirectUri_);
-    }
-
-    client_->send(Endpoint::oauth::registerApp(
-                      QString::fromLatin1(kClientName), uris,
-                      scopes_, QString::fromLatin1(kWebsite)))
-        .then(this, [this, &credentials, cacheKey](const Result<Response>& r) {
+    const int attempt = attempt_;
+    client_->send(Endpoint::oauth::registerApp(QString::fromLatin1(kClientName), uris, scopes_,
+                                               QString::fromLatin1(kWebsite)))
+        .then(this, [this, attempt, singleUri](const Result<Response>& r) {
+            if (attempt != attempt_) {
+                return;
+            }
             if (!r) {
                 // 03 §4 — a 422 is the signal to retry with a single URI, for
                 // a server that rejects the newline-separated list.
-                if (r.error().httpStatus == 422) {
-                    client_->send(Endpoint::oauth::registerApp(
-                                      QString::fromLatin1(kClientName),
-                                      {redirectUri_}, scopes_,
-                                      QString::fromLatin1(kWebsite)))
-                        .then(this, [this, &credentials, cacheKey](const Result<Response>& retry) {
-                            if (!retry) {
-                                running_ = false;
-                                Q_EMIT failed(tr("That server refused to register "
-                                                 "this app: %1")
-                                                  .arg(retry.error().serverMessage));
-                                return;
-                            }
-                            registration_ = ClientRegistration::fromJson(retry->object());
-                            registration_.redirectUri = redirectUri_;
-                            credentials.store(
-                                QString::fromLatin1(platform::CredentialStore::kClientService),
-                                cacheKey,
-                                QString::fromUtf8(QJsonDocument(registration_.toJson())
-                                                      .toJson(QJsonDocument::Compact)));
-                            authorise();
-                        });
+                if (r.error().httpStatus == 422 && !singleUri) {
+                    registerClient(true);
                     return;
                 }
-                running_ = false;
-                Q_EMIT failed(tr("That server refused to register this app: %1")
-                                  .arg(r.error().serverMessage));
+                fail(tr("That server refused to register this app: %1")
+                         .arg(r.error().serverMessage.isEmpty() ? r.error().toString()
+                                                                : r.error().serverMessage));
                 return;
             }
             registration_ = ClientRegistration::fromJson(r->object());
             registration_.redirectUri = redirectUri_;
             if (!registration_.isValid()) {
-                running_ = false;
-                Q_EMIT failed(tr("That server's reply did not contain a client id."));
+                fail(tr("That server's reply did not contain a client id."));
                 return;
             }
-            credentials.store(
-                QString::fromLatin1(platform::CredentialStore::kClientService), cacheKey,
-                QString::fromUtf8(
-                    QJsonDocument(registration_.toJson()).toJson(QJsonDocument::Compact)));
+            // A registration good for one port only is not kept: the next
+            // sign-in may have to listen on another.
+            if (!singleUri) {
+                platform::CredentialStore::instance().store(
+                    QString::fromLatin1(platform::CredentialStore::kClientService),
+                    registrationKey(),
+                    QString::fromUtf8(
+                        QJsonDocument(registration_.toJson()).toJson(QJsonDocument::Compact)));
+            }
             authorise();
         });
 }
 
 void OAuthFlow::authorise()
 {
-    if (receiver_ == nullptr) {
-        receiver_ = new LoopbackReceiver(this);
-        const auto bound = receiver_->listen();
-        redirectUri_ = bound ? bound->toString()
-                             : LoopbackReceiver::customSchemeRedirectUri();
-        // Connected once, with the receiver: Qt::UniqueConnection cannot
-        // tell two lambdas apart and asserts when asked to.
-        connect(receiver_, &LoopbackReceiver::redirectReceived, this, &OAuthFlow::exchange);
-        connect(receiver_, &LoopbackReceiver::failed, this, [this](const QString& why) {
-            running_ = false;
-            Q_EMIT failed(why);
-        });
-    }
-    if (redirectUri_.isEmpty()) {
-        redirectUri_ = registration_.redirectUri;
-    }
-
     QUrlQuery query;
     query.addQueryItem(QStringLiteral("response_type"), QStringLiteral("code"));
     query.addQueryItem(QStringLiteral("client_id"), registration_.clientId);
@@ -220,15 +257,15 @@ void OAuthFlow::authorise()
 
 void OAuthFlow::exchange(const QUrl& callback)
 {
+    closeReceiver();
     const QUrlQuery query(callback);
 
     if (const QString error = query.queryItemValue(QStringLiteral("error"));
         !error.isEmpty()) {
-        running_ = false;
         const QString description =
             query.queryItemValue(QStringLiteral("error_description"),
                                  QUrl::FullyDecoded);
-        Q_EMIT failed(description.isEmpty() ? error : description);
+        fail(description.isEmpty() ? error : description);
         return;
     }
 
@@ -236,14 +273,12 @@ void OAuthFlow::exchange(const QUrl& callback)
     // exchange.
     if (!Pkce::constantTimeEquals(query.queryItemValue(QStringLiteral("state")),
                                   state_)) {
-        running_ = false;
-        Q_EMIT failed(tr("The sign-in reply did not match this request."));
+        fail(tr("The sign-in reply did not match this request."));
         return;
     }
     const QString code = query.queryItemValue(QStringLiteral("code"));
     if (code.isEmpty()) {
-        running_ = false;
-        Q_EMIT failed(tr("The sign-in reply carried no code."));
+        fail(tr("The sign-in reply carried no code."));
         return;
     }
 
@@ -258,34 +293,43 @@ void OAuthFlow::exchange(const QUrl& callback)
     // Nextcloud Social refuses requests that send one against a stale app row.
 
     Endpoint endpoint = Endpoint::oauth::token(form);
-    endpoint.path = endpoints_.tokenEndpoint.path().mid(1);
+    // Absolute on the server, slash and all: the base may have a path of its
+    // own (/index.php/apps/social/), which this address already includes.
+    endpoint.path = endpoints_.tokenEndpoint.path();
 
-    client_->send(endpoint).then(this, [this](const Result<Response>& r) {
+    const int attempt = attempt_;
+    client_->send(endpoint).then(this, [this, attempt](const Result<Response>& r) {
+        if (attempt != attempt_) {
+            return;
+        }
         if (!r) {
-            running_ = false;
             // Never retried automatically: a code is spent in the same
             // statement that writes the token, so a second exchange fails.
-            Q_EMIT failed(tr("The server would not exchange the sign-in code: %1")
+            fail(tr("The server would not exchange the sign-in code: %1")
                               .arg(r.error().serverMessage));
             return;
         }
         const QString token = r->object().value(u"access_token").toString();
         if (token.isEmpty()) {
-            running_ = false;
-            Q_EMIT failed(tr("The server returned no access token."));
+            fail(tr("The server returned no access token."));
             return;
         }
         // 03 §4 step 5 — verify, so the account entity is known before
         // anything is stored.
         client_->setAccessToken(token);
         client_->account(Endpoint::accounts::verifyCredentials())
-            .then(this, [this, token](const Result<models::Account>& me) {
-                running_ = false;
+            .then(this, [this, attempt, token](const Result<models::Account>& me) {
+                // The token has gone into the account; this client keeps none.
+                client_->setAccessToken({});
+                if (attempt != attempt_) {
+                    return;
+                }
                 if (!me) {
-                    Q_EMIT failed(tr("Signed in, but the server would not say "
+                    fail(tr("Signed in, but the server would not say "
                                      "who you are: %1").arg(me.error().toString()));
                     return;
                 }
+                running_ = false;
                 Q_EMIT succeeded(token, *me, registration_);
             });
     });

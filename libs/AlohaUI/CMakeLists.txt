@@ -148,6 +148,14 @@ if(TARGET tst_AlohaAccounts)
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
 
+aloha_test(tst_AlohaSignIn
+    SOURCES tests/tst_SignIn.cpp
+    LINK AlohaUI AlohaPlatform AlohaStore AlohaNetwork)
+if(TARGET tst_AlohaSignIn)
+    set_tests_properties(tst_AlohaSignIn PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()
+
 aloha_test(tst_AlohaStylePalette
     SOURCES tests/tst_StylePalette.cpp
     LINK AlohaUI)

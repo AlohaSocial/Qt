@@ -210,12 +210,17 @@ QList<QDBusObjectPath> SecretServiceCredentialStore::search(const QString& servi
     call << QVariant::fromValue(attributesFor(service, key));
     const QDBusMessage reply = bus_.call(call, QDBus::Block, kCallTimeoutMs);
     if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().size() < 2) {
+        readFailed_ = true;
         return {};
     }
     auto items = qdbus_cast<QList<QDBusObjectPath>>(reply.arguments().at(0));
     const auto locked = qdbus_cast<QList<QDBusObjectPath>>(reply.arguments().at(1));
-    if (!locked.isEmpty() && (!unlockLocked || unlock(locked))) {
-        items += locked;
+    if (!locked.isEmpty()) {
+        if (!unlockLocked || unlock(locked)) {
+            items += locked;
+        } else {
+            readFailed_ = true;   // there, but the keyring stayed locked
+        }
     }
     return items;
 }
@@ -268,10 +273,12 @@ bool SecretServiceCredentialStore::store(const QString& service, const QString& 
 std::optional<QString> SecretServiceCredentialStore::retrieve(const QString& service,
                                                               const QString& key)
 {
+    readFailed_ = false;
     const QList<QDBusObjectPath> items = search(service, key, true);
     if (items.isEmpty()) {
         return std::nullopt;
     }
+    readFailed_ = true;   // from here on the item exists: nothing back is a failure
     const QDBusObjectPath session = openSession();
     if (isRoot(session)) {
         return std::nullopt;
@@ -291,6 +298,7 @@ std::optional<QString> SecretServiceCredentialStore::retrieve(const QString& ser
     if (it == secrets.constEnd()) {
         return std::nullopt;
     }
+    readFailed_ = false;
     return QString::fromUtf8(it->value);
 }
 

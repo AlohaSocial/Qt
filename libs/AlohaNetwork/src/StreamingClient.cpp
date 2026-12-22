@@ -154,17 +154,46 @@ QString StreamingClient::stateText() const
 }
 
 void StreamingClient::configure(const models::ServerCapabilities& capabilities,
-                                const QString& accessToken)
+                                const QString& accessToken, const QUrl& apiBase)
 {
     stop();
     d->token = accessToken;
     d->base  = capabilities.streamingUrl.value_or(QUrl{});
+    if (!mayStreamFrom(d->base, apiBase)) {
+        d->base.clear();   // polling carries the account
+    }
     // Unavailable either way: configure() does not connect, start() does. An
     // absent or empty streaming URL is the documented way a server says it
     // has none, and then start() is a no-op too — nothing is scheduled,
     // nothing is logged per tick, and the poller carries the account alone.
     d->state = State::Unavailable;
     Q_EMIT stateChanged();
+}
+
+bool StreamingClient::mayStreamFrom(const QUrl& streaming, const QUrl& apiBase)
+{
+    const QString scheme = streaming.scheme().toLower();
+    const bool encrypted = scheme == QLatin1String("wss") || scheme == QLatin1String("https");
+    if (!encrypted && (apiBase.scheme() == QLatin1String("https")
+                       || (scheme != QLatin1String("ws") && scheme != QLatin1String("http")))) {
+        return false;
+    }
+    const QString host = streaming.host().toLower();
+    const QString api = apiBase.host().toLower();
+    if (host.isEmpty() || api.isEmpty()) {
+        return false;
+    }
+    // streaming.example.social beside example.social; example.social beside
+    // social.example.social; streaming.x.org beside www.x.org. The parent
+    // two hosts share needs a dot of its own, so ".social" is not one.
+    const auto under = [](const QString& child, const QString& parent) {
+        return child == parent || child.endsWith(u'.' + parent);
+    };
+    if (under(host, api) || under(api, host)) {
+        return host.contains(u'.') || host == api;
+    }
+    const QString parent = api.section(u'.', 1);
+    return parent.count(u'.') >= 1 && host.section(u'.', 1) == parent;
 }
 
 void StreamingClient::start()

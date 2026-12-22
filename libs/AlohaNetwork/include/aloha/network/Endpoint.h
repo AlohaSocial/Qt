@@ -88,6 +88,15 @@ struct Endpoint {
     /// (read write follow push), so this is documentation and a test hook
     /// rather than something sent on the wire — 03 §4.
     QString    scope;
+    /// Who the request comes from. A few Nextcloud Social routes (Bluesky,
+    /// held posts, the calendar) take a Nextcloud sign-in and refuse the
+    /// Social token; they are sent with the app password of "Connect your
+    /// Nextcloud" — ApiClient::setNextcloudLogin.
+    enum class Auth { Token, NextcloudLogin };
+    Auth       auth = Auth::Token;
+    /// Longer than the default for a route that works a while before it
+    /// answers (an export). 0 — the default.
+    int        timeoutMs = 0;
 
     [[nodiscard]] QUrl resolve(const QUrl& apiBase) const;
     [[nodiscard]] QByteArray methodName() const;

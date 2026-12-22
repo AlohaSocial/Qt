@@ -8,6 +8,7 @@ aloha_library(AlohaNetwork
         src/LoopbackReceiver.cpp
         src/RateLimiter.cpp
         src/ApiClient.cpp
+        src/NetworkManager.cpp
         src/MediaUploader.cpp
         src/StreamingClient.cpp
         src/MockServer.cpp
@@ -21,6 +22,7 @@ aloha_library(AlohaNetwork
         include/aloha/network/LoopbackReceiver.h
         include/aloha/network/RateLimiter.h
         include/aloha/network/ApiClient.h
+        include/aloha/network/NetworkManager.h
         include/aloha/network/MediaUploader.h
         include/aloha/network/StreamingClient.h
         include/aloha/network/testing/MockServer.h

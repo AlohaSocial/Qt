@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/network/ApiClient.h"
 
+#include "aloha/network/NetworkManager.h"
 #include "aloha/platform/AppIdentity.h"
 
 #include <QJsonArray>
@@ -67,7 +68,7 @@ void ApiClient::ensureManager()
     if (nam_ != nullptr) {
         return;
     }
-    nam_ = new QNetworkAccessManager;
+    nam_ = makeNetworkManager();
     ownsManager_ = true;
 }
 
@@ -78,6 +79,19 @@ void ApiClient::setNetworkAccessManager(QNetworkAccessManager* manager)
     }
     nam_ = manager;
     ownsManager_ = false;
+}
+
+QNetworkAccessManager* ApiClient::networkAccessManager()
+{
+    // Made on demand, so nobody is ever handed a null one.
+    ensureManager();
+    return nam_;
+}
+
+void ApiClient::setNextcloudLogin(const QString& user, const QString& appPassword)
+{
+    nextcloudUser_ = user;
+    nextcloudPassword_ = appPassword;
 }
 
 void ApiClient::setApiBase(const QUrl& base)
@@ -96,7 +110,7 @@ void ApiClient::setAccessToken(const QString& token)
     authFailureReported_ = false;
 }
 
-QNetworkRequest ApiClient::buildRequest(const QUrl& url) const
+QNetworkRequest ApiClient::buildRequest(const QUrl& url, Endpoint::Auth auth) const
 {
     QNetworkRequest request(url);
     request.setAttribute(QNetworkRequest::Http2AllowedAttribute, true);
@@ -106,7 +120,18 @@ QNetworkRequest ApiClient::buildRequest(const QUrl& url) const
                          QNetworkRequest::SameOriginRedirectPolicy);
     request.setRawHeader("Accept", "application/json");
     request.setRawHeader("User-Agent", platform::userAgent());
-    if (!token_.isEmpty()) {
+    // The credentials go to the account's own server and nowhere else: an
+    // address out of a reply (a Link header, the streaming probe) may name
+    // any host.
+    if (!isSameOrigin(url, apiBase_)) {
+        return request;
+    }
+    if (auth == Endpoint::Auth::NextcloudLogin) {
+        request.setRawHeader("Authorization",
+                             "Basic " + (nextcloudUser_ + u':' + nextcloudPassword_).toUtf8().toBase64());
+        // Nextcloud's own mark of a request no web page could have made.
+        request.setRawHeader("OCS-APIRequest", "true");
+    } else if (!token_.isEmpty()) {
         request.setRawHeader("Authorization",
                              QByteArrayLiteral("Bearer ") + token_.toUtf8());
     }
@@ -115,7 +140,15 @@ QNetworkRequest ApiClient::buildRequest(const QUrl& url) const
 
 QFuture<Result<Response>> ApiClient::get(const QUrl& absolute)
 {
-    return dispatch(buildRequest(absolute), nullptr);
+    QUrl url = absolute;
+    // A server behind a proxy that ends TLS may write http:// links to
+    // itself; followed as they are, they would lose the encryption.
+    if (url.scheme() == QLatin1String("http") && apiBase_.scheme() == QLatin1String("https")
+        && url.host().compare(apiBase_.host(), Qt::CaseInsensitive) == 0) {
+        url.setScheme(QStringLiteral("https"));
+        url.setPort(apiBase_.port());
+    }
+    return dispatch(buildRequest(url), nullptr);
 }
 
 QFuture<Result<Response>> ApiClient::send(const Endpoint& endpoint)
@@ -123,6 +156,10 @@ QFuture<Result<Response>> ApiClient::send(const Endpoint& endpoint)
     if (apiBase_.isEmpty()) {
         return readyFuture<Response>(std::unexpected(
             ApiError::transport(QStringLiteral("no API base configured"))));
+    }
+
+    if (endpoint.auth == Endpoint::Auth::NextcloudLogin && !hasNextcloudLogin()) {
+        return readyFuture<Response>(std::unexpected(ApiError::needsNextcloudLogin()));
     }
 
     Endpoint copy = endpoint;
@@ -134,7 +171,10 @@ QFuture<Result<Response>> ApiClient::send(const Endpoint& endpoint)
         copy.query.removeQueryItem(QLatin1String(kIdempotencyMarker));
     }
 
-    QNetworkRequest request = buildRequest(copy.resolve(apiBase_));
+    QNetworkRequest request = buildRequest(copy.resolve(apiBase_), copy.auth);
+    if (copy.timeoutMs > 0) {
+        request.setTransferTimeout(copy.timeoutMs);
+    }
     if (!copy.contentType.isEmpty()) {
         request.setRawHeader("Content-Type", copy.contentType);
     }
@@ -165,7 +205,8 @@ QFuture<Result<Response>> ApiClient::dispatch(const QNetworkRequest& request,
                                                   : QByteArrayLiteral("GET");
     const QByteArray body = endpoint != nullptr ? endpoint->body : QByteArray{};
 
-    auto fire = [this, promise, request, method, body, host] {
+    const bool withToken = endpoint == nullptr || endpoint->auth == Endpoint::Auth::Token;
+    auto fire = [this, promise, request, method, body, host, withToken] {
         QNetworkReply* reply = nullptr;
         if (method == "GET") {
             reply = nam_->get(request);
@@ -186,7 +227,7 @@ QFuture<Result<Response>> ApiClient::dispatch(const QNetworkRequest& request,
         }
 
         QObject::connect(reply, &QNetworkReply::finished, this,
-                         [this, reply, promise, host] {
+                         [this, reply, promise, host, withToken] {
             reply->deleteLater();
 
             const int status =
@@ -197,8 +238,12 @@ QFuture<Result<Response>> ApiClient::dispatch(const QNetworkRequest& request,
                                   reply->rawHeader("X-RateLimit-Remaining"),
                                   reply->rawHeader("X-RateLimit-Reset"));
 
-            if (reply->error() == QNetworkReply::OperationCanceledError) {
-                promise->addResult(std::unexpected(ApiError::cancelled()));
+            // Nothing here calls abort(): a cancelled reply is one that ran
+            // into the transfer timeout, possibly in the middle of its body.
+            if (reply->error() == QNetworkReply::OperationCanceledError
+                || reply->error() == QNetworkReply::TimeoutError) {
+                promise->addResult(std::unexpected(
+                    ApiError::transport(tr("The server did not answer in time."))));
                 promise->finish();
                 return;
             }
@@ -229,7 +274,7 @@ QFuture<Result<Response>> ApiClient::dispatch(const QNetworkRequest& request,
                 limiter_.applyRetryAfter(host, seconds,
                                          QDateTime::currentDateTimeUtc());
             }
-            if (error.requiresReauthentication() && !authFailureReported_) {
+            if (withToken && error.requiresReauthentication() && !authFailureReported_) {
                 authFailureReported_ = true;
                 Q_EMIT authenticationFailed();
             }

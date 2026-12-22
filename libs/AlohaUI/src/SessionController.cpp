@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/ui/SessionController.h"
+
+#include "aloha/network/NetworkManager.h"
 #include "aloha/ui/RouteResolver.h"
 #include "aloha/ui/ImageCache.h"
 #include "aloha/ui/EventCalendar.h"
@@ -190,6 +192,7 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
     filters_.setClient(client_);
     nextcloud_ = new NextcloudConnection(client_->networkAccessManager(), this);
     nextcloud_->setUrlOpener([this](const QUrl& url) { openExternal_(url); });
+    connect(nextcloud_, &NextcloudConnection::changed, this, &SessionController::passNextcloudLogin);
     connect(nextcloud_, &NextcloudConnection::message, this, &SessionController::toast);
     notificationPolicy_.setClient(client_);
     // G70 — a message sent from the chat shows in the inbox at once.
@@ -516,7 +519,7 @@ void SessionController::rewireForAccount()
     // 08 §2 — the socket is only opened where a URL was advertised. Against
     // Nextcloud Social this does nothing at all, which is the point: no
     // request, no timer, no log line per minute.
-    streaming_->configure(capabilities_, token_);
+    streaming_->configure(capabilities_, token_, apiBase_);
     startSync();
     Q_EMIT syncChanged();
 }
@@ -588,8 +591,8 @@ QString SessionController::credentialStore() const
     return platform::CredentialStore::instance().describe();
 }
 
-void SessionController::adoptAccount(const store::StoredAccount& stored,
-                                     const QString& token)
+void SessionController::adoptAccount(const store::StoredAccount& stored, const QString& token,
+                                     const network::ClientRegistration& registration)
 {
     store::StoredAccount row = stored;
     // A fresh sign-in is the answer to an expired one; the row upserted
@@ -612,8 +615,16 @@ void SessionController::adoptAccount(const store::StoredAccount& stored,
         row.id = accounts_->upsert(row);
     }
     if (!row.id.isEmpty()) {
-        platform::CredentialStore::instance().store(
-            QString::fromLatin1(platform::CredentialStore::kTokenService), row.id, token);
+        if (registration.isValid()) {
+            platform::CredentialStore::instance().store(
+                QString::fromLatin1(platform::CredentialStore::kClientService), row.id,
+                QString::fromUtf8(QJsonDocument(registration.toJson()).toJson(QJsonDocument::Compact)));
+        }
+        if (!platform::CredentialStore::instance().store(
+                QString::fromLatin1(platform::CredentialStore::kTokenService), row.id, token)) {
+            Q_EMIT toast(tr("Your sign-in couldn't be saved in %1. You will be asked again "
+                            "the next time Aloha Social starts.").arg(credentialStore()));
+        }
         if (accounts_) {
             if (const auto fresh = accounts_->byId(row.id)) {
                 row = *fresh;
@@ -634,7 +645,7 @@ void SessionController::adoptSignIn(const SignInResult& result)
     stored.serverAccountId = result.account.id;
     stored.capabilities    = result.capabilities;
     serverRules_ = result.rules;
-    adoptAccount(stored, result.token);
+    adoptAccount(stored, result.token, result.registration);
     // The server's own name, as its card showed it.
     if (!result.serverTitle.isEmpty()) {
         serverName_ = result.serverTitle;
@@ -666,6 +677,7 @@ void SessionController::restoreLastAccount()
 
 void SessionController::leaveAccount()
 {
+    client_->setNextcloudLogin({}, {});
     // A read marker waiting to be sent goes while the sign-in still works.
     flushMarkers();
     stopSync();
@@ -696,10 +708,14 @@ void SessionController::activate(const store::StoredAccount& stored,
     if (switching || connected()) {
         leaveAccount();
     }
+    auto& credentials = platform::CredentialStore::instance();
     const auto token = givenToken ? givenToken
-                                  : platform::CredentialStore::instance().retrieve(
+                                  : credentials.retrieve(
                                         QString::fromLatin1(platform::CredentialStore::kTokenService),
                                         stored.id);
+    // A locked keyring or a dismissed prompt is not a sign-in that ended.
+    // It is said, nothing is written down, and it is tried again.
+    tokenUnreadable_ = !token && !givenToken && credentials.lastReadFailed();
     account_      = stored;
     accountId_    = stored.id.isEmpty() ? QStringLiteral("local-public") : stored.id;
     apiBase_      = stored.apiBase;
@@ -712,18 +728,22 @@ void SessionController::activate(const store::StoredAccount& stored,
     }
     accountsModel_.setActiveId(stored.id);
 
-    if (!token || token->isEmpty() || stored.needsReauthentication) {
+    // An account marked expired whose token is still there is tried once
+    // more: only the server's own 401 takes the token away.
+    if (!token || token->isEmpty()) {
         // The row survives with its cache intact and is marked, rather than
         // being deleted — 03 §6. Its posts stay on screen and the shell
         // offers to sign in again.
         token_.clear();
         client_->setAccessToken({});
-        if (accounts_ && !stored.needsReauthentication && !stored.id.isEmpty()) {
+        if (accounts_ && !tokenUnreadable_ && !stored.needsReauthentication && !stored.id.isEmpty()) {
             accounts_->setNeedsReauthentication(stored.id, true);
         }
         account_.needsReauthentication = true;
         expired_ = true;
-        setState(State::Connected, tr("Your sign-in has expired"));
+        setState(State::Connected, tokenUnreadable_
+                                       ? tr("Your sign-in couldn't be read from %1").arg(credentialStore())
+                                       : tr("Your sign-in has expired"));
         rewireForAccount();
         loadFromCache();
         Q_EMIT accountSwitched();
@@ -731,6 +751,10 @@ void SessionController::activate(const store::StoredAccount& stored,
     }
     token_   = *token;
     expired_ = false;
+    if (stored.needsReauthentication && accounts_) {
+        accounts_->setNeedsReauthentication(stored.id, false);
+        account_.needsReauthentication = false;
+    }
     client_->setAccessToken(*token);
 
     setState(State::Connected, tr("Signed in as %1").arg(stored.handle));
@@ -816,7 +840,7 @@ void SessionController::removeAccount(const QString& localId)
     // Revoked on its server too, so a copy that leaked anywhere stops
     // working. Sent without a bearer; a failure does not block signing out.
     if (!token.isEmpty() && gone.apiBase.isValid()) {
-        revokeToken(gone.apiBase, gone.instanceHost, token);
+        revokeToken(gone.apiBase, id, gone.instanceHost, token);
     }
     if (!current) {
         return;
@@ -946,6 +970,13 @@ void SessionController::signInAgain(const QString& localId)
     if (!stored) {
         return;
     }
+    if (id == account_.id && tokenUnreadable_) {
+        // The keyring may be open by now, and then there is nothing to do.
+        activate(*stored);
+        if (signedIn()) {
+            return;
+        }
+    }
     // Shown first, under its banner, so what follows is clearly its own.
     if (id != account_.id) {
         activate(*stored);
@@ -985,11 +1016,19 @@ void SessionController::signOut()
     removeAccount(account_.id);
 }
 
-void SessionController::revokeToken(const QUrl& apiBase, const QString& instanceHost,
-                                    const QString& token)
+void SessionController::revokeToken(const QUrl& apiBase, const QString& accountId,
+                                    const QString& instanceHost, const QString& token)
 {
-    const auto stored = platform::CredentialStore::instance().retrieve(
-        QString::fromLatin1(platform::CredentialStore::kClientService), instanceHost);
+    // The registration this very token was issued to (a moderator's is its
+    // own), or the server's shared one for a sign-in from before it was kept.
+    auto& credentials = platform::CredentialStore::instance();
+    const QString service = QString::fromLatin1(platform::CredentialStore::kClientService);
+    auto stored = credentials.retrieve(service, accountId);
+    if (stored) {
+        credentials.remove(service, accountId);
+    } else {
+        stored = credentials.retrieve(service, instanceHost);
+    }
     if (!stored) {
         return;   // no registration to revoke with
     }
@@ -1039,6 +1078,8 @@ void SessionController::expireSession()
     token_.clear();
     client_->setAccessToken({});
     account_.needsReauthentication = true;
+    platform::CredentialStore::instance().remove(
+        QString::fromLatin1(platform::CredentialStore::kTokenService), account_.id);
     if (accounts_ && !account_.id.isEmpty()) {
         accounts_->setNeedsReauthentication(account_.id, true);
     }
@@ -1134,6 +1175,7 @@ void SessionController::connectToServer(const QString& typed)
         apiBase_ = r->apiBase;
         attempted_ = r->attempted;
         serverName_ = r->instance.title.isEmpty() ? serverName_ : r->instance.title;
+        client_->setAccessToken({});   // a server read as a guest gets nobody's token
         client_->setApiBase(apiBase_);
 
         serverRules_.clear();
@@ -2456,6 +2498,25 @@ void SessionController::pullCountsPreference()
             syncingCounts_ = false;
         }
     });
+}
+
+QObject* SessionController::nextcloudApi(const QString& method, const QString& path, const QVariant& body)
+{
+    auto* call = new ApiCall(signedIn() ? client_ : nullptr, method, path, body, this,
+                             network::Endpoint::Auth::NextcloudLogin);
+    QQmlEngine::setObjectOwnership(call, QQmlEngine::CppOwnership);
+    return call;
+}
+
+void SessionController::passNextcloudLogin()
+{
+    // Only where the connected Nextcloud is the one this account lives on:
+    // another server gets neither its name nor its password.
+    const bool same = nextcloud_->connected()
+                   && network::isSameOrigin(nextcloud_->serverUrl(), apiBase_);
+    client_->setNextcloudLogin(same ? nextcloud_->user() : QString(),
+                               same ? nextcloud_->appPassword() : QString());
+    Q_EMIT nextcloudLoginChanged();
 }
 
 QObject* SessionController::api(const QString& method, const QString& path, const QVariant& body)

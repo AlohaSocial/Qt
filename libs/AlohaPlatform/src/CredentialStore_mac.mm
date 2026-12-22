@@ -58,8 +58,9 @@ public:
         query[(__bridge id)kSecMatchLimit] = (__bridge id)kSecMatchLimitOne;
 
         CFTypeRef result = nullptr;
-        if (SecItemCopyMatching((__bridge CFDictionaryRef)query, &result)
-            != errSecSuccess) {
+        const OSStatus status = SecItemCopyMatching((__bridge CFDictionaryRef)query, &result);
+        readFailed_ = status != errSecSuccess && status != errSecItemNotFound;
+        if (status != errSecSuccess) {
             return std::nullopt;
         }
         NSData* data = (__bridge_transfer NSData*)result;
@@ -77,11 +78,15 @@ public:
         return status == errSecSuccess || status == errSecItemNotFound;
     }
 
+    [[nodiscard]] bool lastReadFailed() const override { return readFailed_; }
     [[nodiscard]] bool isSecure() const override { return true; }
     [[nodiscard]] QString describe() const override
     {
         return QObject::tr("your Keychain");
     }
+
+private:
+    bool readFailed_ = false;
 };
 
 }  // namespace
