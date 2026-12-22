@@ -21,7 +21,9 @@ ApplicationWindow {
     color: Theme.background
     flags: Qt.Dialog
 
-    function open() { visible = true; raise(); requestActivate(); editor.forceActiveFocus() }
+    function open() { visible = true; raise(); requestActivate(); editor.forceActiveFocus()
+                      // Writing goes on after the names of a reply, or the text of an edit.
+                      editor.cursorPosition = editor.length }
 
     // G54 — the last questions before a post goes: descriptions missing
     // (when Settings asks for that), or "Post this?" for those who want it.
@@ -44,9 +46,7 @@ ApplicationWindow {
     onClosing: (close) => {
         if (win.closingConfirmed || !composer.hasContent || composer.posting) {
             win.closingConfirmed = false
-            if (composer.mode !== "edit") {
-                composer.saveDraft()
-            }
+            composer.leave()
             return
         }
         close.accepted = false
@@ -95,6 +95,17 @@ ApplicationWindow {
         anchors { fill: parent; margins: Theme.s4 }
         spacing: Theme.s3
 
+        // What is being written stays with its account when another is shown.
+        Text {
+            Layout.fillWidth: true
+            visible: !composer.authorIsShown
+            text: qsTr("Posting as %1").arg("@" + composer.author.handle)
+            textFormat: Text.PlainText
+            color: Theme.secondaryLabel
+            font.pointSize: Theme.caption
+            elide: Text.ElideRight
+        }
+
         // Reply context, collapsible — 07 §1.
         Rectangle {
             Layout.fillWidth: true
@@ -107,13 +118,17 @@ ApplicationWindow {
                 anchors { fill: parent; margins: Theme.s2 }
                 spacing: 2
                 Text {
-                    text: qsTr("Replying to %1").arg(composer.replyToHandle)
+                    text: composer.replyToHandle.length > 0
+                          ? qsTr("Replying to %1").arg(composer.replyToHandle)
+                          : qsTr("Continuing your thread")
+                    textFormat: Text.PlainText
                     color: Theme.secondaryLabel
                     font.pointSize: Theme.caption
                 }
                 Text {
                     Layout.fillWidth: true
                     text: composer.replyToExcerpt
+                    textFormat: Text.PlainText
                     color: Theme.tertiaryLabel
                     font.pointSize: Theme.caption
                     elide: Text.ElideRight
@@ -218,7 +233,8 @@ ApplicationWindow {
                 spacing: Theme.s2
                 Text {
                     Layout.alignment: Qt.AlignTop
-                    text: (part.index + 2) + "/" + (composer.threadParts.length + 1)
+                    text: (composer.threadPosted + part.index + 2) + "/"
+                          + (composer.threadPosted + composer.threadParts.length + 1)
                     color: Theme.tertiaryLabel
                     font.pointSize: Theme.caption
                 }
@@ -243,7 +259,8 @@ ApplicationWindow {
         }
         CheckBox {
             visible: composer.threadParts.length > 0
-            text: qsTr("Number the parts (1/%1)").arg(composer.threadParts.length + 1)
+            text: qsTr("Number the parts (1/%1)")
+                  .arg(composer.threadPosted + composer.threadParts.length + 1)
             checked: composer.numberThread
             onToggled: composer.numberThread = checked
         }
@@ -260,7 +277,8 @@ ApplicationWindow {
                 anchors { fill: parent; margins: Theme.s3 }
                 spacing: Theme.s1
                 Text {
-                    text: session.displayName || qsTr("You")
+                    text: composer.author.name || qsTr("You")
+                    textFormat: Text.PlainText
                     color: Theme.label
                     font.bold: true
                     font.pointSize: Theme.footnote
@@ -448,7 +466,7 @@ ApplicationWindow {
                 text: "\u{1F4CA}"
                 contentItem: Icon { name: "poll"; fallback: "☰"; size: 16; color: Theme.label }
                 checked: composer.pollEnabled
-                enabled: composer.attachments.count === 0 || composer.pollEnabled
+                enabled: (composer.attachments.count === 0 || composer.pollEnabled) && !composer.pollLocked
                 onClicked: composer.pollEnabled = !composer.pollEnabled
                 ToolTip.text: qsTr("Add a poll")
                 ToolTip.visible: hovered
@@ -513,7 +531,20 @@ ApplicationWindow {
                         onTriggered: cardDialog.open()
                     }
                     // G53, G56 — Nextcloud Social and the Nextcloud underneath.
-                    MenuSeparator { visible: session.isNextcloud() }
+                    // They read the shown account's Nextcloud, so not for a
+                    // post that belongs to another account.
+                    readonly property bool nextcloudTools: composer.author.nextcloud && composer.authorIsShown
+                    // Nextcloud Social's own rule; elsewhere it would mislead.
+                    onAboutToShow: {
+                        for (let i = 0; i < moreMenu.count; ++i) {
+                            const item = moreMenu.itemAt(i)
+                            if (item.subMenu === replyMenu) {
+                                item.visible = composer.author.nextcloud
+                                item.height = item.visible ? item.implicitHeight : 0
+                            }
+                        }
+                    }
+                    MenuSeparator { visible: composer.author.nextcloud; height: visible ? implicitHeight : 0 }
                     // G97 — the Nextcloud Assistant, when switched on and offered.
                     MenuItem {
                         visible: ["core:text2text:proofread", "core:text2text:reformulation",
@@ -525,27 +556,27 @@ ApplicationWindow {
                         onTriggered: rewriteSheet.openWith(composer.body)
                     }
                     MenuItem {
-                        visible: session.nextcloud.connected
+                        visible: session.nextcloudLoginAvailable && composer.authorIsShown
                         height: visible ? implicitHeight : 0
                         text: qsTr("Attach from your Nextcloud…")
                         enabled: composer.canAttach
                         onTriggered: ncSheets.openFiles()
                     }
                     MenuItem {
-                        visible: session.isNextcloud()
+                        visible: moreMenu.nextcloudTools
                         height: visible ? implicitHeight : 0
                         text: qsTr("Add a GIF…")
                         enabled: composer.canAttach
                         onTriggered: ncSheets.openGifs()
                     }
                     MenuItem {
-                        visible: session.isNextcloud()
+                        visible: moreMenu.nextcloudTools && composer.mode !== "edit"
                         height: visible ? implicitHeight : 0
                         text: composer.place.name ? qsTr("Place: %1").arg(composer.place.name) : qsTr("Add a place…")
                         onTriggered: composer.place.name ? (composer.place = {}) : ncSheets.openPlaces()
                     }
                     MenuItem {
-                        visible: session.isNextcloud()
+                        visible: composer.author.nextcloud
                         height: visible ? implicitHeight : 0
                         text: qsTr("Made with AI")
                         checkable: true
@@ -555,8 +586,7 @@ ApplicationWindow {
                     Menu {
                         id: replyMenu
                         title: qsTr("Who can reply")
-                        // Nextcloud Social's own rule; elsewhere it would mislead.
-                        Component.onCompleted: if (!session.isNextcloud()) moreMenu.removeMenu(replyMenu)
+                        enabled: composer.mode !== "edit"
                         Repeater {
                             model: [{ key: "", label: qsTr("Anyone") },
                                     { key: "followers", label: qsTr("Your followers") },
@@ -912,10 +942,10 @@ ApplicationWindow {
             { name: qsTr("Night"), from: "#232526", to: "#414345", ink: "#ffffff" }]
         onAccepted: card.grabToImage((result) => {
             const url = composer.temporaryImageUrl()
-            if (result.saveToFile(url.toString().replace("file://", ""))) {
-                const row = composer.attachments.count
-                composer.attachments.attach(url)
-                composer.attachments.setDescription(row, composer.body)
+            if (result.saveToFile(url)) {
+                composer.attachments.attach(url, composer.body)
+            } else {
+                attachmentProblem.text = qsTr("The card couldn't be made.")
             }
         }, Qt.size(1080, 1080))
         ColumnLayout {
@@ -1034,6 +1064,10 @@ ApplicationWindow {
         target: composer
         function onOpenRequested() { win.open() }
         function onPosted(id) { win.visible = false }
+        // A post that failed after its window was closed comes back.
+        function onPostingChanged() { if (composer.error.length > 0 && !win.visible) win.open() }
+        function onHeld(message) { win.visible = false }
+        function onQueued() { win.visible = false }
         function onScheduledPostCreated(id, when) { win.visible = false }
         function onAttachmentRejected(reason) { attachmentProblem.text = reason }
         function onBodyChanged() {

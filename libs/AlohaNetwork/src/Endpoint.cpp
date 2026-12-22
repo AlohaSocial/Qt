@@ -111,6 +111,8 @@ Endpoint& Endpoint::withJsonBody(const QJsonObject& object)
 Endpoint& Endpoint::withFormBody(const QUrlQuery& form)
 {
     body = form.toString(QUrl::FullyEncoded).toUtf8();
+    // QUrlQuery leaves a plus sign as it is, and a server reads it as a space.
+    body.replace('+', "%2B");
     contentType = QByteArrayLiteral("application/x-www-form-urlencoded");
     return *this;
 }
@@ -806,6 +808,8 @@ Endpoint Endpoint::misc::mediaFromNextcloudFile(const QString& path,
     // 07 §6 — the bytes are copied server-side, so a picture already on the
     // Nextcloud never travels to the machine and back.
     Endpoint e = post(QStringLiteral("api/v1/media/from-file"));
+    // The person's Files: the server takes their Nextcloud login only.
+    e.auth = Auth::NextcloudLogin;
     QUrlQuery form;
     form.addQueryItem(QStringLiteral("path"), path);
     form.addQueryItem(QStringLiteral("description"), description);

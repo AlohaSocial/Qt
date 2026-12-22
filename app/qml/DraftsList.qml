@@ -116,6 +116,7 @@ ColumnLayout {
                     Text {
                         Layout.fillWidth: true
                         text: root.section === "drafts" ? entry.modelData.excerpt : entry.modelData.text
+                        textFormat: Text.PlainText
                         color: Theme.label
                         font.pointSize: Theme.footnote
                         elide: Text.ElideRight
@@ -154,7 +155,7 @@ ColumnLayout {
                     visible: root.section === "scheduled"
                     text: qsTr("Post now")
                     flat: true
-                    onClicked: composer.postScheduledNow(entry.modelData.id)
+                    onClicked: confirm.ask("now", entry.modelData.id, entry.modelData.text)
                 }
                 ToolButton {
                     text: "✕"
@@ -163,8 +164,9 @@ ColumnLayout {
                                                                : qsTr("Cancel this scheduled post")
                     ToolTip.text: Accessible.name
                     ToolTip.visible: hovered
-                    onClicked: root.section === "drafts" ? composer.deleteDraft(entry.modelData.id)
-                                                         : composer.cancelScheduled(entry.modelData.id)
+                    onClicked: root.section === "drafts"
+                               ? confirm.ask("delete", entry.modelData.id, entry.modelData.excerpt)
+                               : confirm.ask("cancel", entry.modelData.id, entry.modelData.text)
                 }
             }
         }
@@ -176,6 +178,72 @@ ColumnLayout {
                 : composer.scheduledLoading ? qsTr("Loading…") : qsTr("Nothing is scheduled.")
             color: Theme.tertiaryLabel
             font.pointSize: Theme.footnote
+        }
+    }
+
+    // None of these can be taken back, so each is asked about once.
+    Dialog {
+        id: confirm
+        property string action: ""
+        property string target: ""
+        property string excerpt: ""
+        function ask(action, target, excerpt) {
+            confirm.action = action
+            confirm.target = target
+            confirm.excerpt = excerpt
+            confirm.open()
+        }
+        parent: Overlay.overlay
+        x: (parent ? parent.width - width : 0) / 2
+        y: (parent ? parent.height - height : 0) / 2
+        width: 380
+        modal: true
+        title: confirm.action === "delete" ? qsTr("Delete this draft?")
+             : confirm.action === "cancel" ? qsTr("Cancel this scheduled post?")
+                                           : qsTr("Post it now?")
+        contentItem: ColumnLayout {
+            spacing: Theme.s2
+            Text {
+                Layout.fillWidth: true
+                visible: text.length > 0
+                text: confirm.excerpt
+                textFormat: Text.PlainText
+                color: Theme.label
+                font.pointSize: Theme.footnote
+                wrapMode: Text.Wrap
+                maximumLineCount: 3
+                elide: Text.ElideRight
+            }
+            Text {
+                Layout.fillWidth: true
+                visible: confirm.action !== "now"
+                text: confirm.action === "delete" ? qsTr("It can't be brought back.")
+                                                  : qsTr("It won't be posted, and its text is gone.")
+                color: Theme.secondaryLabel
+                font.pointSize: Theme.caption
+                wrapMode: Text.Wrap
+            }
+        }
+        footer: DialogButtonBox {
+            Button {
+                text: confirm.action === "cancel" ? qsTr("Keep it") : qsTr("Cancel")
+                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
+            }
+            Button {
+                text: confirm.action === "delete" ? qsTr("Delete")
+                    : confirm.action === "cancel" ? qsTr("Cancel post") : qsTr("Post now")
+                highlighted: true
+                DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
+            }
+        }
+        onAccepted: {
+            if (confirm.action === "delete") {
+                composer.deleteDraft(confirm.target)
+            } else if (confirm.action === "cancel") {
+                composer.cancelScheduled(confirm.target)
+            } else {
+                composer.postScheduledNow(confirm.target)
+            }
         }
     }
 

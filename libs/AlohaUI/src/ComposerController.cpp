@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/ui/ComposerController.h"
 
-#include "aloha/html/Parser.h"
+#include "aloha/store/DraftRepository.h"
 
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QLocale>
+
+#include <algorithm>
 
 namespace aloha::ui {
 
@@ -17,7 +19,7 @@ ComposerController::ComposerController(network::ApiClient* client, QObject* pare
     // 07 §5 — the key covers the whole post, so anything that changes what
     // would be sent regenerates it. Attaching a photo makes a different post.
     connect(attachments_, &AttachmentModel::countChanged, this, [this] {
-        idempotencyKey_ = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        renewKey();
         Q_EMIT bodyChanged();
     });
     connect(attachments_, &AttachmentModel::rejected, this,
@@ -58,6 +60,82 @@ void ComposerController::setClient(network::ApiClient* client)
     client_ = client;
 }
 
+void ComposerController::setAccounts(PostingAccounts* accounts) { accounts_ = accounts; }
+
+QVariantMap ComposerController::author() const
+{
+    return {{QStringLiteral("id"), author_.id},
+            {QStringLiteral("handle"), author_.handle},
+            {QStringLiteral("name"), author_.name},
+            {QStringLiteral("avatar"), author_.avatar},
+            {QStringLiteral("nextcloud"), author_.capabilities.isNextcloudSocial()}};
+}
+
+bool ComposerController::inUse() const
+{
+    return posting_ || hasContent() || !editingId_.isEmpty() || !replyToId_.isEmpty()
+        || !quoting_.isEmpty();
+}
+
+void ComposerController::setAccount(const PostingAccount& account)
+{
+    const bool another = shown_.id != account.id;
+    shown_ = account;
+    draftAccount_ = account.id;
+    if (another) {
+        scheduled_.clear();
+        scheduledLoading_ = false;
+        Q_EMIT scheduledPostsChanged();
+    }
+    if (author_.id == account.id) {
+        adopt(account);
+    } else if (!inUse()) {
+        reset();
+    } else {
+        saveDraft();
+        Q_EMIT authorChanged();
+    }
+    Q_EMIT draftsChanged();
+}
+
+void ComposerController::adopt(const PostingAccount& account)
+{
+    const bool another = author_.id != account.id;
+    author_ = account;
+    client_ = account.client;
+    signedIn_ = account.signedIn;
+    if (uploader_ != account.uploader) {
+        setUploader(account.uploader);
+    }
+    setLimits(account.capabilities.limits);
+    if (another) {
+        // The other server has emoji of its own.
+        customEmojis_.clear();
+        customEmojisLoaded_ = false;
+        clearCompletions();
+        Q_EMIT customEmojisChanged();
+    }
+    setDefaults(account.visibility, account.language, account.sensitive);
+    Q_EMIT authorChanged();
+    Q_EMIT bodyChanged();
+}
+
+void ComposerController::forgetAccount(const QString& id)
+{
+    if (const auto run = outboxRuns_.take(id); run.job != nullptr) {
+        delete run.job;
+    }
+    if (author_.id != id) {
+        return;
+    }
+    delete job_;
+    posting_ = false;
+    draftId_.clear();
+    author_ = {};
+    client_ = nullptr;
+    reset();
+}
+
 void ComposerController::setBody(const QString& value)
 {
     if (body_ == value) {
@@ -66,8 +144,13 @@ void ComposerController::setBody(const QString& value)
     body_ = value;
     // The key is regenerated only when content changes, so a retry of the
     // same post reuses it and cannot double-post.
-    idempotencyKey_ = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    renewKey();
     Q_EMIT bodyChanged();
+}
+
+void ComposerController::renewKey()
+{
+    idempotencyKey_ = QUuid::createUuid().toString(QUuid::WithoutBraces);
 }
 
 void ComposerController::setSpoilerText(const QString& value)
@@ -76,6 +159,7 @@ void ComposerController::setSpoilerText(const QString& value)
         return;
     }
     spoiler_ = value;
+    renewKey();
     Q_EMIT spoilerChanged();
     Q_EMIT bodyChanged();   // the spoiler counts against the same budget
 }
@@ -86,6 +170,7 @@ void ComposerController::setContentWarning(bool value)
         return;
     }
     contentWarning_ = value;
+    renewKey();
     if (!value) {
         spoiler_.clear();
     } else {
@@ -110,14 +195,18 @@ void ComposerController::setVisibility(const QString& value)
 {
     QString wanted = value;
     // A reply cannot be less restrictive than the post it replies to.
-    if (replying() && visibilityClamped_
-        && visibilityRank(wanted) < visibilityRank(visibility_)) {
-        wanted = visibility_;
+    if (replying() && visibilityRank(wanted) < visibilityRank(replyFloor_)) {
+        wanted = replyFloor_;
+        if (!visibilityClamped_) {
+            visibilityClamped_ = true;
+            Q_EMIT replyChanged();
+        }
     }
     if (visibility_ == wanted) {
         return;
     }
     visibility_ = wanted;
+    renewKey();
     Q_EMIT visibilityChanged();
 }
 
@@ -127,6 +216,7 @@ void ComposerController::setSensitive(bool value)
         return;
     }
     sensitive_ = value;
+    renewKey();
     Q_EMIT sensitiveChanged();
 }
 
@@ -172,6 +262,7 @@ void ComposerController::setPollEnabled(bool value)
         return;
     }
     pollEnabled_ = value;
+    renewKey();
     if (pollEnabled_ && attachments_ != nullptr) {
         // Opening a poll discards nothing silently: the tray is emptied and
         // the uploads cancelled, because the two cannot travel together.
@@ -180,6 +271,8 @@ void ComposerController::setPollEnabled(bool value)
     if (!pollEnabled_) {
         pollOptions_ = {QString(), QString()};
         pollMultiple_ = false;
+        pollHideTotals_ = false;
+        pollEndsAt_ = {};
     }
     Q_EMIT pollChanged();
     Q_EMIT bodyChanged();
@@ -191,7 +284,27 @@ void ComposerController::setPollMultiple(bool value)
         return;
     }
     pollMultiple_ = value;
+    renewKey();
     Q_EMIT pollChanged();
+}
+
+void ComposerController::setPollHideTotals(bool value)
+{
+    if (pollHideTotals_ != value) {
+        pollHideTotals_ = value;
+        renewKey();
+        Q_EMIT pollChanged();
+        Q_EMIT bodyChanged();
+    }
+}
+
+void ComposerController::choosePollDuration(int seconds)
+{
+    pollEndsAt_ = {};
+    setPollExpiresIn(seconds);
+    renewKey();
+    Q_EMIT pollChanged();
+    Q_EMIT bodyChanged();
 }
 
 void ComposerController::setPollExpiresIn(int seconds)
@@ -202,6 +315,7 @@ void ComposerController::setPollExpiresIn(int seconds)
         return;
     }
     pollExpiresIn_ = clamped;
+    renewKey();
     Q_EMIT pollChanged();
 }
 
@@ -211,6 +325,7 @@ void ComposerController::addPollOption()
         return;
     }
     pollOptions_.append(QString());
+    renewKey();
     Q_EMIT pollChanged();
     Q_EMIT bodyChanged();
 }
@@ -222,6 +337,7 @@ void ComposerController::removePollOption(int index)
         return;
     }
     pollOptions_.removeAt(index);
+    renewKey();
     Q_EMIT pollChanged();
     Q_EMIT bodyChanged();
 }
@@ -238,6 +354,7 @@ void ComposerController::setPollOption(int index, const QString& text)
         return;
     }
     pollOptions_[index] = clipped;
+    renewKey();
     Q_EMIT pollChanged();
     Q_EMIT bodyChanged();
 }
@@ -251,6 +368,7 @@ void ComposerController::setLanguage(const QString& value)
         return;
     }
     language_ = narrowed;
+    renewKey();
     Q_EMIT languageChanged();
 }
 
@@ -260,6 +378,7 @@ void ComposerController::setScheduledAt(const QDateTime& when)
         return;
     }
     scheduledAt_ = when;
+    renewKey();
     Q_EMIT scheduledChanged();
     Q_EMIT bodyChanged();
 }
@@ -288,7 +407,7 @@ void ComposerController::setSignedIn(bool value)
 int ComposerController::characterCount() const
 {
     return models::ComposerText::characterCount(
-        body_, contentWarning_ ? spoiler_ : QString(), limits_);
+        sentText(0), contentWarning_ ? spoiler_ : QString(), limits_);
 }
 
 QStringList ComposerController::pendingGames() const
@@ -312,11 +431,14 @@ QString ComposerController::blockedReason() const
     if (overLimit()) {
         return tr("%n character(s) over the limit.", nullptr, -remaining());
     }
+    if (const QString problem = attachments_->problem(); !problem.isEmpty()) {
+        return problem;
+    }
     // 07 §3 — a post needs *something*: text, media or a poll. A photo with
     // no caption is a complete post and must not be refused for having no
     // words in it.
     const bool hasMedia =
-        attachments_ != nullptr && !attachments_->readyMediaIds().isEmpty();
+        attachments_ != nullptr && attachments_->rowCount() > 0;
     if (body_.trimmed().isEmpty() && !hasMedia && !pollEnabled_ && quoting_.isEmpty()) {
         return tr("Write something, or attach a photo.");
     }
@@ -338,7 +460,11 @@ QString ComposerController::blockedReason() const
     }
     // G49 — every part of a thread fits, and a thread is posted now.
     for (int i = 0; i < threadParts_.size(); ++i) {
-        const int over = models::ComposerText::characterCount(threadParts_.at(i), {}, limits_)
+        if (threadParts_.at(i).trimmed().isEmpty()) {
+            continue;
+        }
+        const int over = models::ComposerText::characterCount(
+                             sentText(i + 1), contentWarning_ ? spoiler_ : QString(), limits_)
                        - limits_.maxCharacters;
         if (over > 0) {
             return tr("Part %1 is %n character(s) over the limit.", nullptr, over).arg(i + 2);
@@ -347,6 +473,11 @@ QString ComposerController::blockedReason() const
     if (scheduledAt_.isValid() && std::any_of(threadParts_.cbegin(), threadParts_.cend(),
                                               [](const QString& p) { return !p.trimmed().isEmpty(); })) {
         return tr("A thread cannot be scheduled. Post it now, or schedule its parts one by one.");
+    }
+    if (scheduledAt_.isValid() && !postAs_.isEmpty()) {
+        // The server forgets the team of a scheduled post, and would post it
+        // in the person's own name.
+        return tr("A post as a team can't be scheduled. Post it now.");
     }
     return {};
 }
@@ -364,14 +495,22 @@ void ComposerController::reset()
     replyToId_.clear();
     replyToHandle_.clear();
     replyToExcerpt_.clear();
+    replyFloor_.clear();
+    replyToUrl_.clear();
+    givenBody_.clear();
+    givenSpoiler_.clear();
+    opened_.reset();
     visibilityClamped_ = false;
     error_.clear();
-    idempotencyKey_ = QUuid::createUuid().toString(QUuid::WithoutBraces);
     if (attachments_ != nullptr) {
         attachments_->clear();
     }
+    renewKey();
     pollEnabled_ = false;
     pollMultiple_ = false;
+    pollHideTotals_ = false;
+    pollEndsAt_ = {};
+    openedQuotePolicy_.clear();
     pollOptions_ = {QString(), QString()};
     scheduledAt_ = {};
     autosave_.stop();
@@ -379,6 +518,7 @@ void ComposerController::reset()
     editingId_.clear();
     draftId_.clear();
     threadParts_.clear();
+    threadPosted_ = 0;
     quoting_.clear();
     quotePolicy_ = QStringLiteral("public");
     replyPolicy_.clear();
@@ -396,10 +536,18 @@ void ComposerController::reset()
     Q_EMIT scheduledChanged();
     Q_EMIT postingChanged();
     Q_EMIT threadChanged();
+    Q_EMIT quoteChanged();
+    Q_EMIT extrasChanged();
+    Q_EMIT languageChanged();
     Q_EMIT completionsChanged();
     Q_EMIT draftsChanged();
     if (wasEditing) {
         Q_EMIT modeChanged();
+    }
+    tidyMedia();
+    // The next post is the shown account's, whoever wrote the last one.
+    if (author_.id != shown_.id) {
+        adopt(shown_);
     }
 }
 
@@ -407,22 +555,104 @@ void ComposerController::replyTo(const QString& statusId, const QString& handle,
                                  const QString& excerpt,
                                  const QString& parentVisibility)
 {
-    replyToId_     = statusId;
-    replyToHandle_ = handle;
-    replyToExcerpt_ = excerpt;
+    ReplyTarget target;
+    target.statusId = statusId;
+    target.handle = handle;
+    target.excerpt = excerpt;
+    target.visibility = parentVisibility;
+    if (!handle.isEmpty()) {
+        target.mentions = {handle};
+    }
+    reply(target);
+}
+
+bool ComposerController::reply(const ReplyTarget& target, const QString& text)
+{
+    if (target.statusId == replyToId_ && editingId_.isEmpty() && text.isEmpty() && !posting_
+        && author_.id == shown_.id) {
+        return true;   // already being answered: go on where it was left
+    }
+    if (!setAside()) {
+        return false;
+    }
+    replyToId_ = target.statusId;
+    replyToUrl_ = target.url;
+    replyToHandle_ = target.handle;
+    replyToExcerpt_ = target.excerpt;
 
     // Clamp to the parent's visibility, and remember that it was clamped so
     // the picker can say why.
-    visibilityClamped_ = visibilityRank(parentVisibility) > visibilityRank(visibility_);
+    replyFloor_ = target.visibility;
+    visibilityClamped_ = visibilityRank(replyFloor_) > visibilityRank(visibility_);
     if (visibilityClamped_) {
-        visibility_ = parentVisibility;
-        Q_EMIT visibilityChanged();
+        visibility_ = replyFloor_;
     }
-    if (!handle.isEmpty() && !body_.contains(handle)) {
-        body_ = handle + u' ' + body_;
-        Q_EMIT bodyChanged();
+    givenBody_ = target.mentions.isEmpty() ? QString() : target.mentions.join(u' ') + u' ';
+    body_ = text.isEmpty() ? givenBody_ : text;
+    if (!target.spoiler.trimmed().isEmpty()) {
+        contentWarning_ = true;
+        spoiler_ = givenSpoiler_ = target.spoiler;
+        sensitive_ = true;
     }
+    if (target.sensitive) {
+        sensitive_ = true;
+    }
+    renewKey();
+    Q_EMIT visibilityChanged();
+    Q_EMIT sensitiveChanged();
+    Q_EMIT spoilerChanged();
     Q_EMIT replyChanged();
+    Q_EMIT bodyChanged();
+    return true;
+}
+
+bool ComposerController::compose(const QString& text, const QString& visibility)
+{
+    if (!setAside()) {
+        return false;
+    }
+    body_ = givenBody_ = text;
+    if (!visibility.isEmpty()) {
+        visibility_ = visibility;
+    }
+    renewKey();
+    Q_EMIT visibilityChanged();
+    Q_EMIT bodyChanged();
+    Q_EMIT openRequested();
+    return true;
+}
+
+bool ComposerController::setAside()
+{
+    if (posting_) {
+        Q_EMIT notice(tr("Your post is still being sent. Try again in a moment."));
+        return false;
+    }
+    if (hasContent()) {
+        if (!editingId_.isEmpty()) {
+            // The published post stays as it is; the words are kept.
+            const store::Draft words = toDraft();
+            reset();
+            body_ = words.body;
+            spoiler_ = words.spoilerText;
+            contentWarning_ = !spoiler_.isEmpty();
+            saveDraft();
+            Q_EMIT notice(tr("The post was not changed. Your new text is in your drafts."));
+        } else {
+            saveDraft();
+            Q_EMIT notice(tr("What you were writing is in your drafts."));
+        }
+    }
+    reset();
+    return true;
+}
+
+void ComposerController::leave()
+{
+    if (posting_ || hasContent()) {
+        return;
+    }
+    discard();
 }
 
 void ComposerController::setPosting(bool value, const QString& message)
@@ -433,79 +663,40 @@ void ComposerController::setPosting(bool value, const QString& message)
     Q_EMIT bodyChanged();
 }
 
-QJsonObject ComposerController::buildPayload() const
+QJsonObject ComposerController::pollPayload() const
 {
-    // 07 §2 — the games are played here, once, at the moment of posting, so
-    // what travels is plain text and nothing can be re-rolled afterwards.
-    QJsonObject payload;
-    payload[u"status"] = models::ComposerText::playGames(body_);
-    payload[u"visibility"] = visibility_;
-    if (contentWarning_ && !spoiler_.trimmed().isEmpty()) {
-        payload[u"spoiler_text"] = spoiler_;
-    }
-    if (sensitive_) {
-        payload[u"sensitive"] = true;
-    }
-    if (!replyToId_.isEmpty()) {
-        payload[u"in_reply_to_id"] = replyToId_;
-    }
-    if (!language_.isEmpty()) {
-        payload[u"language"] = language_;
-    }
-
-    if (attachments_ != nullptr) {
-        const QStringList ids = attachments_->readyMediaIds();
-        if (!ids.isEmpty()) {
-            QJsonArray mediaIds;
-            for (const QString& id : ids) {
-                mediaIds.append(id);
-            }
-            payload[u"media_ids"] = mediaIds;
+    QJsonArray options;
+    for (const QString& option : pollOptions_) {
+        if (!option.trimmed().isEmpty()) {
+            options.append(option.trimmed());
         }
     }
-
-    if (pollEnabled_) {
-        QJsonArray options;
-        for (const QString& option : pollOptions_) {
-            if (!option.trimmed().isEmpty()) {
-                options.append(option.trimmed());
-            }
-        }
-        payload[u"poll"] = QJsonObject{
-            {QStringLiteral("options"), options},
-            {QStringLiteral("expires_in"), pollExpiresIn_},
-            {QStringLiteral("multiple"), pollMultiple_},
-        };
+    int seconds = pollExpiresIn_;
+    if (pollEndsAt_.isValid()) {
+        // What is left of it, within what the server takes.
+        seconds = static_cast<int>(std::clamp<qint64>(
+            QDateTime::currentDateTimeUtc().secsTo(pollEndsAt_.toUTC()),
+            limits_.minPollExpiration, limits_.maxPollExpiration));
     }
-
-    // G35 — the post quoted, and who may quote this one.
-    if (const QString quoted = quoting_.value(QStringLiteral("statusId")).toString(); !quoted.isEmpty()) {
-        payload[u"quoted_status_id"] = quoted;
+    QJsonObject poll{{QStringLiteral("options"), options},
+                     {QStringLiteral("expires_in"), seconds},
+                     {QStringLiteral("multiple"), pollMultiple_}};
+    if (pollHideTotals_) {
+        poll[u"hide_totals"] = true;
     }
-    if (quotePolicy_ != QLatin1String("public")) {
-        payload[u"quote_approval_policy"] = quotePolicy_;
-    }
-    // G56 — Nextcloud Social's own fields, sent only when chosen.
-    if (!replyPolicy_.isEmpty()) {
-        payload[u"reply_policy"] = replyPolicy_;
-    }
-    if (aiGenerated_) {
-        payload[u"ai_generated"] = true;
-    }
-    if (const int placeId = place_.value(QStringLiteral("id")).toInt(); placeId > 0) {
-        payload[u"place_id"] = placeId;
-    }
-    if (!postAs_.isEmpty()) {
-        payload[u"post_as"] = postAs_;
-    }
-
-    if (scheduledAt_.isValid()) {
-        // The server wants ISO 8601 in UTC; a local-time string is accepted
-        // by Mastodon and silently reinterpreted, which is how a post ends
-        // up an hour out.
-        payload[u"scheduled_at"] = scheduledAt_.toUTC().toString(Qt::ISODate);
-    }
-    return payload;
+    return poll;
 }
+
+QString ComposerController::sentText(int part) const
+{
+    const auto filled = static_cast<int>(
+        std::count_if(threadParts_.cbegin(), threadParts_.cend(),
+                      [](const QString& p) { return !p.trimmed().isEmpty(); }));
+    return postText(part == 0 ? body_ : threadParts_.value(part - 1), threadPosted_ + part,
+                    threadPosted_ + 1 + filled, numberThread_ && editingId_.isEmpty(),
+                    aiGenerated_);
+}
+
+QJsonObject ComposerController::buildPayload() const { return postPayload(toDraft()); }
 
 }  // namespace aloha::ui

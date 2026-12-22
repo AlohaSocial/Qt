@@ -18,39 +18,11 @@ void StoriesController::configure(network::ApiClient* client, network::MediaUplo
                                   bool available, const QString& selfAccountId)
 {
     ++generation_;
-    if (uploader_ != nullptr) {
-        disconnect(uploader_, nullptr, this, nullptr);
-    }
     client_ = client;
     uploader_ = uploader;
     available_ = available && client != nullptr;
     self_ = selfAccountId;
     rail_.clear();
-    if (uploader_ != nullptr) {
-        connect(uploader_, &network::MediaUploader::finished, this,
-                [this](int handle, const network::UploadResult& result) {
-                    if (handle != pendingHandle_ || client_ == nullptr) {
-                        return;
-                    }
-                    pendingHandle_ = 0;
-                    client_->send(network::Endpoint::stories::create(result.mediaId, pendingCaption_,
-                                                                     pendingDuration_))
-                        .then(this, [this](const network::Result<network::Response>& r) {
-                            posting_ = false;
-                            Q_EMIT message(r ? tr("Your story is up for a day")
-                                             : tr("Couldn't post the story"));
-                            refresh();
-                        });
-                });
-        connect(uploader_, &network::MediaUploader::failed, this, [this](int handle, const QString& why) {
-            if (handle == pendingHandle_) {
-                pendingHandle_ = 0;
-                posting_ = false;
-                Q_EMIT message(tr("Couldn't upload the story: %1").arg(why));
-                Q_EMIT changed();
-            }
-        });
-    }
     Q_EMIT changed();
     if (available_) {
         refresh();
@@ -194,20 +166,64 @@ void StoriesController::remove(const QString& storyId)
         });
 }
 
-void StoriesController::post(const QUrl& localFile, const QString& caption, int durationSeconds)
+void StoriesController::post(const QUrl& localFile, const QString& caption, int durationSeconds,
+                             const QString& description)
 {
     if (!available_ || uploader_ == nullptr || posting_) {
         return;
     }
-    pendingCaption_ = caption.left(500);
-    pendingDuration_ = std::clamp(durationSeconds, 3, 30);
+    if (const QString why = uploader_->rejectionReason(localFile); !why.isEmpty()) {
+        Q_EMIT message(tr("Couldn't upload the story: %1").arg(why));
+        return;
+    }
+    // The account it was made with, whichever is shown when it is ready.
+    network::ApiClient* client = client_;
+    const QString account = self_;
+    const QString words = caption.left(500);
+    const int seconds = std::clamp(durationSeconds, 3, 30);
+    auto* job = new QObject(this);
+    const auto finish = [this, job, account](const QString& said, bool up) {
+        posting_ = false;
+        job->deleteLater();
+        Q_EMIT message(said);
+        Q_EMIT changed();
+        Q_EMIT posted(up);
+        if (account == self_) {
+            refresh();
+        }
+    };
     posting_ = true;
     Q_EMIT changed();
-    pendingHandle_ = uploader_->upload(localFile, caption.left(500));
-    if (pendingHandle_ == 0) {
-        posting_ = false;
-        Q_EMIT changed();
+    const int handle = uploader_->upload(localFile, description.isEmpty() ? words : description);
+    if (handle == 0) {
+        finish(tr("Couldn't post the story"), false);
+        return;
     }
+    connect(uploader_, &network::MediaUploader::finished, job,
+            [=](int done, const network::UploadResult& result) {
+                if (done != handle) {
+                    return;
+                }
+                client->send(network::Endpoint::stories::create(result.mediaId, words, seconds))
+                    .then(job, [finish](const network::Result<network::Response>& r) {
+                        finish(r ? tr("Your story is up for a day")
+                                 : r.error().serverMessage.isEmpty()
+                                     ? tr("Couldn't post the story")
+                                     : tr("Couldn't post the story: %1").arg(r.error().serverMessage),
+                               r.has_value());
+                    });
+            });
+    connect(uploader_, &network::MediaUploader::failed, job, [finish, handle](int done, const QString& why) {
+        if (done == handle) {
+            finish(tr("Couldn't upload the story: %1").arg(why), false);
+        }
+    });
+    // Signed out meanwhile.
+    connect(uploader_, &QObject::destroyed, job, [this, job] {
+        posting_ = false;
+        job->deleteLater();
+        Q_EMIT changed();
+    });
 }
 
 }  // namespace aloha::ui

@@ -314,9 +314,20 @@ Unchanged from [Apple 07 §8](../../Apple/docs/07-composer.md).
 - **Editing and redrafting (G45).** `beginEdit` reads the post and
   `/statuses/:id/source`; posting PUTs it with `media_ids` and
   `media_attributes` (the media are re-attached, not uploaded again; their
-  descriptions travel with the edit). Who sees it cannot change. Delete &
-  redraft asks first, deletes with `delete_media=false` as the web app does,
-  and opens the composer with the post's source, media, poll and language.
+  descriptions travel with the edit). Who sees it cannot change. A poll:
+  Nextcloud Social keeps it as it is, so it is shown but not sent; Mastodon
+  deletes a poll an edit does not name and restarts its clock, so it is sent
+  with the time it has left (a closed one is reopened for the server's
+  minimum of five minutes, which the editor says). Delete & redraft asks
+  first, reads the post and its source, and only then deletes with
+  `delete_media=false` as the web app does; the draft (text, media, poll,
+  quote, reply, language) is stored before the composer opens with it.
+- **Attachments.** An attachment that failed blocks posting until it is tried
+  again or removed. Descriptions are sent when typing pauses and always before
+  the post. A 202 upload is polled with a backoff up to 30 s for as long as it
+  takes. Pictures made here (pasted, filtered, cards) live in
+  `outgoing-media` in the app's data folder, readable by the person only, and
+  go when no draft needs them.
 - **Suggestions (G46).** The word at the caret (`@…`, `#…`, `:…`) is looked up
   220 ms after typing stops: `/api/v1/accounts/search`, `/api/v2/search?type=hashtags`,
   the server's custom emoji. Arrows, Return/Tab and Escape drive the list.
@@ -327,10 +338,22 @@ Unchanged from [Apple 07 §8](../../Apple/docs/07-composer.md).
   is never a draft. A post that cannot reach the server (a transport error)
   is queued with its idempotency key and sent when the session is online
   again or the account is signed in; a refused one becomes an ordinary
-  draft. File → Drafts…, and the own profile's **Drafts** tab (G57).
+  draft. The composer and the outbox send through one class, `PostJob`, from
+  the stored draft: it carries every choice (quote, policies, place, team, AI
+  mark), and after each part of a thread it is saved as what is left. A post
+  the server holds for review (`held_for_review`) is not sent again. File → Drafts…, and the own profile's **Drafts** tab (G57).
+- **Several accounts.** Every account that posts has a client and an uploader
+  of its own (`PostingAccounts`), signed in as nobody else. What is being
+  written, uploaded or waiting stays with the account it was started for when
+  another one is shown; an empty composer follows the shown account. The
+  outboxes of all accounts drain side by side.
+- **Conversations.** What is written stays in the box until the server has
+  taken it, per conversation; a failure says why. A Talk link goes only into
+  the conversation the call was started from.
 - **Scheduled posts (G48).** A month grid and hour/minute picker beside the
   presets; File → Scheduled Posts… lists them with Change time, Post now
-  (the scheduled one is cancelled first) and Cancel.
+  (the scheduled one is cancelled first; should posting then fail, it is in
+  the drafts) and Cancel. The last two, and deleting a draft, ask first.
 - **Threads (G49).** "Add to thread" adds parts; they post as a chain, each
   answering the one before with its own idempotency key, numbered `n/m`
   unless switched off. A failure part-way keeps what was not posted,
@@ -354,7 +377,8 @@ Unchanged from [Apple 07 §8](../../Apple/docs/07-composer.md).
 ## As built — Batches 10–13
 
 - **Quotes and who may quote (G35)**, **stories (G55)** and **Nextcloud's
-  fields (G56: reply policy, made with AI, place, GIFs, Attach from your
+  fields (G56: reply policy, made with AI — the hashtag `#AIgenerated`, which
+  is what the server reads — place, GIFs, Attach from your
   Nextcloud)** — Batches 10 and 11.
 - **Pictures (G50).** "Edit picture" in the attachment tray: the eight
   adjustments (Original, Mono, Noir, Warm, Cool, Vivid, Faded, Sepia —

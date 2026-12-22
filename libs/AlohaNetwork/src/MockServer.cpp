@@ -1869,6 +1869,11 @@ QNetworkReply* MockServer::createRequest(Operation op, const QNetworkRequest& re
         return new MockReply(op, request, 0, {}, {}, "application/json", this);
     }
 
+    if (const auto prepared = preparedRoute(logged.method, url.path())) {
+        return new MockReply(op, request, prepared->status, prepared->body, {},
+                             "application/json", this);
+    }
+
     if (rejectTokens_ && !logged.authorization.isEmpty()) {
         return new MockReply(op, request, 401,
                              QByteArrayLiteral(R"({"error":"The access token is invalid"})"),
@@ -1886,6 +1891,10 @@ QNetworkReply* MockServer::createRequest(Operation op, const QNetworkRequest& re
     caller_ = tokenAccounts_.value(logged.authorization.sliced(
                                        std::min<qsizetype>(7, logged.authorization.size())),
                                    {QStringLiteral("1"), QStringLiteral("alice")});
+    if (const auto media = mediaRoute(url.path(), logged)) {
+        return new MockReply(op, request, media->status, media->body, media->link,
+                             media->contentType, this);
+    }
     if (const auto accounts = accountsRoute(url.path(), QUrlQuery(url), logged.method,
                                             logged.body)) {
         return new MockReply(op, request, accounts->status, accounts->body, accounts->link,

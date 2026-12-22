@@ -84,7 +84,15 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
     }
     probe_  = new ServerProbe(client_->networkAccessManager(), this);
     signInFlow_ = new SignInController(client_->networkAccessManager(), this);
-    uploader_ = new network::MediaUploader(client_, this);
+    posting_ = new PostingAccounts(accounts_.get(), client_->networkAccessManager(), this);
+    connect(posting_, &PostingAccounts::authenticationFailed, this, [this](const QString& id) {
+        if (id == account_.id) {
+            handleAuthenticationFailure();
+        } else if (accounts_) {
+            // Marked, not signed out: it is tried once more when shown.
+            accounts_->setNeedsReauthentication(id, true);
+        }
+    });
     streaming_ = new network::StreamingClient(this);
     translation_ = new intelligence::ServerTranslationService(client_, this);
     settings_ = new SettingsController(tokens_, this);
@@ -120,6 +128,10 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
         if (state_ == State::Connected) {
             fetch(true);
             refreshNotifications();
+            // What a busy server turned away is offered again.
+            if (!offline_ && composer_ != nullptr) {
+                composer_->sendOutbox();
+            }
         }
     });
     connect(settings_, &SettingsController::syncChanged, this, [this] {
@@ -240,13 +252,13 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
             &SessionController::openHashtag);
     connect(&profile_, &ProfileController::mentionRequested, this,
             [this](const QString& handle) {
-                if (composer_ != nullptr) {
-                    composer_->setBody(handle + u' ');
+                if (composer_ != nullptr && signedIn()) {
+                    composer_->compose(handle + u' ');
                 }
             });
 
     if (composer_ != nullptr) {
-        composer_->setUploader(uploader_);
+        composer_->setAccounts(posting_);
         connect(composer_, &ComposerController::scheduledPostCreated, this,
                 [this](const QString&, const QDateTime& when) {
                     Q_EMIT toast(tr("Scheduled for %1.")
@@ -301,10 +313,7 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
     // G16 — Show boosts / Show replies apply at once; G83 changes which
     // View menu items do anything.
     connect(settings_, &SettingsController::postingChanged, this, [this] {
-        if (composer_ != nullptr) {
-            composer_->setDefaults(settings_->defaultVisibility(), settings_->defaultLanguage(),
-                                   settings_->defaultSensitive());
-        }
+        passPostingAccount();
     });
     connect(settings_, &SettingsController::feedsChanged, this, [this] {
         loadFromCache();
@@ -324,16 +333,20 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
     }
 
     if (composer_ != nullptr) {
-        composer_->setClient(client_);
         // A new post goes at the head of the timeline it was written in,
         // without waiting for the next refresh.
         connect(composer_, &ComposerController::posted, this,
-                [this](const QString&) { fetch(true); });
+                [this](const QString&) {
+                    if (composer_->authorIsShown()) {
+                        fetch(true);
+                    }
+                });
         // G45 — an edit replaces the post wherever it is shown; a redraft's
         // original leaves every list.
         connect(composer_, &ComposerController::edited, this,
                 [this](const QString&, const QJsonObject& json) {
-                    if (const auto status = models::Status::fromJson(json)) {
+                    if (const auto status = models::Status::fromJson(json);
+                        status && composer_->authorIsShown()) {
                         adoptFreshStatus(*status);
                     }
                     Q_EMIT toast(tr("Post updated"));
@@ -350,7 +363,17 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
         connect(composer_, &ComposerController::queued, this, [this] {
             Q_EMIT toast(tr("You're offline. The post will be sent when you're back online."));
         });
-        connect(composer_, &ComposerController::outboxSent, this, [this](int count) {
+        connect(composer_, &ComposerController::sentElsewhere, this, [this](const QString& id) {
+            if (id == account_.id) {
+                fetch(true);
+            }
+        });
+        connect(composer_, &ComposerController::held, this, &SessionController::toast);
+        connect(composer_, &ComposerController::outboxSent, this,
+                [this](int count, const QString& accountId) {
+            if (accountId == account_.id) {
+                fetch(true);
+            }
             Q_EMIT toast(tr("%n waiting post(s) sent.", nullptr, count));
         });
     }
@@ -470,11 +493,10 @@ void SessionController::rewireForAccount()
         refreshFollowRequests();
     }
     if (composer_ != nullptr) {
-        composer_->setLimits(capabilities_.limits);
-        composer_->setSignedIn(signedIn());
-        composer_->setDrafts(drafts_.get(), signedIn() ? accountId_ : QString());
-        chat_.setClient(client_, signedIn() ? account_.serverAccountId : QString());
-        stories_.configure(client_, uploader_, signedIn() && capabilities_.stories,
+        composer_->setDrafts(drafts_.get(), account_.id);
+        passPostingAccount();
+        chat_.setClient(postingClient_, signedIn() ? account_.serverAccountId : QString());
+        stories_.configure(postingClient_, postingUploader_, signedIn() && capabilities_.stories,
                            account_.serverAccountId);
         // The Nextcloud a Social account lives on is where it is suggested.
         nextcloud_->setAccount(signedIn() ? accountId_ : QString(), apiBase_, drafts_.get());
@@ -487,8 +509,6 @@ void SessionController::rewireForAccount()
             notificationPolicy_.clear();
         }
         refreshFollowedTags();
-        composer_->setDefaults(settings_->defaultVisibility(), settings_->defaultLanguage(),
-                               settings_->defaultSensitive());
         // G82 — the server's posting preferences, where the person has not
         // chosen their own here.
         if (signedIn() && client_ != nullptr) {
@@ -508,7 +528,6 @@ void SessionController::rewireForAccount()
             composer_->sendOutbox();
         }
     }
-    uploader_->setLimits(capabilities_.limits);
     translation_->setCapabilities(capabilities_);
     // The limit is the account's own choice; switching account switches it.
     // Reading anonymously never counts, because nobody is signed in.
@@ -823,6 +842,10 @@ void SessionController::removeAccount(const QString& localId)
     if (nextcloud_ != nullptr) {
         nextcloud_->forgetAccount(id);
     }
+    if (composer_ != nullptr) {
+        composer_->forgetAccount(id);
+    }
+    posting_->forget(id);
     // 03 §4 — every local trace: the token, the rows and the cache (the
     // tables cascade from the account's row), and its settings. The picture
     // cache is shared by every account and holds private posts' and direct
@@ -886,10 +909,7 @@ void SessionController::showNoAccount()
     search_.setSignedIn(false);
     breakReminder_->setSignedIn(false);
     breakReminderPreference_->setAccount(accountId_, nullptr);
-    if (composer_ != nullptr) {
-        composer_->setSignedIn(false);
-        composer_->setDrafts(drafts_.get(), QString());
-    }
+    passPostingAccount();
     resetTimelineState();
     applySource(FeedController::resolveSource(capabilities_, false,
                                               settings_->feedSource(QStringLiteral("home"))));
@@ -1066,6 +1086,7 @@ void SessionController::handleAuthenticationFailure()
                 // The token is good, or the server could not say: re-arm, so
                 // the next 401 is looked at again.
                 client_->setAccessToken(token_);
+                posting_->adopt(account_, token_);
                 return;
             }
             expireSession();
@@ -1088,10 +1109,7 @@ void SessionController::expireSession()
     // stops, until the person signs in again.
     breakReminder_->setSignedIn(false);
     search_.setSignedIn(false);
-    if (composer_ != nullptr) {
-        composer_->setSignedIn(false);
-        composer_->setDrafts(drafts_.get(), QString());
-    }
+    passPostingAccount();
     configureFeeds();
     setState(State::Connected, tr("Your sign-in has expired"));
 }
@@ -1663,13 +1681,9 @@ void SessionController::adoptFreshStatus(const models::Status& fresh)
 
 // ---- The thread's reply field. G30. ----------------------------------------
 
-QString SessionController::quickReplyText(const QString& statusId, const QString& typed)
+QStringList SessionController::replyHandles(const models::Status& status,
+                                            const QString& words) const
 {
-    const QString words = typed.trimmed();
-    const auto status = findStatus(statusId);
-    if (!status) {
-        return words;
-    }
     // Everybody the post names, author first, but never the reader: the
     // composer's rule, and the web app's.
     QStringList handles;
@@ -1685,14 +1699,19 @@ QString SessionController::quickReplyText(const QString& statusId, const QString
         }
         handles.append(handle);
     };
-    addressee(status->account.id, status->account.acct);
-    for (const models::Mention& m : status->mentions) {
+    addressee(status.account.id, status.account.acct);
+    for (const models::Mention& m : status.mentions) {
         addressee(m.id, m.acct);
     }
-    if (handles.isEmpty()) {
-        return words;
-    }
-    return handles.join(u' ') + u' ' + words;
+    return handles;
+}
+
+QString SessionController::quickReplyText(const QString& statusId, const QString& typed)
+{
+    const QString words = typed.trimmed();
+    const auto status = findStatus(statusId);
+    const QStringList handles = status ? replyHandles(*status, words) : QStringList();
+    return handles.isEmpty() ? words : handles.join(u' ') + u' ' + words;
 }
 
 int SessionController::quickReplyRemaining(const QString& statusId, const QString& typed)
@@ -2516,7 +2535,27 @@ void SessionController::passNextcloudLogin()
                    && network::isSameOrigin(nextcloud_->serverUrl(), apiBase_);
     client_->setNextcloudLogin(same ? nextcloud_->user() : QString(),
                                same ? nextcloud_->appPassword() : QString());
+    posting_->setNextcloudLogin(account_.id, same ? nextcloud_->user() : QString(),
+                                same ? nextcloud_->appPassword() : QString());
     Q_EMIT nextcloudLoginChanged();
+}
+
+void SessionController::passPostingAccount()
+{
+    PostingAccount me;
+    if (hasAccount()) {
+        me = posting_->adopt(account_, token_);
+        me.capabilities = capabilities_;
+        // Settings knows the server's own choices as well.
+        me.visibility = settings_->defaultVisibility();
+        me.language = settings_->defaultLanguage();
+        me.sensitive = settings_->defaultSensitive();
+    }
+    postingClient_ = me.client;
+    postingUploader_ = me.uploader;
+    if (composer_ != nullptr) {
+        composer_->setAccount(me);
+    }
 }
 
 QObject* SessionController::api(const QString& method, const QString& path, const QVariant& body)
@@ -2564,6 +2603,11 @@ QVariantMap SessionController::storageUsage() const
 void SessionController::composeWith(const QString& text, const QList<QUrl>& files)
 {
     if (composer_ == nullptr || !signedIn()) {
+        return;
+    }
+    // Never into a published post, nor into another account's words.
+    if ((composer_->mode() == QLatin1String("edit") || !composer_->authorIsShown())
+        && !composer_->setAside()) {
         return;
     }
     if (!text.isEmpty()) {
@@ -2889,7 +2933,8 @@ void SessionController::handleLaunch(const QStringList& arguments)
     for (const LaunchAction& a : resolveLaunch(arguments)) {
         switch (a.kind) {
         case LaunchAction::Kind::Compose:
-            if (composer_ != nullptr && signedIn()) {
+            if (composer_ != nullptr && signedIn()
+                && ((a.text.isEmpty() && a.files.isEmpty()) || composer_->setAside())) {
                 if (!a.text.isEmpty()) {
                     composer_->setBody(a.text);
                 }
@@ -3288,14 +3333,19 @@ bool SessionController::prepareReply(const QString& statusId, const QString& dra
     if (!status) {
         return false;
     }
-    const QString excerpt = html::Parser::parseStatus(*status).plain.left(140);
-    composer_->replyTo(status->id, u'@' + status->account.acct, excerpt,
-                       status->visibilityRaw.isEmpty() ? QStringLiteral("public")
-                                                       : status->visibilityRaw);
-    if (!draft.isEmpty()) {
-        composer_->setBody(draft);
-    }
-    return true;
+    ReplyTarget target;
+    target.statusId = status->id;
+    target.url = status->url ? status->url->toString() : status->uri;
+    target.handle = u'@' + status->account.acct;
+    target.excerpt = status->hasContentWarning()
+        ? tr("Content warning: %1").arg(status->spoilerText)
+        : html::Parser::parseStatus(*status).plain.left(140);
+    target.visibility = status->visibilityRaw.isEmpty() ? QStringLiteral("public")
+                                                        : status->visibilityRaw;
+    target.spoiler = status->hasContentWarning() ? status->spoilerText : QString();
+    target.sensitive = status->sensitive;
+    target.mentions = replyHandles(*status, {});
+    return composer_->reply(target, draft);
 }
 
 // ---- Routing. 05 §5, 09 §6. -------------------------------------------------

@@ -2,6 +2,7 @@
 #include "aloha/ui/ChatController.h"
 
 #include "aloha/html/Parser.h"
+#include "aloha/models/Json.h"
 #include "aloha/models/Status.h"
 #include "aloha/network/Endpoint.h"
 #include "aloha/ui/AvatarIdentity.h"
@@ -9,6 +10,7 @@
 
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QRegularExpression>
 
 #include <algorithm>
 
@@ -18,25 +20,33 @@ ChatController::ChatController(QObject* parent) : QObject(parent) {}
 
 void ChatController::setClient(network::ApiClient* client, const QString& selfAccountId)
 {
+    close();
     client_ = client;
     self_ = selfAccountId;
-    close();
+    recipients_.clear();
+    Q_EMIT recipientsChanged();
+    Q_EMIT draftChanged();
 }
 
 void ChatController::openConversation(const QString& title, const QString& handles,
                                       const QString& lastStatusId)
 {
+    ++conversation_;
     open_ = true;
     title_ = title;
-    handles_ = handles;
+    handles_ = handles.simplified();
     error_.clear();
     messages_.clear();
     Q_EMIT changed();
+    Q_EMIT draftChanged();
     load(lastStatusId);
 }
 
 void ChatController::startNew(const QString& handles, const QString& title)
 {
+    ++generation_;
+    ++conversation_;
+    loading_ = false;
     open_ = true;
     title_ = title.isEmpty() ? handles : title;
     handles_ = handles.simplified();
@@ -44,11 +54,21 @@ void ChatController::startNew(const QString& handles, const QString& title)
     messages_.clear();
     error_.clear();
     Q_EMIT changed();
+    Q_EMIT draftChanged();
+}
+
+void ChatController::setDraft(const QString& text)
+{
+    if (open_ && talks_.value(key()).draft != text) {
+        talks_[key()].draft = text;
+        Q_EMIT draftChanged();
+    }
 }
 
 void ChatController::close()
 {
     ++generation_;
+    ++conversation_;
     open_ = false;
     messages_.clear();
     lastStatusId_.clear();
@@ -144,41 +164,69 @@ void ChatController::load(const QString& statusId)
 void ChatController::send(const QString& text)
 {
     const QString body = text.trimmed();
-    if (client_ == nullptr || body.isEmpty() || sending_) {
+    if (!open_ || client_ == nullptr || body.isEmpty() || sending()) {
         return;
     }
     // Everyone in the conversation is named, or the message reaches no one.
-    QString status = body;
+    QStringList missing;
     for (const QString& handle : handles_.split(u' ', Qt::SkipEmptyParts)) {
-        if (!status.contains(handle, Qt::CaseInsensitive)) {
-            status = handle + u' ' + status;
+        // The whole name: "@bobby" does not name "@bob".
+        const QRegularExpression named(
+            QStringLiteral(R"((^|[^\w@])%1(?![\w@-]|\.\w))").arg(QRegularExpression::escape(handle)),
+            QRegularExpression::CaseInsensitiveOption | QRegularExpression::UseUnicodePropertiesOption);
+        if (!named.match(body).hasMatch()) {
+            missing.append(handle);
         }
     }
-    if (status != pendingText_) {
-        pendingText_ = status;
-        pendingKey_ = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const QString status = missing.isEmpty() ? body : missing.join(u' ') + u' ' + body;
+    const QString talkKey = key();
+    Talk& talk = talks_[talkKey];
+    if (status != talk.attempt) {
+        talk.attempt = status;
+        talk.attemptKey = QUuid::createUuid().toString(QUuid::WithoutBraces);
     }
     QJsonObject payload{{QStringLiteral("status"), status},
                         {QStringLiteral("visibility"), QStringLiteral("direct")}};
     if (!lastStatusId_.isEmpty()) {
         payload[u"in_reply_to_id"] = lastStatusId_;
     }
-    sending_ = true;
+    talk.sending = true;
     error_.clear();
     Q_EMIT changed();
-    client_->send(network::Endpoint::statuses::create(payload, pendingKey_))
-        .then(this, [this](const network::Result<network::Response>& r) {
-            sending_ = false;
-            if (!r) {
-                error_ = r.error().serverMessage.isEmpty() ? r.error().toString()
-                                                           : r.error().serverMessage;
+    client_->send(network::Endpoint::statuses::create(payload, talk.attemptKey))
+        .then(this, [this, talkKey, text, where = conversation_](
+                        const network::Result<network::Response>& r) {
+            Talk& from = talks_[talkKey];
+            from.sending = false;
+            const bool shown = where == conversation_;
+            const bool held = !r && r.error().heldForReview;
+            if (!r && !held) {
+                // What was written stays in the box, to be sent again.
+                if (shown) {
+                    error_ = tr("Your message wasn't sent. %1")
+                                 .arg(r.error().serverMessage.isEmpty() ? r.error().toString()
+                                                                        : r.error().serverMessage);
+                }
                 Q_EMIT changed();
                 return;
             }
-            pendingText_.clear();
-            const QString id = r->object().value(u"id").toString();
+            from.attempt.clear();
+            if (from.draft == text) {
+                from.draft.clear();
+                Q_EMIT draftChanged();
+            }
+            if (held) {
+                if (shown) {
+                    error_ = r.error().serverMessage;
+                }
+                Q_EMIT changed();
+                return;
+            }
+            Q_EMIT changed();
             Q_EMIT sent();
-            load(id);
+            if (shown) {
+                load(models::readId(r->object().value(u"id")));
+            }
         });
 }
 

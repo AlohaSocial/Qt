@@ -1594,12 +1594,7 @@ ApplicationWindow {
                 visible: active
                 sourceComponent: ConversationsPane {
                     onOpenStatus: (id) => window.app.openThread(id)
-                    onReplyTo: (handles) => {
-                        window.draft.reset()
-                        window.draft.visibility = "direct"
-                        window.draft.body = handles + " "
-                        composerWindow.open()
-                    }
+                    onReplyTo: (handles) => window.draft.compose(handles + " ", "direct")
                 }
             }
             Loader {
@@ -1931,12 +1926,7 @@ ApplicationWindow {
                     editProfileDialog.open()
                 }
                 // G60 — Message: a direct message to them, in the composer.
-                onMessageRequested: (handle) => {
-                    window.draft.reset()
-                    window.draft.visibility = "direct"
-                    window.draft.body = handle + " "
-                    composerWindow.open()
-                }
+                onMessageRequested: (handle) => window.draft.compose(handle + " ", "direct")
             }
             SavedFeedPane {
                 anchors.fill: parent

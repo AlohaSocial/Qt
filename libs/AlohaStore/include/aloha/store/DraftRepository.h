@@ -50,6 +50,10 @@ public:
     [[nodiscard]] QList<Draft> drafts(const QString& accountId) const;
     /// Only those waiting to be sent, oldest first.
     [[nodiscard]] QList<Draft> outbox(const QString& accountId) const;
+    /// The media of every draft of every account, as mediaJson.
+    [[nodiscard]] QStringList mediaOfAll() const;
+    /// The accounts something waits for.
+    [[nodiscard]] QStringList outboxAccounts() const;
 
 Q_SIGNALS:
     void changed(const QString& accountId);

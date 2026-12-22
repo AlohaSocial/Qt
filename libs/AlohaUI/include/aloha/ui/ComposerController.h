@@ -9,7 +9,12 @@
 #include "aloha/models/ComposerText.h"
 #include "aloha/models/Status.h"
 #include "aloha/ui/AttachmentModel.h"
+#include "aloha/ui/PostJob.h"
+#include "aloha/ui/PostingAccounts.h"
 
+#include <QHash>
+#include <QPointer>
+#include <QSet>
 #include <QTimer>
 #include <QVariantList>
 
@@ -19,10 +24,27 @@ struct Draft;
 }
 
 #include <QDateTime>
+#include <QJsonObject>
 #include <QObject>
 #include <QUuid>
 
+#include <optional>
+
 namespace aloha::ui {
+
+/// What a reply takes from the post it answers.
+struct ReplyTarget {
+    QString statusId;
+    QString url;          ///< its address, to find it from another server
+    QString handle;       ///< its author, as shown: "@bob@other.example"
+    QString excerpt;
+    QString visibility;
+    QString spoiler;      ///< its content warning, taken over
+    bool sensitive = false;
+    /// Everybody to name: the author first, then who the post names, and
+    /// never the person answering.
+    QStringList mentions;
+};
 
 class ComposerController : public QObject {
     Q_OBJECT
@@ -62,6 +84,13 @@ class ComposerController : public QObject {
                    NOTIFY pollChanged)
     Q_PROPERTY(int pollExpiresIn READ pollExpiresIn WRITE setPollExpiresIn
                    NOTIFY pollChanged)
+    /// The votes stay hidden until the poll ends.
+    Q_PROPERTY(bool pollHideTotals READ pollHideTotals WRITE setPollHideTotals NOTIFY pollChanged)
+    /// An edited post's poll keeps the end it had, until another is chosen:
+    /// this is that end.
+    Q_PROPERTY(QDateTime pollEndsAt READ pollEndsAt NOTIFY pollChanged)
+    /// This server leaves the poll of an edited post as it is.
+    Q_PROPERTY(bool pollLocked READ pollLocked NOTIFY pollChanged)
     Q_PROPERTY(int maxPollOptions READ maxPollOptions NOTIFY limitsChanged)
     Q_PROPERTY(int maxPollOptionCharacters READ maxPollOptionCharacters
                    NOTIFY limitsChanged)
@@ -88,6 +117,8 @@ class ComposerController : public QObject {
     /// G49 — the thread's further parts, after the body.
     Q_PROPERTY(QStringList threadParts READ threadParts NOTIFY threadChanged)
     Q_PROPERTY(bool numberThread READ numberThread WRITE setNumberThread NOTIFY threadChanged)
+    /// Parts of this thread already posted, when the rest is being written on.
+    Q_PROPERTY(int threadPosted READ threadPosted NOTIFY threadChanged)
     /// G46 — [{kind: "account"|"hashtag"|"emoji", insert, label, detail, image}]
     Q_PROPERTY(QVariantList completions READ completions NOTIFY completionsChanged)
     Q_PROPERTY(QString completionToken READ completionToken NOTIFY completionsChanged)
@@ -109,6 +140,12 @@ class ComposerController : public QObject {
     Q_PROPERTY(bool aiGenerated READ aiGenerated WRITE setAiGenerated NOTIFY extrasChanged)
     Q_PROPERTY(QVariantMap place READ place WRITE setPlace NOTIFY extrasChanged)
     Q_PROPERTY(QString postAs READ postAs WRITE setPostAs NOTIFY extrasChanged)
+    /// Who this post goes out as: {id, handle, name, avatar, nextcloud}. What
+    /// is being written stays with the account it was started for, whichever
+    /// is shown meanwhile.
+    Q_PROPERTY(QVariantMap author READ author NOTIFY authorChanged)
+    /// False while the post belongs to another account than the one shown.
+    Q_PROPERTY(bool authorIsShown READ authorIsShown NOTIFY authorChanged)
 
 public:
     explicit ComposerController(network::ApiClient* client = nullptr,
@@ -116,6 +153,16 @@ public:
     /// The session owns the per-account client and hands it over once it
     /// exists, so the composer is never bound to a stale one.
     void setClient(network::ApiClient*);
+    /// Everybody who can post from here. Not owned.
+    void setAccounts(PostingAccounts*);
+    /// The account the session shows now. An empty composer becomes its;
+    /// one with something in it keeps its author.
+    void setAccount(const PostingAccount&);
+    /// The account was signed out: what was being written as it goes too.
+    void forgetAccount(const QString& id);
+    [[nodiscard]] QVariantMap author() const;
+    [[nodiscard]] QString authorId() const { return author_.id; }
+    [[nodiscard]] bool authorIsShown() const { return author_.id == shown_.id; }
 
     [[nodiscard]] QString body() const { return body_; }
     void setBody(const QString&);
@@ -160,11 +207,20 @@ public:
     /// Seconds. Clamped to the server's own bounds — 02 §3.
     [[nodiscard]] int pollExpiresIn() const { return pollExpiresIn_; }
     void setPollExpiresIn(int);
+    [[nodiscard]] bool pollHideTotals() const { return pollHideTotals_; }
+    void setPollHideTotals(bool);
+    [[nodiscard]] QDateTime pollEndsAt() const { return pollEndsAt_; }
+    [[nodiscard]] bool pollLocked() const
+    {
+        return !editingId_.isEmpty() && author_.capabilities.isNextcloudSocial();
+    }
     [[nodiscard]] int maxPollOptions() const { return limits_.maxPollOptions; }
     [[nodiscard]] int maxPollOptionCharacters() const
     {
         return limits_.maxPollCharactersPerOption;
     }
+    /// The person's choice of how long it runs, from now.
+    Q_INVOKABLE void choosePollDuration(int seconds);
     Q_INVOKABLE void addPollOption();
     Q_INVOKABLE void removePollOption(int index);
     Q_INVOKABLE void setPollOption(int index, const QString& text);
@@ -191,6 +247,7 @@ public:
     [[nodiscard]] QVariantList drafts() const;
     [[nodiscard]] int outboxCount() const;
     [[nodiscard]] QStringList threadParts() const { return threadParts_; }
+    [[nodiscard]] int threadPosted() const { return threadPosted_; }
     [[nodiscard]] bool numberThread() const { return numberThread_; }
     void setNumberThread(bool);
     [[nodiscard]] QVariantList completions() const { return completions_; }
@@ -243,13 +300,13 @@ public:
     Q_INVOKABLE void quote(const QString& statusId, const QString& authorName, const QString& excerpt);
     Q_INVOKABLE void clearQuote();
     [[nodiscard]] QString replyPolicy() const { return replyPolicy_; }
-    void setReplyPolicy(const QString& v) { replyPolicy_ = v; Q_EMIT extrasChanged(); }
+    void setReplyPolicy(const QString&);
     [[nodiscard]] bool aiGenerated() const { return aiGenerated_; }
-    void setAiGenerated(bool v) { aiGenerated_ = v; Q_EMIT extrasChanged(); }
+    void setAiGenerated(bool);
     [[nodiscard]] QVariantMap place() const { return place_; }
-    void setPlace(const QVariantMap& v) { place_ = v; Q_EMIT extrasChanged(); }
+    void setPlace(const QVariantMap&);
     [[nodiscard]] QString postAs() const { return postAs_; }
-    void setPostAs(const QString& v) { postAs_ = v; Q_EMIT extrasChanged(); }
+    void setPostAs(const QString&);
     /// G56 — a GIF from the server's pack, by its slug, as an attachment.
     Q_INVOKABLE void attachGif(const QString& slug, const QString& title);
 
@@ -263,6 +320,19 @@ public:
     Q_INVOKABLE bool pasteFromClipboard();
     /// G51 — where a rendered text card is saved before it is attached.
     Q_INVOKABLE QUrl temporaryImageUrl() const;
+
+    /// Clears the way for another post: what is there is kept as a draft,
+    /// which is said, and an edit is left without touching the published
+    /// post. False, with nothing changed, while a post is being sent.
+    bool setAside();
+    /// A new post that starts with `text`, seen by `visibility` (the
+    /// account's own choice when empty). Opens the composer.
+    Q_INVOKABLE bool compose(const QString& text, const QString& visibility = {});
+    /// The composer was closed: an empty one forgets whom it answered or
+    /// quoted, and the draft it had been.
+    Q_INVOKABLE void leave();
+    /// `text` instead of the mentions, when something was written already.
+    bool reply(const ReplyTarget&, const QString& text = {});
 
     Q_INVOKABLE void reset();
     Q_INVOKABLE void replyTo(const QString& statusId, const QString& handle,
@@ -297,14 +367,49 @@ Q_SIGNALS:
     void redrafted(const QString& statusId);
     /// G47 — the post could not reach the server and waits in the outbox.
     void queued();
-    void outboxSent(int count);
+    void outboxSent(int count, const QString& accountId);
+    /// The server keeps the post until a moderator has looked at it: it is
+    /// neither shown nor to be sent again.
+    void held(const QString& message);
+    /// A post went out without the composer: a scheduled one sent now.
+    void sentElsewhere(const QString& accountId);
     /// The composer should open (an edit, a redraft, a draft reopened).
     void openRequested();
     void notice(const QString& message);
     void quoteChanged();
     void extrasChanged();
+    void authorChanged();
 
 private:
+    void adopt(const PostingAccount&);
+    /// Something in it that belongs to its author.
+    [[nodiscard]] bool inUse() const;
+    /// Whose draft this is.
+    [[nodiscard]] QString draftOwner() const
+    {
+        return author_.id.isEmpty() ? draftAccount_ : author_.id;
+    }
+    /// The client lists and changes of the shown account go through.
+    [[nodiscard]] network::ApiClient* shownClient() const
+    {
+        return shown_.client != nullptr ? shown_.client : client_;
+    }
+
+    /// Who the reply may be seen by at most, from the post it answers.
+    QString replyFloor_;
+    QString replyToUrl_;
+    /// What the app wrote itself — mentions, a warning taken over. It is no
+    /// reason to keep a draft.
+    QString givenBody_;
+    QString givenSpoiler_;
+    /// An edit as it was opened, to see whether anything has changed.
+    std::optional<QJsonObject> opened_;
+    [[nodiscard]] QJsonObject editState() const;
+
+    PostingAccounts* accounts_ = nullptr;
+    PostingAccount shown_;
+    PostingAccount author_;
+    QPointer<PostJob> job_;
     void setPosting(bool, const QString& error = {});
     [[nodiscard]] static int visibilityRank(const QString&);
 
@@ -334,6 +439,11 @@ private:
     int  pollExpiresIn_ = 24 * 60 * 60;
     bool pollEnabled_  = false;
     bool pollMultiple_ = false;
+    bool pollHideTotals_ = false;
+    QDateTime pollEndsAt_;
+    /// The answer to an older request for a post to edit is dropped.
+    int editRequest_ = 0;
+    QString openedQuotePolicy_;
 
     QString   language_;
     QDateTime scheduledAt_;
@@ -344,13 +454,28 @@ private:
     static constexpr int kMinScheduleSeconds = 5 * 60;
 
     // -- Batch 6 -------------------------------------------------------------
-    void postPart(int index, const QString& inReplyTo, const QStringList& parts,
-                  const QJsonObject& base, const QString& firstId);
-    void queueCurrent();
+    void sendPost();
+    void sendEdit();
+    /// Removes the pictures made here that no draft and no post being
+    /// written needs any more.
+    void tidyMedia() const;
+    /// Where a new post's job ends.
+    void settlePost(PostJob*, PostJob::Outcome, bool wasScheduled, const QDateTime& when);
+    void sendNextWaiting(const QString& accountId);
     void fill(const store::Draft&);
+    /// A post of the shown account as the draft it would be written from.
+    [[nodiscard]] store::Draft draftOf(const QJsonObject& status, const QJsonObject& source) const;
+    /// The content changed: what is sent next is another post than any sent
+    /// before, so it gets a key of its own.
+    void renewKey();
+    void extraTouched();
+    /// True, and says so, while the outbox is sending that very draft.
+    [[nodiscard]] bool refuseWhileSending(const QString& draftId);
+    [[nodiscard]] QJsonObject pollPayload() const;
+    /// The text of one part as it will be sent, for counting.
+    [[nodiscard]] QString sentText(int part) const;
     [[nodiscard]] store::Draft toDraft() const;
     void scheduleAutosave();
-    [[nodiscard]] static bool isOffline(int kind);
 
     store::DraftRepository* draftStore_ = nullptr;
     QString draftAccount_;
@@ -358,6 +483,8 @@ private:
     QString editingId_;
     QStringList threadParts_;
     bool numberThread_ = true;
+    /// How many parts of this thread are on the server already.
+    int threadPosted_ = 0;
     QVariantList completions_;
     QString completionToken_;
     int completionGeneration_ = 0;
@@ -367,7 +494,15 @@ private:
     QString pendingEmojiToken_;
     QVariantList scheduled_;
     bool scheduledLoading_ = false;
-    bool sendingOutbox_ = false;
+    struct OutboxRun {
+        int sent = 0;
+        /// Each waiting post is tried once per run.
+        QSet<QString> tried;
+        QString sending;
+        QPointer<PostJob> job;
+    };
+    /// One run per account, so one account's trouble holds up nobody else's.
+    QHash<QString, OutboxRun> outboxRuns_;
     QTimer autosave_;
     QString defaultVisibility_ = QStringLiteral("public");
     QVariantMap quoting_;

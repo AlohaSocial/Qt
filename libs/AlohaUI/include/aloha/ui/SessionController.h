@@ -285,7 +285,8 @@ public:
     [[nodiscard]] AccountListModel* interactions() { return &interactions_; }
     [[nodiscard]] QString interactionsKind() const { return interactionsKind_; }
     [[nodiscard]] QString interactionsStatusId() const { return interactionsStatusId_; }
-    [[nodiscard]] network::MediaUploader* uploader() { return uploader_; }
+    [[nodiscard]] network::MediaUploader* uploader() { return postingUploader_; }
+    [[nodiscard]] network::ApiClient* postingClient() { return postingClient_; }
     [[nodiscard]] QString source() const { return source_; }
     [[nodiscard]] QVariantList sourceChoices() const;
     [[nodiscard]] int newPostsCount() const { return static_cast<int>(held_.size()); }
@@ -744,6 +745,8 @@ private:
                          bool notifications = true);
     /// A poll as the server answered it, in every list and the cache.
     void adoptPoll(const models::Poll&);
+    /// Whom a reply to `status` names, without anyone `words` names already.
+    [[nodiscard]] QStringList replyHandles(const models::Status& status, const QString& words) const;
     /// Sets the composer up as a reply. `draft` replaces its body when set.
     bool prepareReply(const QString& statusId, const QString& draft = {});
     /// 03 §5 — a 401 is confirmed with verify_credentials before the
@@ -784,7 +787,12 @@ private:
     std::unique_ptr<store::DraftRepository> drafts_;
     std::unique_ptr<store::AccountRepository> accounts_;
     SignInController* signInFlow_ = nullptr;
-    network::MediaUploader* uploader_ = nullptr;
+    PostingAccounts* posting_ = nullptr;
+    /// Tells whatever posts who the shown account is, whenever that, its
+    /// sign-in or its choices change.
+    void passPostingAccount();
+    network::ApiClient* postingClient_ = nullptr;
+    network::MediaUploader* postingUploader_ = nullptr;
     network::StreamingClient* streaming_ = nullptr;
     intelligence::ServerTranslationService* translation_ = nullptr;
     design::DesignTokens* tokens_ = nullptr;

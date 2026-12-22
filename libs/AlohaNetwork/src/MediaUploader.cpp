@@ -16,7 +16,10 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QPointer>
+#include <QSet>
 #include <QTimer>
+
+#include <algorithm>
 
 namespace aloha::network {
 namespace {
@@ -24,11 +27,25 @@ namespace {
 /// Marks a reply the person cancelled, apart from one that timed out.
 constexpr auto kAskedToStop = "alohaAskedToStop";
 
-/// 07 §4 — a 202 is polled, not spun on. Six attempts on a widening interval
-/// covers a minute and a half, which is what transcoding a phone video takes;
-/// past that the composer says so rather than pretending.
-constexpr int kMaxProcessingPolls = 6;
-constexpr int kFirstPollDelayMs   = 1500;
+/// 07 §4 — a 202 is polled, not spun on: at widening intervals up to half a
+/// minute, and for as long as the server takes. A long video on a small
+/// server takes many minutes.
+constexpr int kFirstPollDelayMs = 1500;
+constexpr int kMaxPollDelayMs   = 30000;
+
+/// A file name inside a quoted header value, as browsers write it.
+QByteArray headerFileName(QString name)
+{
+    name.replace(u'"', QLatin1String("%22"))
+        .replace(u'\r', QLatin1String("%0D"))
+        .replace(u'\n', QLatin1String("%0A"));
+    return name.toUtf8();
+}
+
+QString whyOf(const ApiError& e)
+{
+    return e.serverMessage.isEmpty() ? e.toString() : e.serverMessage;
+}
 
 QString humanSize(qint64 bytes)
 {
@@ -46,6 +63,8 @@ struct MediaUploader::Private {
     models::ServerLimits limits;
     int nextHandle = 1;
     QHash<int, QPointer<QNetworkReply>> inFlight;
+    QSet<QString> following;
+    int firstPollDelayMs = kFirstPollDelayMs;
 };
 
 MediaUploader::MediaUploader(ApiClient* client, QObject* parent)
@@ -131,10 +150,9 @@ int MediaUploader::upload(const QUrl& localFile, const QString& description)
     QHttpPart filePart;
     filePart.setHeader(QNetworkRequest::ContentTypeHeader,
                        mimeTypeFor(QFileInfo(path).fileName()));
-    filePart.setHeader(
-        QNetworkRequest::ContentDispositionHeader,
-        QVariant(QStringLiteral(R"(form-data; name="file"; filename="%1")")
-                     .arg(QFileInfo(path).fileName())));
+    filePart.setRawHeader("Content-Disposition",
+                          "form-data; name=\"file\"; filename=\""
+                              + headerFileName(QFileInfo(path).fileName()) + '"');
     // The multipart takes ownership of the device, and the reply takes
     // ownership of the multipart — so neither is deleted here.
     file->setParent(multiPart);
@@ -221,7 +239,7 @@ int MediaUploader::upload(const QUrl& localFile, const QString& description)
         }
         Q_EMIT finished(handle, result);
         if (result.processing) {
-            pollProcessing(result.mediaId, 0);
+            followProcessing(result.mediaId);
         }
     });
 
@@ -261,30 +279,66 @@ int MediaUploader::uploadFromNextcloudFile(const QString& path,
             Q_EMIT progress(handle, 1, 1);
             Q_EMIT finished(handle, result);
             if (result.processing) {
-                pollProcessing(result.mediaId, 0);
+                followProcessing(result.mediaId);
             }
         });
     return handle;
 }
 
-void MediaUploader::pollProcessing(const QString& mediaId, int attempt)
+void MediaUploader::setFirstPollDelay(int ms) { d->firstPollDelayMs = ms; }
+
+void MediaUploader::followProcessing(const QString& mediaId)
 {
-    if (attempt >= kMaxProcessingPolls || d->client == nullptr) {
+    if (!mediaId.isEmpty() && !d->following.contains(mediaId)) {
+        d->following.insert(mediaId);
+        pollProcessing(mediaId, 0);
+    }
+}
+
+void MediaUploader::stopFollowing(const QString& mediaId) { d->following.remove(mediaId); }
+
+void MediaUploader::check(const QString& mediaId)
+{
+    if (d->client == nullptr || mediaId.isEmpty()) {
         return;
     }
+    d->client->send(Endpoint::misc::mediaStatus(mediaId))
+        .then(this, [this, mediaId](const Result<Response>& r) {
+            if (!r && (r.error().httpStatus == 404 || r.error().httpStatus == 410)) {
+                Q_EMIT gone(mediaId);
+            }
+        });
+}
+
+void MediaUploader::pollProcessing(const QString& mediaId, int attempt)
+{
     // Widening interval: 1.5 s, 3 s, 6 s, … rather than a fixed poll, because
     // a short video is ready almost at once and a long one is not ready for
     // a minute.
-    const int delay = kFirstPollDelayMs * (1 << attempt);
+    const int delay = std::min(kMaxPollDelayMs, d->firstPollDelayMs * (1 << std::min(attempt, 10)));
     QTimer::singleShot(delay, this, [this, mediaId, attempt] {
+        if (d->client == nullptr || !d->following.contains(mediaId)) {
+            return;
+        }
         d->client->send(Endpoint::misc::mediaStatus(mediaId))
             .then(this, [this, mediaId, attempt](const Result<Response>& r) {
+                if (!d->following.contains(mediaId)) {
+                    return;
+                }
                 if (!r) {
+                    const ApiError& e = r.error();
+                    if (e.kind == ApiError::Kind::Http && !e.isRetryable()) {
+                        // Said for good: it could not be processed.
+                        d->following.remove(mediaId);
+                        Q_EMIT processingFailed(mediaId, whyOf(e));
+                        return;
+                    }
                     pollProcessing(mediaId, attempt + 1);
                     return;
                 }
                 const auto url = models::readUrl(r->object().value(u"url"));
                 if (url && !url->isEmpty()) {
+                    d->following.remove(mediaId);
                     Q_EMIT processingFinished(mediaId, *url);
                 } else {
                     pollProcessing(mediaId, attempt + 1);
@@ -303,6 +357,8 @@ void MediaUploader::updateDescription(const QString& mediaId,
         .then(this, [this, mediaId](const Result<Response>& r) {
             if (r) {
                 Q_EMIT descriptionUpdated(mediaId);
+            } else {
+                Q_EMIT descriptionFailed(mediaId, whyOf(r.error()));
             }
         });
 }
