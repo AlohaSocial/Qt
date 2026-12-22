@@ -12,6 +12,8 @@
 #include <QTimer>
 #include <QUrlQuery>
 
+#include <algorithm>
+
 namespace aloha::network::testing {
 namespace {
 
@@ -21,7 +23,7 @@ class MockReply : public QNetworkReply {
 public:
     MockReply(QNetworkAccessManager::Operation op, const QNetworkRequest& request,
               int status, QByteArray body, const QByteArray& link,
-              const QByteArray& contentType, QObject* parent)
+              const QByteArray& contentType, QObject* parent, bool silent = false)
         : QNetworkReply(parent), body_(std::move(body))
     {
         setRequest(request);
@@ -42,15 +44,31 @@ public:
             setError(HostNotFoundError, QStringLiteral("mock: no network"));
         }
         open(ReadOnly | Unbuffered);
-        QTimer::singleShot(0, this, [this] {
-            if (!body_.isEmpty()) {
-                Q_EMIT readyRead();
-            }
-            Q_EMIT finished();
-        });
+        if (!silent) {
+            QTimer::singleShot(0, this, &MockReply::answer);
+        }
     }
 
-    void abort() override { setError(OperationCanceledError, QStringLiteral("aborted")); }
+    void answer()
+    {
+        if (isFinished()) {
+            return;
+        }
+        setFinished(true);
+        if (!body_.isEmpty()) {
+            Q_EMIT readyRead();
+        }
+        Q_EMIT finished();
+    }
+
+    void abort() override
+    {
+        if (!isFinished()) {
+            setError(OperationCanceledError, QStringLiteral("aborted"));
+            body_.clear();
+            answer();
+        }
+    }
     [[nodiscard]] qint64 bytesAvailable() const override
     {
         return body_.size() - offset_ + QIODevice::bytesAvailable();
@@ -1047,11 +1065,11 @@ MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& q
     // ---- Timelines --------------------------------------------------------
     if (!timeline_.isEmpty()
         && (path == QLatin1String("/api/v1/timelines/home")
-            || path == QLatin1String("/api/v1/timelines/public"))
-        && !query.hasQueryItem(QStringLiteral("only_video"))
+            || path == QLatin1String("/api/v1/timelines/public")
+            || path == QLatin1String("/api/v1/timelines/interests"))
         && !query.hasQueryItem(QStringLiteral("only_news"))
-        && !query.hasQueryItem(QStringLiteral("only_media"))) {
-        return {200, worldPage(query)};
+        && (hasExtensions || !query.hasQueryItem(QStringLiteral("only_video")))) {
+        return worldPage(path, query);
     }
     if (path.startsWith(QLatin1String("/api/v1/timelines/"))) {
         // 02 §3 — only_video/only_news are Nextcloud Social's own; a server
@@ -1154,6 +1172,19 @@ void MockServer::setTimeline(const QList<int>& posts)
     timeline_ = posts;
 }
 
+void MockServer::setSilent(const QString& part)
+{
+    silent_ = part;
+    if (part.isEmpty()) {
+        const auto waiting = std::exchange(waiting_, {});
+        for (const QPointer<QNetworkReply>& reply : waiting) {
+            if (reply != nullptr) {
+                static_cast<MockReply*>(reply.data())->answer();
+            }
+        }
+    }
+}
+
 void MockServer::addToTimeline(const QList<int>& posts)
 {
     timeline_.append(posts);
@@ -1167,7 +1198,7 @@ int MockServer::postNumber(const QString& id) const
     return id.toInt();
 }
 
-QByteArray MockServer::worldPage(const QUrlQuery& query) const
+MockServer::Route MockServer::worldPage(const QString& path, const QUrlQuery& query) const
 {
     const bool numericIds = flavour_ != Flavour::Mastodon43;
     const int limit = query.hasQueryItem(QStringLiteral("limit"))
@@ -1183,8 +1214,36 @@ QByteArray MockServer::worldPage(const QUrlQuery& query) const
 
     QList<int> sorted = timeline_;
     std::sort(sorted.begin(), sorted.end(), std::greater<>());
+    const auto narrowedTo = [&query](const char* parameter) {
+        return query.queryItemValue(QString::fromLatin1(parameter)) == QLatin1String("true");
+    };
+    const bool onlyMedia = narrowedTo("only_media");
+    const bool onlyVideo = narrowedTo("only_video");
+    sorted.removeIf([&](int n) {
+        const QString kind = timelineKinds_.value(n);
+        const bool video = kind == QLatin1String("video") || kind == QLatin1String("short");
+        const bool media = video || kind == QLatin1String("photo")
+                        || kind == QLatin1String("audio");
+        return (onlyVideo && !video) || (onlyMedia && !media);
+    });
+
+    // TimelineApiController::interests — ranked, and paged by a cursor of
+    // the server's own. A max_id without one is answered with an empty page.
+    const bool ranked = path.endsWith(QLatin1String("/interests"));
+    int rankedFrom = 0;
+    if (ranked) {
+        if (query.hasQueryItem(QStringLiteral("max_id"))
+            && !query.hasQueryItem(QStringLiteral("cursor"))) {
+            return {200, QByteArrayLiteral("[]")};
+        }
+        // The most popular first: here, those whose number ends highest.
+        std::ranges::stable_sort(sorted, std::greater<>(), [](int n) { return n % 10; });
+        rankedFrom = query.queryItemValue(QStringLiteral("cursor")).toInt();
+    }
     QList<int> picked;
-    if (fromMin) {
+    if (ranked) {
+        picked = sorted.mid(rankedFrom, limit);
+    } else if (fromMin) {
         // min_id: the posts immediately above it, oldest first, then served
         // newest first — Mastodon's forward paging.
         for (auto it = sorted.crbegin(); it != sorted.crend() && picked.size() < limit; ++it) {
@@ -1228,10 +1287,59 @@ QByteArray MockServer::worldPage(const QUrlQuery& query) const
             s[u"account"] = bob;
             s[u"in_reply_to_id"] = QStringLiteral("99997");
             s[u"in_reply_to_account_id"] = QStringLiteral("1");
+        } else if (kind == QLatin1String("short")) {
+            s[u"media_attachments"] =
+                status(n, numericIds, true).value(u"media_attachments");
+        } else if (!kind.isEmpty()) {
+            const bool video = kind == QLatin1String("video");
+            const bool audio = kind == QLatin1String("audio");
+            QJsonObject original{{QStringLiteral("width"), 1920},
+                                 {QStringLiteral("height"), 1080}};
+            if (video || audio) {
+                original[u"duration"] = 600;
+            }
+            s[u"media_attachments"] = QJsonArray{QJsonObject{
+                {QStringLiteral("id"), QStringLiteral("m%1").arg(n)},
+                {QStringLiteral("type"), kind == QLatin1String("photo")
+                                             ? QStringLiteral("image") : kind},
+                {QStringLiteral("url"),
+                 QStringLiteral("https://cloud.example/media/%1").arg(n)},
+                {QStringLiteral("meta"), QJsonObject{{QStringLiteral("original"), original}}}}};
         }
         page.append(s);
     }
-    return QJsonDocument(page).toJson(QJsonDocument::Compact);
+
+    // NextcloudApiController::paged — `next` only when the page was full,
+    // `prev` whenever it held anything.
+    QByteArray link;
+    if (!page.isEmpty()) {
+        const auto cursor = [&](const QString& key, const QString& value, const char* rel) {
+            QUrlQuery q(query);
+            for (const char* used : {"max_id", "min_id", "since_id", "cursor"}) {
+                q.removeAllQueryItems(QString::fromLatin1(used));
+            }
+            q.addQueryItem(key, value);
+            QUrl url(QStringLiteral("https://%1%2").arg(host_, path));
+            url.setQuery(q);
+            return '<' + url.toEncoded() + ">; rel=\"" + rel + '"';
+        };
+        const auto idOf = [&](int n) {
+            return numericIds ? QString::number(n)
+                              : QString::number(1000000000000000000LL + n);
+        };
+        if (ranked) {
+            if (rankedFrom + picked.size() < sorted.size()) {
+                link = cursor(QStringLiteral("cursor"),
+                              QString::number(rankedFrom + picked.size()), "next");
+            }
+        } else {
+            if (picked.size() >= limit) {
+                link = cursor(QStringLiteral("max_id"), idOf(picked.last()), "next") + ", ";
+            }
+            link += cursor(QStringLiteral("min_id"), idOf(picked.first()), "prev");
+        }
+    }
+    return {200, QJsonDocument(page).toJson(QJsonDocument::Compact), link};
 }
 
 MockServer::Route MockServer::notificationsPage(bool grouped, const QUrlQuery& query) const
@@ -1905,8 +2013,13 @@ QNetworkReply* MockServer::createRequest(Operation op, const QNetworkRequest& re
                              wellbeing->link, wellbeing->contentType, this);
     }
     const Route route = resolve(url.path(), QUrlQuery(url), op, logged.body);
-    return new MockReply(op, request, route.status, route.body, route.link,
-                         route.contentType, this);
+    const bool silent = !silent_.isEmpty() && url.path().contains(silent_);
+    auto* reply = new MockReply(op, request, route.status, route.body, route.link,
+                                route.contentType, this, silent);
+    if (silent) {
+        waiting_.append(reply);
+    }
+    return reply;
 }
 
 }  // namespace aloha::network::testing

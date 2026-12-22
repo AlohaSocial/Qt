@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/ui/FeedController.h"
 
+#include "aloha/ui/CachedEntries.h"
+
+#include <algorithm>
+
 namespace aloha::ui {
 
 using models::FeedMode;
@@ -9,6 +13,9 @@ using network::Endpoint;
 
 namespace {
 constexpr int kPageSize = 40;
+constexpr int kShownAtFirst = 200;
+/// A search the mode does itself stops once it has this many.
+constexpr int kEnough = 20;
 }
 
 FeedController::FeedController(FeedMode mode, network::ApiClient* client,
@@ -115,13 +122,30 @@ QVariantList FeedController::sourceChoices() const
     return sourceChoicesFor(capabilities_, signedIn_);
 }
 
+void FeedController::startOver()
+{
+    ++generation_;
+    fetching_ = false;
+    loading_ = false;
+    offline_ = false;
+    exhausted_ = false;
+    foundNothing_ = false;
+    wanted_ = false;
+    errorText_.clear();
+    shownLimit_ = kShownAtFirst;
+    resumeAt_.clear();
+    resumeUnder_.clear();
+    olderFailed_.invalidate();
+}
+
 void FeedController::configure(const models::ServerCapabilities& caps,
                                store::TimelineRepository* repo,
                                const QString& accountId, bool signedIn,
                                const QString& preferredSource, bool frozen)
 {
-    ++generation_;
-    fetching_ = false;
+    const QString keyBefore = timelineKey_;
+    const QString accountBefore = accountId_;
+    const bool wasWanted = wanted_;
     frozen_ = frozen;
     capabilities_ = caps;
     repo_         = repo;
@@ -133,40 +157,40 @@ void FeedController::configure(const models::ServerCapabilities& caps,
     timelineKey_ = FeedSource::timelineKey(mode_, sourceKey(source_));
     available_   = FeedSource::isAvailable(mode_, caps);
     sparse_      = FeedSource::resultsMayBeSparse(mode_, caps);
+    startOver();
+    // The same list, for which the server's word changed: what is on screen
+    // stays, and a page that was under way is asked for again.
+    const bool same = keyBefore == timelineKey_ && accountBefore == accountId_;
+    if (!same) {
+        model_.setStatuses({});
+    }
     Q_EMIT stateChanged();
     if (before != source_) {
         Q_EMIT sourceChanged();
+    }
+    if (same && wasWanted) {
+        refresh();
     }
 }
 
 void FeedController::setSource(const QString& source)
 {
-    if (source == source_ || !capabilities_.feedSourceAvailable(source, signedIn_)) {
+    if (source == source_ || !sourceAvailable(capabilities_, source, signedIn_)) {
         return;
     }
     source_ = source;
     timelineKey_ = FeedSource::timelineKey(mode_, sourceKey(source_));
-    // What this source cached last time shows at once; the refresh brings
-    // it up to date.
-    QList<TimelineModel::Entry> cached;
-    if (repo_ != nullptr) {
-        for (models::Status& s : repo_->statuses(accountId_, timelineKey_, 200)) {
-            cached.append({QString(), std::move(s)});
-        }
-    }
+    startOver();
+    // Never another source's posts under this one's name.
     model_.setStatuses({});
-    model_.setEntries(cached);
     Q_EMIT sourceChanged();
     Q_EMIT sourceChosen(source_);
-    Q_EMIT stateChanged();
-    fetching_ = false;
     refresh();
 }
 
 void FeedController::clear()
 {
-    ++generation_;
-    fetching_ = false;
+    startOver();
     model_.setStatuses({});
     setState(false, {});
 }
@@ -178,7 +202,17 @@ void FeedController::setState(bool loading, const QString& text)
     Q_EMIT stateChanged();
 }
 
-Endpoint FeedController::buildEndpoint(bool atHead) const
+QString FeedController::countText() const
+{
+    return model_.rowCount() == 0 ? QString() : tr("%n post(s)", nullptr, model_.rowCount());
+}
+
+bool FeedController::picksLocally() const
+{
+    return mode_ != FeedMode::Home && !FeedSource::serverNarrows(mode_, capabilities_);
+}
+
+Endpoint FeedController::endpoint() const
 {
     Endpoint::timelines::Narrowing narrowing;
     // Only ever sent where the capability probe found them — 06 §2.
@@ -186,144 +220,248 @@ Endpoint FeedController::buildEndpoint(bool atHead) const
     narrowing.onlyNews  = mode_ == FeedMode::News   && capabilities_.onlyNewsFilter;
     narrowing.onlyVideo = (mode_ == FeedMode::Video || mode_ == FeedMode::Shorts)
                        && capabilities_.onlyVideoFilter;
+    return sourceEndpoint(source_, narrowing);
+}
 
-    Endpoint endpoint = sourceEndpoint(source_, narrowing);
-
-    const QString newest = repo_ ? repo_->newestId(accountId_, timelineKey_) : QString();
-    const QString oldest = repo_ ? repo_->oldestId(accountId_, timelineKey_) : QString();
-
-    // 08 §8 rule 1 — never insert without an anchor.
-    const int factor = FeedSource::overFetchFactor(mode_, capabilities_);
-    const int limit  = std::min(50, kPageSize * std::max(1, factor) / factor);
-    if (atHead) {
-        endpoint.paged(limit, {}, newest);
-    } else {
-        endpoint.paged(limit, oldest);
+void FeedController::showCache(const std::optional<QSet<QString>>& changed)
+{
+    if (repo_ == nullptr) {
+        return;
     }
-    return endpoint;
+    QList<store::TimelineRow> rows = repo_->rows(accountId_, timelineKey_, shownLimit_);
+    const auto hole = std::ranges::find_if(rows, &store::TimelineRow::isGapMarker);
+    rows.erase(hole, rows.end());
+    model_.setEntries(cachedEntries(*repo_, accountId_, model_, rows, changed));
 }
 
 void FeedController::refresh()
 {
-    if (frozen_) {
-        showCache();
-    } else if (available_) {
-        fetchPage(true);
+    if (!available_) {
+        return;
     }
+    // What was cached shows first, whether or not there is a network.
+    if (!wanted_ || frozen_) {
+        wanted_ = true;
+        showCache();
+        setState(loading_, countText());
+    }
+    if (frozen_ || fetching_ || client_ == nullptr || client_->apiBase().isEmpty()) {
+        return;
+    }
+    // The newest page as it is now, not what came after the newest cached
+    // post: that answers with the oldest of them, and never catches up.
+    Search search;
+    if (repo_ != nullptr && !ranked()) {
+        search.downTo = repo_->newestId(accountId_, timelineKey_);
+    }
+    start(std::move(search), {});
 }
 
 void FeedController::loadOlder()
 {
-    if (available_ && !frozen_) {
-        fetchPage(false);
+    if (!available_ || fetching_ || !wanted_ || repo_ == nullptr) {
+        return;
     }
-}
+    const QList<store::TimelineRow> rows = repo_->rows(accountId_, timelineKey_, shownLimit_);
+    const auto hole = std::ranges::find_if(rows, &store::TimelineRow::isGapMarker);
+    if (hole == rows.end() && repo_->count(accountId_, timelineKey_) > shownLimit_) {
+        shownLimit_ += kPageSize;
+        showCache(QSet<QString>{});
+        setState(false, countText());
+        return;
+    }
+    if (frozen_ || exhausted_ || client_->apiBase().isEmpty()
+        || (olderFailed_.isValid() && !olderFailed_.hasExpired(10000))) {
+        return;
+    }
 
-void FeedController::showCache()
-{
-    QList<TimelineModel::Entry> entries;
-    if (repo_ != nullptr) {
-        for (models::Status& s : repo_->statuses(accountId_, timelineKey_, 200)) {
-            entries.append({QString(), std::move(s)});
+    Search search;
+    QString under;
+    if (!resumeAt_.isEmpty() && resumeUnder_.isEmpty()) {
+        // The newest posts were not found yet; the search goes on.
+        search.downTo = repo_->newestId(accountId_, timelineKey_);
+    } else if (hole != rows.end()) {
+        const auto bounds = repo_->gapBounds(accountId_, timelineKey_, hole->statusId);
+        if (!bounds) {
+            showCache(QSet<QString>{});
+            return;
+        }
+        search.part = Part::Gap;
+        search.gapId = hole->statusId;
+        search.downTo = bounds->below;
+        under = bounds->above;
+    } else {
+        search.part = Part::Tail;
+        under = repo_->oldestId(accountId_, timelineKey_);
+        if (under.isEmpty()) {
+            refresh();
+            return;
         }
     }
-    model_.setEntries(entries);
-    setState(false, {});
-}
-
-void FeedController::fetchPage(bool atHead)
-{
-    if (fetching_ || client_ == nullptr || client_->apiBase().isEmpty()) {
+    if (!resumeAt_.isEmpty() && resumeUnder_ == under) {
+        start(std::move(search), resumeAt_);
         return;
+    }
+    if (ranked()) {
+        return;   // paged by the server's cursor alone, which a refresh brings
     }
     fetching_ = true;
     setState(true, tr("Loading…"));
-    runOverFetch(atHead, {}, 0, {});
+    resumeUnder_ = under;
+    network::Endpoint page = endpoint();
+    page.paged(kPageSize, under);
+    read(page, std::move(search));
 }
 
-void FeedController::runOverFetch(bool atHead, const QUrl& cursor, int pagesSoFar,
-                                  QList<models::Status> collected)
+void FeedController::resume()
 {
-    const bool filterLocally = !FeedSource::serverNarrows(mode_, capabilities_)
-                            && mode_ != FeedMode::Home;
-
-    const QString key = timelineKey_;
-    const int generation = generation_;
-    auto handle = [this, atHead, pagesSoFar, collected, key, generation](
-                      const network::Result<network::Paginated<models::Status>>& r) mutable {
-        if (key != timelineKey_ || generation != generation_) {
-            return;   // the source or the account changed while it was on its way
-        }
-        if (!r) {
-            fetching_ = false;
-            setState(false, r.error().serverMessage.isEmpty()
-                                ? r.error().toString() : r.error().serverMessage);
-            return;
-        }
-        const bool upstreamFull = r->items.size() >= kPageSize;
-        const bool localFilter = !FeedSource::serverNarrows(mode_, capabilities_)
-                              && mode_ != FeedMode::Home;
-
-        for (const models::Status& s : r->items) {
-            // 06 §2 — a filtered-out status is still cached as a status row
-            // (Home may need it) but gets no entry in this mode's timeline.
-            if (!localFilter || FeedSource::matches(mode_, s)) {
-                collected.append(s);
-            }
-        }
-
-        const int pages = pagesSoFar + 1;
-        const bool wantMore = localFilter
-                           && collected.size() < kPageSize
-                           && pages < FeedSource::kMaxUpstreamPages
-                           && upstreamFull
-                           && r->next.has_value();
-
-        if (wantMore) {
-            // 06 §2 — the cursor from the LAST upstream page fetched is what
-            // the mode pages from, so no rows are skipped.
-            runOverFetch(atHead, *r->next, pages, std::move(collected));
-            return;
-        }
-        fetching_ = false;
-        publish(std::move(collected), atHead, upstreamFull);
-    };
-
-    Q_UNUSED(filterLocally)
-    if (cursor.isEmpty()) {
-        client_->statuses(buildEndpoint(atHead)).then(this, handle);
-    } else {
-        client_->statuses(cursor).then(this, handle);
+    if (!wanted_) {
+        return;
     }
+    ++generation_;
+    fetching_ = false;
+    loading_ = false;
+    olderFailed_.invalidate();
+    refresh();
 }
 
-void FeedController::publish(QList<models::Status> statuses, bool atHead,
-                             bool pageWasFull)
+void FeedController::start(Search search, const QUrl& from)
 {
-    // The head is asked for with min_id = the newest cached post, so it
-    // joins the cache: anchored, no gap.
-    if (repo_ != nullptr) {
-        repo_->merge(accountId_, timelineKey_, statuses, atHead, pageWasFull, true);
-        auto cached = repo_->statuses(accountId_, timelineKey_, 200);
-        if (!cached.isEmpty()) {
-            statuses = std::move(cached);
+    fetching_ = true;
+    setState(true, tr("Loading…"));
+    if (!from.isEmpty()) {
+        read(from, std::move(search));
+        return;
+    }
+    network::Endpoint page = endpoint();
+    page.paged(kPageSize);
+    read(page, std::move(search));
+}
+
+void FeedController::read(const network::Endpoint& page, Search search)
+{
+    client_->statuses(page).then(this, [this, generation = generation_,
+                                        search = std::move(search)](
+                                           const network::Result<
+                                               network::Paginated<models::Status>>& r) {
+        if (generation == generation_) {
+            adopt(r, search);
+        }
+    });
+}
+
+void FeedController::read(const QUrl& page, Search search)
+{
+    client_->statuses(page).then(this, [this, generation = generation_,
+                                        search = std::move(search)](
+                                           const network::Result<
+                                               network::Paginated<models::Status>>& r) {
+        if (generation == generation_) {
+            adopt(r, search);
+        }
+    });
+}
+
+void FeedController::failed(const network::ApiError& error)
+{
+    fetching_ = false;
+    offline_ = error.kind == network::ApiError::Kind::Transport;
+    errorText_ = offline_ ? QString()
+               : error.serverMessage.isEmpty() ? error.toString() : error.serverMessage;
+    olderFailed_.start();
+    setState(false, offline_ ? tr("Offline") : tr("Couldn't refresh: %1").arg(errorText_));
+}
+
+void FeedController::adopt(const network::Result<network::Paginated<models::Status>>& r,
+                           Search search)
+{
+    if (!r) {
+        // What the search had found is asked for again next time: without
+        // the rest, nobody could say whether something is missing.
+        failed(r.error());
+        return;
+    }
+    // 06 §2 — a post that is not this mode's gets no entry in its timeline.
+    const bool pick = picksLocally();
+    for (const models::Status& s : r->items) {
+        if (!pick || FeedSource::matches(mode_, s)) {
+            search.found.append(s);
         }
     }
-    // In place rather than a reset, so a refresh does not scroll the mode
-    // back to its top.
-    QList<TimelineModel::Entry> entries;
-    entries.reserve(statuses.size());
-    for (models::Status& s : statuses) {
-        entries.append({QString(), std::move(s)});
+    ++search.pages;
+    const bool more = r->next.has_value() || r->items.size() >= kPageSize;
+    const bool met = !search.downTo.isEmpty() && !r->items.isEmpty()
+                  && !models::isNewerId(r->items.last().id, search.downTo);
+    // A server that left out everything on a page still names the next one.
+    if ((pick || search.found.isEmpty()) && !met && r->next && search.found.size() < kEnough
+        && search.pages < FeedSource::kMaxUpstreamPages) {
+        read(*r->next, std::move(search));
+        return;
     }
-    model_.setEntries(entries);
+    finish(search, met, more, r->next.value_or(QUrl()));
+}
 
-    QString text = tr("%n post(s)", nullptr, model_.rowCount());
-    if (sparse_ && model_.rowCount() == 0) {
-        // Said once, in the empty state, rather than on every refresh.
-        text = tr("This server can't filter by media, so results may be sparse.");
+void FeedController::finish(const Search& search, bool met, bool more, const QUrl& next)
+{
+    fetching_ = false;
+    offline_ = false;
+    errorText_.clear();
+    olderFailed_.invalidate();
+    foundNothing_ = search.found.isEmpty() && more && !met;
+
+    if (repo_ == nullptr) {
+        model_.setStatuses(search.found);
+        setState(false, countText());
+        return;
     }
-    setState(false, text);
+
+    switch (search.part) {
+    case Part::Head: {
+        const auto merged = repo_->merge(accountId_, timelineKey_, search.found, true,
+                                         more && !met, met);
+        shownLimit_ += merged.inserted;
+        const bool whole = !more && !met;
+        if (whole || ranked()) {
+            exhausted_ = !more;
+        }
+        if (ranked()) {
+            shownLimit_ = kShownAtFirst;
+            resumeAt_ = next;
+            resumeUnder_ = repo_->oldestId(accountId_, timelineKey_);
+        } else if (more && !met) {
+            // Below the page if it left a hole, or from here down if it held
+            // nothing for this mode.
+            resumeAt_ = next;
+            resumeUnder_ = search.found.isEmpty() ? QString() : search.found.last().id;
+        } else if (resumeUnder_.isEmpty()) {
+            resumeAt_.clear();
+        }
+        break;
+    }
+    case Part::Gap: {
+        const bool closes = met || !more;
+        if (!search.found.isEmpty() || closes) {
+            shownLimit_ += repo_->fillGap(accountId_, timelineKey_, search.gapId, search.found,
+                                          !closes).inserted;
+        }
+        resumeAt_ = closes ? QUrl() : next;
+        if (!search.found.isEmpty()) {
+            resumeUnder_ = search.found.last().id;
+        }
+        break;
+    }
+    case Part::Tail:
+        shownLimit_ += repo_->merge(accountId_, timelineKey_, search.found, false, more)
+                           .inserted;
+        exhausted_ = !more;
+        resumeAt_ = next;
+        if (!search.found.isEmpty()) {
+            resumeUnder_ = search.found.last().id;
+        }
+        break;
+    }
+    showCache(idsIn(search.found));
+    setState(false, countText());
 }
 
 }  // namespace aloha::ui
