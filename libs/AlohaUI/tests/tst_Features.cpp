@@ -85,12 +85,16 @@ private Q_SLOTS:
     void aRowShowsItsEvent()
     {
         ui::TimelineModel model;
+        // Relative to today: "over" is decided against the clock.
+        models::Status next = eventPost();
+        next.event->start = QDateTime::currentDateTimeUtc().addDays(2);
+        next.event->end = next.event->start->addSecs(3600);
         models::Status past = eventPost();
         past.id = QStringLiteral("e2");
         past.event->start = QDateTime::currentDateTimeUtc().addDays(-2);
         past.event->end = past.event->start->addSecs(3600);
         past.event->status = QStringLiteral("cancelled");
-        model.setStatuses({eventPost(), past});
+        model.setStatuses({next, past});
         const QVariantMap upcoming = model.data(model.index(0), ui::TimelineModel::EventRole).toMap();
         QCOMPARE(upcoming.value(QStringLiteral("name")).toString(), QStringLiteral("Repair café; bring tools, cables"));
         QCOMPARE(upcoming.value(QStringLiteral("status")).toString(), QStringLiteral("tentative"));
