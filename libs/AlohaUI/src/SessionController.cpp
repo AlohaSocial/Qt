@@ -363,6 +363,11 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
         connect(composer_, &ComposerController::queued, this, [this] {
             Q_EMIT toast(tr("You're offline. The post will be sent when you're back online."));
         });
+        connect(composer_, &ComposerController::sentElsewhere, this, [this](const QString& id) {
+            if (id == account_.id) {
+                fetch(true);
+            }
+        });
         connect(composer_, &ComposerController::held, this, &SessionController::toast);
         connect(composer_, &ComposerController::outboxSent, this,
                 [this](int count, const QString& accountId) {

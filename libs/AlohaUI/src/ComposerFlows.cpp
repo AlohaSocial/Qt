@@ -6,6 +6,7 @@
 #include "aloha/ui/ComposerController.h"
 
 #include "aloha/network/Endpoint.h"
+#include "aloha/html/Parser.h"
 #include "aloha/models/Json.h"
 #include "aloha/store/DraftRepository.h"
 #include "aloha/ui/PrivateMedia.h"
@@ -54,7 +55,11 @@ QJsonObject ComposerController::editState() const
             {QStringLiteral("sensitive"), sensitive_},
             {QStringLiteral("language"), language_},
             {QStringLiteral("media"), attachments_->mediaAttributes()},
-            {QStringLiteral("poll"), pollEnabled_ ? pollPayload() : QJsonObject()}};
+            {QStringLiteral("quotePolicy"), quotePolicy_},
+            {QStringLiteral("poll"), pollEnabled_ ? QJsonArray::fromStringList(pollOptions_)
+                                                  : QJsonArray()},
+            {QStringLiteral("pollShape"), QStringLiteral("%1 %2 %3")
+                 .arg(pollMultiple_).arg(pollHideTotals_).arg(pollEndsAt_.toString(Qt::ISODate))}};
 }
 
 void ComposerController::setDrafts(store::DraftRepository* store, const QString& accountId)
@@ -176,6 +181,7 @@ void ComposerController::fill(const store::Draft& d)
         pollEnabled_ = true;
         pollMultiple_ = poll.value(u"multiple").toBool();
         pollExpiresIn_ = poll.value(u"expires_in").toInt(pollExpiresIn_);
+        pollHideTotals_ = poll.value(u"hide_totals").toBool();
         pollOptions_.clear();
         for (const QJsonValue& v : poll.value(u"options").toArray()) {
             pollOptions_.append(v.toString());
@@ -525,6 +531,13 @@ void ComposerController::sendEdit()
     payload.remove(u"visibility");
     payload.remove(u"in_reply_to_id");
     payload.remove(u"scheduled_at");
+    payload.remove(u"quote_approval_policy");
+    if (quotePolicy_ != openedQuotePolicy_) {
+        payload[u"quote_approval_policy"] = quotePolicy_;
+    }
+    if (pollLocked()) {
+        payload.remove(u"poll");
+    }
     payload[u"spoiler_text"] = contentWarning_ ? spoiler_ : QString();
     payload[u"sensitive"] = sensitive_;
     if (attachments_ != nullptr) {
@@ -546,53 +559,158 @@ void ComposerController::sendEdit()
         });
 }
 
+store::Draft ComposerController::draftOf(const QJsonObject& s, const QJsonObject& source) const
+{
+    store::Draft d;
+    d.id = newKey();
+    d.idempotencyKey = newKey();
+    d.accountId = shown_.id.isEmpty() ? draftAccount_ : shown_.id;
+    d.body = source.value(u"text").toString();
+    d.spoilerText = source.value(u"spoiler_text").toString();
+    d.visibility = s.value(u"visibility").toString(QStringLiteral("public"));
+    d.inReplyToId = models::readId(s.value(u"in_reply_to_id"));
+
+    QJsonArray media;
+    for (const QJsonValue& v : s.value(u"media_attachments").toArray()) {
+        const QJsonObject m = v.toObject();
+        const QString type = m.value(u"type").toString();
+        QJsonObject o{{QStringLiteral("id"), models::readId(m.value(u"id"))},
+                      {QStringLiteral("url"),
+                       m.value(u"preview_url").toString(m.value(u"url").toString())},
+                      {QStringLiteral("description"), m.value(u"description").toString()},
+                      {QStringLiteral("video"), type == QLatin1String("video")
+                                                    || type == QLatin1String("gifv")}};
+        const QJsonObject focus = m.value(u"meta").toObject().value(u"focus").toObject();
+        if (!focus.isEmpty()) {
+            o[u"focus"] = QStringLiteral("%1,%2").arg(focus.value(u"x").toDouble(), 0, 'f', 2)
+                                                 .arg(focus.value(u"y").toDouble(), 0, 'f', 2);
+        }
+        media.append(o);
+    }
+    d.mediaJson = QString::fromUtf8(QJsonDocument(media).toJson(QJsonDocument::Compact));
+
+    const QJsonObject poll = s.value(u"poll").toObject();
+    if (!poll.isEmpty()) {
+        QJsonArray options;
+        bool hidden = !poll.value(u"expired").toBool() && !poll.value(u"options").toArray().isEmpty();
+        for (const QJsonValue& v : poll.value(u"options").toArray()) {
+            options.append(v.toObject().value(u"title").toString());
+            // The API does not say that the results are hidden; it leaves
+            // the numbers out.
+            hidden = hidden && v.toObject().contains(u"votes_count")
+                  && v.toObject().value(u"votes_count").isNull();
+        }
+        QJsonObject kept{{QStringLiteral("options"), options},
+                         {QStringLiteral("multiple"), poll.value(u"multiple").toBool()}};
+        // As long as it was meant to run.
+        const auto when = [](const QJsonValue& v) {
+            return QDateTime::fromString(v.toString(), Qt::ISODateWithMs);
+        };
+        const QDateTime ends = when(poll.value(u"expires_at"));
+        const QDateTime began = when(s.value(u"created_at"));
+        const qint64 ran = ends.isValid() && began.isValid() ? began.secsTo(ends) : pollExpiresIn_;
+        kept[u"expires_in"] = static_cast<int>(
+            std::clamp<qint64>(ran, limits_.minPollExpiration, limits_.maxPollExpiration));
+        if (hidden) {
+            kept[u"hide_totals"] = true;
+        }
+        d.pollJson = QString::fromUtf8(QJsonDocument(kept).toJson(QJsonDocument::Compact));
+    }
+
+    QString replyTo;
+    const QString answered = models::readId(s.value(u"in_reply_to_account_id"));
+    for (const QJsonValue& v : s.value(u"mentions").toArray()) {
+        if (!answered.isEmpty() && models::readId(v.toObject().value(u"id")) == answered) {
+            replyTo = u'@' + v.toObject().value(u"acct").toString();
+        }
+    }
+    QJsonObject quote;
+    if (const auto status = models::Status::fromJson(s); status && status->quoteOfId) {
+        quote[u"statusId"] = *status->quoteOfId;
+        if (status->quote) {
+            quote[u"authorName"] = status->quote->account.bestName();
+            quote[u"excerpt"] = html::Parser::plainText(status->quote->content).left(280);
+            quote[u"url"] = status->quote->url ? status->quote->url->toString() : status->quote->uri;
+        }
+    }
+    // Who may quote: Mastodon names the groups approved at once.
+    QString quotePolicy = QStringLiteral("public");
+    if (const QJsonObject approval = s.value(u"quote_approval").toObject(); !approval.isEmpty()) {
+        const QJsonArray automatic = approval.value(u"automatic").toArray();
+        quotePolicy = automatic.contains(QStringLiteral("public"))      ? QStringLiteral("public")
+                    : automatic.contains(QStringLiteral("followers")) ? QStringLiteral("followers")
+                                                                      : QStringLiteral("nobody");
+    }
+    QString replyPolicy = s.value(u"reply_policy").toString();
+    if (replyPolicy == QLatin1String("everyone")) {
+        replyPolicy.clear();
+    }
+    d.extra = QJsonObject{
+        {QStringLiteral("language"), s.value(u"language").toString(language_)},
+        {QStringLiteral("sensitive"), s.value(u"sensitive").toBool()},
+        {QStringLiteral("contentWarning"), !d.spoilerText.isEmpty()},
+        {QStringLiteral("replyToHandle"), replyTo},
+        {QStringLiteral("quote"), quote},
+        {QStringLiteral("quotePolicy"), quotePolicy},
+        {QStringLiteral("replyPolicy"), replyPolicy},
+        {QStringLiteral("place"), s.value(u"place").toObject()},
+    };
+    return d;
+}
+
 void ComposerController::beginEdit(const QString& statusId)
 {
-    if (shownClient() == nullptr || statusId.isEmpty()) {
+    network::ApiClient* client = shownClient();
+    if (client == nullptr || statusId.isEmpty()) {
         return;
     }
-    shownClient()->send(network::Endpoint::statuses::fetch(statusId))
-        .then(this, [this, statusId](const network::Result<network::Response>& status) {
+    const int request = ++editRequest_;
+    const QString account = shown_.id;
+    const auto current = [this, request, account] {
+        return request == editRequest_ && account == shown_.id;
+    };
+    const auto fail = [this] { Q_EMIT notice(tr("Couldn't open the post for editing.")); };
+    client->send(network::Endpoint::statuses::fetch(statusId))
+        .then(this, [=, this](const network::Result<network::Response>& status) {
+            if (!current()) {
+                return;
+            }
             if (!status) {
-                Q_EMIT notice(tr("Couldn't open the post for editing."));
+                fail();
                 return;
             }
             const QJsonObject s = status->object();
-            shownClient()->send(network::Endpoint::statuses::source(statusId))
-                .then(this, [this, statusId, s](const network::Result<network::Response>& source) {
-                    if (!source) {
-                        Q_EMIT notice(tr("Couldn't open the post for editing."));
+            client->send(network::Endpoint::statuses::source(statusId))
+                .then(this, [=, this](const network::Result<network::Response>& source) {
+                    if (!current()) {
                         return;
                     }
-                    const QJsonObject src = source->object();
+                    if (!source) {
+                        fail();
+                        return;
+                    }
                     if (!setAside()) {
                         return;
                     }
+                    store::Draft d = draftOf(s, source->object());
+                    d.id.clear();
+                    d.mediaJson = QStringLiteral("[]");
+                    // The reply and the quote stay with the post by themselves.
+                    d.inReplyToId.clear();
+                    d.extra.remove(u"quote");
+                    fill(d);
                     editingId_ = statusId;
-                    body_ = src.value(u"text").toString();
-                    spoiler_ = src.value(u"spoiler_text").toString();
-                    contentWarning_ = !spoiler_.isEmpty();
-                    visibility_ = s.value(u"visibility").toString(visibility_);
-                    language_ = s.value(u"language").toString(language_);
-                    sensitive_ = s.value(u"sensitive").toBool();
                     attachments_->addFromPost(s.value(u"media_attachments").toArray(), true);
-                    const QJsonObject poll = s.value(u"poll").toObject();
-                    if (!poll.isEmpty()) {
-                        pollEnabled_ = true;
-                        pollMultiple_ = poll.value(u"multiple").toBool();
-                        pollOptions_.clear();
-                        for (const QJsonValue& o : poll.value(u"options").toArray()) {
-                            pollOptions_.append(o.toObject().value(u"title").toString());
-                        }
+                    openedQuotePolicy_ = quotePolicy_;
+                    if (pollEnabled_) {
+                        pollEndsAt_ = QDateTime::fromString(
+                            s.value(u"poll").toObject().value(u"expires_at").toString(),
+                            Qt::ISODateWithMs);
                     }
                     opened_ = editState();
-                    Q_EMIT bodyChanged();
-                    Q_EMIT spoilerChanged();
-                    Q_EMIT visibilityChanged();
-                    Q_EMIT sensitiveChanged();
-                    Q_EMIT languageChanged();
                     Q_EMIT pollChanged();
                     Q_EMIT modeChanged();
+                    Q_EMIT bodyChanged();
                     Q_EMIT openRequested();
                 });
         });
@@ -600,48 +718,55 @@ void ComposerController::beginEdit(const QString& statusId)
 
 void ComposerController::redraft(const QString& statusId)
 {
-    // Before the post is deleted, not after: there has to be room for it.
-    if (shownClient() == nullptr || statusId.isEmpty() || !setAside()) {
+    network::ApiClient* client = shownClient();
+    if (client == nullptr || statusId.isEmpty()) {
         return;
     }
-    // Delete first, as the web app does: the media are kept and only free
-    // to go into a new post once the old one no longer holds them.
-    shownClient()->send(network::Endpoint::statuses::redraft(statusId))
-        .then(this, [this, statusId](const network::Result<network::Response>& r) {
-            if (!r) {
-                Q_EMIT notice(tr("Couldn't delete the post. It is still up."));
+    if (posting_) {
+        Q_EMIT notice(tr("Your post is still being sent. Try again in a moment."));
+        return;
+    }
+    // Everything the post says is read first: once it is deleted there is
+    // nowhere to read it from.
+    const auto fail = [this] {
+        Q_EMIT notice(tr("Couldn't delete the post. It is still up."));
+    };
+    client->send(network::Endpoint::statuses::fetch(statusId))
+        .then(this, [=, this](const network::Result<network::Response>& status) {
+            if (!status) {
+                fail();
                 return;
             }
-            const QJsonObject s = r->object();
-            reset();
-            body_ = s.value(u"text").toString();
-            spoiler_ = s.value(u"spoiler_text").toString();
-            contentWarning_ = !spoiler_.isEmpty();
-            visibility_ = s.value(u"visibility").toString(visibility_);
-            language_ = s.value(u"language").toString(language_);
-            sensitive_ = s.value(u"sensitive").toBool();
-            replyToId_ = s.value(u"in_reply_to_id").toString();
-            attachments_->addFromPost(s.value(u"media_attachments").toArray(), false);
-            const QJsonObject poll = s.value(u"poll").toObject();
-            if (!poll.isEmpty()) {
-                pollEnabled_ = true;
-                pollMultiple_ = poll.value(u"multiple").toBool();
-                pollOptions_.clear();
-                for (const QJsonValue& o : poll.value(u"options").toArray()) {
-                    pollOptions_.append(o.toObject().value(u"title").toString());
-                }
-            }
-            renewKey();
-            Q_EMIT bodyChanged();
-            Q_EMIT spoilerChanged();
-            Q_EMIT visibilityChanged();
-            Q_EMIT sensitiveChanged();
-            Q_EMIT languageChanged();
-            Q_EMIT replyChanged();
-            Q_EMIT pollChanged();
-            Q_EMIT redrafted(statusId);
-            Q_EMIT openRequested();
-            saveDraft();
+            const QJsonObject s = status->object();
+            client->send(network::Endpoint::statuses::source(statusId))
+                .then(this, [=, this](const network::Result<network::Response>& source) {
+                    if (!source) {
+                        fail();
+                        return;
+                    }
+                    const store::Draft d = draftOf(s, source->object());
+                    // The media are kept, and are free for a new post once
+                    // the old one no longer holds them.
+                    client->send(network::Endpoint::statuses::redraft(statusId))
+                        .then(this, [=, this](const network::Result<network::Response>& gone) {
+                            if (!gone) {
+                                fail();
+                                return;
+                            }
+                            // Kept before anything else can go wrong.
+                            if (draftStore_ != nullptr && !d.accountId.isEmpty()) {
+                                draftStore_->save(d);
+                            }
+                            const bool shown = d.accountId.isEmpty() || d.accountId == draftAccount_;
+                            if (shown) {
+                                Q_EMIT redrafted(statusId);
+                            }
+                            if (shown && setAside()) {
+                                fill(d);
+                                Q_EMIT openRequested();
+                            }
+                        });
+                });
         });
 }
 
@@ -988,7 +1113,10 @@ void ComposerController::refreshScheduled()
     scheduledLoading_ = true;
     Q_EMIT scheduledPostsChanged();
     shownClient()->send(network::Endpoint::scheduled::all())
-        .then(this, [this](const network::Result<network::Response>& r) {
+        .then(this, [this, account = shown_.id](const network::Result<network::Response>& r) {
+            if (account != shown_.id) {
+                return;   // another account's by now
+            }
             scheduledLoading_ = false;
             QVariantList list;
             if (r) {
@@ -996,7 +1124,7 @@ void ComposerController::refreshScheduled()
                     const QJsonObject s = v.toObject();
                     const QJsonObject params = s.value(u"params").toObject();
                     list.append(QVariantMap{
-                        {QStringLiteral("id"), s.value(u"id").toString()},
+                        {QStringLiteral("id"), models::readId(s.value(u"id"))},
                         {QStringLiteral("when"),
                          QDateTime::fromString(s.value(u"scheduled_at").toString(), Qt::ISODate)
                              .toLocalTime()},
@@ -1008,12 +1136,19 @@ void ComposerController::refreshScheduled()
                         {QStringLiteral("mediaCount"),
                          static_cast<int>(s.value(u"media_attachments").toArray().size())},
                         {QStringLiteral("params"), params.toVariantMap()},
-                        {QStringLiteral("mediaIds"), [&s] {
-                             QStringList ids;
-                             for (const QJsonValue& m : s.value(u"media_attachments").toArray()) {
-                                 ids.append(m.toObject().value(u"id").toString());
+                        {QStringLiteral("media"), [&s] {
+                             QVariantList media;
+                             for (const QJsonValue& item : s.value(u"media_attachments").toArray()) {
+                                 const QJsonObject m = item.toObject();
+                                 media.append(QVariantMap{
+                                     {QStringLiteral("id"), models::readId(m.value(u"id"))},
+                                     {QStringLiteral("url"),
+                                      m.value(u"preview_url").toString(m.value(u"url").toString())},
+                                     {QStringLiteral("description"), m.value(u"description").toString()},
+                                     {QStringLiteral("video"),
+                                      m.value(u"type").toString() == QLatin1String("video")}});
                              }
-                             return ids;
+                             return media;
                          }()}});
                 }
                 std::sort(list.begin(), list.end(), [](const QVariant& a, const QVariant& b) {
@@ -1051,12 +1186,18 @@ void ComposerController::cancelScheduled(const QString& id)
         return;
     }
     shownClient()->send(network::Endpoint::scheduled::cancel(id))
-        .then(this, [this](const network::Result<network::Response>&) { refreshScheduled(); });
+        .then(this, [this](const network::Result<network::Response>& r) {
+            if (!r) {
+                Q_EMIT notice(tr("Couldn't cancel it. It is still scheduled."));
+            }
+            refreshScheduled();
+        });
 }
 
 void ComposerController::postScheduledNow(const QString& id)
 {
-    if (shownClient() == nullptr) {
+    network::ApiClient* client = shownClient();
+    if (client == nullptr) {
         return;
     }
     QVariantMap item;
@@ -1068,40 +1209,66 @@ void ComposerController::postScheduledNow(const QString& id)
     if (item.isEmpty()) {
         return;
     }
+    // Everything the scheduled post says, as a draft: should posting it fail
+    // once it is no longer scheduled, it is still here.
+    const QJsonObject p = QJsonObject::fromVariantMap(item.value(QStringLiteral("params")).toMap());
+    store::Draft d;
+    d.id = newKey();
+    d.idempotencyKey = newKey();
+    d.accountId = shown_.id.isEmpty() ? draftAccount_ : shown_.id;
+    d.body = p.value(u"text").toString();
+    d.spoilerText = p.value(u"spoiler_text").toString();
+    d.visibility = p.value(u"visibility").toString(QStringLiteral("public"));
+    d.inReplyToId = models::readId(p.value(u"in_reply_to_id"));
+    d.mediaJson = QString::fromUtf8(
+        QJsonDocument(QJsonArray::fromVariantList(item.value(QStringLiteral("media")).toList()))
+            .toJson(QJsonDocument::Compact));
+    if (const QJsonObject poll = p.value(u"poll").toObject(); !poll.isEmpty()) {
+        d.pollJson = QString::fromUtf8(QJsonDocument(poll).toJson(QJsonDocument::Compact));
+    }
+    QJsonObject quote;
+    if (const QString quoted = models::readId(p.value(u"quoted_status_id")); !quoted.isEmpty()) {
+        quote[u"statusId"] = quoted;
+    }
+    d.extra = QJsonObject{{QStringLiteral("language"), p.value(u"language").toString()},
+                          {QStringLiteral("sensitive"), p.value(u"sensitive").toBool()},
+                          {QStringLiteral("contentWarning"), !d.spoilerText.isEmpty()},
+                          {QStringLiteral("quote"), quote},
+                          {QStringLiteral("quotePolicy"),
+                           p.value(u"quote_approval_policy").toString(QStringLiteral("public"))},
+                          {QStringLiteral("replyPolicy"), p.value(u"reply_policy").toString()}};
+
     // The scheduled one goes first, so the post cannot exist twice.
-    shownClient()->send(network::Endpoint::scheduled::cancel(id))
-        .then(this, [this, item](const network::Result<network::Response>& cancelled) {
+    client->send(network::Endpoint::scheduled::cancel(id))
+        .then(this, [this, client, d](const network::Result<network::Response>& cancelled) {
             if (!cancelled) {
                 Q_EMIT notice(tr("Couldn't post it now. It is still scheduled."));
                 return;
             }
-            QJsonObject payload;
-            const QVariantMap params = item.value(QStringLiteral("params")).toMap();
-            payload[u"status"] = params.value(QStringLiteral("text")).toString();
-            for (const char* key : {"spoiler_text", "visibility", "language", "in_reply_to_id"}) {
-                const QString value = params.value(QString::fromLatin1(key)).toString();
-                if (!value.isEmpty()) {
-                    payload[QString::fromLatin1(key)] = value;
-                }
-            }
-            if (params.value(QStringLiteral("sensitive")).toBool()) {
-                payload[u"sensitive"] = true;
-            }
-            const QStringList media = item.value(QStringLiteral("mediaIds")).toStringList();
-            if (!media.isEmpty()) {
-                payload[u"media_ids"] = QJsonArray::fromStringList(media);
-            }
-            shownClient()->send(network::Endpoint::statuses::create(payload, newKey()))
-                .then(this, [this](const network::Result<network::Response>& r) {
-                    if (!r) {
-                        Q_EMIT notice(tr("Couldn't post it: %1").arg(
-                            r.error().serverMessage.isEmpty() ? r.error().toString()
-                                                              : r.error().serverMessage));
-                    } else {
-                        Q_EMIT posted(r->object().value(u"id").toString());
+            const bool stored = draftStore_ != nullptr && draftStore_->save(d);
+            auto* job = new PostJob(client, d, this);
+            connect(job, &PostJob::finished, this, [this, job, d, stored](PostJob::Outcome o) {
+                const bool shown = d.accountId == draftAccount_;
+                if (o == PostJob::Outcome::Sent || o == PostJob::Outcome::Held) {
+                    if (stored) {
+                        draftStore_->remove(d.id);
                     }
+                    if (o == PostJob::Outcome::Held) {
+                        Q_EMIT notice(job->reason());
+                    } else {
+                        Q_EMIT sentElsewhere(d.accountId);
+                    }
+                } else if (stored) {
+                    Q_EMIT notice(tr("Couldn't post it: %1 It is in your drafts now.")
+                                      .arg(job->reason()));
+                } else {
+                    Q_EMIT notice(tr("Couldn't post it: %1").arg(job->reason()));
+                }
+                if (shown) {
                     refreshScheduled();
-                });
+                }
+            });
+            job->start();
         });
 }
 

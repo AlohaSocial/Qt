@@ -464,7 +464,7 @@ ApplicationWindow {
                 text: "\u{1F4CA}"
                 contentItem: Icon { name: "poll"; fallback: "☰"; size: 16; color: Theme.label }
                 checked: composer.pollEnabled
-                enabled: composer.attachments.count === 0 || composer.pollEnabled
+                enabled: (composer.attachments.count === 0 || composer.pollEnabled) && !composer.pollLocked
                 onClicked: composer.pollEnabled = !composer.pollEnabled
                 ToolTip.text: qsTr("Add a poll")
                 ToolTip.visible: hovered

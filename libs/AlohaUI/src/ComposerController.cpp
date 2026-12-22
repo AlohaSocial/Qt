@@ -271,6 +271,8 @@ void ComposerController::setPollEnabled(bool value)
     if (!pollEnabled_) {
         pollOptions_ = {QString(), QString()};
         pollMultiple_ = false;
+        pollHideTotals_ = false;
+        pollEndsAt_ = {};
     }
     Q_EMIT pollChanged();
     Q_EMIT bodyChanged();
@@ -284,6 +286,25 @@ void ComposerController::setPollMultiple(bool value)
     pollMultiple_ = value;
     renewKey();
     Q_EMIT pollChanged();
+}
+
+void ComposerController::setPollHideTotals(bool value)
+{
+    if (pollHideTotals_ != value) {
+        pollHideTotals_ = value;
+        renewKey();
+        Q_EMIT pollChanged();
+        Q_EMIT bodyChanged();
+    }
+}
+
+void ComposerController::choosePollDuration(int seconds)
+{
+    pollEndsAt_ = {};
+    setPollExpiresIn(seconds);
+    renewKey();
+    Q_EMIT pollChanged();
+    Q_EMIT bodyChanged();
 }
 
 void ComposerController::setPollExpiresIn(int seconds)
@@ -487,6 +508,9 @@ void ComposerController::reset()
     renewKey();
     pollEnabled_ = false;
     pollMultiple_ = false;
+    pollHideTotals_ = false;
+    pollEndsAt_ = {};
+    openedQuotePolicy_.clear();
     pollOptions_ = {QString(), QString()};
     scheduledAt_ = {};
     autosave_.stop();
@@ -647,9 +671,20 @@ QJsonObject ComposerController::pollPayload() const
             options.append(option.trimmed());
         }
     }
-    return {{QStringLiteral("options"), options},
-            {QStringLiteral("expires_in"), pollExpiresIn_},
-            {QStringLiteral("multiple"), pollMultiple_}};
+    int seconds = pollExpiresIn_;
+    if (pollEndsAt_.isValid()) {
+        // What is left of it, within what the server takes.
+        seconds = static_cast<int>(std::clamp<qint64>(
+            QDateTime::currentDateTimeUtc().secsTo(pollEndsAt_.toUTC()),
+            limits_.minPollExpiration, limits_.maxPollExpiration));
+    }
+    QJsonObject poll{{QStringLiteral("options"), options},
+                     {QStringLiteral("expires_in"), seconds},
+                     {QStringLiteral("multiple"), pollMultiple_}};
+    if (pollHideTotals_) {
+        poll[u"hide_totals"] = true;
+    }
+    return poll;
 }
 
 QString ComposerController::sentText(int part) const

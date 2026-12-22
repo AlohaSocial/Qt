@@ -50,6 +50,8 @@ private:
     std::unique_ptr<SessionController> session_;
     QString alice_;
     QString bea_;
+    /// The accounts are on a Mastodon server instead of a Nextcloud.
+    bool mastodon_ = false;
 
     static void removeCache()
     {
@@ -74,7 +76,9 @@ private:
         a.serverAccountId = serverId;
         a.sortIndex = serverId.toInt();
         a.capabilities.apiBase = a.apiBase;
-        a.capabilities.onlyVideoFilter = true;
+        a.capabilities.onlyVideoFilter = !mastodon_;
+        a.capabilities.softwareName = mastodon_ ? QStringLiteral("mastodon")
+                                                : QStringLiteral("Nextcloud Social");
         const QString id = accounts.upsert(a);
         credentials_->store(QString::fromLatin1(platform::CredentialStore::kTokenService), id, token);
         server_->setAccountForToken(token, serverId, name);
@@ -156,6 +160,7 @@ private slots:
     void init()
     {
         removeCache();
+        mastodon_ = false;
         QSettings().clear();
         credentials_ = std::make_unique<platform::MemoryCredentialStore>();
         platform::CredentialStore::setOverride(credentials_.get());
@@ -714,6 +719,154 @@ private slots:
         QTRY_VERIFY(composer_->canPost());
         QVERIFY(server_->requestsTo("POST", QStringLiteral("/media/from-file")).first()
                     .authorization.startsWith("Basic "));
+    }
+
+    // ---- Editing, deleting to write again, scheduled posts ---------------------
+
+    /// A post as a server answers it, with what `fields` say.
+    static QByteArray postJson(const QJsonObject& fields)
+    {
+        QJsonObject s{{QStringLiteral("id"), QStringLiteral("9")},
+                      {QStringLiteral("content"), QStringLiteral("<p>Which?</p>")},
+                      {QStringLiteral("visibility"), QStringLiteral("unlisted")},
+                      {QStringLiteral("created_at"), QStringLiteral("2026-12-20T10:00:00.000Z")},
+                      {QStringLiteral("language"), QStringLiteral("de")},
+                      {QStringLiteral("uri"), QStringLiteral("https://cloud.example/9")},
+                      {QStringLiteral("account"),
+                       QJsonObject{{QStringLiteral("id"), QStringLiteral("1")},
+                                   {QStringLiteral("username"), QStringLiteral("alice")},
+                                   {QStringLiteral("acct"), QStringLiteral("alice")}}}};
+        for (auto it = fields.begin(); it != fields.end(); ++it) {
+            s[it.key()] = it.value();
+        }
+        return QJsonDocument(s).toJson(QJsonDocument::Compact);
+    }
+
+    static QJsonObject pollJson(const QDateTime& ends, bool hidden)
+    {
+        const auto option = [hidden](const char* title) {
+            return QJsonObject{{QStringLiteral("title"), QString::fromLatin1(title)},
+                               {QStringLiteral("votes_count"), hidden ? QJsonValue() : QJsonValue(3)}};
+        };
+        return {{QStringLiteral("poll"),
+                 QJsonObject{{QStringLiteral("id"), QStringLiteral("4")},
+                             {QStringLiteral("expires_at"), ends.toUTC().toString(Qt::ISODateWithMs)},
+                             {QStringLiteral("expired"), ends < QDateTime::currentDateTime()},
+                             {QStringLiteral("multiple"), true},
+                             {QStringLiteral("options"), QJsonArray{option("Tea"), option("Coffee")}}}}};
+    }
+
+    void openEdit(const QJsonObject& fields)
+    {
+        QSignalSpy opened(composer_.get(), &ComposerController::openRequested);
+        server_->answerNext("GET", QStringLiteral("/api/v1/statuses/9"), 200, postJson(fields));
+        composer_->beginEdit(QStringLiteral("9"));
+        QTRY_COMPARE(opened.count(), 1);
+    }
+
+    [[nodiscard]] QJsonObject savedEdit()
+    {
+        composer_->setBody(QStringLiteral("Which one?"));
+        composer_->post();
+        const auto puts = [this] {
+            return server_->requestsTo("PUT", QStringLiteral("/api/v1/statuses/9"));
+        };
+        [&] { QTRY_VERIFY(!puts().isEmpty()); }();
+        return QJsonDocument::fromJson(puts().last().body).object();
+    }
+
+    void anEditedPollKeepsItsEnd()
+    {
+        mastodon_ = true;
+        startSignedIn();
+        const QDateTime ends = QDateTime::currentDateTimeUtc().addSecs(7200);
+        openEdit(pollJson(ends, true));
+        QVERIFY(!composer_->pollLocked());
+        QVERIFY(composer_->pollMultiple());
+        const QJsonObject poll = savedEdit().value(u"poll").toObject();
+        QVERIFY(std::abs(poll.value(u"expires_in").toInt() - 7200) < 60);
+        QVERIFY(poll.value(u"hide_totals").toBool());
+        QVERIFY(poll.value(u"multiple").toBool());
+        QCOMPARE(poll.value(u"options").toArray().size(), 2);
+    }
+
+    void anotherEndCanBeChosen()
+    {
+        mastodon_ = true;
+        startSignedIn();
+        openEdit(pollJson(QDateTime::currentDateTimeUtc().addSecs(7200), false));
+        composer_->choosePollDuration(86400);
+        const QJsonObject poll = savedEdit().value(u"poll").toObject();
+        QCOMPARE(poll.value(u"expires_in").toInt(), 86400);
+        QVERIFY(!poll.contains(u"hide_totals"));
+    }
+
+    void onNextcloudAnEditLeavesThePollAlone()
+    {
+        startSignedIn();
+        openEdit(pollJson(QDateTime::currentDateTimeUtc().addSecs(-7200), false));
+        QVERIFY(composer_->pollEnabled());
+        QVERIFY(composer_->pollLocked());
+        QVERIFY(!savedEdit().contains(u"poll"));
+    }
+
+    void writingAgainReadsThePostBeforeDeletingIt()
+    {
+        startSignedIn();
+        const QJsonObject bob{{QStringLiteral("id"), 2}, {QStringLiteral("username"), QStringLiteral("bob")},
+                              {QStringLiteral("acct"), QStringLiteral("bob@other.example")}};
+        QJsonObject quoted = QJsonDocument::fromJson(postJson({})).object();
+        quoted[u"id"] = QStringLiteral("77");
+        quoted[u"account"] = bob;
+        QJsonObject fields = pollJson(QDateTime::fromString(QStringLiteral("2026-12-23T10:00:00Z"), Qt::ISODate), false);
+        fields[u"in_reply_to_id"] = 55;   // some servers' ids are numbers
+        fields[u"in_reply_to_account_id"] = 2;
+        fields[u"mentions"] = QJsonArray{bob};
+        fields[u"quote"] = QJsonObject{{QStringLiteral("state"), QStringLiteral("accepted")},
+                                       {QStringLiteral("quoted_status"), quoted}};
+        // The source cannot be read: nothing is deleted.
+        server_->answerNext("GET", QStringLiteral("/api/v1/statuses/9"), 200, postJson(fields), 2);
+        server_->answerNext("GET", QStringLiteral("/api/v1/statuses/9/source"), 500);
+        QSignalSpy said(composer_.get(), &ComposerController::notice);
+        composer_->redraft(QStringLiteral("9"));
+        QTRY_COMPARE(said.count(), 1);
+        QCOMPARE(server_->requestsTo("DELETE", QStringLiteral("/statuses/9")).size(), 0);
+
+        QSignalSpy opened(composer_.get(), &ComposerController::openRequested);
+        composer_->redraft(QStringLiteral("9"));
+        QTRY_COMPARE(opened.count(), 1);
+        QCOMPARE(server_->requestsTo("DELETE", QStringLiteral("/statuses/9")).size(), 1);
+        QCOMPARE(composer_->drafts().size(), 1);
+        const QJsonObject p = composer_->buildPayload();
+        QCOMPARE(p.value(u"status").toString(), QStringLiteral("Source of 9"));
+        QCOMPARE(p.value(u"visibility").toString(), QStringLiteral("unlisted"));
+        QCOMPARE(p.value(u"language").toString(), QStringLiteral("de"));
+        QCOMPARE(p.value(u"in_reply_to_id").toString(), QStringLiteral("55"));
+        QCOMPARE(p.value(u"quoted_status_id").toString(), QStringLiteral("77"));
+        QCOMPARE(p.value(u"poll").toObject().value(u"expires_in").toInt(), 3 * 86400);
+        QCOMPARE(composer_->replyToHandle(), QStringLiteral("@bob@other.example"));
+    }
+
+    void aScheduledPostSentNowIsNeverLost()
+    {
+        startSignedIn();
+        const QByteArray list = R"([{"id":3,"scheduled_at":"2027-01-01T10:00:00.000Z","params":{
+            "text":"New year","visibility":"unlisted","quoted_status_id":"77","reply_policy":"followers",
+            "poll":{"options":["A","B"],"expires_in":3600,"multiple":false}},"media_attachments":[]}])";
+        server_->answerNext("GET", QStringLiteral("/api/v1/scheduled_statuses"), 200, list, 9);
+        composer_->refreshScheduled();
+        QTRY_COMPARE(composer_->scheduledPosts().size(), 1);
+        server_->answerNext("POST", kStatuses, 422, R"({"error":"No."})");
+        QSignalSpy said(composer_.get(), &ComposerController::notice);
+        composer_->postScheduledNow(QStringLiteral("3"));
+        QTRY_COMPARE(said.count(), 1);
+        QCOMPARE(server_->requestsTo("DELETE", QStringLiteral("/scheduled_statuses/3")).size(), 1);
+        const QJsonObject sent = server_->sentPosts().first();
+        QCOMPARE(sent.value(u"quoted_status_id").toString(), QStringLiteral("77"));
+        QCOMPARE(sent.value(u"reply_policy").toString(), QStringLiteral("followers"));
+        QCOMPARE(sent.value(u"poll").toObject().value(u"options").toArray().size(), 2);
+        QCOMPARE(composer_->drafts().size(), 1);
+        QCOMPARE(composer_->outboxCount(), 0);
     }
 };
 

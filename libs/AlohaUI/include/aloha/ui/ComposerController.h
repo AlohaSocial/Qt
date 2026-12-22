@@ -84,6 +84,13 @@ class ComposerController : public QObject {
                    NOTIFY pollChanged)
     Q_PROPERTY(int pollExpiresIn READ pollExpiresIn WRITE setPollExpiresIn
                    NOTIFY pollChanged)
+    /// The votes stay hidden until the poll ends.
+    Q_PROPERTY(bool pollHideTotals READ pollHideTotals WRITE setPollHideTotals NOTIFY pollChanged)
+    /// An edited post's poll keeps the end it had, until another is chosen:
+    /// this is that end.
+    Q_PROPERTY(QDateTime pollEndsAt READ pollEndsAt NOTIFY pollChanged)
+    /// This server leaves the poll of an edited post as it is.
+    Q_PROPERTY(bool pollLocked READ pollLocked NOTIFY pollChanged)
     Q_PROPERTY(int maxPollOptions READ maxPollOptions NOTIFY limitsChanged)
     Q_PROPERTY(int maxPollOptionCharacters READ maxPollOptionCharacters
                    NOTIFY limitsChanged)
@@ -200,11 +207,20 @@ public:
     /// Seconds. Clamped to the server's own bounds — 02 §3.
     [[nodiscard]] int pollExpiresIn() const { return pollExpiresIn_; }
     void setPollExpiresIn(int);
+    [[nodiscard]] bool pollHideTotals() const { return pollHideTotals_; }
+    void setPollHideTotals(bool);
+    [[nodiscard]] QDateTime pollEndsAt() const { return pollEndsAt_; }
+    [[nodiscard]] bool pollLocked() const
+    {
+        return !editingId_.isEmpty() && author_.capabilities.isNextcloudSocial();
+    }
     [[nodiscard]] int maxPollOptions() const { return limits_.maxPollOptions; }
     [[nodiscard]] int maxPollOptionCharacters() const
     {
         return limits_.maxPollCharactersPerOption;
     }
+    /// The person's choice of how long it runs, from now.
+    Q_INVOKABLE void choosePollDuration(int seconds);
     Q_INVOKABLE void addPollOption();
     Q_INVOKABLE void removePollOption(int index);
     Q_INVOKABLE void setPollOption(int index, const QString& text);
@@ -355,6 +371,8 @@ Q_SIGNALS:
     /// The server keeps the post until a moderator has looked at it: it is
     /// neither shown nor to be sent again.
     void held(const QString& message);
+    /// A post went out without the composer: a scheduled one sent now.
+    void sentElsewhere(const QString& accountId);
     /// The composer should open (an edit, a redraft, a draft reopened).
     void openRequested();
     void notice(const QString& message);
@@ -421,6 +439,11 @@ private:
     int  pollExpiresIn_ = 24 * 60 * 60;
     bool pollEnabled_  = false;
     bool pollMultiple_ = false;
+    bool pollHideTotals_ = false;
+    QDateTime pollEndsAt_;
+    /// The answer to an older request for a post to edit is dropped.
+    int editRequest_ = 0;
+    QString openedQuotePolicy_;
 
     QString   language_;
     QDateTime scheduledAt_;
@@ -440,6 +463,8 @@ private:
     void settlePost(PostJob*, PostJob::Outcome, bool wasScheduled, const QDateTime& when);
     void sendNextWaiting(const QString& accountId);
     void fill(const store::Draft&);
+    /// A post of the shown account as the draft it would be written from.
+    [[nodiscard]] store::Draft draftOf(const QJsonObject& status, const QJsonObject& source) const;
     /// The content changed: what is sent next is another post than any sent
     /// before, so it gets a key of its own.
     void renewKey();

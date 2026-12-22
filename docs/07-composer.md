@@ -314,9 +314,20 @@ Unchanged from [Apple 07 §8](../../Apple/docs/07-composer.md).
 - **Editing and redrafting (G45).** `beginEdit` reads the post and
   `/statuses/:id/source`; posting PUTs it with `media_ids` and
   `media_attributes` (the media are re-attached, not uploaded again; their
-  descriptions travel with the edit). Who sees it cannot change. Delete &
-  redraft asks first, deletes with `delete_media=false` as the web app does,
-  and opens the composer with the post's source, media, poll and language.
+  descriptions travel with the edit). Who sees it cannot change. A poll:
+  Nextcloud Social keeps it as it is, so it is shown but not sent; Mastodon
+  deletes a poll an edit does not name and restarts its clock, so it is sent
+  with the time it has left (a closed one is reopened for the server's
+  minimum of five minutes, which the editor says). Delete & redraft asks
+  first, reads the post and its source, and only then deletes with
+  `delete_media=false` as the web app does; the draft (text, media, poll,
+  quote, reply, language) is stored before the composer opens with it.
+- **Attachments.** An attachment that failed blocks posting until it is tried
+  again or removed. Descriptions are sent when typing pauses and always before
+  the post. A 202 upload is polled with a backoff up to 30 s for as long as it
+  takes. Pictures made here (pasted, filtered, cards) live in
+  `outgoing-media` in the app's data folder, readable by the person only, and
+  go when no draft needs them.
 - **Suggestions (G46).** The word at the caret (`@…`, `#…`, `:…`) is looked up
   220 ms after typing stops: `/api/v1/accounts/search`, `/api/v2/search?type=hashtags`,
   the server's custom emoji. Arrows, Return/Tab and Escape drive the list.
@@ -338,7 +349,8 @@ Unchanged from [Apple 07 §8](../../Apple/docs/07-composer.md).
   outboxes of all accounts drain side by side.
 - **Scheduled posts (G48).** A month grid and hour/minute picker beside the
   presets; File → Scheduled Posts… lists them with Change time, Post now
-  (the scheduled one is cancelled first) and Cancel.
+  (the scheduled one is cancelled first; should posting then fail, it is in
+  the drafts) and Cancel. The last two, and deleting a draft, ask first.
 - **Threads (G49).** "Add to thread" adds parts; they post as a chain, each
   answering the one before with its own idempotency key, numbered `n/m`
   unless switched off. A failure part-way keeps what was not posted,
