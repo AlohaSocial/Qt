@@ -213,6 +213,19 @@ private Q_SLOTS:
         QCOMPARE(lastPath(), QStringLiteral("/api/v1.1/compose/tag/untagme"));
     }
 
+    void aReplyIsHiddenAtOnceAndComesBackWhenRefused()
+    {
+        QSignalSpy amended(pages_.get(), &ServerPages::postAmended);
+        QSignalSpy said(pages_.get(), &ServerPages::message);
+        pages_->setReplyHidden(QStringLiteral("801"), true);
+        QCOMPARE(amended.count(), 1);
+        QTRY_COMPARE(server_->requestsTo("POST", QStringLiteral("/api/v1/statuses/801/hide_reply")).size(), 1);
+        pages_->setReplyHidden(QStringLiteral("9"), true);
+        QTRY_COMPARE(said.count(), 1);
+        QCOMPARE(amended.count(), 3);
+        QVERIFY(amended.last().at(1).toJsonObject().value(u"hidden_by_author").isNull());
+    }
+
     // -- Who is asking ---------------------------------------------------------------
 
     void withoutTheNextcloudLoginNothingIsSentAndItSaysWhatToDo()

@@ -116,7 +116,9 @@ Item {
     ListView.onReused: { root.cwToggled = false; root.mediaRevealed = false; root.filterRevealed = false }
 
     property bool filterRevealed: false
-    readonly property bool filterFolded: root.filterAction === "warn" && !root.filterRevealed
+    /// Put away by the author of the conversation: collapsed, not gone.
+    readonly property bool putAway: !!root.social && !!root.social.hidden_by_author
+    readonly property bool filterFolded: (root.filterAction === "warn" || root.putAway) && !root.filterRevealed
     visible: root.filterAction !== "hide"
 
     readonly property int indentStep: 14
@@ -163,18 +165,26 @@ Item {
                   verticalCenterOffset: root.dividerHeight / 2
                   leftMargin: Theme.s4; rightMargin: Theme.s4 }
         spacing: Theme.s2
-        Icon { name: "filter"; fallback: "⧩"; size: 14; color: Theme.tertiaryLabel }
+        Icon { name: root.putAway ? "eye-off" : "filter"; fallback: "⧩"; size: 14; color: Theme.tertiaryLabel }
         Text {
             Layout.fillWidth: true
-            text: qsTr("Filtered: %1").arg(root.filterTitle)
+            text: root.putAway ? qsTr("Reply hidden by the author") : qsTr("Filtered: %1").arg(root.filterTitle)
+            textFormat: Text.PlainText
             color: Theme.secondaryLabel
             font.pointSize: Theme.footnote
             elide: Text.ElideRight
         }
         Button {
-            text: qsTr("Show anyway")
+            text: root.putAway ? qsTr("Show") : qsTr("Show anyway")
             flat: true
             onClicked: root.filterRevealed = true
+        }
+        Button {
+            visible: root.putAway && !!root.social.can_hide
+            text: qsTr("Unhide")
+            Accessible.name: qsTr("Show this reply to everybody again")
+            flat: true
+            onClicked: root.app.pages.setReplyHidden(root.statusId, false)
         }
     }
 

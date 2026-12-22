@@ -63,6 +63,7 @@ Menu {
         if (!nextcloud || !root.hasEvent) drop.push(calendarItem)
         if (!nextcloud || !root.own || !root.hasMedia) drop.push(tagItem)
         if (!nextcloud || !root.tagged || root.own) drop.push(untagItem)
+        if (!nextcloud || !root.social.can_hide) drop.push(hideReplyItem)
         if (!nextcloud || !root.social.interest) drop.push(fewerItem)
         if (!nextcloud || !root.own) drop.push(archiveItem, deliveryItem)
         if (!nextcloud || !root.own) root.removeMenu(replyPolicyMenu)
@@ -227,6 +228,12 @@ Menu {
         // On For you only: the server says there why it shows the post.
         text: qsTr("Show fewer like this")
         onTriggered: root.app.pages.forYou.showFewer(root.statusId)
+    }
+    MenuItem {
+        id: hideReplyItem
+        // In a conversation the reader began.
+        text: root.social.hidden_by_author ? qsTr("Show reply again") : qsTr("Hide reply")
+        onTriggered: root.app.pages.setReplyHidden(root.statusId, !root.social.hidden_by_author)
     }
     MenuItem {
         id: tagItem

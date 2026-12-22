@@ -479,6 +479,23 @@ private Q_SLOTS:
         QTRY_VERIFY(!shows(window(), QStringLiteral("With carol")));
     }
 
+    void aReplyIsPutAwayAndShownAgain()
+    {
+        server_->setSocial(QStringLiteral("put_away"), 802);
+        start();
+        QTRY_VERIFY(app_->timeline.rowCount() > 0);
+        app_->session->openThread(app_->timeline.statusIdAt(0));
+        QTRY_VERIFY(shows(window(), QStringLiteral("Reply hidden by the author")));
+        QVERIFY(shows(window(), QStringLiteral("Reply 801")));
+        QVERIFY(!shows(window(), QStringLiteral("Reply 802")));
+        picture(window(), QStringLiteral("hidden-reply"));
+        press(window(), QStringLiteral("Unhide"));
+        QTRY_VERIFY(shows(window(), QStringLiteral("Reply 802")));
+        QTRY_VERIFY(!server_->requestsTo("POST", QStringLiteral("/api/v1/statuses/802/unhide_reply")).isEmpty());
+        pages()->setReplyHidden(QStringLiteral("801"), true);
+        QTRY_VERIFY(!shows(window(), QStringLiteral("Reply 801")));
+    }
+
     void theSwitchesOnTheServer()
     {
         start();

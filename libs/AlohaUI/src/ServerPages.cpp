@@ -140,6 +140,21 @@ void ServerPages::takeMyNameOff(const QString& statusId, const QVariantList& oth
     });
 }
 
+void ServerPages::setReplyHidden(const QString& statusId, bool hidden)
+{
+    const auto marked = [](bool on) {
+        return QJsonObject{{QStringLiteral("hidden_by_author"), on ? QJsonValue(true) : QJsonValue()}};
+    };
+    Q_EMIT postAmended(statusId, marked(hidden));
+    connect(call(social::setReplyHidden(statusId, hidden)), &ApiCall::finished, this,
+            [this, statusId, hidden, marked](bool ok, const QVariant&, const QString& error) {
+                if (!ok) {
+                    Q_EMIT postAmended(statusId, marked(!hidden));
+                    Q_EMIT message(error);
+                }
+            });
+}
+
 // -- Held posts, calendar ---------------------------------------------------------------
 
 QVariant ServerPages::shapeHeld(const QVariant& answer)

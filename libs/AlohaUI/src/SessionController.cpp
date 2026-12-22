@@ -1678,7 +1678,7 @@ void SessionController::loadThread(const QString& statusId, bool refresh)
     }
     thread_->setLoading(true);
 
-    client_->send(network::Endpoint::statuses::context(statusId))
+    client_->send(network::Endpoint::statuses::context(statusId, isNextcloud()))
         .then(this, [this, statusId, focused](const network::Result<network::Response>& r) {
             if (openThreadId_ != statusId) {
                 return;   // closed, or another thread opened since
@@ -2811,7 +2811,7 @@ void SessionController::loadThreadInto(QObject* model, const QString& statusId)
         thread->setThread(*known, {}, {});
     }
     thread->setLoading(true);
-    client_->send(network::Endpoint::statuses::context(statusId))
+    client_->send(network::Endpoint::statuses::context(statusId, isNextcloud()))
         .then(this, forThisAccount([this, thread, statusId](const network::Result<network::Response>& r) {
             if (thread == nullptr) {
                 return;   // the window closed

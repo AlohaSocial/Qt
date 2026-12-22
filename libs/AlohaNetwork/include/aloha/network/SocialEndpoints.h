@@ -52,6 +52,8 @@ namespace aloha::network::social {
 /// The whole list each time. Answers {tagged_people: [Account]}.
 [[nodiscard]] Endpoint tagPeople(const QString& statusId, const QStringList& accounts);  // PixelfedController :321
 [[nodiscard]] Endpoint takeMyNameOff(const QString& statusId);           // PixelfedController :343
+/// A reply in a conversation the person began, put away or shown again.
+[[nodiscard]] Endpoint setReplyHidden(const QString& statusId, bool hidden);  // StatusApiController :1029
 
 // -- Held posts. Nextcloud login. ReviewController.php --------------------------
 [[nodiscard]] Endpoint heldPosts();                                      // :46

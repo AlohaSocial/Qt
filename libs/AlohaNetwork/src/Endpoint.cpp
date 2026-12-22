@@ -185,9 +185,13 @@ Endpoint Endpoint::statuses::fetch(const QString& id)
     return get(QStringLiteral("api/v1/statuses/%1").arg(id));
 }
 
-Endpoint Endpoint::statuses::context(const QString& id)
+Endpoint Endpoint::statuses::context(const QString& id, bool withHidden)
 {
-    return get(QStringLiteral("api/v1/statuses/%1/context").arg(id));
+    Endpoint e = get(QStringLiteral("api/v1/statuses/%1/context").arg(id));
+    if (withHidden) {
+        e.withQuery(QStringLiteral("with_hidden"), QStringLiteral("true"));
+    }
+    return e;
 }
 
 Endpoint Endpoint::statuses::source(const QString& id)

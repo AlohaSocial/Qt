@@ -72,6 +72,9 @@ public:
     Q_INVOKABLE QObject* tagPeople(const QString& statusId, const QStringList& accounts);
     /// Takes the person's own name off somebody's picture; `others` stay.
     Q_INVOKABLE void takeMyNameOff(const QString& statusId, const QVariantList& others);
+    /// Puts a reply in the person's own conversation away for everybody, or
+    /// shows it again. At once here, and back if the server refuses.
+    Q_INVOKABLE void setReplyHidden(const QString& statusId, bool hidden);
 
     // -- Held posts, calendar ----------------------------------------------------------
     /// The posts waiting, each with the server's own words for why.

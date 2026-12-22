@@ -439,6 +439,33 @@ std::optional<MockServer::Route> MockServer::socialRoute(const QString& rawPath,
         return Route{200, json(QJsonObject{{QStringLiteral("untagged"), true}})};
     }
 
+    if (isPost && (path.endsWith(QLatin1String("/hide_reply")) || path.endsWith(QLatin1String("/unhide_reply")))) {
+        // Only the author of the conversation's first post may.
+        const int id = path.section(u'/', -2, -2).toInt();
+        if (id == 9) {
+            return Route{422, error("only the author of a thread hides its replies")};
+        }
+        state[u"put_away"] = path.endsWith(QLatin1String("/hide_reply")) ? id : 0;
+        return Route{200, json(aPost(id, QStringLiteral("A reply")))};
+    }
+    if (get && path.endsWith(QLatin1String("/context")) && state.contains(u"put_away")) {
+        // A conversation the reader began: two replies, one of them put away.
+        QJsonArray replies;
+        for (const int id : {801, 802}) {
+            const bool away = state.value(u"put_away").toInt() == id;
+            if (away && query.queryItemValue(QStringLiteral("with_hidden")) != QLatin1String("true")) {
+                continue;
+            }
+            QJsonObject reply = aPost(id, QStringLiteral("Reply %1").arg(id));
+            reply[u"in_reply_to_id"] = path.section(u'/', -2, -2);
+            reply[u"account"] = person(QStringLiteral("2"), QStringLiteral("bob"), QStringLiteral("bob@other.example"));
+            reply[u"hidden_by_author"] = away;
+            reply[u"can_hide"] = true;
+            replies.append(reply);
+        }
+        return Route{200, json(QJsonObject{{QStringLiteral("ancestors"), QJsonArray{}}, {QStringLiteral("descendants"), replies}})};
+    }
+
     // ---- Held posts -------------------------------------------------------------
     if (path == QLatin1String("/api/v1/review") && get) {
         const QJsonArray held = state.value(u"held").toArray();

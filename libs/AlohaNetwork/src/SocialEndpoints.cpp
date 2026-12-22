@@ -168,6 +168,13 @@ Endpoint takeMyNameOff(const QString& statusId)
                     {{QStringLiteral("status_id"), statusId}});
 }
 
+Endpoint setReplyHidden(const QString& statusId, bool hidden)
+{
+    return route(Method::Post, QStringLiteral("api/v1/statuses/%1/%2")
+                                   .arg(segment(statusId), hidden ? QStringLiteral("hide_reply")
+                                                                  : QStringLiteral("unhide_reply")));
+}
+
 // -- Held posts, calendar ------------------------------------------------------------
 
 Endpoint heldPosts() { return login(Method::Get, QStringLiteral("api/v1/review")); }
