@@ -298,7 +298,12 @@ MpvPlayer::MpvPlayer(QQuickItem* parent)
     if (qEnvironmentVariableIsSet("ALOHA_MPV_AO")) {
         setOption(mpv_, "ao", qgetenv("ALOHA_MPV_AO").constData());   // tests: "null"
     }
+    // The last frame stays at the end, and the end is not a pause: it is
+    // "eof-reached", and playing on from there starts again.
     setOption(mpv_, "keep-open", "yes");
+    setOption(mpv_, "keep-open-pause", "no");
+    // Nothing plays before play(): not a video whose autoplay is off.
+    setOption(mpv_, "pause", "yes");
     setOption(mpv_, "osc", "no");
     setOption(mpv_, "osd-level", "0");
     setOption(mpv_, "ytdl", "no");
@@ -347,6 +352,7 @@ MpvPlayer::MpvPlayer(QQuickItem* parent)
     observe("time-pos", MPV_FORMAT_DOUBLE);
     observe("duration", MPV_FORMAT_DOUBLE);
     observe("pause", MPV_FORMAT_FLAG);
+    observe("eof-reached", MPV_FORMAT_FLAG);
     observe("width", MPV_FORMAT_INT64);
     observe("height", MPV_FORMAT_INT64);
 
@@ -427,6 +433,10 @@ void MpvPlayer::setSource(const QUrl& url)
         return;
     }
     pendingSource_ = url;
+    pendingSeek_ = -1;
+    ended_ = false;
+    stopped_ = false;
+    updatePlaying();
     if (renderReady_ || audioOnly_) {
         loadPending();
     }
@@ -570,22 +580,49 @@ void MpvPlayer::setLoop(bool loop)
     Q_EMIT loopChanged();
 }
 
+void MpvPlayer::setPaused(bool paused)
+{
+    if (mpv_ == nullptr) {
+        return;
+    }
+    const int flag = paused ? 1 : 0;
+    mpv_set_property(mpv_, "pause", MPV_FORMAT_FLAG, const_cast<int*>(&flag));
+    paused_ = paused;
+    updatePlaying();
+}
+
+void MpvPlayer::updatePlaying()
+{
+    const bool playing = !paused_ && !ended_ && !stopped_ && !source_.isEmpty();
+    if (playing_ != playing) {
+        playing_ = playing;
+        Q_EMIT playingChanged();
+    }
+}
+
 void MpvPlayer::play()
 {
     if (mpv_ == nullptr) {
         return;
     }
-    const int flag = 0;
-    mpv_set_property(mpv_, "pause", MPV_FORMAT_FLAG, const_cast<int*>(&flag));
+    if (ended_) {
+        // Over: from the start again.
+        ended_ = false;
+        seek(0);
+    } else if (stopped_ && !source_.isEmpty()) {
+        // Stop let go of the file.
+        stopped_ = false;
+        pendingSource_ = source_;
+        if (renderReady_ || audioOnly_) {
+            loadPending();
+        }
+    }
+    setPaused(false);
 }
 
 void MpvPlayer::pause()
 {
-    if (mpv_ == nullptr) {
-        return;
-    }
-    const int flag = 1;
-    mpv_set_property(mpv_, "pause", MPV_FORMAT_FLAG, const_cast<int*>(&flag));
+    setPaused(true);
 }
 
 void MpvPlayer::togglePlay()
@@ -596,6 +633,10 @@ void MpvPlayer::togglePlay()
 void MpvPlayer::seek(double seconds)
 {
     if (mpv_ == nullptr) {
+        return;
+    }
+    if (!ready_) {
+        pendingSeek_ = seconds;   // libmpv refuses while the file loads
         return;
     }
     const QByteArray target = QByteArray::number(seconds, 'f', 3);
@@ -610,6 +651,19 @@ void MpvPlayer::stop()
     }
     const char* args[] = {"stop", nullptr};
     mpv_command_async(mpv_, 0, args);
+    pendingSource_.clear();
+    pendingSeek_ = -1;
+    stopped_ = true;
+    ended_ = false;
+    updatePlaying();
+    if (ready_) {
+        ready_ = false;
+        Q_EMIT readyChanged();
+    }
+    if (position_ > 0) {
+        position_ = 0;
+        Q_EMIT positionChanged();
+    }
 }
 
 void MpvPlayer::handleMpvEvents()
@@ -630,16 +684,29 @@ void MpvPlayer::handleMpvEvents()
             }
             const QLatin1StringView name(prop->name);
             if (name == QLatin1String("time-pos")) {
+                if (stopped_) {
+                    break;   // said before the stop, heard after it
+                }
                 position_ = *static_cast<double*>(prop->data);
                 Q_EMIT positionChanged();
             } else if (name == QLatin1String("duration")) {
                 duration_ = *static_cast<double*>(prop->data);
                 Q_EMIT durationChanged();
             } else if (name == QLatin1String("pause")) {
-                const bool paused = *static_cast<int*>(prop->data) != 0;
-                if (playing_ == paused) {
-                    playing_ = !paused;
-                    Q_EMIT playingChanged();
+                // Its own answer to setPaused() may be an older one: read it.
+                int paused = 0;
+                mpv_get_property(mpv_, "pause", MPV_FORMAT_FLAG, &paused);
+                paused_ = paused != 0;
+                updatePlaying();
+            } else if (name == QLatin1String("eof-reached")) {
+                const bool ended = *static_cast<int*>(prop->data) != 0;
+                if (ended && !ended_ && !stopped_ && ready_) {
+                    ended_ = true;
+                    updatePlaying();
+                    Q_EMIT finished();
+                } else if (!ended && ended_) {
+                    ended_ = false;   // sought back
+                    updatePlaying();
                 }
             } else if (name == QLatin1String("width")) {
                 videoWidth_ = static_cast<int>(*static_cast<int64_t*>(prop->data));
@@ -672,8 +739,15 @@ void MpvPlayer::handleMpvEvents()
             mpv_free(vo); mpv_free(codec); mpv_free(hw);
             // 06 §4 — this is where a deferred Shorts classification is
             // resolved: the player now knows the real dimensions and duration.
+            if (stopped_) {
+                break;   // stopped while it was loading
+            }
             ready_ = true;
             Q_EMIT readyChanged();
+            if (pendingSeek_ > 0) {
+                seek(pendingSeek_);
+            }
+            pendingSeek_ = -1;
             break;
         }
         case MPV_EVENT_END_FILE: {
@@ -681,13 +755,13 @@ void MpvPlayer::handleMpvEvents()
             if (end != nullptr && end->reason == MPV_END_FILE_REASON_ERROR) {
                 // 06 §3 — a ladder that fails is not a dead end: the caller
                 // falls back to the plain file at the current position.
+                // Play tries again.
+                stopped_ = pendingSource_.isEmpty();
+                updatePlaying();
                 Q_EMIT errorOccurred(
                     QString::fromUtf8(mpv_error_string(end->error)));
             }
             Q_EMIT endOfFile();
-            if (end != nullptr && end->reason == MPV_END_FILE_REASON_EOF) {
-                Q_EMIT finished();
-            }
             break;
         }
         case MPV_EVENT_SHUTDOWN:

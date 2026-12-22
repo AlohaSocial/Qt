@@ -152,6 +152,9 @@ private:
     /// and play it as audio only.
     void onRenderContextReady();
     void loadPending();
+    void setPaused(bool);
+    /// playing: asked to, with something to play that is not over.
+    void updatePlaying();
     void observe(const char* property, int format);
     void readTracks();
 
@@ -164,6 +167,13 @@ private:
     std::shared_ptr<Bridge> bridge_;
     bool renderReady_ = false;
     QUrl pendingSource_;
+    /// Where to start once the file has loaded; -1 for nowhere.
+    double pendingSeek_ = -1;
+    bool paused_ = true;
+    /// The end was reached, and nothing was sought since.
+    bool ended_ = false;
+    /// stop() let go of the file, or it failed.
+    bool stopped_ = false;
 #endif
 
     QUrl    source_;

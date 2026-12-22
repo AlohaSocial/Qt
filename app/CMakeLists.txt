@@ -103,6 +103,7 @@ set(ALOHA_QML
     NewsMode.qml
     NotificationRow.qml
     NotificationDeliverySettings.qml
+    PauseWhenHidden.qml
     NotificationEventDialog.qml
     FollowRequestsSection.qml
     TrayPopover.qml
@@ -144,12 +145,16 @@ set(ALOHA_QML
     DiscoverPane.qml
     ListKeys.js
     MiniPlayer.qml
+    ListeningOptions.qml
     VideoControls.qml
     PopOutPlayer.qml
     WatchPane.qml
     StoriesRail.qml
     StoryComposer.qml
     StoryPlayer.qml
+    StoryAnswerBar.qml
+    InlineLoop.qml
+    StoryAnswersDialog.qml
     NextcloudSettings.qml
     ComposerAuthor.qml
     ComposerNextcloud.qml

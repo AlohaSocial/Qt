@@ -48,7 +48,7 @@ class MprisPlayer : public QDBusAbstractAdaptor {
     Q_PROPERTY(QVariantMap Metadata READ metadata)
     Q_PROPERTY(qlonglong Position READ position)
     Q_PROPERTY(double Rate READ rate)
-    Q_PROPERTY(double Volume READ rate)
+    Q_PROPERTY(double Volume READ volume)
     Q_PROPERTY(bool CanGoNext READ yes)
     Q_PROPERTY(bool CanGoPrevious READ yes)
     Q_PROPERTY(bool CanPlay READ yes)
@@ -80,7 +80,8 @@ public:
         return m;
     }
     qlonglong position() const { return static_cast<qlonglong>(now_.position * 1e6); }
-    double rate() const { return 1.0; }
+    double rate() const { return now_.rate; }
+    double volume() const { return 1.0; }
     bool yes() const { return true; }
     bool no() const { return false; }
 
@@ -93,7 +94,8 @@ public:
             QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("PropertiesChanged"));
         signal << QStringLiteral("org.mpris.MediaPlayer2.Player")
                << QVariantMap{{QStringLiteral("PlaybackStatus"), playbackStatus()},
-                              {QStringLiteral("Metadata"), metadata()}}
+                              {QStringLiteral("Metadata"), metadata()},
+                              {QStringLiteral("Rate"), rate()}}
                << QStringList{};
         QDBusConnection::sessionBus().send(signal);
     }

@@ -850,6 +850,12 @@ ApplicationWindow {
     property var audioTrack: null
     property var audioQueue: []
     property int audioIndex: -1
+    /// As the person set it; the sleep timer fades from there.
+    property int audioVolume: 100
+    Connections {
+        target: window.app.media.sleepTimer
+        function onExpired() { audioPlayer.pause() }
+    }
     function playAudio(queue, index) {
         window.audioQueue = queue
         window.audioIndex = index
@@ -866,6 +872,7 @@ ApplicationWindow {
     }
     function stopAudio() {
         audioPlayer.stop()
+        window.app.media.sleepTimer.cancel()
         window.audioTrack = null
         window.app.media.clear()
     }
@@ -876,7 +883,10 @@ ApplicationWindow {
         width: 0
         height: 0
         onErrorOccurred: message => toast.show(message)
-        onFinished: window.stepAudio(1)
+        volume: Math.round(window.audioVolume * window.app.media.sleepTimer.fade)
+        speed: window.app.media.speed
+        onFinished: if (window.app.media.sleepTimer.carriesOn()) window.stepAudio(1)
+        onSpeedChanged: window.reportNowPlaying()
         onPlayingChanged: window.reportNowPlaying()
         onDurationChanged: window.reportNowPlaying()
     }
@@ -1604,7 +1614,7 @@ ApplicationWindow {
                 sourceComponent: WatchPane {
                     video: window.watching
                     onCloseRequested: window.watching = null
-                    onPopOutRequested: (url, position, title) => popOut.play(url, position, title)
+                    onPopOutRequested: (url, position, title, muted) => popOut.play(url, position, title, muted)
                 }
             }
             Loader {
@@ -1923,6 +1933,10 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 player: audioPlayer
                 track: window.audioTrack
+                media: window.app.media
+                volume: window.audioVolume
+                onVolumeRequested: (value) => window.audioVolume = value
+                onSeeked: window.reportNowPlaying()
                 onPreviousRequested: window.stepAudio(-1)
                 onNextRequested: window.stepAudio(1)
                 onStopRequested: window.stopAudio()

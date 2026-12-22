@@ -39,6 +39,9 @@ struct MediaAttachment {
     /// and the job has run. Adaptive, so always preferred.
     std::optional<QUrl> hlsUrl;
 
+    /// Nextcloud Social's `media_type`: the file's own type. Mastodon has none.
+    QString mimeType;
+
     QString description;              // alt text; travels as ActivityPub `name`
     QString blurhash;
 
@@ -54,6 +57,8 @@ struct MediaAttachment {
     /// Its size in pixels, stated or worked out: Nextcloud Social fits what
     /// it shrinks into 800 × 800 and says so only for some.
     [[nodiscard]] QSize stillSize() const;
+    /// It moves by itself: a gifv, or a picture that is a GIF.
+    [[nodiscard]] bool isAnimated() const;
 
     static Decoded<MediaAttachment> fromJson(const QJsonObject&);
     [[nodiscard]] QJsonObject toJson() const;

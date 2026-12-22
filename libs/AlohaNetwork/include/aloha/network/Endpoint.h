@@ -294,6 +294,14 @@ struct Endpoint {
                                int durationSeconds);
         static Endpoint remove(const QString& id);
         static Endpoint markSeen(const QString& id);
+        /// Answering one, and what one's own was answered. Pixelfed's v1.2
+        /// routes: the story is a `sid` parameter, not part of the path.
+        static constexpr int kMaxReaction = 20;
+        static constexpr int kMaxReply = 500;
+        static Endpoint react(const QString& id, const QString& emoji);
+        static Endpoint reply(const QString& id, const QString& text);
+        static Endpoint viewers(const QString& id);
+        static Endpoint answers(const QString& id);
     };
 
     // -- Notifications --------------------------------------------------------

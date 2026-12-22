@@ -25,6 +25,7 @@ void StoriesController::configure(network::ApiClient* client, network::MediaUplo
     uploader_ = uploader;
     available_ = available && client != nullptr;
     self_ = selfAccountId;
+    answers_.configure(available_ ? client : nullptr);
     rail_.clear();
     Q_EMIT changed();
     if (available_) {
@@ -162,8 +163,16 @@ void StoriesController::remove(const QString& storyId)
                 network::Endpoint e;
                 e.method = network::Endpoint::Method::Post;
                 e.path = QStringLiteral("api/v1.1/stories/self-expire/%1").arg(storyId);
-                client_->send(e).then(this, [this](const network::Result<network::Response>&) { refresh(); });
+                client_->send(e).then(this, [this](const network::Result<network::Response>& ended) {
+                    if (!ended) {
+                        Q_EMIT message(tr("That story couldn't be ended."));
+                    }
+                    refresh();
+                });
                 return;
+            }
+            if (!r) {
+                Q_EMIT message(tr("That story couldn't be ended."));
             }
             refresh();
         });

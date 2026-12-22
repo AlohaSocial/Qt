@@ -34,3 +34,13 @@ aloha_test(tst_AlohaMedia
 if(TARGET tst_AlohaMedia)
     set_tests_properties(tst_AlohaMedia PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
+
+# The player at the end of a file, after Stop and before Play.
+if(ALOHA_WITH_MPV)
+    aloha_test(tst_AlohaPlayback
+        SOURCES tests/tst_Playback.cpp
+        LINK AlohaMedia)
+    if(TARGET tst_AlohaPlayback)
+        set_tests_properties(tst_AlohaPlayback PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    endif()
+endif()

@@ -121,7 +121,9 @@ vo=libmpv
 profile=low-latency      # Shorts only
 demuxer-max-bytes=…      # from the preload budget below
 cache=yes
-keep-open=yes            # the pool decides when a player dies, not mpv
+keep-open=yes            # the last frame stays; the end is `eof-reached`
+keep-open-pause=no       # the end is not a pause: finished(), and Play starts again
+pause=yes                # nothing plays before play()
 ytdl=no                  # no youtube-dl, ever; this is not a general player
 load-scripts=no          # no user scripts from the host system
 osc=no  osd-level=0      # the UI is QML
@@ -278,8 +280,15 @@ including on metered connections."
 **As built:** the toggle is Settings → Reading → "Play videos automatically"
 (default on). It decides whether the short on screen and a video opened in the
 media viewer start by themselves; a click, `Space` or `P` plays and pauses
-either way, and the paused state is drawn. In-row videos in Home and Photos do
-not play inline yet, and there is no preload or metered/battery adaptation.
+either way, and the paused state is drawn. A GIF (`InlineLoop.qml`) plays in its
+row, silent and over and over, while its middle is on the screen and the list
+is not moving; it stays a still with this setting off, with Reduce motion, or
+covered as sensitive. In-row videos in Home and Photos do not play inline yet,
+and there is no preload or metered/battery adaptation.
+"Start videos muted" holds for every video player (watch page, viewer, Shorts,
+stories); a video taken into its own window keeps the sound it had. A window
+closed to the tray, or closed on macOS while the app runs on, pauses its video;
+the mini-player's sound goes on.
 A sensitive short stays covered until clicked (which also plays it), unless
 "Always show sensitive media" is on.
 
@@ -330,6 +339,13 @@ Where `capabilities.stories`. Unchanged from
   parameter rather than in the path** — `PixelfedController` serves no
   `/api/v1/stories/{id}/…` shape at all, so a path-style call 404s however
   reasonable it looks.
+- **As built:** under somebody else's story are the Apple app's eight emoji and
+  a "Reply…" field (`StoryAnswerBar.qml`, `StoryAnswers`); under one's own,
+  "Seen by" and "Reactions" open the list. The number of viewers follows "Show
+  the numbers". The story waits while somebody writes, reads a list or is asked
+  about ending it. The server takes five answers from one account to a story,
+  a reaction of 20 characters and a reply of 500, and only from followers;
+  the app says which of these it was.
 - Posting: one image or video from the composer's Story affordance —
   `media_id` required, `caption` ≤ 500 characters, `duration` clamped to 3–30
   seconds, max 40 live at once.
@@ -371,6 +387,9 @@ keys, the macOS Now Playing widget, the Windows media flyout and every Linux
 desktop's media applet control it. Title from the status body's first line,
 artist from the author, artwork from the attachment preview or the author's
 avatar. A playback queue is built from the visible list.
+*As built:* the mini-player has a small button with the speed (0.75×–2×,
+remembered, told to the system) and a sleep timer (15–60 minutes, or the end of
+the track; the sound fades over the last ten seconds, then pauses).
 [09 §6](09-platforms-integrations.md).
 
 ## 8. The shared media viewer

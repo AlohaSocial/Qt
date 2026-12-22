@@ -62,6 +62,17 @@ QSize MediaAttachment::stillSize() const
     return aspect >= 1.0 ? QSize(kBox, qRound(kBox / aspect)) : QSize(qRound(kBox * aspect), kBox);
 }
 
+bool MediaAttachment::isAnimated() const
+{
+    if (kind != AttachmentKind::Image) {
+        return kind == AttachmentKind::Gifv;
+    }
+    // The type where the server says it; its media addresses have no ending.
+    return mimeType.isEmpty()
+        ? url.path().endsWith(QLatin1String(".gif"), Qt::CaseInsensitive)
+        : mimeType.compare(QLatin1String("image/gif"), Qt::CaseInsensitive) == 0;
+}
+
 Decoded<MediaAttachment> MediaAttachment::fromJson(const QJsonObject& o)
 {
     MediaAttachment a;
@@ -77,6 +88,7 @@ Decoded<MediaAttachment> MediaAttachment::fromJson(const QJsonObject& o)
     a.remoteUrl  = readUrl(o[u"remote_url"]);
     a.textUrl    = readUrl(o[u"text_url"]);
     a.hlsUrl     = readUrl(o[u"hls_url"]);
+    a.mimeType    = readString(o[u"media_type"]);
     a.description = readString(o[u"description"]);
     a.blurhash    = readString(o[u"blurhash"]);
 
@@ -97,6 +109,7 @@ QJsonObject MediaAttachment::toJson() const
     o[u"url"]  = url.toString();
     if (previewUrl) { o[u"preview_url"] = previewUrl->toString(); }
     if (hlsUrl)     { o[u"hls_url"]     = hlsUrl->toString(); }
+    if (!mimeType.isEmpty()) { o[u"media_type"] = mimeType; }
     o[u"description"] = description;
     o[u"blurhash"]    = blurhash;
     QJsonObject meta;

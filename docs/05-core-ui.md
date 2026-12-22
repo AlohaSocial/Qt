@@ -356,8 +356,8 @@ Rules, unchanged from [Apple 05 §3](../../Apple/docs/05-core-ui.md):
   a bot shows a small badge ("Automated account"); an edited post shows ✎,
   which opens the edit history; every attachment is drawn — one at its aspect,
   two side by side, three or four in a two-by-two grid with "+N" — each with
-  an ALT badge or a quieter "No ALT", and a GIF mark for gifv (no inline loop
-  yet); a link card (picture, host, title, description) appears only where the
+  an ALT badge or a quieter "No ALT", and a GIF mark. GIFs (gifv films, and pictures whose type is GIF) play in the
+  row, silent and looping, while they are on the screen (06 §4); a link card (picture, host, title, description) appears only where the
   post has no media; a quoted post is drawn as a small card (fetched once
   where only its id came) or replaced by the web app's notice for a pending,
   rejected, withdrawn or unavailable quote. The visibility is not drawn yet;

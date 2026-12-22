@@ -7,6 +7,7 @@
 
 #include "aloha/network/ApiClient.h"
 #include "aloha/network/MediaUploader.h"
+#include "aloha/ui/StoryAnswers.h"
 
 #include <QDateTime>
 #include <QObject>
@@ -23,6 +24,8 @@ class StoriesController : public QObject {
     Q_PROPERTY(QVariantList rail READ rail NOTIFY changed)
     Q_PROPERTY(bool loading READ loading NOTIFY changed)
     Q_PROPERTY(bool posting READ posting NOTIFY changed)
+    /// Reactions, replies, and who watched one's own.
+    Q_PROPERTY(StoryAnswers* answers READ answers CONSTANT)
 
 public:
     explicit StoriesController(QObject* parent = nullptr);
@@ -30,6 +33,7 @@ public:
                    const QString& selfAccountId);
 
     [[nodiscard]] bool available() const { return available_; }
+    [[nodiscard]] StoryAnswers* answers() { return &answers_; }
     [[nodiscard]] QVariantList rail() const { return rail_; }
     [[nodiscard]] bool loading() const { return loading_; }
     [[nodiscard]] bool posting() const { return posting_; }
@@ -63,6 +67,7 @@ Q_SIGNALS:
 private:
     network::ApiClient* client_ = nullptr;
     network::MediaUploader* uploader_ = nullptr;
+    StoryAnswers answers_;
     QString self_;
     QVariantList rail_;
     bool available_ = false;
