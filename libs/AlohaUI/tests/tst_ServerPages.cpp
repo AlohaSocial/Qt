@@ -1,0 +1,397 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The pages for Nextcloud Social's own features against a server that answers
+// as the real one does: the route, the fields and who may ask. These pages
+// once guessed all three and showed nothing, or saved the opposite of what
+// was asked.
+
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QUrlQuery>
+
+#include "aloha/network/SocialEndpoints.h"
+#include "aloha/network/testing/MockServer.h"
+#include "aloha/ui/EndpointFeed.h"
+#include "aloha/ui/ServerPages.h"
+
+using namespace aloha;
+using namespace aloha::ui;
+using network::testing::MockServer;
+
+namespace {
+
+struct Answer {
+    bool ok = false;
+    QVariant data;
+    QString error;
+    int status = 0;
+    bool needsNextcloud = false;
+    [[nodiscard]] QVariantMap map() const { return data.toMap(); }
+    [[nodiscard]] QVariantList list() const { return data.toList(); }
+};
+
+const QByteArray kBearer = "Bearer social-token";
+const QByteArray kAppPassword = "Basic " + QByteArray("alice:app-password").toBase64();
+
+}  // namespace
+
+class TestServerPages : public QObject {
+    Q_OBJECT
+
+private:
+    std::unique_ptr<MockServer> server_;
+    std::unique_ptr<network::ApiClient> client_;
+    std::unique_ptr<ServerPages> pages_;
+
+    static Answer ask(QObject* object)
+    {
+        auto* call = qobject_cast<ApiCall*>(object);
+        Answer a;
+        bool done = false;
+        connect(call, &ApiCall::finished, call, [&](bool ok, const QVariant& data, const QString& error) {
+            a = {ok, data, error, call->status(), call->needsNextcloud()};
+            done = true;
+        });
+        [&] { QTRY_VERIFY(done); }();
+        return a;
+    }
+
+    void connectNextcloud(const QString& password = QStringLiteral("app-password"))
+    {
+        client_->setNextcloudLogin(QStringLiteral("alice"), password);
+    }
+
+    [[nodiscard]] QJsonObject lastBody() const
+    {
+        return QJsonDocument::fromJson(server_->requests().last().body).object();
+    }
+    [[nodiscard]] QByteArray lastAuth() const { return server_->requests().last().authorization; }
+    [[nodiscard]] QString lastPath() const { return server_->requests().last().url.path(); }
+
+private Q_SLOTS:
+    void init()
+    {
+        server_ = std::make_unique<MockServer>(MockServer::Flavour::NextcloudRewritten);
+        client_ = std::make_unique<network::ApiClient>();
+        client_->setNetworkAccessManager(server_.get());
+        client_->setApiBase(server_->expectedApiBase());
+        client_->setAccessToken(QStringLiteral("social-token"));
+        pages_ = std::make_unique<ServerPages>();
+        pages_->setAccount(client_.get(), QStringLiteral("1"), QStringLiteral("alice"));
+    }
+    void cleanup()
+    {
+        pages_.reset();
+        client_.reset();
+        server_.reset();
+    }
+
+    // -- Who is asking ---------------------------------------------------------------
+
+    void withoutTheNextcloudLoginNothingIsSentAndItSaysWhatToDo()
+    {
+        const Answer answers[] = {ask(pages_->blueskyIdentity()), ask(pages_->heldPosts()),
+                                  ask(pages_->revokeApp(QStringLiteral("7")))};
+        for (const Answer& a : answers) {
+            QVERIFY(!a.ok);
+            QVERIFY(a.needsNextcloud);
+            QVERIFY(a.error.contains(QStringLiteral("Connect your Nextcloud")));
+        }
+        QCOMPARE(server_->requests().size(), 0);
+    }
+
+    void theMockRefusesTheTokenWhereTheServerDoes()
+    {
+        const Answer a = ask(new ApiCall(client_.get(), QStringLiteral("GET"), QStringLiteral("/api/v1/review"),
+                                         {}, pages_.get()));
+        QVERIFY(!a.ok);
+        QCOMPARE(a.status, 401);
+        QCOMPARE(a.error, QStringLiteral("Current user is not logged in"));
+    }
+
+    void aRefusalIsNotAFeatureThatIsOff()
+    {
+        connectNextcloud(QStringLiteral("wrong"));
+        Answer a = ask(pages_->blueskyIdentity());
+        QCOMPARE(a.status, 401);
+        QVERIFY(a.error.contains(QStringLiteral("Connect it again")));
+        connectNextcloud();
+        server_->setSocial(QStringLiteral("bluesky_off"), true);
+        a = ask(pages_->blueskyIdentity());
+        QCOMPARE(a.status, 404);
+        QCOMPARE(a.error, QStringLiteral("Bluesky is not enabled on this server"));
+    }
+
+    void anAnswerForTheAccountBeforeIsDropped()
+    {
+        auto* call = qobject_cast<ApiCall*>(pages_->aiContent());
+        int heard = 0;
+        connect(call, &ApiCall::finished, this, [&heard] { ++heard; });
+        QSignalSpy changed(pages_.get(), &ServerPages::accountChanged);
+        pages_->setAccount(client_.get(), QStringLiteral("2"), QStringLiteral("bob"));
+        QCOMPARE(changed.count(), 1);
+        QVERIFY(ask(pages_->aiContent()).ok);
+        QCOMPARE(heard, 0);
+        pages_->setAccount(nullptr, {}, {});
+        QVERIFY(!pages_->available());
+        QVERIFY(!ask(pages_->aiContent()).ok);
+    }
+
+    // -- Bluesky ----------------------------------------------------------------------
+
+    void bluesky()
+    {
+        connectNextcloud();
+        QCOMPARE(ask(pages_->blueskyIdentity()).map().value(QStringLiteral("handle")).toString(),
+                 QStringLiteral("alice.cloud.example"));
+        QCOMPARE(lastAuth(), kAppPassword);
+        QCOMPARE(ask(pages_->setBlueskyActive(false)).map().value(QStringLiteral("active")).toBool(), false);
+        QCOMPARE(lastBody().value(u"active"), QJsonValue(false));
+        QCOMPARE(ask(pages_->setBlueskyPublishBlocks(true)).map().value(QStringLiteral("publish_blocks")).toBool(), true);
+        QCOMPARE(ask(pages_->blueskyFeeds()).list().size(), 1);
+        QCOMPARE(ask(pages_->blueskySuggestedFeeds()).list().size(), 1);
+        QCOMPARE(ask(pages_->blueskyTrends()).list().size(), 1);
+        QCOMPARE(ask(pages_->blueskySuggestions()).list().size(), 1);
+        QVERIFY(ask(pages_->saveBlueskyFeed(QStringLiteral("at://b/feed/2"))).ok);
+        QCOMPARE(lastBody().value(u"feed").toString(), QStringLiteral("at://b/feed/2"));
+        QVERIFY(ask(pages_->removeBlueskyFeed(QStringLiteral("at://a/feed/1"))).ok);
+        const QVariantList left = ask(pages_->blueskyFeeds()).list();
+        QCOMPARE(left.size(), 1);
+        QCOMPARE(left.first().toMap().value(QStringLiteral("uri")).toString(), QStringLiteral("at://b/feed/2"));
+        const Answer follows = ask(pages_->blueskyFollowFrom(QStringLiteral(" jay.bsky.social ")));
+        QCOMPARE(follows.status, 202);
+        QCOMPARE(lastBody().value(u"account").toString(), QStringLiteral("jay.bsky.social"));
+    }
+
+    void aHandleOfYourOwnTakesYourPasswordAndKeepsNoneOfIt()
+    {
+        connectNextcloud();
+        Answer a = ask(pages_->setBlueskyHandle(QStringLiteral("alice.example"), QString()));
+        QCOMPARE(a.status, 403);   // the app password does not confirm
+        QCOMPARE(a.error, QStringLiteral("Password confirmation is required"));
+        a = ask(pages_->setBlueskyHandle(QStringLiteral("alice.example"), QStringLiteral("wrong")));
+        QCOMPARE(a.status, 401);
+        QVERIFY(a.error.contains(QStringLiteral("didn't accept the password")));
+        a = ask(pages_->setBlueskyHandle(QStringLiteral("alice.example"), QStringLiteral("nextcloud-password")));
+        QVERIFY(a.ok);
+        QCOMPARE(a.map().value(QStringLiteral("handle")).toString(), QStringLiteral("alice.example"));
+        QVERIFY(ask(pages_->removeBlueskyHandle()).ok);
+        QCOMPARE(lastAuth(), kAppPassword);
+    }
+
+    void aBlueskyFeedPagesByItsLastPost()
+    {
+        connectNextcloud();
+        EndpointFeed feed;
+        feed.setClient(client_.get());
+        connect(pages_.get(), &ServerPages::feedRequested, &feed,
+                [&feed](const network::Endpoint& e, const QString& title) { feed.show(e, title); });
+        pages_->openBlueskyFeed(QStringLiteral("at://a/feed/1"), QStringLiteral("Science"));
+        QTRY_COMPARE(feed.model()->rowCount(), 2);
+        QVERIFY(!feed.exhausted());
+        QCOMPARE(QUrlQuery(server_->requests().last().url).queryItemValue(QStringLiteral("feed"), QUrl::FullyDecoded),
+                 QStringLiteral("at://a/feed/1"));
+        feed.loadOlder();
+        QTRY_COMPARE(feed.model()->rowCount(), 4);
+        QCOMPARE(QUrlQuery(server_->requests().last().url).queryItemValue(QStringLiteral("max_id")),
+                 QStringLiteral("903"));
+        QCOMPARE(lastAuth(), kAppPassword);
+        feed.loadOlder();
+        QTRY_VERIFY(feed.exhausted());
+        QCOMPARE(feed.model()->rowCount(), 4);
+    }
+
+    // -- Held posts, calendar --------------------------------------------------------------
+
+    void heldPostsComeWithTheirReasonsAndCanBeTakenBack()
+    {
+        connectNextcloud();
+        const QVariantList held = ask(pages_->heldPosts()).list();
+        QCOMPARE(held.size(), 1);
+        const QVariantMap first = held.first().toMap();
+        QCOMPARE(first.value(QStringLiteral("text")).toString(), QStringLiteral("My first <b>post</b>"));
+        QCOMPARE(first.value(QStringLiteral("why")).toString(), QStringLiteral("This is the first post from this account"));
+        QVERIFY(ask(pages_->withdrawHeldPost(first.value(QStringLiteral("id")).toString())).ok);
+        QCOMPARE(ask(pages_->heldPosts()).list().size(), 0);
+        QCOMPARE(ask(pages_->withdrawHeldPost(QStringLiteral("31"))).error, QStringLiteral("no such held post"));
+    }
+
+    void anEventGoesIntoTheCalendarAndSaysWhatCameOfIt_data()
+    {
+        QTest::addColumn<QString>("status");
+        QTest::addColumn<bool>("connected");
+        QTest::addColumn<QString>("said");
+        QTest::newRow("added") << QStringLiteral("1") << true << QStringLiteral("Added to your calendar “Personal”.");
+        QTest::newRow("there already") << QStringLiteral("2") << true << QStringLiteral("It is in your calendar already.");
+        QTest::newRow("no event") << QStringLiteral("404") << true << QStringLiteral("Event not found");
+        QTest::newRow("no calendar") << QStringLiteral("409") << true << QStringLiteral("No writable calendar is available");
+        QTest::newRow("not connected") << QStringLiteral("1") << false << QStringLiteral("Connect your Nextcloud in Settings first.");
+    }
+    void anEventGoesIntoTheCalendarAndSaysWhatCameOfIt()
+    {
+        QFETCH(QString, status);
+        QFETCH(bool, connected);
+        QFETCH(QString, said);
+        if (connected) {
+            connectNextcloud();
+        }
+        QSignalSpy message(pages_.get(), &ServerPages::message);
+        pages_->importEvent(status);
+        QTRY_COMPARE(message.count(), 1);
+        QCOMPARE(message.first().first().toString(), said);
+    }
+
+    // -- Switches ------------------------------------------------------------------------------
+
+    void aSwitchWritesTheFieldTheServerReads()
+    {
+        QCOMPARE(ask(pages_->aiContent()).map().value(QStringLiteral("hide")).toBool(), false);
+        QCOMPARE(lastAuth(), kBearer);
+        QVERIFY(ask(pages_->setHideAiContent(true)).ok);
+        QCOMPARE(lastBody(), (QJsonObject{{QStringLiteral("hide"), true}}));
+        QCOMPARE(ask(pages_->aiContent()).map().value(QStringLiteral("hide")).toBool(), true);
+        QVERIFY(ask(pages_->setFilesComments(false)).ok);
+        QCOMPARE(lastBody(), (QJsonObject{{QStringLiteral("enabled"), false}}));
+        QCOMPARE(ask(pages_->directMessages()).map().value(QStringLiteral("from")).toString(), QStringLiteral("all"));
+        QCOMPARE(ask(pages_->setDirectMessages(QStringLiteral("following"))).map().value(QStringLiteral("from")).toString(),
+                 QStringLiteral("following"));
+        const Answer refused = ask(pages_->setDirectMessages(QStringLiteral("sometimes")));
+        QCOMPARE(refused.status, 422);
+        QCOMPARE(refused.error, QStringLiteral("from must be all, following or none"));
+    }
+
+    void notificationDelivery()
+    {
+        const QVariantMap now = ask(pages_->notificationDelivery()).map();
+        QCOMPARE(now.value(QStringLiteral("mode")).toString(), QStringLiteral("instant"));
+        QCOMPARE(now.value(QStringLiteral("times")).toStringList(),
+                 (QStringList{QStringLiteral("08:00"), QStringLiteral("18:00")}));
+        const Answer digest = ask(pages_->setNotificationDelivery(
+            {{QStringLiteral("mode"), QStringLiteral("digest")}, {QStringLiteral("times"), QStringList{QStringLiteral("07:30")}}}));
+        QVERIFY(digest.ok);
+        QCOMPARE(lastBody().value(u"times").toArray(), QJsonArray{QStringLiteral("07:30")});
+        QCOMPARE(digest.map().value(QStringLiteral("mode")).toString(), QStringLiteral("digest"));
+        QVERIFY(digest.map().contains(QStringLiteral("quiet")));   // the whole setting comes back
+        const Answer refused = ask(pages_->setNotificationDelivery({{QStringLiteral("times"), QStringList{}}}));
+        QCOMPARE(refused.error, QStringLiteral("times must name one to four times of day"));
+    }
+
+    // -- Apps, channels ----------------------------------------------------------------------------
+
+    void anotherAppIsRevokedWithTheNextcloudLogin()
+    {
+        QCOMPARE(ask(pages_->authorizedApps()).list().size(), 2);
+        QCOMPARE(lastAuth(), kBearer);
+        connectNextcloud();
+        QVERIFY(ask(pages_->revokeApp(QStringLiteral("7"))).ok);
+        QCOMPARE(lastAuth(), kAppPassword);
+        QCOMPARE(ask(pages_->authorizedApps()).list().size(), 1);
+        QCOMPARE(ask(pages_->revokeApp(QStringLiteral("7"))).error, QStringLiteral("no such authorization"));
+    }
+
+    void channels()
+    {
+        QCOMPARE(ask(pages_->channels()).list().size(), 1);
+        QCOMPARE(ask(pages_->createChannel(QString(), QStringLiteral("Trips"), QString())).status, 422);
+        QVERIFY(ask(pages_->createChannel(QStringLiteral("trips"), QStringLiteral(" Trips "), QStringLiteral("On the road"))).ok);
+        QCOMPARE(lastBody().value(u"name").toString(), QStringLiteral("Trips"));
+        QVERIFY(ask(pages_->updateChannel(QStringLiteral("2"), QStringLiteral("Travels"), QString())).ok);
+        QCOMPARE(ask(pages_->channels()).list().last().toMap().value(QStringLiteral("name")).toString(),
+                 QStringLiteral("Travels"));
+    }
+
+    // -- Your data out ----------------------------------------------------------------------------------
+
+    void anArchiveArrivesByteForByte()
+    {
+        QTemporaryDir dir;
+        const QUrl file = QUrl::fromLocalFile(dir.filePath(QStringLiteral("a.zip")));
+        QCOMPARE(ask(pages_->startExport()).map().value(QStringLiteral("direct")).toBool(), true);
+        const Answer a = ask(pages_->exportAccount(file));
+        QVERIFY2(a.ok, qPrintable(a.error));
+        QFile saved(file.toLocalFile());
+        QVERIFY(saved.open(QIODevice::ReadOnly));
+        QCOMPARE(saved.readAll(), MockServer::archiveBytes());
+        QCOMPARE(ApiCall::read(MockServer::archiveBytes()).typeId(), int(QMetaType::QByteArray));
+        QCOMPARE(ApiCall::read("a,b\n1,ü\n").toString(), QStringLiteral("a,b\n1,ü\n"));
+        // It may take its time.
+        QVERIFY(network::social::exportAccount().timeoutMs >= 5 * 60 * 1000);
+        QVERIFY(!ask(pages_->exportAccount(QUrl::fromLocalFile(QStringLiteral("/nowhere/at/all.zip")))).ok);
+    }
+
+    void aLargeAccountIsWrittenIntoItsFiles()
+    {
+        server_->setSocial(QStringLiteral("large_account"), true);
+        const QVariantMap a = ask(pages_->startExport()).map();
+        QCOMPARE(a.value(QStringLiteral("direct")).toBool(), false);
+        QCOMPARE(a.value(QStringLiteral("folder")).toString(), QStringLiteral("Aloha Social Backup"));
+    }
+
+    void aListIsSavedAsItsTable()
+    {
+        QTemporaryDir dir;
+        const QUrl file = QUrl::fromLocalFile(dir.filePath(QStringLiteral("following.csv")));
+        QVERIFY(ask(pages_->exportList(QStringLiteral("following"), file)).ok);
+        QFile saved(file.toLocalFile());
+        QVERIFY(saved.open(QIODevice::ReadOnly));
+        QVERIFY(saved.readAll().startsWith("Account address\n"));
+        const Answer none = ask(pages_->exportList(QStringLiteral("enemies"), file));
+        QCOMPARE(none.status, 404);
+        QCOMPARE(none.error, QStringLiteral("there is no such list"));
+        const QUrl name = pages_->suggestedFile(QStringLiteral("following"), QStringLiteral("csv"));
+        QVERIFY(name.fileName().startsWith(QStringLiteral("aloha-social-alice-following-")));
+        QVERIFY(name.fileName().endsWith(QStringLiteral(".csv")));
+    }
+
+    // -- Looking back ---------------------------------------------------------------------------------------
+
+    void whereItWent()
+    {
+        const QVariantMap a = ask(pages_->delivery(QStringLiteral("12"))).map();
+        const QVariantList servers = a.value(QStringLiteral("instances")).toList();
+        QCOMPARE(servers.size(), 2);
+        QCOMPARE(servers.first().toMap().value(QStringLiteral("state")).toString(), QStringLiteral("failing"));
+    }
+
+    void statistics()
+    {
+        const QVariantMap s = ask(pages_->statistics(90)).map();
+        QCOMPARE(QUrlQuery(server_->requests().last().url).queryItemValue(QStringLiteral("days")), QStringLiteral("90"));
+        QCOMPARE(s.value(QStringLiteral("posts")).toMap().value(QStringLiteral("total")).toInt(), 42);
+        QCOMPARE(s.value(QStringLiteral("by_month")).toMap().size(), 12);
+        QTemporaryDir dir;
+        const QUrl file = QUrl::fromLocalFile(dir.filePath(QStringLiteral("s.csv")));
+        QVERIFY(ask(pages_->exportStatistics(0, file)).ok);
+        QCOMPARE(QUrlQuery(server_->requests().last().url).queryItemValue(QStringLiteral("format")), QStringLiteral("csv"));
+    }
+
+    void theYearNamesItsBestPosts()
+    {
+        const QVariantList reports = ask(pages_->annualReports()).list();
+        QCOMPARE(reports.size(), 1);
+        const QVariantMap year = reports.first().toMap();
+        QCOMPARE(year.value(QStringLiteral("year")).toInt(), 2026);
+        QCOMPARE(year.value(QStringLiteral("archetype")).toString(), QStringLiteral("replier"));
+        QCOMPARE(year.value(QStringLiteral("posts")).toInt(), 156);
+        QCOMPARE(year.value(QStringLiteral("followers")).toInt(), 78);
+        const QVariantList best = year.value(QStringLiteral("best")).toList();
+        QCOMPARE(best.size(), 1);   // the same post twice is one post
+        QCOMPARE(best.first().toMap().value(QStringLiteral("kind")).toString(), QStringLiteral("by_favourites"));
+        pages_->markAnnualReportRead(2026);
+        QTRY_VERIFY(!server_->requestsTo("POST", QStringLiteral("/api/v1/annual_reports/2026/read")).isEmpty());
+    }
+
+    void theWeekIsTwoNumbers()
+    {
+        const QVariantMap week = ask(pages_->recap()).map();
+        QCOMPARE(week.value(QStringLiteral("this_week")).toInt(), 4);
+        QCOMPARE(week.value(QStringLiteral("last_week")).toInt(), 7);
+        QCOMPARE(ask(pages_->onThisDay()).list().size(), 2);
+    }
+};
+
+QTEST_MAIN(TestServerPages)
+#include "tst_ServerPages.moc"

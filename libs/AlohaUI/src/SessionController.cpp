@@ -166,6 +166,9 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
     saved_.setClient(client_);
     pinned_.setClient(client_);
     connect(&backup_, &AccountBackup::failed, this, &SessionController::toast);
+    connect(&pages_, &ServerPages::message, this, &SessionController::toast);
+    connect(&pages_, &ServerPages::feedRequested, this,
+            [this](const network::Endpoint& endpoint, const QString& title) { saved_.show(endpoint, title); });
     conversations_.setClient(client_);
     lists_.setClient(client_);
     filters_.setClient(client_);
@@ -453,6 +456,8 @@ void SessionController::rewireForAccount()
     profile_.setHomeHost(account_.instanceHost);
     // Backups are Nextcloud Social's; elsewhere nothing is asked.
     backup_.setClient(signedIn() && capabilities_.isNextcloudSocial() ? client_ : nullptr);
+    pages_.setAccount(signedIn() && capabilities_.isNextcloudSocial() ? client_ : nullptr, accountId_,
+                      account_.handle.section(u'@', 0, 0));
     pullCountsPreference();
     gettingStarted_.setAccount(client_, signedIn() ? accountId_ : QString(),
                                capabilities_.isNextcloudSocial());

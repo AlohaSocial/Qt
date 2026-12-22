@@ -94,6 +94,15 @@ struct Endpoint {
     /// Nextcloud" — ApiClient::setNextcloudLogin.
     enum class Auth { Token, NextcloudLogin };
     Auth       auth = Auth::Token;
+    /// The person's own Nextcloud password, for the few routes that ask for it
+    /// to be confirmed (moving away, a Bluesky handle of one's own): sent once
+    /// in place of the app password, and kept nowhere.
+    QString    password;
+    /// How a list goes on. Most routes name the next page in their Link
+    /// header; a few of Nextcloud Social's carry none and are asked with the
+    /// last id, or with how many there are already.
+    enum class Paging { Link, MaxId, Offset };
+    Paging     paging = Paging::Link;
     /// Longer than the default for a route that works a while before it
     /// answers (an export). 0 — the default.
     int        timeoutMs = 0;

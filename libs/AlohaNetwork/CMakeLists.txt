@@ -4,6 +4,7 @@ aloha_library(AlohaNetwork
         src/ApiError.cpp
         src/LinkHeader.cpp
         src/Endpoint.cpp
+        src/SocialEndpoints.cpp
         src/Pkce.cpp
         src/LoopbackReceiver.cpp
         src/RateLimiter.cpp
@@ -14,12 +15,14 @@ aloha_library(AlohaNetwork
         src/MockServer.cpp
         src/MockServerPosting.cpp
         src/MockStories.cpp
+        src/MockSocial.cpp
         src/ServerProbe.cpp
         src/OAuthFlow.cpp
     HEADERS
         include/aloha/network/ApiError.h
         include/aloha/network/LinkHeader.h
         include/aloha/network/Endpoint.h
+        include/aloha/network/SocialEndpoints.h
         include/aloha/network/Pkce.h
         include/aloha/network/LoopbackReceiver.h
         include/aloha/network/RateLimiter.h

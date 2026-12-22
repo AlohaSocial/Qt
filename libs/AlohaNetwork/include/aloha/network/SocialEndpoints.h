@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+
+// The routes only Nextcloud Social has, for the pages that read and write a
+// few fields each (ServerPages). Declared once here, like Endpoint's own —
+// 01 §3 — and each with the controller it was read from (nextcloud/social,
+// lib/Controller), because their answers and who may call them are the
+// server's to say and have been guessed wrong before.
+//
+// Most take the Social token. Those marked "Nextcloud login" are plain
+// Nextcloud routes: a bearer is refused there (401 or 403), and they are sent
+// with the app password of "Connect your Nextcloud" (docs/03 §4).
+
+#include "aloha/network/Endpoint.h"
+
+#include <QVariantMap>
+
+namespace aloha::network::social {
+
+// -- Bluesky. Nextcloud login, all of it. AtprotoAccountController.php,
+//    AtprotoFeedsController.php, BlueskyFollowFromController.php ------------
+[[nodiscard]] Endpoint blueskyIdentity();                                // Account :81
+[[nodiscard]] Endpoint setBlueskyActive(bool active);                    // Account :107
+[[nodiscard]] Endpoint setBlueskyPublishBlocks(bool publish);            // Account :133
+/// `password`: the person's own Nextcloud password. The route asks for it to
+/// be confirmed, which an app password does not do.
+[[nodiscard]] Endpoint setBlueskyHandle(const QString& handle, const QString& password);  // Account :254
+[[nodiscard]] Endpoint removeBlueskyHandle();                            // Account :276
+[[nodiscard]] Endpoint blueskyFollowFrom(const QString& account);        // FollowFrom :50
+[[nodiscard]] Endpoint blueskyFeeds();                                   // Feeds :58
+[[nodiscard]] Endpoint blueskySuggestedFeeds();                          // Feeds :89
+[[nodiscard]] Endpoint saveBlueskyFeed(const QString& feed);             // Feeds :67
+[[nodiscard]] Endpoint removeBlueskyFeed(const QString& uri);            // Feeds :76
+/// Pages by `max_id`: the answer carries no Link header.
+[[nodiscard]] Endpoint blueskyTimeline(const QString& feed);             // Feeds :99
+[[nodiscard]] Endpoint blueskyStarterPack(const QString& pack);          // Feeds :119
+[[nodiscard]] Endpoint followBlueskyStarterPack(const QString& pack, const QStringList& dids, bool feeds);  // Feeds :131
+[[nodiscard]] Endpoint blueskyTrends();                                  // Feeds :140
+[[nodiscard]] Endpoint blueskySuggestions();                             // Feeds :149
+
+// -- Held posts. Nextcloud login. ReviewController.php --------------------------
+[[nodiscard]] Endpoint heldPosts();                                      // :46
+[[nodiscard]] Endpoint withdrawHeldPost(const QString& id);              // :78
+
+// -- An event into the calendar. Nextcloud login. CalendarEventController.php ---
+[[nodiscard]] Endpoint importEvent(const QString& statusId);             // :83
+
+// -- The account's own switches ---------------------------------------------------
+[[nodiscard]] Endpoint aiContent();                                      // FilterController :73
+[[nodiscard]] Endpoint setHideAiContent(bool hide);                      // FilterController :93
+[[nodiscard]] Endpoint filesComments();                                  // FileCommentsController :44
+[[nodiscard]] Endpoint setFilesComments(bool enabled);                   // FileCommentsController :58
+/// from: "all", "following" or "none".
+[[nodiscard]] Endpoint directMessages();                                 // DirectMessageSettingsController :44
+[[nodiscard]] Endpoint setDirectMessages(const QString& from);           // DirectMessageSettingsController :61
+[[nodiscard]] Endpoint notificationDelivery();                           // NotificationController :373
+[[nodiscard]] Endpoint setNotificationDelivery(const QVariantMap& changes);  // NotificationController :391
+
+// -- Apps with access. Listing takes the token; revoking another app takes
+//    the Nextcloud login. AuthorizedAppsController.php ---------------------------
+[[nodiscard]] Endpoint authorizedApps();                                 // :49
+[[nodiscard]] Endpoint revokeApp(const QString& id);                     // :90
+
+// -- Video channels. There is no route to delete one. ChannelController.php -----
+[[nodiscard]] Endpoint channels();                                       // :53
+[[nodiscard]] Endpoint createChannel(const QString& handle, const QString& name, const QString& description);  // :69
+[[nodiscard]] Endpoint updateChannel(const QString& id, const QString& name, const QString& description);  // :84
+
+// -- Your data out. MigrationController.php -------------------------------------
+[[nodiscard]] Endpoint exportAccount();                                  // :96, a ZIP
+[[nodiscard]] Endpoint writeArchive();                                   // :132
+[[nodiscard]] Endpoint archiveState();                                   // :156
+/// kind: following, followers, blocks, mutes, lists, bookmarks, domain_blocks.
+[[nodiscard]] Endpoint exportList(const QString& kind);                  // :590, a CSV
+
+// -- Looking back -----------------------------------------------------------------
+[[nodiscard]] Endpoint delivery(const QString& statusId);                // StatusApiController :818
+/// days: 0 (everything), 30, 90 or 365.
+[[nodiscard]] Endpoint statistics(int days, bool fresh = false);         // StatisticsController :62
+[[nodiscard]] Endpoint exportStatistics(int days);                       // StatisticsController :102
+[[nodiscard]] Endpoint annualReports();                                  // AnnualReportApiController :72
+[[nodiscard]] Endpoint markAnnualReportRead(int year);                   // AnnualReportApiController :138
+[[nodiscard]] Endpoint onThisDay();                                      // MemoriesController :58
+[[nodiscard]] Endpoint recap();                                          // MemoriesController :89
+
+}  // namespace aloha::network::social

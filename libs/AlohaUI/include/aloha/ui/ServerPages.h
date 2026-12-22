@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+
+// What the pages for Nextcloud Social's own features ask the server for: one
+// method for each thing a page does, answered with an ApiCall. The routes and
+// who may call them are declared in SocialEndpoints; here is only what a page
+// needs beyond that — an answer in the shape it draws, and the knowledge of
+// which account it was asked for. A page that knows a path or a field name by
+// itself is how these pages came to show nothing.
+
+#include "aloha/network/ApiClient.h"
+#include "aloha/ui/ApiCall.h"
+
+#include <QObject>
+#include <QStringList>
+#include <QUrl>
+#include <QVariantMap>
+
+namespace aloha::ui {
+
+class ServerPages : public QObject {
+    Q_OBJECT
+    /// The account's server is a Nextcloud Social. Elsewhere none of these
+    /// pages is offered.
+    Q_PROPERTY(bool available READ available NOTIFY accountChanged)
+
+public:
+    explicit ServerPages(QObject* parent = nullptr);
+
+    /// Null where there is no Nextcloud Social account. Answers still on
+    /// their way belong to the account before and are dropped.
+    void setAccount(network::ApiClient* client, const QString& accountId, const QString& username);
+    [[nodiscard]] bool available() const { return client_ != nullptr; }
+
+    /// Brings up a page by name, from a menu, the palette or another page:
+    /// "statistics", "year", "week", "delivery", … (ServerPagesHost.qml).
+    Q_INVOKABLE void open(const QString& page, const QVariantMap& about = {});
+
+    // -- Bluesky -------------------------------------------------------------------
+    Q_INVOKABLE QObject* blueskyIdentity();
+    Q_INVOKABLE QObject* setBlueskyActive(bool active);
+    Q_INVOKABLE QObject* setBlueskyPublishBlocks(bool publish);
+    Q_INVOKABLE QObject* setBlueskyHandle(const QString& handle, const QString& password);
+    Q_INVOKABLE QObject* removeBlueskyHandle();
+    Q_INVOKABLE QObject* blueskyFollowFrom(const QString& account);
+    Q_INVOKABLE QObject* blueskyFeeds();
+    Q_INVOKABLE QObject* blueskySuggestedFeeds();
+    Q_INVOKABLE QObject* saveBlueskyFeed(const QString& uri);
+    Q_INVOKABLE QObject* removeBlueskyFeed(const QString& uri);
+    Q_INVOKABLE QObject* blueskyTrends();
+    Q_INVOKABLE QObject* blueskySuggestions();
+    Q_INVOKABLE void openBlueskyFeed(const QString& uri, const QString& title);
+
+    // -- Held posts, calendar ----------------------------------------------------------
+    /// The posts waiting, each with the server's own words for why.
+    Q_INVOKABLE QObject* heldPosts();
+    Q_INVOKABLE QObject* withdrawHeldPost(const QString& id);
+    /// An event into the person's Nextcloud calendar; says what came of it.
+    Q_INVOKABLE void importEvent(const QString& statusId);
+
+    // -- Switches ------------------------------------------------------------------------
+    Q_INVOKABLE QObject* aiContent();
+    Q_INVOKABLE QObject* setHideAiContent(bool hide);
+    Q_INVOKABLE QObject* filesComments();
+    Q_INVOKABLE QObject* setFilesComments(bool enabled);
+    Q_INVOKABLE QObject* directMessages();
+    Q_INVOKABLE QObject* setDirectMessages(const QString& from);
+    Q_INVOKABLE QObject* notificationDelivery();
+    Q_INVOKABLE QObject* setNotificationDelivery(const QVariantMap& changes);
+
+    // -- Apps, channels --------------------------------------------------------------------
+    Q_INVOKABLE QObject* authorizedApps();
+    Q_INVOKABLE QObject* revokeApp(const QString& id);
+    Q_INVOKABLE QObject* channels();
+    Q_INVOKABLE QObject* createChannel(const QString& handle, const QString& name, const QString& description);
+    Q_INVOKABLE QObject* updateChannel(const QString& id, const QString& name, const QString& description);
+
+    // -- Your data out ------------------------------------------------------------------------
+    /// Asks the server to put the archive together: `{direct: true}` when it is
+    /// small enough to wait for (then exportAccount()), otherwise it is written
+    /// into the person's Files, `{direct: false, folder}`.
+    Q_INVOKABLE QObject* startExport();
+    Q_INVOKABLE QObject* exportAccount(const QUrl& file);
+    Q_INVOKABLE QObject* exportList(const QString& kind, const QUrl& file);
+    /// "aloha-social-alice-2026-12-22.zip", in the folder downloads go to.
+    Q_INVOKABLE [[nodiscard]] QUrl suggestedFile(const QString& what, const QString& suffix) const;
+
+    // -- Looking back ----------------------------------------------------------------------------
+    Q_INVOKABLE QObject* delivery(const QString& statusId);
+    Q_INVOKABLE QObject* statistics(int days, bool fresh = false);
+    Q_INVOKABLE QObject* exportStatistics(int days, const QUrl& file);
+    /// The reports, newest year first, each with the posts it names in place
+    /// of their ids: [{year, archetype, months, posts, followers, hashtags,
+    /// best: [{kind, status}]}].
+    Q_INVOKABLE QObject* annualReports();
+    Q_INVOKABLE void markAnnualReportRead(int year);
+    Q_INVOKABLE QObject* onThisDay();
+    Q_INVOKABLE QObject* recap();
+
+    // Shapes, on their own for the tests.
+    [[nodiscard]] static QVariant shapeHeld(const QVariant& answer);
+    [[nodiscard]] static QVariant shapeAnnualReports(const QVariant& answer);
+    /// `{key: [...]}` as the list in it; anything else as an empty one.
+    [[nodiscard]] static ApiCall::Shape listUnder(const QString& key);
+
+Q_SIGNALS:
+    /// Another account, or none: what the pages show is no longer true.
+    void accountChanged();
+    void openRequested(const QString& page, const QVariantMap& about);
+    /// A list of posts behind a route, for the saved-feed pane.
+    void feedRequested(const aloha::network::Endpoint& endpoint, const QString& title);
+    void message(const QString& text);
+
+private:
+    QObject* call(const network::Endpoint& endpoint, ApiCall::Shape shape = {});
+    QObject* download(const network::Endpoint& endpoint, const QUrl& file);
+    static QObject* forQml(ApiCall* call);
+
+    network::ApiClient* client_ = nullptr;
+    QString accountId_;
+    QString username_;
+    /// The calls of the account now shown are children of this; it goes, and
+    /// they with it, when another account comes.
+    QObject* calls_ = nullptr;
+};
+
+}  // namespace aloha::ui

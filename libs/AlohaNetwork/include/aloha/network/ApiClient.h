@@ -69,12 +69,14 @@ public:
 
     /// Absolute-URL send, for following a Link header cursor — 02 §4 requires
     /// following the URL rather than rebuilding it.
-    [[nodiscard]] QFuture<Result<Response>> get(const QUrl& absolute);
+    [[nodiscard]] QFuture<Result<Response>> get(const QUrl& absolute,
+                                                Endpoint::Auth = Endpoint::Auth::Token);
     [[nodiscard]] QFuture<Result<Response>> send(const Endpoint&);
 
     // -- Typed helpers -------------------------------------------------------
     [[nodiscard]] QFuture<Result<Paginated<models::Status>>> statuses(const Endpoint&);
-    [[nodiscard]] QFuture<Result<Paginated<models::Status>>> statuses(const QUrl& absolute);
+    [[nodiscard]] QFuture<Result<Paginated<models::Status>>> statuses(
+        const QUrl& absolute, Endpoint::Auth = Endpoint::Auth::Token);
     [[nodiscard]] QFuture<Result<models::Status>>   status(const Endpoint&);
     [[nodiscard]] QFuture<Result<models::Account>>  account(const Endpoint&);
     [[nodiscard]] QFuture<Result<models::Instance>> instance();
@@ -88,9 +90,10 @@ Q_SIGNALS:
     void reprobeSuggested();
 
 private:
-    [[nodiscard]] QFuture<Result<Response>> dispatch(const QNetworkRequest&,
-                                                     const Endpoint*);
-    [[nodiscard]] QNetworkRequest buildRequest(const QUrl&, Endpoint::Auth = Endpoint::Auth::Token) const;
+    [[nodiscard]] QFuture<Result<Response>> dispatch(const QNetworkRequest&, const Endpoint*,
+                                                     Endpoint::Auth);
+    [[nodiscard]] QNetworkRequest buildRequest(const QUrl&, Endpoint::Auth,
+                                               const QString& password = {}) const;
     void ensureManager();
 
     QNetworkAccessManager* nam_ = nullptr;

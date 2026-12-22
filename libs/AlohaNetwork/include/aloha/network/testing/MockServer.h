@@ -258,6 +258,15 @@ public:
     /// A field of the reader's own account (following_count, …).
     void setProfileField(const QString& name, const QJsonValue& value);
 
+    // ---- Nextcloud Social's own routes (MockSocial.cpp). -----------------
+    /// Answered as the server's controllers answer them, refusals included.
+    /// alice's Nextcloud password is "nextcloud-password"; any other but
+    /// "wrong" is taken for an app password.
+    void setSocial(const QString& key, const QJsonValue& value);
+    [[nodiscard]] QJsonValue social(const QString& key);
+    /// What the export route sends: not text, and not JSON.
+    [[nodiscard]] static QByteArray archiveBytes();
+
 protected:
     QNetworkReply* createRequest(Operation, const QNetworkRequest&,
                                  QIODevice* outgoing) override;
@@ -352,6 +361,9 @@ private:
                                                      const QByteArray& method,
                                                      const QByteArray& body);
     [[nodiscard]] QJsonObject& relationshipEntry(const QString& id);
+    [[nodiscard]] std::optional<Route> socialRoute(const QString& path, const QUrlQuery&,
+                                                   const LoggedRequest&);
+    [[nodiscard]] QJsonObject& socialState();
 
     Flavour flavour_;
     QString host_ = QStringLiteral("cloud.example");
@@ -395,6 +407,7 @@ private:
     QStringList featuredTags_;
     int familiarFollowers_ = 0;
     QString movedAccount_;
+    QJsonObject social_;
 };
 
 }  // namespace aloha::network::testing

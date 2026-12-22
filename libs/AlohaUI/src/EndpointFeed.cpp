@@ -110,14 +110,16 @@ void EndpointFeed::fetch(bool atHead)
     if (client_ == nullptr || fetching_) {
         return;
     }
-    if (!atHead && nextCursor_.isEmpty()) {
+    const auto paging = source_.paging;
+    const bool byLink = paging == network::Endpoint::Paging::Link;
+    if (!atHead && byLink && nextCursor_.isEmpty()) {
         return;
     }
     fetching_ = true;
     setState(true, {});
 
     const int generation = generation_;
-    auto handle = [this, atHead, generation](
+    auto handle = [this, atHead, byLink, paging, generation](
                       const network::Result<network::Paginated<models::Status>>& r) {
         if (generation != generation_) {
             return;   // closed, or another list, since
@@ -134,6 +136,19 @@ void EndpointFeed::fetch(bool atHead)
         // and expose them only in the Link header, so the absence of one is
         // the only reliable end-of-list signal here.
         exhausted_ = nextCursor_.isEmpty();
+        if (!byLink) {
+            // A route without the header is asked on until a page brings
+            // nothing new.
+            const QString last = r->items.isEmpty() ? QString() : r->items.last().id;
+            exhausted_ = last.isEmpty()
+                      || (!atHead && paging == network::Endpoint::Paging::MaxId && last == lastId_);
+            lastId_ = last;
+            loaded_ = (atHead ? 0 : loaded_) + static_cast<int>(r->items.size());
+            if (exhausted_ && !atHead) {
+                setState(false, {});
+                return;
+            }
+        }
         if (atHead) {
             model_.setStatuses(r->items);
         } else {
@@ -142,12 +157,15 @@ void EndpointFeed::fetch(bool atHead)
         setState(false, {});
     };
 
-    if (atHead) {
+    if (atHead || !byLink) {
         network::Endpoint page = source_;
-        page.paged(kPageSize);
+        page.paged(kPageSize,
+                   !atHead && paging == network::Endpoint::Paging::MaxId ? lastId_ : QString());
+        page.withQueryIf(!atHead && paging == network::Endpoint::Paging::Offset,
+                         QStringLiteral("offset"), QString::number(loaded_));
         client_->statuses(page).then(this, handle);
     } else {
-        client_->statuses(nextCursor_).then(this, handle);
+        client_->statuses(nextCursor_, source_.auth).then(this, handle);
     }
 }
 

@@ -1,0 +1,270 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "aloha/network/SocialEndpoints.h"
+
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QUrl>
+
+namespace aloha::network::social {
+namespace {
+
+using Method = Endpoint::Method;
+
+/// An export is put together while the request waits, pictures and all.
+constexpr int kExportTimeoutMs = 10 * 60 * 1000;
+/// Counting statistics afresh walks up to 2,000 posts.
+constexpr int kCountingTimeoutMs = 2 * 60 * 1000;
+
+Endpoint route(Method method, const QString& path)
+{
+    Endpoint e;
+    e.method = method;
+    e.path = path;
+    e.scope = method == Method::Get ? QStringLiteral("read") : QStringLiteral("write");
+    return e;
+}
+
+/// A route that takes the Nextcloud login and refuses the Social token.
+Endpoint login(Method method, const QString& path)
+{
+    Endpoint e = route(method, path);
+    e.auth = Endpoint::Auth::NextcloudLogin;
+    return e;
+}
+
+Endpoint withBody(Endpoint e, const QJsonObject& body)
+{
+    e.withJsonBody(body);
+    return e;
+}
+
+/// A value in a path: an id, a tag, a slug.
+QString segment(const QString& value)
+{
+    return QString::fromLatin1(QUrl::toPercentEncoding(value));
+}
+
+}  // namespace
+
+// -- Bluesky ----------------------------------------------------------------------
+
+Endpoint blueskyIdentity() { return login(Method::Get, QStringLiteral("api/v1/social/bluesky/identity")); }
+
+Endpoint setBlueskyActive(bool active)
+{
+    return withBody(login(Method::Post, QStringLiteral("api/v1/social/bluesky/state")),
+                    {{QStringLiteral("active"), active}});
+}
+
+Endpoint setBlueskyPublishBlocks(bool publish)
+{
+    return withBody(login(Method::Post, QStringLiteral("api/v1/social/bluesky/publish-blocks")),
+                    {{QStringLiteral("publish"), publish}});
+}
+
+Endpoint setBlueskyHandle(const QString& handle, const QString& password)
+{
+    Endpoint e = withBody(login(Method::Post, QStringLiteral("api/v1/social/bluesky/handle")),
+                          {{QStringLiteral("handle"), handle}});
+    e.password = password;
+    return e;
+}
+
+Endpoint removeBlueskyHandle() { return login(Method::Delete, QStringLiteral("api/v1/social/bluesky/handle")); }
+
+Endpoint blueskyFollowFrom(const QString& account)
+{
+    return withBody(login(Method::Post, QStringLiteral("api/v1/social/bluesky/follow-from")),
+                    {{QStringLiteral("account"), account}});
+}
+
+Endpoint blueskyFeeds() { return login(Method::Get, QStringLiteral("api/v1/social/bluesky/feeds")); }
+
+Endpoint blueskySuggestedFeeds()
+{
+    return login(Method::Get, QStringLiteral("api/v1/social/bluesky/feeds/suggested"));
+}
+
+Endpoint saveBlueskyFeed(const QString& feed)
+{
+    return withBody(login(Method::Post, QStringLiteral("api/v1/social/bluesky/feeds")),
+                    {{QStringLiteral("feed"), feed}});
+}
+
+Endpoint removeBlueskyFeed(const QString& uri)
+{
+    Endpoint e = login(Method::Delete, QStringLiteral("api/v1/social/bluesky/feeds"));
+    e.withQuery(QStringLiteral("uri"), uri);
+    return e;
+}
+
+Endpoint blueskyTimeline(const QString& feed)
+{
+    Endpoint e = login(Method::Get, QStringLiteral("api/v1/timelines/bluesky"));
+    e.withQuery(QStringLiteral("feed"), feed);
+    e.paging = Endpoint::Paging::MaxId;
+    return e;
+}
+
+Endpoint blueskyStarterPack(const QString& pack)
+{
+    Endpoint e = login(Method::Get, QStringLiteral("api/v1/social/bluesky/starter-pack"));
+    e.withQuery(QStringLiteral("pack"), pack);
+    return e;
+}
+
+Endpoint followBlueskyStarterPack(const QString& pack, const QStringList& dids, bool feeds)
+{
+    return withBody(login(Method::Post, QStringLiteral("api/v1/social/bluesky/starter-pack/follow")),
+                    {{QStringLiteral("pack"), pack},
+                     {QStringLiteral("dids"), QJsonArray::fromStringList(dids)},
+                     {QStringLiteral("feeds"), feeds}});
+}
+
+Endpoint blueskyTrends() { return login(Method::Get, QStringLiteral("api/v1/social/bluesky/trends")); }
+
+Endpoint blueskySuggestions() { return login(Method::Get, QStringLiteral("api/v1/social/bluesky/suggestions")); }
+
+// -- Held posts, calendar ------------------------------------------------------------
+
+Endpoint heldPosts() { return login(Method::Get, QStringLiteral("api/v1/review")); }
+
+Endpoint withdrawHeldPost(const QString& id)
+{
+    return login(Method::Delete, QStringLiteral("api/v1/review/") + segment(id));
+}
+
+Endpoint importEvent(const QString& statusId)
+{
+    return login(Method::Post, QStringLiteral("api/v1/statuses/%1/calendar/import").arg(segment(statusId)));
+}
+
+// -- Switches --------------------------------------------------------------------------
+
+Endpoint aiContent() { return route(Method::Get, QStringLiteral("api/v1/social/ai_content")); }
+
+Endpoint setHideAiContent(bool hide)
+{
+    return withBody(route(Method::Patch, QStringLiteral("api/v1/social/ai_content")),
+                    {{QStringLiteral("hide"), hide}});
+}
+
+Endpoint filesComments() { return route(Method::Get, QStringLiteral("api/v1/social/files_comments")); }
+
+Endpoint setFilesComments(bool enabled)
+{
+    return withBody(route(Method::Patch, QStringLiteral("api/v1/social/files_comments")),
+                    {{QStringLiteral("enabled"), enabled}});
+}
+
+Endpoint directMessages() { return route(Method::Get, QStringLiteral("api/v1/social/direct_messages")); }
+
+Endpoint setDirectMessages(const QString& from)
+{
+    return withBody(route(Method::Patch, QStringLiteral("api/v1/social/direct_messages")),
+                    {{QStringLiteral("from"), from}});
+}
+
+Endpoint notificationDelivery()
+{
+    return route(Method::Get, QStringLiteral("api/v1/social/notification_delivery"));
+}
+
+Endpoint setNotificationDelivery(const QVariantMap& changes)
+{
+    return withBody(route(Method::Patch, QStringLiteral("api/v1/social/notification_delivery")),
+                    QJsonObject::fromVariantMap(changes));
+}
+
+// -- Apps, channels -----------------------------------------------------------------------
+
+Endpoint authorizedApps() { return route(Method::Get, QStringLiteral("api/v1/authorized_apps")); }
+
+Endpoint revokeApp(const QString& id)
+{
+    return login(Method::Delete, QStringLiteral("api/v1/authorized_apps/") + segment(id));
+}
+
+Endpoint channels() { return route(Method::Get, QStringLiteral("api/v1/channels")); }
+
+Endpoint createChannel(const QString& handle, const QString& name, const QString& description)
+{
+    return withBody(route(Method::Post, QStringLiteral("api/v1/channels")),
+                    {{QStringLiteral("handle"), handle},
+                     {QStringLiteral("name"), name},
+                     {QStringLiteral("description"), description}});
+}
+
+Endpoint updateChannel(const QString& id, const QString& name, const QString& description)
+{
+    return withBody(route(Method::Put, QStringLiteral("api/v1/channels/") + segment(id)),
+                    {{QStringLiteral("name"), name}, {QStringLiteral("description"), description}});
+}
+
+// -- Your data out ---------------------------------------------------------------------------
+
+Endpoint exportAccount()
+{
+    Endpoint e = route(Method::Get, QStringLiteral("api/v1/migration/export"));
+    e.timeoutMs = kExportTimeoutMs;
+    return e;
+}
+
+Endpoint writeArchive()
+{
+    Endpoint e = route(Method::Post, QStringLiteral("api/v1/migration/archive"));
+    e.timeoutMs = kExportTimeoutMs;
+    return e;
+}
+
+Endpoint archiveState() { return route(Method::Get, QStringLiteral("api/v1/migration/archive")); }
+
+Endpoint exportList(const QString& kind)
+{
+    Endpoint e = route(Method::Get, QStringLiteral("api/v1/migration/export/") + segment(kind));
+    e.timeoutMs = kExportTimeoutMs;
+    return e;
+}
+
+// -- Looking back ------------------------------------------------------------------------------
+
+Endpoint delivery(const QString& statusId)
+{
+    return route(Method::Get, QStringLiteral("api/v1/statuses/%1/delivery").arg(segment(statusId)));
+}
+
+Endpoint statistics(int days, bool fresh)
+{
+    Endpoint e = route(Method::Get, QStringLiteral("api/v1/statistics"));
+    e.withQuery(QStringLiteral("days"), QString::number(days));
+    e.withQueryIf(fresh, QStringLiteral("fresh"), QStringLiteral("true"));
+    e.timeoutMs = kCountingTimeoutMs;
+    return e;
+}
+
+Endpoint exportStatistics(int days)
+{
+    Endpoint e = route(Method::Get, QStringLiteral("api/v1/statistics/export"));
+    e.withQuery(QStringLiteral("days"), QString::number(days));
+    e.withQuery(QStringLiteral("format"), QStringLiteral("csv"));
+    e.timeoutMs = kCountingTimeoutMs;
+    return e;
+}
+
+Endpoint annualReports()
+{
+    Endpoint e = route(Method::Get, QStringLiteral("api/v1/annual_reports"));
+    e.timeoutMs = kCountingTimeoutMs;
+    return e;
+}
+
+Endpoint markAnnualReportRead(int year)
+{
+    return route(Method::Post, QStringLiteral("api/v1/annual_reports/%1/read").arg(year));
+}
+
+Endpoint onThisDay() { return route(Method::Get, QStringLiteral("api/v1/memories/on_this_day")); }
+
+Endpoint recap() { return route(Method::Get, QStringLiteral("api/v1/memories/recap")); }
+
+}  // namespace aloha::network::social
