@@ -153,6 +153,21 @@ Endpoint blueskyTrends() { return login(Method::Get, QStringLiteral("api/v1/soci
 
 Endpoint blueskySuggestions() { return login(Method::Get, QStringLiteral("api/v1/social/bluesky/suggestions")); }
 
+// -- About one post --------------------------------------------------------------------
+
+Endpoint tagPeople(const QString& statusId, const QStringList& accounts)
+{
+    return withBody(route(Method::Post, QStringLiteral("api/v1.1/compose/tag")),
+                    {{QStringLiteral("status_id"), statusId},
+                     {QStringLiteral("accounts"), QJsonArray::fromStringList(accounts)}});
+}
+
+Endpoint takeMyNameOff(const QString& statusId)
+{
+    return withBody(route(Method::Post, QStringLiteral("api/v1.1/compose/tag/untagme")),
+                    {{QStringLiteral("status_id"), statusId}});
+}
+
 // -- Held posts, calendar ------------------------------------------------------------
 
 Endpoint heldPosts() { return login(Method::Get, QStringLiteral("api/v1/review")); }

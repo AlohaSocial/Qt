@@ -31,6 +31,9 @@ Menu {
     property bool hasEvent: false
     /// What only Nextcloud Social says of the post (TimelineModel's `social`).
     property var social: ({})
+    property bool hasMedia: false
+    /// The reader is one of the people named in the picture.
+    readonly property bool tagged: (root.social.tagged_people || []).some((p) => p.id === root.app.selfAccountId)
     /// Where the share sheet points from.
     required property Item shareAnchor
 
@@ -58,6 +61,8 @@ Menu {
         const nextcloud = root.app.signedIn && root.app.isNextcloud()
         if (!nextcloud) drop.push(ncSeparator)
         if (!nextcloud || !root.hasEvent) drop.push(calendarItem)
+        if (!nextcloud || !root.own || !root.hasMedia) drop.push(tagItem)
+        if (!nextcloud || !root.tagged || root.own) drop.push(untagItem)
         if (!nextcloud || !root.social.interest) drop.push(fewerItem)
         if (!nextcloud || !root.own) drop.push(archiveItem, deliveryItem)
         if (!nextcloud || !root.own) root.removeMenu(replyPolicyMenu)
@@ -222,6 +227,18 @@ Menu {
         // On For you only: the server says there why it shows the post.
         text: qsTr("Show fewer like this")
         onTriggered: root.app.pages.forYou.showFewer(root.statusId)
+    }
+    MenuItem {
+        id: tagItem
+        text: qsTr("Tag people…")
+        onTriggered: root.app.pages.open("tag-people", { status: root.statusId,
+                                                         people: root.social.tagged_people || [] })
+    }
+    MenuItem {
+        id: untagItem
+        text: qsTr("Take my name off this photo")
+        onTriggered: root.app.pages.takeMyNameOff(root.statusId,
+                         root.social.tagged_people.filter((p) => p.id !== root.app.selfAccountId))
     }
     MenuItem {
         id: archiveItem

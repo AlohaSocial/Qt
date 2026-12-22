@@ -11,10 +11,13 @@
 #include "aloha/network/ApiClient.h"
 #include "aloha/ui/ApiCall.h"
 
+#include <QJsonObject>
 #include <QObject>
 #include <QStringList>
 #include <QUrl>
 #include <QVariantMap>
+
+#include <functional>
 
 namespace aloha::ui {
 
@@ -61,6 +64,14 @@ public:
     Q_INVOKABLE QObject* blueskyTrends();
     Q_INVOKABLE QObject* blueskySuggestions();
     Q_INVOKABLE void openBlueskyFeed(const QString& uri, const QString& title);
+
+    // -- About one post -----------------------------------------------------------------
+    /// Names the people in one of the person's own pictures: the whole list,
+    /// so whoever is left out is taken off. Answers with those the server
+    /// found.
+    Q_INVOKABLE QObject* tagPeople(const QString& statusId, const QStringList& accounts);
+    /// Takes the person's own name off somebody's picture; `others` stay.
+    Q_INVOKABLE void takeMyNameOff(const QString& statusId, const QVariantList& others);
 
     // -- Held posts, calendar ----------------------------------------------------------
     /// The posts waiting, each with the server's own words for why.
@@ -125,12 +136,18 @@ Q_SIGNALS:
     /// A list of posts behind a route, for the saved-feed pane.
     void feedRequested(const aloha::network::Endpoint& endpoint, const QString& title);
     void message(const QString& text);
+    /// What Nextcloud Social says of a post has changed; every list showing
+    /// it follows. A null value takes the key out (Status::social).
+    void postAmended(const QString& statusId, const QJsonObject& social);
 
 private:
     friend class ForYou;
     ApiCall* call(const network::Endpoint& endpoint, ApiCall::Shape shape = {});
     QObject* download(const network::Endpoint& endpoint, const QUrl& file);
     static ApiCall* forQml(ApiCall* call);
+    /// The call, with its answer handed on as postAmended().
+    ApiCall* amend(ApiCall* call, const QString& statusId,
+                   std::function<QJsonObject(const QVariant& answer)> read);
 
     network::ApiClient* client_ = nullptr;
     QString accountId_;

@@ -195,6 +195,24 @@ private Q_SLOTS:
         forYou->setModel(nullptr);
     }
 
+    // -- About one post ---------------------------------------------------------------
+
+    void whoIsInAPictureIsTheWholeListEachTime()
+    {
+        QSignalSpy amended(pages_.get(), &ServerPages::postAmended);
+        const Answer a = ask(pages_->tagPeople(QStringLiteral("5"), {QStringLiteral("bob@other.example"), QStringLiteral("nobody@x")}));
+        QCOMPARE(lastBody(), (QJsonObject{{QStringLiteral("status_id"), QStringLiteral("5")},
+                 {QStringLiteral("accounts"), QJsonArray{QStringLiteral("bob@other.example"), QStringLiteral("nobody@x")}}}));
+        QCOMPARE(a.list().size(), 1);
+        QCOMPARE(amended.count(), 1);
+        QCOMPARE(amended.first().at(1).toJsonObject().value(u"tagged_people").toArray().size(), 1);
+        QSignalSpy said(pages_.get(), &ServerPages::message);
+        pages_->takeMyNameOff(QStringLiteral("5"), {});
+        QTRY_COMPARE(said.count(), 1);
+        QCOMPARE(amended.count(), 2);
+        QCOMPARE(lastPath(), QStringLiteral("/api/v1.1/compose/tag/untagme"));
+    }
+
     // -- Who is asking ---------------------------------------------------------------
 
     void withoutTheNextcloudLoginNothingIsSentAndItSaysWhatToDo()

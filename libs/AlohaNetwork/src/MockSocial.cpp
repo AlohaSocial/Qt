@@ -421,6 +421,24 @@ std::optional<MockServer::Route> MockServer::socialRoute(const QString& rawPath,
         return Route{200, json(page)};
     }
 
+    // ---- About one post ---------------------------------------------------------
+    if (path == QLatin1String("/api/v1.1/compose/tag") && isPost) {
+        QJsonArray people;
+        int id = 40;
+        const QJsonArray accounts = body.value(u"accounts").toArray();
+        for (const QJsonValue& a : accounts) {
+            // One it cannot find is left out, not refused.
+            const QString acct = a.toString();
+            if (!acct.contains(QLatin1String("nobody"))) {
+                people.append(person(QString::number(++id), acct.section(u'@', 0, 0), acct));
+            }
+        }
+        return Route{200, json(QJsonObject{{QStringLiteral("tagged_people"), people}})};
+    }
+    if (path == QLatin1String("/api/v1.1/compose/tag/untagme") && isPost) {
+        return Route{200, json(QJsonObject{{QStringLiteral("untagged"), true}})};
+    }
+
     // ---- Held posts -------------------------------------------------------------
     if (path == QLatin1String("/api/v1/review") && get) {
         const QJsonArray held = state.value(u"held").toArray();

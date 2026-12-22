@@ -48,6 +48,11 @@ namespace aloha::network::social {
 [[nodiscard]] Endpoint blueskyTrends();                                  // Feeds :140
 [[nodiscard]] Endpoint blueskySuggestions();                             // Feeds :149
 
+// -- About one post -----------------------------------------------------------------
+/// The whole list each time. Answers {tagged_people: [Account]}.
+[[nodiscard]] Endpoint tagPeople(const QString& statusId, const QStringList& accounts);  // PixelfedController :321
+[[nodiscard]] Endpoint takeMyNameOff(const QString& statusId);           // PixelfedController :343
+
 // -- Held posts. Nextcloud login. ReviewController.php --------------------------
 [[nodiscard]] Endpoint heldPosts();                                      // :46
 [[nodiscard]] Endpoint withdrawHeldPost(const QString& id);              // :78

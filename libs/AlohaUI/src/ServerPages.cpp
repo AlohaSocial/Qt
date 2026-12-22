@@ -7,6 +7,7 @@
 
 #include <QDate>
 #include <QDir>
+#include <QJsonArray>
 #include <QQmlEngine>
 #include <QStandardPaths>
 
@@ -108,6 +109,35 @@ void ServerPages::openBlueskyFeed(const QString& uri, const QString& title)
     if (available()) {
         Q_EMIT feedRequested(social::blueskyTimeline(uri), title);
     }
+}
+
+// -- About one post ------------------------------------------------------------------------
+
+ApiCall* ServerPages::amend(ApiCall* c, const QString& statusId, std::function<QJsonObject(const QVariant&)> read)
+{
+    connect(c, &ApiCall::finished, this, [this, statusId, read = std::move(read)](bool ok, const QVariant& data) {
+        if (ok) {
+            Q_EMIT postAmended(statusId, read(data));
+        }
+    });
+    return c;
+}
+
+QObject* ServerPages::tagPeople(const QString& statusId, const QStringList& accounts)
+{
+    const QString key = QStringLiteral("tagged_people");
+    return amend(call(social::tagPeople(statusId, accounts), listUnder(key)), statusId,
+                 [key](const QVariant& people) { return QJsonObject{{key, QJsonArray::fromVariantList(people.toList())}}; });
+}
+
+void ServerPages::takeMyNameOff(const QString& statusId, const QVariantList& others)
+{
+    ApiCall* c = amend(call(social::takeMyNameOff(statusId)), statusId, [others](const QVariant&) {
+        return QJsonObject{{QStringLiteral("tagged_people"), QJsonArray::fromVariantList(others)}};
+    });
+    connect(c, &ApiCall::finished, this, [this](bool ok, const QVariant&, const QString& error) {
+        Q_EMIT message(ok ? tr("Your name is off this photo.") : error);
+    });
 }
 
 // -- Held posts, calendar ---------------------------------------------------------------

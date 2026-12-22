@@ -462,6 +462,23 @@ private Q_SLOTS:
         picture(w, QStringLiteral("memories"));
     }
 
+    void peopleAreNamedInAPicture()
+    {
+        start();
+        QTRY_VERIFY(app_->timeline.rowCount() > 0);
+        const QString id = app_->timeline.statusIdAt(0);
+        QQuickWindow* w = open(QStringLiteral("tag-people"), QStringLiteral("Tag people"), {{QStringLiteral("status"), id}});
+        type(w, QStringLiteral("alice@cloud.example, bob"), QStringLiteral("@carol@other.example, nobody@x"));
+        press(w, QStringLiteral("Save"));
+        QTRY_VERIFY(shows(w, QStringLiteral("couldn't find nobody@x")));
+        picture(w, QStringLiteral("tag-people"));
+        QTRY_VERIFY(shows(window(), QStringLiteral("With carol")));
+        type(w, QStringLiteral("alice@cloud.example, bob"), QString());
+        press(w, QStringLiteral("Save"));
+        QTRY_VERIFY(!w->isVisible());
+        QTRY_VERIFY(!shows(window(), QStringLiteral("With carol")));
+    }
+
     void theSwitchesOnTheServer()
     {
         start();

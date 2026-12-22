@@ -15,7 +15,7 @@ Item {
     property var made: ({})
     readonly property var kinds: ({
         "bluesky": blueskyPage, "statistics": statisticsPage, "year": yearPage, "delivery": deliveryPage,
-        "interests": interestsPage, "memories": memoriesPage
+        "interests": interestsPage, "memories": memoriesPage, "tag-people": tagPeoplePage
     })
 
     /// What Ctrl+K offers: [{page, title}].
@@ -53,5 +53,6 @@ Item {
     Component { id: yearPage; YearWindow { onOpenPost: (id) => root.showPost(id) } }
     Component { id: deliveryPage; DeliveryWindow {} }
     Component { id: memoriesPage; MemoriesWindow { onOpenPost: (id) => root.showPost(id); onWeekChanged: root.weekChanged() } }
+    Component { id: tagPeoplePage; TagPeopleWindow {} }
     Component { id: interestsPage; InterestsWindow { onOpenTag: (name) => root.showTag(name) } }
 }

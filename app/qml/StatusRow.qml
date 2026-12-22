@@ -474,6 +474,14 @@ Item {
                     }
                 }
 
+                // Who is in the picture, on Nextcloud Social.
+                Loader {
+                    Layout.fillWidth: true
+                    active: !!root.social && !!root.social.tagged_people && root.bodyShown
+                    visible: active
+                    sourceComponent: PostExtras { social: root.social }
+                }
+
                 // G32 — the page the post links to, where it has no media.
                 Loader {
                     Layout.fillWidth: true
@@ -653,7 +661,8 @@ Item {
                             pinned: root.pinned
                             own: root.own
                             links: root.links
-                            social: root.social
+                            social: root.social || ({})
+                            hasMedia: root.attachmentCount > 0
                             hasEvent: root.event !== undefined && root.event !== null
                                       && root.event.name !== undefined
                             quotedOwnId: root.quote && root.quote.accountId !== undefined
