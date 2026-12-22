@@ -4,6 +4,7 @@
 // shorts. As in tst_Session, nothing reaches the person's own keychain,
 // settings, cache, clipboard or browser.
 
+#include <QDir>
 #include <QImage>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -20,6 +21,7 @@
 #include "aloha/store/Database.h"
 #include "aloha/ui/ComposerController.h"
 #include "aloha/ui/NotificationModel.h"
+#include "aloha/ui/PrivateMedia.h"
 #include "aloha/ui/SessionController.h"
 #include "aloha/ui/SettingsController.h"
 #include "aloha/ui/ThreadModel.h"
@@ -1099,6 +1101,34 @@ private slots:
         QCOMPARE(server_->sentPosts().size(), 1);
         QVERIFY(!server_->sentPosts().first().contains(u"media_ids"));
         QCOMPARE(chat->attachments()->rowCount(), 1);
+    }
+
+    void aDrawnStoryIsUploadedWithItsWords()
+    {
+        stories_ = true;
+        startSignedIn();
+        StoriesController* stories = session_->stories();
+        QSignalSpy posted(stories, &StoriesController::posted);
+        QImage drawn(1080, 1920, QImage::Format_ARGB32_Premultiplied);
+        drawn.fill(Qt::darkGreen);
+        stories->postPicture(drawn, {}, 5, QStringLiteral("Happy solstice"));
+        QVERIFY(stories->posting());
+        // Tidying up after another post leaves it alone.
+        composer_->setBody(QStringLiteral("Something else"));
+        composer_->post();
+        QTRY_COMPARE(posted.count(), 1);
+        QVERIFY(posted.first().first().toBool());
+        const auto upload = server_->requestsTo("POST", QStringLiteral("/api/v2/media"));
+        QCOMPARE(upload.size(), 1);
+        QVERIFY(upload.first().body.contains("Happy solstice"));
+        QVERIFY(upload.first().body.contains("image/jpeg"));
+        QVERIFY(upload.first().body.contains(QByteArray::fromHex("ffd8ff")));
+        // Nothing stays behind.
+        QTRY_VERIFY(QDir(privatemedia::folder()).isEmpty());
+        stories->postPicture(QVariant(), {}, 5, {});
+        QCOMPARE(posted.count(), 2);
+        QVERIFY(!posted.last().first().toBool());
+        QVERIFY(!stories->posting());
     }
 };
 

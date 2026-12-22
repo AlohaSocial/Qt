@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/ui/StoriesController.h"
 
+#include "aloha/ui/PrivateMedia.h"
+
 #include "aloha/models/Account.h"
 #include "aloha/network/Endpoint.h"
 #include "aloha/ui/AvatarIdentity.h"
 
+#include <QImage>
 #include <QJsonArray>
 #include <QJsonObject>
 
@@ -166,6 +169,27 @@ void StoriesController::remove(const QString& storyId)
         });
 }
 
+void StoriesController::postPicture(const QVariant& image, const QString& caption,
+                                    int durationSeconds, const QString& description)
+{
+    if (posting_) {
+        return;
+    }
+    const QImage picture = qvariant_cast<QImage>(image);
+    const QString path = picture.isNull() ? QString() : privatemedia::newFile(QStringLiteral("jpg"));
+    if (path.isEmpty() || !picture.convertToFormat(QImage::Format_RGB32).save(path, "JPG", 90)) {
+        Q_EMIT message(tr("The picture couldn't be made."));
+        Q_EMIT posted(false);
+        return;
+    }
+    const QUrl file = QUrl::fromLocalFile(path);
+    privatemedia::hold(file);
+    post(file, caption, durationSeconds, description);
+    if (!posting_) {
+        privatemedia::release(file);   // refused before it began
+    }
+}
+
 void StoriesController::post(const QUrl& localFile, const QString& caption, int durationSeconds,
                              const QString& description)
 {
@@ -173,6 +197,7 @@ void StoriesController::post(const QUrl& localFile, const QString& caption, int 
         return;
     }
     if (const QString why = uploader_->rejectionReason(localFile); !why.isEmpty()) {
+        privatemedia::release(localFile);
         Q_EMIT message(tr("Couldn't upload the story: %1").arg(why));
         return;
     }
@@ -182,8 +207,9 @@ void StoriesController::post(const QUrl& localFile, const QString& caption, int 
     const QString words = caption.left(500);
     const int seconds = std::clamp(durationSeconds, 3, 30);
     auto* job = new QObject(this);
-    const auto finish = [this, job, account](const QString& said, bool up) {
+    const auto finish = [this, job, account, localFile](const QString& said, bool up) {
         posting_ = false;
+        privatemedia::release(localFile);
         job->deleteLater();
         Q_EMIT message(said);
         Q_EMIT changed();
@@ -219,8 +245,9 @@ void StoriesController::post(const QUrl& localFile, const QString& caption, int 
         }
     });
     // Signed out meanwhile.
-    connect(uploader_, &QObject::destroyed, job, [this, job] {
+    connect(uploader_, &QObject::destroyed, job, [this, job, localFile] {
         posting_ = false;
+        privatemedia::release(localFile);
         job->deleteLater();
         Q_EMIT changed();
     });

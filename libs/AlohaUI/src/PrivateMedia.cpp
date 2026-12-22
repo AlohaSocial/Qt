@@ -9,6 +9,14 @@
 
 namespace aloha::ui::privatemedia {
 
+namespace {
+QSet<QString>& held()
+{
+    static QSet<QString> files;
+    return files;
+}
+}  // namespace
+
 QString folder()
 {
     const QString path = QDir(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation))
@@ -36,11 +44,25 @@ bool isOurs(const QUrl& file)
     return file.isLocalFile() && QFileInfo(file.toLocalFile()).absolutePath() == QDir(folder()).absolutePath();
 }
 
+void hold(const QUrl& file)
+{
+    if (isOurs(file)) {
+        held().insert(QFileInfo(file.toLocalFile()).absoluteFilePath());
+    }
+}
+
+void release(const QUrl& file)
+{
+    if (isOurs(file) && held().remove(QFileInfo(file.toLocalFile()).absoluteFilePath())) {
+        QFile::remove(file.toLocalFile());
+    }
+}
+
 void sweep(const QSet<QString>& keep)
 {
     const QDir dir(folder());
     for (const QFileInfo& file : dir.entryInfoList(QDir::Files | QDir::Hidden)) {
-        if (!keep.contains(file.absoluteFilePath())) {
+        if (!keep.contains(file.absoluteFilePath()) && !held().contains(file.absoluteFilePath())) {
             QFile::remove(file.absoluteFilePath());
         }
     }

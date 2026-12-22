@@ -388,6 +388,13 @@ Unchanged from [Apple 07 §8](../../Apple/docs/07-composer.md).
   fields (G56: reply policy, made with AI — the hashtag `#AIgenerated`, which
   is what the server reads — place, GIFs, Attach from your
   Nextcloud)** — Batches 10 and 11.
+- **A story of one's own** (`StoryComposer.qml`): a picture moved and zoomed
+  into 9:16 with emoji and text stickers, a few words on one of six grounds,
+  or a video as it is. Pictures and words are drawn at 1080×1920 and uploaded
+  as a JPEG from the private folder (`StoriesController::postPicture`); the
+  words of a text story are its description. The dialog stays until the story
+  is up. A picture Qt can't decode is uploaded unchanged. No camera, and no
+  trimming: the server keeps a video's first 30 seconds.
 - **Pictures (G50).** "Edit picture" in the attachment tray: the eight
   adjustments (Original, Mono, Noir, Warm, Cool, Vivid, Faded, Sepia —
   `applyPhotoFilter`, applied to the original with its EXIF orientation and
