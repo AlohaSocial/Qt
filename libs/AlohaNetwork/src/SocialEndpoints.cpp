@@ -179,6 +179,22 @@ Endpoint followStarterPack(const QString& slug)
     return e;
 }
 
+// -- The top of one's profile ------------------------------------------------------------
+
+Endpoint featuredTags() { return route(Method::Get, QStringLiteral("api/v1/featured_tags")); }
+
+Endpoint featureTag(const QString& name)
+{
+    return withBody(route(Method::Post, QStringLiteral("api/v1/featured_tags")), {{QStringLiteral("name"), name}});
+}
+
+Endpoint unfeatureTag(const QString& id)
+{
+    return route(Method::Delete, QStringLiteral("api/v1/featured_tags/") + segment(id));
+}
+
+Endpoint featuredTagSuggestions() { return route(Method::Get, QStringLiteral("api/v1/featured_tags/suggestions")); }
+
 // -- About one post --------------------------------------------------------------------
 
 Endpoint placeTimeline(const QString& placeId)

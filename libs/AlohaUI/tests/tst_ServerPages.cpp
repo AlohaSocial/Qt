@@ -215,6 +215,28 @@ private Q_SLOTS:
         QCOMPARE(QUrlQuery(server_->requests().last().url).queryItemValue(QStringLiteral("offset")), QStringLiteral("4"));
     }
 
+    void hashtagsAreFeaturedAndPutBack()
+    {
+        QCOMPARE(ServerPages::hashtagIn(QStringLiteral(" #Straße_24 ")), QStringLiteral("straße_24"));
+        QCOMPARE(ServerPages::hashtagIn(QStringLiteral("写真")), QStringLiteral("写真"));
+        QVERIFY(ServerPages::hashtagIn(QStringLiteral("not a tag")).isEmpty());
+        QVERIFY(ServerPages::hashtagIn(QStringLiteral("#")).isEmpty());
+        QSignalSpy changed(pages_.get(), &ServerPages::ownProfileChanged);
+        QCOMPARE(ask(pages_->featuredTagSuggestions()).list().size(), 2);
+        const QVariantMap tag = ask(pages_->featureTag(QStringLiteral("cycling"))).map();
+        QCOMPARE(tag.value(QStringLiteral("name")).toString(), QStringLiteral("cycling"));
+        QCOMPARE(lastBody().value(u"name").toString(), QStringLiteral("cycling"));
+        QCOMPARE(ask(pages_->featuredTags()).list().size(), 1);
+        QVERIFY(ask(pages_->unfeatureTag(tag.value(QStringLiteral("id")).toString())).ok);
+        QCOMPARE(ask(pages_->featuredTags()).list().size(), 0);
+        QCOMPARE(changed.count(), 2);
+
+        server_->setFeaturedTags(QStringList(10, QStringLiteral("x")));
+        const Answer full = ask(pages_->featureTag(QStringLiteral("eleventh")));
+        QVERIFY(!full.ok);
+        QCOMPARE(full.error, QStringLiteral("Limit of 10 featured tags reached"));
+    }
+
     // -- About one post ---------------------------------------------------------------
 
     void whoIsInAPictureIsTheWholeListEachTime()

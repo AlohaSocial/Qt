@@ -340,7 +340,9 @@ private Q_SLOTS:
         removeCache();
         warnings = nullptr;
         qInstallMessageHandler(previous);
-        const QStringList seen = std::exchange(warnings_, {});
+        QStringList seen = std::exchange(warnings_, {});
+        // A profile's header is a picture on a server that isn't there.
+        seen.removeIf([](const QString& line) { return line.contains(QLatin1String("QML QQuickImage")); });
         QVERIFY2(seen.isEmpty(), qPrintable(seen.join(u'\n')));
     }
 
@@ -583,6 +585,29 @@ private Q_SLOTS:
         // Two pages of a grid that the first did not fill, and the empty one that ends it.
         QTRY_COMPARE(server_->requestsTo("GET", QStringLiteral("/api/v2/discover/posts")).size(), 3);
         picture(window(), QStringLiteral("discover-videos"));
+    }
+
+    void hashtagsAreFeaturedOnOnesOwnProfile()
+    {
+        start();
+        app_->session->openProfile(QStringLiteral("1"));
+        press(window(), QStringLiteral("Feature hashtags…"));
+        QQuickWindow* w = nullptr;
+        QTRY_VERIFY((w = titled(QStringLiteral("Featured hashtags"))) != nullptr);
+        QTRY_VERIFY(shows(w, QStringLiteral("Featured hashtags appear")));
+        type(w, QStringLiteral("hashtag"), QStringLiteral("not a tag"));
+        QTRY_VERIFY(shows(w, QStringLiteral("That isn't a hashtag.")));
+        type(w, QStringLiteral("hashtag"), QStringLiteral("#Straße"));
+        press(w, QStringLiteral("Feature this hashtag"));
+        QTRY_VERIFY(shows(w, QStringLiteral("#straße")));
+        press(w, QStringLiteral("#cycling"));
+        QTRY_VERIFY(find(w, QStringLiteral("#cycling"), true) == nullptr);   // no longer offered
+        // The profile behind the window follows.
+        QTRY_COMPARE(app_->session->profile()->featuredTags().size(), 2);
+        picture(w, QStringLiteral("featured-tags"));
+        picture(window(), QStringLiteral("own-profile"));
+        press(w, QStringLiteral("Remove"));
+        QTRY_COMPARE(app_->session->profile()->featuredTags().size(), 1);
     }
 
     void theSwitchesOnTheServer()

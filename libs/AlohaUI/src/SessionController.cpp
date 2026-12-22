@@ -178,6 +178,11 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
                 saved_.show(endpoint, title, subtitle);
             });
     connect(&pages_, &ServerPages::postAmended, this, &SessionController::amendPost);
+    connect(&pages_, &ServerPages::ownProfileChanged, this, [this] {
+        if (profile_.isSelf()) {
+            profile_.reload();
+        }
+    });
     conversations_.setClient(client_);
     lists_.setClient(client_);
     filters_.setClient(client_);

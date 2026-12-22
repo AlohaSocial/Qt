@@ -72,6 +72,14 @@ public:
     /// Answers with the handles now followed.
     Q_INVOKABLE QObject* followStarterPack(const QString& slug);
 
+    // -- The top of one's profile -------------------------------------------------------
+    Q_INVOKABLE QObject* featuredTags();
+    Q_INVOKABLE QObject* featureTag(const QString& name);
+    Q_INVOKABLE QObject* unfeatureTag(const QString& id);
+    Q_INVOKABLE QObject* featuredTagSuggestions();
+    /// The hashtag someone typed as the server keeps it; empty for what is none.
+    Q_INVOKABLE static QString hashtagIn(const QString& typed);
+
     // -- About one post -----------------------------------------------------------------
     /// The public posts made at a place: {id, name, country}.
     Q_INVOKABLE void openPlace(const QVariantMap& place);
@@ -157,6 +165,8 @@ Q_SIGNALS:
     void message(const QString& text);
     /// What Nextcloud Social says of a post has changed; every list showing
     /// it follows. A null value takes the key out (Status::social).
+    /// The signed-in person's profile shows something else now.
+    void ownProfileChanged();
     void postAmended(const QString& statusId, const QJsonObject& social);
 
 private:

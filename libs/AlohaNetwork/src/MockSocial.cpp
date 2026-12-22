@@ -464,6 +464,47 @@ std::optional<MockServer::Route> MockServer::socialRoute(const QString& rawPath,
         return Route{404, error("Record not found")};
     }
 
+    // ---- The top of one's profile -------------------------------------------------
+    if (path == QLatin1String("/api/v1/featured_tags/suggestions") && get) {
+        QJsonArray tags;
+        for (const QString& name : {QStringLiteral("cycling"), QStringLiteral("bread")}) {
+            if (!featuredTags_.contains(name)) {
+                tags.append(QJsonObject{{QStringLiteral("name"), name}, {QStringLiteral("history"), QJsonArray{}}});
+            }
+        }
+        return Route{200, json(tags)};
+    }
+    if (path.startsWith(QLatin1String("/api/v1/featured_tags"))) {
+        const auto entity = [](const QString& name) {
+            return QJsonObject{{QStringLiteral("id"), QString::number(qHash(name) % 100000)}, {QStringLiteral("name"), name},
+                               {QStringLiteral("url"), QStringLiteral("https://cloud.example/tags/") + name},
+                               {QStringLiteral("statuses_count"), 3}, {QStringLiteral("last_status_at"), QJsonValue()}};
+        };
+        if (get) {
+            QJsonArray tags;
+            for (const QString& name : std::as_const(featuredTags_)) {
+                tags.append(entity(name));
+            }
+            return Route{200, json(tags)};
+        }
+        if (isPost) {
+            const QString name = body.value(u"name").toString().toLower();
+            if (name.isEmpty()) {
+                return Route{422, error("Name can't be blank")};
+            }
+            if (!featuredTags_.contains(name)) {
+                if (featuredTags_.size() >= 10) {
+                    return Route{422, error("Limit of 10 featured tags reached")};
+                }
+                featuredTags_.append(name);
+            }
+            return Route{200, json(entity(name))};
+        }
+        const QString id = path.section(u'/', -1);
+        const auto gone = featuredTags_.removeIf([&](const QString& name) { return entity(name).value(u"id").toString() == id; });
+        return gone > 0 ? Route{200, QByteArrayLiteral("[]")} : Route{404, error("Record not found")};
+    }
+
     // ---- About one post ---------------------------------------------------------
     if (path.startsWith(QLatin1String("/api/v1/places/")) && path.endsWith(QLatin1String("/statuses")) && get) {
         // Two pages, told apart by max_id: no Link header here either.

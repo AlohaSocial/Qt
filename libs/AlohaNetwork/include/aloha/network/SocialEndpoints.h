@@ -58,6 +58,14 @@ namespace aloha::network::social {
 /// Answers {followed: [handle]}.
 [[nodiscard]] Endpoint followStarterPack(const QString& slug);           // :391
 
+// -- The top of one's profile. DiscoveryController.php. ---------------------------
+/// [{id, name, url, statuses_count, last_status_at}], ten at most.
+[[nodiscard]] Endpoint featuredTags();                                   // :463
+/// A 422 for what is not a hashtag, and for an eleventh.
+[[nodiscard]] Endpoint featureTag(const QString& name);                  // :482
+[[nodiscard]] Endpoint unfeatureTag(const QString& id);                  // :498
+[[nodiscard]] Endpoint featuredTagSuggestions();                         // :518
+
 // -- About one post -----------------------------------------------------------------
 /// Pages by `max_id`, without a Link header.
 [[nodiscard]] Endpoint placeTimeline(const QString& placeId);            // PlaceController :84

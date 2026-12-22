@@ -105,6 +105,7 @@ set(ALOHA_QML
     NotificationDeliverySettings.qml
     PauseWhenHidden.qml
     NotificationEventDialog.qml
+    FeaturedTagsWindow.qml
     FollowRequestsSection.qml
     AllowedSenders.qml
     ForYouBanner.qml

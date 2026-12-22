@@ -5,6 +5,7 @@
 #include "aloha/network/SocialEndpoints.h"
 #include "aloha/ui/ForYou.h"
 
+#include <QRegularExpression>
 #include <QDate>
 #include <QDir>
 #include <QJsonArray>
@@ -119,6 +120,34 @@ QObject* ServerPages::starterPack(const QString& slug) { return call(social::sta
 QObject* ServerPages::followStarterPack(const QString& slug)
 {
     return call(social::followStarterPack(slug), listUnder(QStringLiteral("followed")));
+}
+
+// -- The top of one's profile ------------------------------------------------------------
+
+QObject* ServerPages::featuredTags() { return call(social::featuredTags()); }
+QObject* ServerPages::featuredTagSuggestions() { return call(social::featuredTagSuggestions()); }
+
+QObject* ServerPages::featureTag(const QString& name)
+{
+    ApiCall* c = call(social::featureTag(name));
+    connect(c, &ApiCall::finished, this, [this](bool ok) { if (ok) Q_EMIT ownProfileChanged(); });
+    return c;
+}
+
+QString ServerPages::hashtagIn(const QString& typed)
+{
+    // FeaturedTagsRequest::normaliseHashtag(), except that a name too long is
+    // refused here where the server would cut it.
+    static const QRegularExpression tag(QStringLiteral("^#*([\\p{L}\\p{N}_]{1,127})$"),
+                                        QRegularExpression::UseUnicodePropertiesOption);
+    return tag.match(typed.trimmed()).captured(1).toLower();
+}
+
+QObject* ServerPages::unfeatureTag(const QString& id)
+{
+    ApiCall* c = call(social::unfeatureTag(id));
+    connect(c, &ApiCall::finished, this, [this](bool ok) { if (ok) Q_EMIT ownProfileChanged(); });
+    return c;
 }
 
 // -- About one post ------------------------------------------------------------------------
