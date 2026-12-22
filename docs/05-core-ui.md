@@ -888,6 +888,11 @@ enabled shortcuts on one key are ambiguous and Qt fires neither.
 Where this document's plan and the app now differ, the app is described
 here; GAPS.md numbers name each part.
 
+- **Get started.** An account that follows two people or fewer is offered a
+  few skippable pages once (`GettingStartedController`, `GettingStarted.qml`):
+  trending hashtags, the server's suggestions and starter packs, and moving
+  the people one follows elsewhere. A server with nothing for a page has no
+  such page. "Find people to follow" on an empty My Feed opens it again.
 - **Search and Discover (G73, G74).** Search has All / People / Hashtags /
   Posts, recent searches on this computer, and "Look up on other servers"
   (resolve only when asked). Discover is a sidebar destination: People

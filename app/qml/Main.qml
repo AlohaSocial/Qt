@@ -429,6 +429,18 @@ ApplicationWindow {
         onClosed: if (window.app.signInFlow.phase !== 0) window.app.signInFlow.cancel()
     }
 
+    // A new account's first steps. Moving in lives with the Nextcloud settings.
+    GettingStarted {
+        id: gettingStarted
+        guide: window.app.gettingStarted
+        handle: window.app.handle
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        onLookAroundRequested: sidebar.currentMode = sidebar.discoverMode
+        onMoveInRequested: settingsWindow.openPage("nextcloud")
+        onBlueskyRequested: window.app.showBluesky()
+    }
+
     // G04 — ⌃⌘1–9 on macOS, Ctrl+Shift+1–9 elsewhere: the account at that
     // place in the list (Settings → Accounts, the account menu).
     Instantiator {
@@ -1867,6 +1879,15 @@ ApplicationWindow {
                         flat: true
                         text: qsTr("Try again")
                         onClicked: window.app.refresh()
+                    }
+                    Button {
+                        Layout.alignment: Qt.AlignHCenter
+                        visible: window.app.signedIn && !window.app.timelineLoading
+                                 && !window.app.offline && window.app.timelineError.length === 0
+                                 && window.app.source === "home"
+                        flat: true
+                        text: qsTr("Find people to follow")
+                        onClicked: gettingStarted.start()
                     }
                     // Android's way out of an empty My Feed.
                     Button {

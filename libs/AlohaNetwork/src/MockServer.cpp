@@ -306,6 +306,19 @@ QHash<QString, QByteArray> parseMultipart(const QByteArray& body)
 
 }  // namespace
 
+void MockServer::setAnswer(const QByteArray& method, const QString& path, const QJsonValue& body,
+                           Access access, int status)
+{
+    given_.insert(method + ' ' + path.toUtf8(),
+                  {status, body.isArray() ? toJson(body.toArray()) : toJson(body.toObject()), access});
+}
+
+void MockServer::setProfileField(const QString& name, const QJsonValue& value)
+{
+    static_cast<void>(profile());   // filled in on first use
+    profile_.insert(name, value);
+}
+
 QJsonObject MockServer::profile() const
 {
     if (profile_.isEmpty()) {
@@ -2030,6 +2043,13 @@ QNetworkReply* MockServer::createRequest(Operation op, const QNetworkRequest& re
         return new MockReply(op, request, 599,
                              QByteArrayLiteral(R"({"error":"wrong host"})"), {},
                              "application/json", this);
+    }
+
+    if (const auto given = given_.constFind(logged.method + ' ' + url.path().toUtf8()); given != given_.constEnd()) {
+        const bool refused = given->access == Access::Token && !logged.authorization.startsWith("Bearer ");
+        return new MockReply(op, request, refused ? 401 : given->status,
+                             refused ? QByteArrayLiteral(R"({"error":"The access token is invalid"})") : given->body,
+                             {}, "application/json", this);
     }
 
     caller_ = tokenAccounts_.value(logged.authorization.sliced(

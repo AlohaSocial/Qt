@@ -108,6 +108,7 @@ set(ALOHA_QML
     SignInView.qml
     CommunityRulesDialog.qml
     AccountHelpDialog.qml
+    GettingStarted.qml
     ProfileMenu.qml
     EditProfileDialog.qml
     WindowControls.qml

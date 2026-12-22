@@ -244,11 +244,26 @@ public:
     /// Account `id` has moved to account 77, "newhome".
     void setMovedAccount(const QString& id) { movedAccount_ = id; }
 
+    /// One route's answer, given by the test, before the built-in ones. `access`
+    /// Token refuses a request without a bearer token (401), as the server's
+    /// routes for signed-in people do.
+    enum class Access { Public, Token };
+    void setAnswer(const QByteArray& method, const QString& path, const QJsonValue& body,
+                   Access access = Access::Token, int status = 200);
+    /// A field of the reader's own account (following_count, …).
+    void setProfileField(const QString& name, const QJsonValue& value);
+
 protected:
     QNetworkReply* createRequest(Operation, const QNetworkRequest&,
                                  QIODevice* outgoing) override;
 
 private:
+    struct GivenAnswer {
+        int status = 200;
+        QByteArray body;
+        Access access = Access::Token;
+    };
+    QHash<QByteArray, GivenAnswer> given_;   // "GET /api/v1/…"
     struct Route {
         int status = 200;
         QByteArray body;

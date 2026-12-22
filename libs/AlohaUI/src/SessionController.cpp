@@ -230,6 +230,11 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
     // G06 — a sign-in finishing, whichever account it was for.
     connect(signInFlow_, &SignInController::succeeded, this, &SessionController::adoptSignIn);
     connect(signInFlow_, &SignInController::readyToLook, this, &SessionController::lookAround);
+    connect(&gettingStarted_, &GettingStartedController::actionFailed, this, &SessionController::toast);
+    connect(&gettingStarted_, &GettingStartedController::followsChanged, this, [this] {
+        refreshFollowedTags();
+        refresh();
+    });
     // The break reminder waits, and the banner's button says "Waiting…",
     // while the browser is out.
     connect(signInFlow_, &SignInController::changed, this, [this] {
@@ -439,6 +444,8 @@ void SessionController::rewireForAccount()
     // Backups are Nextcloud Social's; elsewhere nothing is asked.
     backup_.setClient(signedIn() && capabilities_.isNextcloudSocial() ? client_ : nullptr);
     pullCountsPreference();
+    gettingStarted_.setAccount(client_, signedIn() ? accountId_ : QString(),
+                               capabilities_.isNextcloudSocial());
     refreshRole();
     profile_.close();
     profileEditor_.close();
@@ -2484,6 +2491,7 @@ void SessionController::refreshRole()
         .then(this, [this, accountId](const network::Result<models::Account>& r) {
             if (r && account_.id == accountId) {
                 rolePermissions_ = r->rolePermissions;
+                gettingStarted_.consider(*r);
                 Q_EMIT stateChanged();
             }
         });

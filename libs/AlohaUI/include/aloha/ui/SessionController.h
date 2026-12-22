@@ -29,6 +29,7 @@
 #include "aloha/ui/MediaSession.h"
 #include "aloha/ui/NextcloudConnection.h"
 #include "aloha/ui/AccountBackup.h"
+#include "aloha/ui/GettingStartedController.h"
 #include "aloha/ui/StoriesController.h"
 #include "aloha/ui/SyncScheduler.h"
 #include "aloha/ui/FiltersController.h"
@@ -111,6 +112,8 @@ class SessionController : public QObject {
     Q_PROPERTY(MediaSession* media READ media CONSTANT)
     /// G19, G55 — 24-hour stories, where the server has them.
     Q_PROPERTY(StoriesController* stories READ stories CONSTANT)
+    /// A new account's first steps, offered once.
+    Q_PROPERTY(GettingStartedController* gettingStarted READ gettingStarted CONSTANT)
     /// G102 — the Nextcloud underneath, when the person connects it.
     Q_PROPERTY(NextcloudConnection* nextcloud READ nextcloud CONSTANT)
     Q_PROPERTY(bool nextcloudLoginAvailable READ nextcloudLoginAvailable NOTIFY nextcloudLoginChanged)
@@ -277,6 +280,7 @@ public:
     [[nodiscard]] ChatController* chat() { return &chat_; }
     [[nodiscard]] MediaSession* media() { return &media_; }
     [[nodiscard]] StoriesController* stories() { return &stories_; }
+    [[nodiscard]] GettingStartedController* gettingStarted() { return &gettingStarted_; }
     [[nodiscard]] NextcloudConnection* nextcloud() { return nextcloud_; }
     [[nodiscard]] AccountBackup* backup() { return &backup_; }
     [[nodiscard]] TimelineModel* catchUpModel() { return &catchUp_; }
@@ -845,6 +849,7 @@ private:
     ChatController chat_;
     MediaSession media_;
     StoriesController stories_;
+    GettingStartedController gettingStarted_;
     NextcloudConnection* nextcloud_ = nullptr;
     AccountBackup backup_;
     ListsModel lists_;
