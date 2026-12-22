@@ -2,6 +2,8 @@
 aloha_library(AlohaUI
     SOURCES
         src/TimelineModel.cpp
+        src/MinuteClock.cpp
+        src/SyncScheduler.cpp
         src/SampleData.cpp
         src/SessionController.cpp
         src/IconProvider.cpp
@@ -40,7 +42,8 @@ aloha_library(AlohaUI
         src/ConversationsModel.cpp
         src/ListsModel.cpp
         src/NotificationModel.cpp
-        src/FeedController.cpp
+    src/CachedEntries.cpp
+    src/FeedController.cpp
         src/MediaActions.cpp
         src/BreakReminderClock.cpp
         src/LinkRouter.cpp
@@ -55,6 +58,8 @@ aloha_library(AlohaUI
         src/ProfileEditor.cpp
     HEADERS
         include/aloha/ui/TimelineModel.h
+        include/aloha/ui/MinuteClock.h
+        include/aloha/ui/SyncScheduler.h
         include/aloha/ui/SampleData.h
         include/aloha/ui/SessionController.h
         include/aloha/ui/IconProvider.h
@@ -195,5 +200,12 @@ aloha_test(tst_AlohaPosting
     LINK AlohaUI)
 if(TARGET tst_AlohaPosting)
     set_tests_properties(tst_AlohaPosting PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()
+aloha_test(tst_AlohaSyncPerformance
+    SOURCES tests/tst_SyncPerformance.cpp
+    LINK AlohaUI)
+if(TARGET tst_AlohaSyncPerformance)
+    set_tests_properties(tst_AlohaSyncPerformance PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()

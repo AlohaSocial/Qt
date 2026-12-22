@@ -81,10 +81,13 @@ public:
     /// page's lowest post and the cached one below it are neighbours, a gap
     /// marker goes between rather than joining the two. `anchored` says the
     /// page was asked for with min_id = the newest cached post, which makes
-    /// it contiguous with the cache by construction: no gap.
+    /// it contiguous with the cache by construction: no gap. `meetsStream`
+    /// says the stream was up when the page was asked for, so whatever was
+    /// streamed above it follows on it.
     MergeResult merge(const QString& accountId, const QString& timelineKey,
                       const QList<models::Status>& page, bool atHead,
-                      bool pageWasFull, bool anchored = false);
+                      bool pageWasFull, bool anchored = false,
+                      bool meetsStream = false);
     /// One post from the stream. `continuous` says the stream has been up
     /// since the last page from the top was fetched, so nothing can be
     /// missing below the post; otherwise a gap marker goes under it.
@@ -183,6 +186,7 @@ private:
         bool atHead = false;
         bool mayHaveMore = false;
         bool joined = false;
+        bool joinedAbove = false;
         QString fillsGap = {};
         bool wholeList = false;
     };

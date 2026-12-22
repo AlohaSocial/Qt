@@ -240,10 +240,11 @@ bool TimelineRepository::readSlots(QSqlDatabase& db, const QString& accountId,
 
 MergeResult TimelineRepository::merge(const QString& accountId, const QString& timelineKey,
                                       const QList<models::Status>& page, bool atHead,
-                                      bool pageWasFull, bool anchored)
+                                      bool pageWasFull, bool anchored, bool meetsStream)
 {
     return place(accountId, timelineKey, page,
-                 {.atHead = atHead, .mayHaveMore = pageWasFull, .joined = anchored});
+                 {.atHead = atHead, .mayHaveMore = pageWasFull, .joined = anchored,
+                  .joinedAbove = meetsStream || !atHead});
 }
 
 MergeResult TimelineRepository::mergeStreamed(const QString& accountId,
@@ -350,9 +351,10 @@ MergeResult TimelineRepository::place(const QString& accountId, const QString& t
                 dropped.append(row.rowId());
             }
         }
-        // A page asked for below the oldest post joins on to it, so a marker
-        // left hanging under that post marks nothing.
-        while (!how.atHead && !after.isEmpty() && after.last().gap) {
+        // A page asked for below the oldest post joins on to it, and one
+        // asked for while the stream was up to what the stream brought: a
+        // marker between them marks nothing.
+        while (how.joinedAbove && !after.isEmpty() && after.last().gap) {
             dropped.append(after.takeLast().rowId());
         }
         after += fetched;
