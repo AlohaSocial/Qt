@@ -14,6 +14,7 @@
 #include <QLibraryInfo>
 #include <QPalette>
 #include <QQuickStyle>
+#include <QSettings>
 #include <QtQml/qqmlextensionplugin.h>
 
 // 05 §2 — the app's own style (app/style/AlohaStyle), linked in statically.
@@ -84,6 +85,12 @@ int main(int argc, char* argv[])
     QCoreApplication::setOrganizationName(QStringLiteral("Nextcloud"));
     QCoreApplication::setApplicationName(QStringLiteral("Aloha Social"));
     QCoreApplication::setApplicationVersion(aloha::platform::appVersion());
+    // Settings in a folder of their own, for test runs and demos. On macOS they
+    // are the person's real ones even when HOME points elsewhere.
+    if (const QString dir = qEnvironmentVariable("ALOHA_SETTINGS_DIR"); !dir.isEmpty()) {
+        QSettings::setDefaultFormat(QSettings::IniFormat);
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir);
+    }
 
     // 12 §2 — the screen tour. The window grabs itself rather than relying on
     // an OS screen-capture permission, which CI does not have either. The

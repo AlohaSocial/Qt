@@ -75,12 +75,15 @@ jobs:
           for formula in mpv ninja; do
             brew list "$formula" >/dev/null 2>&1 || brew install --quiet "$formula"
           done
+      # Not in the default folder: that is ../Qt, which for a repository of this
+      # name is the checkout itself, and the cache would bring back old sources.
       - name: Install Qt
         uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         with:
           version: ${{ env.QT_VERSION }}
           modules: ${{ env.QT_MODULES }}
           cache: true
+          dir: ${{ runner.temp }}
       - name: Build
         run: |
           cmake -S . -B build -G Ninja \
@@ -168,6 +171,7 @@ jobs:
           arch: win64_msvc2022_64
           modules: ${{ env.QT_MODULES }}
           cache: true
+          dir: ${{ runner.temp }}
       - name: Install libmpv
         shell: pwsh
         run: |
@@ -252,6 +256,7 @@ jobs:
           version: ${{ env.QT_VERSION }}
           modules: ${{ env.QT_MODULES }}
           cache: true
+          dir: ${{ runner.temp }}
       - name: Build
         run: |
           cmake -S . -B build -G Ninja \
