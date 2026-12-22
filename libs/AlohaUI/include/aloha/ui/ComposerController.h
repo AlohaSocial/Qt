@@ -24,10 +24,27 @@ struct Draft;
 }
 
 #include <QDateTime>
+#include <QJsonObject>
 #include <QObject>
 #include <QUuid>
 
+#include <optional>
+
 namespace aloha::ui {
+
+/// What a reply takes from the post it answers.
+struct ReplyTarget {
+    QString statusId;
+    QString url;          ///< its address, to find it from another server
+    QString handle;       ///< its author, as shown: "@bob@other.example"
+    QString excerpt;
+    QString visibility;
+    QString spoiler;      ///< its content warning, taken over
+    bool sensitive = false;
+    /// Everybody to name: the author first, then who the post names, and
+    /// never the person answering.
+    QStringList mentions;
+};
 
 class ComposerController : public QObject {
     Q_OBJECT
@@ -288,6 +305,19 @@ public:
     /// G51 — where a rendered text card is saved before it is attached.
     Q_INVOKABLE QUrl temporaryImageUrl() const;
 
+    /// Clears the way for another post: what is there is kept as a draft,
+    /// which is said, and an edit is left without touching the published
+    /// post. False, with nothing changed, while a post is being sent.
+    bool setAside();
+    /// A new post that starts with `text`, seen by `visibility` (the
+    /// account's own choice when empty). Opens the composer.
+    Q_INVOKABLE bool compose(const QString& text, const QString& visibility = {});
+    /// The composer was closed: an empty one forgets whom it answered or
+    /// quoted, and the draft it had been.
+    Q_INVOKABLE void leave();
+    /// `text` instead of the mentions, when something was written already.
+    bool reply(const ReplyTarget&, const QString& text = {});
+
     Q_INVOKABLE void reset();
     Q_INVOKABLE void replyTo(const QString& statusId, const QString& handle,
                              const QString& excerpt, const QString& parentVisibility);
@@ -346,6 +376,17 @@ private:
     {
         return shown_.client != nullptr ? shown_.client : client_;
     }
+
+    /// Who the reply may be seen by at most, from the post it answers.
+    QString replyFloor_;
+    QString replyToUrl_;
+    /// What the app wrote itself — mentions, a warning taken over. It is no
+    /// reason to keep a draft.
+    QString givenBody_;
+    QString givenSpoiler_;
+    /// An edit as it was opened, to see whether anything has changed.
+    std::optional<QJsonObject> opened_;
+    [[nodiscard]] QJsonObject editState() const;
 
     PostingAccounts* accounts_ = nullptr;
     PostingAccount shown_;

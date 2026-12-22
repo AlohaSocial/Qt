@@ -744,6 +744,8 @@ private:
                          bool notifications = true);
     /// A poll as the server answered it, in every list and the cache.
     void adoptPoll(const models::Poll&);
+    /// Whom a reply to `status` names, without anyone `words` names already.
+    [[nodiscard]] QStringList replyHandles(const models::Status& status, const QString& words) const;
     /// Sets the composer up as a reply. `draft` replaces its body when set.
     bool prepareReply(const QString& statusId, const QString& draft = {});
     /// 03 §5 — a 401 is confirmed with verify_credentials before the

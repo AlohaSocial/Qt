@@ -252,8 +252,8 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
             &SessionController::openHashtag);
     connect(&profile_, &ProfileController::mentionRequested, this,
             [this](const QString& handle) {
-                if (composer_ != nullptr) {
-                    composer_->setBody(handle + u' ');
+                if (composer_ != nullptr && signedIn()) {
+                    composer_->compose(handle + u' ');
                 }
             });
 
@@ -1676,13 +1676,9 @@ void SessionController::adoptFreshStatus(const models::Status& fresh)
 
 // ---- The thread's reply field. G30. ----------------------------------------
 
-QString SessionController::quickReplyText(const QString& statusId, const QString& typed)
+QStringList SessionController::replyHandles(const models::Status& status,
+                                            const QString& words) const
 {
-    const QString words = typed.trimmed();
-    const auto status = findStatus(statusId);
-    if (!status) {
-        return words;
-    }
     // Everybody the post names, author first, but never the reader: the
     // composer's rule, and the web app's.
     QStringList handles;
@@ -1698,14 +1694,19 @@ QString SessionController::quickReplyText(const QString& statusId, const QString
         }
         handles.append(handle);
     };
-    addressee(status->account.id, status->account.acct);
-    for (const models::Mention& m : status->mentions) {
+    addressee(status.account.id, status.account.acct);
+    for (const models::Mention& m : status.mentions) {
         addressee(m.id, m.acct);
     }
-    if (handles.isEmpty()) {
-        return words;
-    }
-    return handles.join(u' ') + u' ' + words;
+    return handles;
+}
+
+QString SessionController::quickReplyText(const QString& statusId, const QString& typed)
+{
+    const QString words = typed.trimmed();
+    const auto status = findStatus(statusId);
+    const QStringList handles = status ? replyHandles(*status, words) : QStringList();
+    return handles.isEmpty() ? words : handles.join(u' ') + u' ' + words;
 }
 
 int SessionController::quickReplyRemaining(const QString& statusId, const QString& typed)
@@ -2599,6 +2600,11 @@ void SessionController::composeWith(const QString& text, const QList<QUrl>& file
     if (composer_ == nullptr || !signedIn()) {
         return;
     }
+    // Never into a published post, nor into another account's words.
+    if ((composer_->mode() == QLatin1String("edit") || !composer_->authorIsShown())
+        && !composer_->setAside()) {
+        return;
+    }
     if (!text.isEmpty()) {
         composer_->setBody(composer_->body().isEmpty() ? text : composer_->body() + u'\n' + text);
     }
@@ -2922,7 +2928,8 @@ void SessionController::handleLaunch(const QStringList& arguments)
     for (const LaunchAction& a : resolveLaunch(arguments)) {
         switch (a.kind) {
         case LaunchAction::Kind::Compose:
-            if (composer_ != nullptr && signedIn()) {
+            if (composer_ != nullptr && signedIn()
+                && ((a.text.isEmpty() && a.files.isEmpty()) || composer_->setAside())) {
                 if (!a.text.isEmpty()) {
                     composer_->setBody(a.text);
                 }
@@ -3321,14 +3328,19 @@ bool SessionController::prepareReply(const QString& statusId, const QString& dra
     if (!status) {
         return false;
     }
-    const QString excerpt = html::Parser::parseStatus(*status).plain.left(140);
-    composer_->replyTo(status->id, u'@' + status->account.acct, excerpt,
-                       status->visibilityRaw.isEmpty() ? QStringLiteral("public")
-                                                       : status->visibilityRaw);
-    if (!draft.isEmpty()) {
-        composer_->setBody(draft);
-    }
-    return true;
+    ReplyTarget target;
+    target.statusId = status->id;
+    target.url = status->url ? status->url->toString() : status->uri;
+    target.handle = u'@' + status->account.acct;
+    target.excerpt = status->hasContentWarning()
+        ? tr("Content warning: %1").arg(status->spoilerText)
+        : html::Parser::parseStatus(*status).plain.left(140);
+    target.visibility = status->visibilityRaw.isEmpty() ? QStringLiteral("public")
+                                                        : status->visibilityRaw;
+    target.spoiler = status->hasContentWarning() ? status->spoilerText : QString();
+    target.sensitive = status->sensitive;
+    target.mentions = replyHandles(*status, {});
+    return composer_->reply(target, draft);
 }
 
 // ---- Routing. 05 §5, 09 §6. -------------------------------------------------

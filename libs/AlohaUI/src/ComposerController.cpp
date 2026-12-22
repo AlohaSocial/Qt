@@ -195,9 +195,12 @@ void ComposerController::setVisibility(const QString& value)
 {
     QString wanted = value;
     // A reply cannot be less restrictive than the post it replies to.
-    if (replying() && visibilityClamped_
-        && visibilityRank(wanted) < visibilityRank(visibility_)) {
-        wanted = visibility_;
+    if (replying() && visibilityRank(wanted) < visibilityRank(replyFloor_)) {
+        wanted = replyFloor_;
+        if (!visibilityClamped_) {
+            visibilityClamped_ = true;
+            Q_EMIT replyChanged();
+        }
     }
     if (visibility_ == wanted) {
         return;
@@ -468,6 +471,11 @@ void ComposerController::reset()
     replyToId_.clear();
     replyToHandle_.clear();
     replyToExcerpt_.clear();
+    replyFloor_.clear();
+    replyToUrl_.clear();
+    givenBody_.clear();
+    givenSpoiler_.clear();
+    opened_.reset();
     visibilityClamped_ = false;
     error_.clear();
     if (attachments_ != nullptr) {
@@ -519,22 +527,104 @@ void ComposerController::replyTo(const QString& statusId, const QString& handle,
                                  const QString& excerpt,
                                  const QString& parentVisibility)
 {
-    replyToId_     = statusId;
-    replyToHandle_ = handle;
-    replyToExcerpt_ = excerpt;
+    ReplyTarget target;
+    target.statusId = statusId;
+    target.handle = handle;
+    target.excerpt = excerpt;
+    target.visibility = parentVisibility;
+    if (!handle.isEmpty()) {
+        target.mentions = {handle};
+    }
+    reply(target);
+}
+
+bool ComposerController::reply(const ReplyTarget& target, const QString& text)
+{
+    if (target.statusId == replyToId_ && editingId_.isEmpty() && text.isEmpty() && !posting_
+        && author_.id == shown_.id) {
+        return true;   // already being answered: go on where it was left
+    }
+    if (!setAside()) {
+        return false;
+    }
+    replyToId_ = target.statusId;
+    replyToUrl_ = target.url;
+    replyToHandle_ = target.handle;
+    replyToExcerpt_ = target.excerpt;
 
     // Clamp to the parent's visibility, and remember that it was clamped so
     // the picker can say why.
-    visibilityClamped_ = visibilityRank(parentVisibility) > visibilityRank(visibility_);
+    replyFloor_ = target.visibility;
+    visibilityClamped_ = visibilityRank(replyFloor_) > visibilityRank(visibility_);
     if (visibilityClamped_) {
-        visibility_ = parentVisibility;
-        Q_EMIT visibilityChanged();
+        visibility_ = replyFloor_;
     }
-    if (!handle.isEmpty() && !body_.contains(handle)) {
-        body_ = handle + u' ' + body_;
-        Q_EMIT bodyChanged();
+    givenBody_ = target.mentions.isEmpty() ? QString() : target.mentions.join(u' ') + u' ';
+    body_ = text.isEmpty() ? givenBody_ : text;
+    if (!target.spoiler.trimmed().isEmpty()) {
+        contentWarning_ = true;
+        spoiler_ = givenSpoiler_ = target.spoiler;
+        sensitive_ = true;
     }
+    if (target.sensitive) {
+        sensitive_ = true;
+    }
+    renewKey();
+    Q_EMIT visibilityChanged();
+    Q_EMIT sensitiveChanged();
+    Q_EMIT spoilerChanged();
     Q_EMIT replyChanged();
+    Q_EMIT bodyChanged();
+    return true;
+}
+
+bool ComposerController::compose(const QString& text, const QString& visibility)
+{
+    if (!setAside()) {
+        return false;
+    }
+    body_ = givenBody_ = text;
+    if (!visibility.isEmpty()) {
+        visibility_ = visibility;
+    }
+    renewKey();
+    Q_EMIT visibilityChanged();
+    Q_EMIT bodyChanged();
+    Q_EMIT openRequested();
+    return true;
+}
+
+bool ComposerController::setAside()
+{
+    if (posting_) {
+        Q_EMIT notice(tr("Your post is still being sent. Try again in a moment."));
+        return false;
+    }
+    if (hasContent()) {
+        if (!editingId_.isEmpty()) {
+            // The published post stays as it is; the words are kept.
+            const store::Draft words = toDraft();
+            reset();
+            body_ = words.body;
+            spoiler_ = words.spoilerText;
+            contentWarning_ = !spoiler_.isEmpty();
+            saveDraft();
+            Q_EMIT notice(tr("The post was not changed. Your new text is in your drafts."));
+        } else {
+            saveDraft();
+            Q_EMIT notice(tr("What you were writing is in your drafts."));
+        }
+    }
+    reset();
+    return true;
+}
+
+void ComposerController::leave()
+{
+    if (posting_ || hasContent()) {
+        return;
+    }
+    discard();
 }
 
 void ComposerController::setPosting(bool value, const QString& message)

@@ -39,9 +39,26 @@ bool ComposerController::hasContent() const
 {
     const bool parts = std::any_of(threadParts_.cbegin(), threadParts_.cend(),
                                    [](const QString& p) { return !p.trimmed().isEmpty(); });
-    return !body_.trimmed().isEmpty() || parts || pollEnabled_
-        || (contentWarning_ && !spoiler_.trimmed().isEmpty())
+    if (!editingId_.isEmpty()) {
+        // In an edit, only what was changed is worth asking about.
+        return !opened_ || *opened_ != editState();
+    }
+    const auto written = [](const QString& text, const QString& given) {
+        return !text.trimmed().isEmpty() && text.trimmed() != given.trimmed();
+    };
+    return written(body_, givenBody_) || parts || pollEnabled_
+        || (contentWarning_ && written(spoiler_, givenSpoiler_))
         || (attachments_ != nullptr && attachments_->rowCount() > 0);
+}
+
+QJsonObject ComposerController::editState() const
+{
+    return {{QStringLiteral("body"), body_},
+            {QStringLiteral("spoiler"), contentWarning_ ? spoiler_ : QString()},
+            {QStringLiteral("sensitive"), sensitive_},
+            {QStringLiteral("language"), language_},
+            {QStringLiteral("media"), attachments_->mediaAttributes()},
+            {QStringLiteral("poll"), pollEnabled_ ? pollPayload() : QJsonObject()}};
 }
 
 void ComposerController::setDrafts(store::DraftRepository* store, const QString& accountId)
@@ -107,6 +124,8 @@ store::Draft ComposerController::toDraft() const
         {QStringLiteral("numberThread"), numberThread_},
         {QStringLiteral("replyToHandle"), replyToHandle_},
         {QStringLiteral("replyToExcerpt"), replyToExcerpt_},
+        {QStringLiteral("replyToUrl"), replyToUrl_},
+        {QStringLiteral("replyVisibility"), replyFloor_},
         {QStringLiteral("threadPosted"), threadPosted_},
         {QStringLiteral("quote"), QJsonObject::fromVariantMap(quoting_)},
         {QStringLiteral("quotePolicy"), quotePolicy_},
@@ -135,6 +154,10 @@ void ComposerController::fill(const store::Draft& d)
     replyToId_ = d.inReplyToId;
     replyToHandle_ = d.extra.value(u"replyToHandle").toString();
     replyToExcerpt_ = d.extra.value(u"replyToExcerpt").toString();
+    replyToUrl_ = d.extra.value(u"replyToUrl").toString();
+    replyFloor_ = d.extra.value(u"replyVisibility").toString();
+    visibilityClamped_ = replying() && visibility_ == replyFloor_
+                      && visibilityRank(replyFloor_) > 0;
     language_ = d.extra.value(u"language").toString(language_);
     sensitive_ = d.extra.value(u"sensitive").toBool();
     numberThread_ = d.extra.value(u"numberThread").toBool(true);
@@ -211,7 +234,14 @@ void ComposerController::openDraft(const QString& id)
     if (draftStore_ == nullptr || refuseWhileSending(id)) {
         return;
     }
+    if (id == draftId_ && !posting_) {
+        Q_EMIT openRequested();   // it is the one being written
+        return;
+    }
     if (const std::optional<store::Draft> d = draftStore_->get(id)) {
+        if (!setAside()) {
+            return;
+        }
         // A queued draft opened by hand is a draft again: the person is
         // writing it, and the outbox must not send it under their hands.
         store::Draft writable = *d;
@@ -517,7 +547,9 @@ void ComposerController::beginEdit(const QString& statusId)
                         return;
                     }
                     const QJsonObject src = source->object();
-                    reset();
+                    if (!setAside()) {
+                        return;
+                    }
                     editingId_ = statusId;
                     body_ = src.value(u"text").toString();
                     spoiler_ = src.value(u"spoiler_text").toString();
@@ -542,6 +574,7 @@ void ComposerController::beginEdit(const QString& statusId)
                             pollOptions_.append(o.toObject().value(u"title").toString());
                         }
                     }
+                    opened_ = editState();
                     Q_EMIT bodyChanged();
                     Q_EMIT spoilerChanged();
                     Q_EMIT visibilityChanged();
@@ -556,7 +589,8 @@ void ComposerController::beginEdit(const QString& statusId)
 
 void ComposerController::redraft(const QString& statusId)
 {
-    if (shownClient() == nullptr || statusId.isEmpty()) {
+    // Before the post is deleted, not after: there has to be room for it.
+    if (shownClient() == nullptr || statusId.isEmpty() || !setAside()) {
         return;
     }
     // Delete first, as the web app does: the media are kept and only free
@@ -614,9 +648,8 @@ void ComposerController::quote(const QString& statusId, const QString& authorNam
     if (statusId.isEmpty()) {
         return;
     }
-    if (hasContent() || !editingId_.isEmpty()) {
-        saveDraft();
-        reset();
+    if (!setAside()) {
+        return;
     }
     quoting_ = QVariantMap{{QStringLiteral("statusId"), statusId},
                            {QStringLiteral("authorName"), authorName},

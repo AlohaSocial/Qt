@@ -44,9 +44,7 @@ ApplicationWindow {
     onClosing: (close) => {
         if (win.closingConfirmed || !composer.hasContent || composer.posting) {
             win.closingConfirmed = false
-            if (composer.mode !== "edit") {
-                composer.saveDraft()
-            }
+            composer.leave()
             return
         }
         close.accepted = false
@@ -1052,6 +1050,8 @@ ApplicationWindow {
         target: composer
         function onOpenRequested() { win.open() }
         function onPosted(id) { win.visible = false }
+        // A post that failed after its window was closed comes back.
+        function onPostingChanged() { if (composer.error.length > 0 && !win.visible) win.open() }
         function onHeld(message) { win.visible = false }
         function onQueued() { win.visible = false }
         function onScheduledPostCreated(id, when) { win.visible = false }

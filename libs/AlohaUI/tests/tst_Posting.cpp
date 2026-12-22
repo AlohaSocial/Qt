@@ -444,6 +444,102 @@ private slots:
         composer_->setBody(QStringLiteral("Bea's"));
         QVERIFY(composer_->canPost());
     }
+
+    // ---- Replies, and what happens to what was being written -------------------
+
+    void aReplyNamesEverybodyInThePost()
+    {
+        startSignedIn();
+        const QString id = timeline_->statusIdAt(0);
+        timeline_->modifyStatus(id, [](models::Status& s) {
+            models::Mention me;
+            me.id = QStringLiteral("1");
+            me.acct = QStringLiteral("alice");
+            models::Mention carol;
+            carol.id = QStringLiteral("33");
+            carol.acct = QStringLiteral("carol@other.example");
+            s.mentions = {me, carol};
+            s.account.id = QStringLiteral("2");
+            s.account.acct = QStringLiteral("bob");
+            s.spoilerText = QStringLiteral("Food");
+            s.visibilityRaw = QStringLiteral("private");
+        });
+        session_->reply(id);
+        QCOMPARE(composer_->body(), QStringLiteral("@bob @carol@other.example "));
+        QVERIFY(composer_->contentWarning());
+        QCOMPARE(composer_->spoilerText(), QStringLiteral("Food"));
+        QCOMPARE(composer_->visibility(), QStringLiteral("private"));
+        QVERIFY(composer_->visibilityClamped());
+        composer_->setVisibility(QStringLiteral("direct"));
+        QCOMPARE(composer_->visibility(), QStringLiteral("direct"));
+        // Never wider than the post, however one gets there.
+        composer_->setVisibility(QStringLiteral("public"));
+        QCOMPARE(composer_->visibility(), QStringLiteral("private"));
+        // Nothing written yet: nothing to keep.
+        QVERIFY(!composer_->hasContent());
+        composer_->leave();
+        QVERIFY(!composer_->replying());
+        QCOMPARE(composer_->drafts().size(), 0);
+        QCOMPARE(composer_->buildPayload().value(u"visibility").toString(), QStringLiteral("public"));
+    }
+
+    void answeringSomethingElseKeepsWhatWasWritten()
+    {
+        startSignedIn();
+        QSignalSpy said(composer_.get(), &ComposerController::notice);
+        const QString first = timeline_->statusIdAt(0);
+        const QString second = timeline_->statusIdAt(1);
+        session_->reply(first);
+        composer_->setBody(composer_->body() + QStringLiteral("I think so"));
+        const QString text = composer_->body();
+        // The same post again goes on with it.
+        session_->reply(first);
+        QCOMPARE(composer_->body(), text);
+        QCOMPARE(said.count(), 0);
+        session_->reply(second);
+        QVERIFY(!composer_->body().contains(QLatin1String("I think so")));
+        QCOMPARE(said.count(), 1);
+        QCOMPARE(composer_->drafts().size(), 1);
+        composer_->openDraft(composer_->drafts().first().toMap().value(QStringLiteral("id")).toString());
+        QCOMPARE(composer_->body(), text);
+        QCOMPARE(composer_->buildPayload().value(u"in_reply_to_id").toString(), first);
+        // A message, a shared text and a quote do the same.
+        QVERIFY(composer_->compose(QStringLiteral("@bob "), QStringLiteral("direct")));
+        QCOMPARE(composer_->visibility(), QStringLiteral("direct"));
+        QVERIFY(!composer_->replying());
+        QCOMPARE(composer_->drafts().size(), 1);
+        session_->handleLaunch({QStringLiteral("aloha"), QStringLiteral("--compose"), QStringLiteral("Shared")});
+        QCOMPARE(composer_->body(), QStringLiteral("Shared"));
+        QCOMPARE(composer_->visibility(), QStringLiteral("public"));
+    }
+
+    void aReplyNeverOverwritesAPublishedPost()
+    {
+        startSignedIn();
+        QSignalSpy opened(composer_.get(), &ComposerController::openRequested);
+        composer_->beginEdit(QStringLiteral("9"));
+        QTRY_COMPARE(opened.count(), 1);
+        QVERIFY(!composer_->hasContent());   // nothing changed yet
+        composer_->setBody(QStringLiteral("New wording"));
+        QVERIFY(composer_->hasContent());
+        session_->reply(timeline_->statusIdAt(0));
+        QCOMPARE(composer_->mode(), QStringLiteral("new"));
+        QCOMPARE(composer_->drafts().size(), 1);
+        composer_->setBody(QStringLiteral("An answer"));
+        composer_->post();
+        QTRY_COMPARE(creates().size(), 1);
+        QCOMPARE(server_->requestsTo("PUT", QStringLiteral("/api/v1/statuses/9")).size(), 0);
+    }
+
+    void nothingIsReplacedWhileAPostIsBeingSent()
+    {
+        startSignedIn();
+        composer_->setBody(QStringLiteral("On its way"));
+        composer_->post();
+        QVERIFY(!composer_->compose(QStringLiteral("@bob ")));
+        QCOMPARE(composer_->body(), QStringLiteral("On its way"));
+        QTRY_COMPARE(creates().size(), 1);
+    }
 };
 
 QTEST_MAIN(TestPosting)
