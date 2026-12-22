@@ -3,6 +3,12 @@
 
 namespace aloha::network {
 
+double RateLimiter::Bucket::refillAt(const QDateTime& now) const
+{
+    const bool slowed = slowedUntil.isValid() && slowedUntil > now;
+    return slowed ? std::max(0.05, refillPerSecond / 2.0) : refillPerSecond;
+}
+
 RateLimiter::Bucket& RateLimiter::bucketFor(const QString& host, const QDateTime& now)
 {
     auto it = buckets_.find(host);
@@ -15,7 +21,7 @@ RateLimiter::Bucket& RateLimiter::bucketFor(const QString& host, const QDateTime
     if (b.lastRefill.isValid()) {
         const double elapsed = b.lastRefill.msecsTo(now) / 1000.0;
         if (elapsed > 0.0) {
-            b.tokens = std::min(b.capacity, b.tokens + elapsed * b.refillPerSecond);
+            b.tokens = std::min(b.capacity, b.tokens + elapsed * b.refillAt(now));
             b.lastRefill = now;
         }
     } else {
@@ -36,7 +42,7 @@ std::chrono::milliseconds RateLimiter::delayFor(const QString& host,
     }
     const double needed = 1.0 - b.tokens;
     return std::chrono::milliseconds(
-        static_cast<qint64>((needed / b.refillPerSecond) * 1000.0));
+        static_cast<qint64>((needed / b.refillAt(now)) * 1000.0));
 }
 
 void RateLimiter::recordRequest(const QString& host, const QDateTime& now)
@@ -78,7 +84,7 @@ void RateLimiter::applyRetryAfter(const QString& host, std::chrono::seconds afte
     b.blockedUntil = now.addSecs(after.count());
     b.tokens = 0.0;
     // Halve the frequency for an hour, as 02 §5 requires.
-    b.refillPerSecond = std::max(0.05, b.refillPerSecond / 2.0);
+    b.slowedUntil = now.addSecs(3600);
 }
 
 void RateLimiter::reset()

@@ -43,6 +43,9 @@ class ApiClient : public QObject {
     Q_OBJECT
 
 public:
+    /// The budget every request of this client is counted against.
+    [[nodiscard]] RateLimiter& rateLimiter() { return limiter_; }
+
     explicit ApiClient(QObject* parent = nullptr);
     ~ApiClient() override;
 

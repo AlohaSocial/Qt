@@ -63,6 +63,18 @@ QString boolText(bool v)
 
 }  // namespace
 
+namespace {
+
+/// Qt leaves a '+' in a query as it is, and a server reads it as a space:
+/// "C++" was searched for as "C  ". A '+' in here always stands for itself,
+/// a space having become %20.
+QString encoded(const QUrlQuery& query)
+{
+    return query.toString(QUrl::FullyEncoded).replace(u'+', QLatin1String("%2B"));
+}
+
+}  // namespace
+
 QUrl Endpoint::resolve(const QUrl& apiBase) const
 {
     // The base always ends in '/', and the path never begins with one, so
@@ -70,7 +82,7 @@ QUrl Endpoint::resolve(const QUrl& apiBase) const
     // that way for exactly this reason.
     QUrl url = apiBase.resolved(QUrl(path));
     if (!query.isEmpty()) {
-        url.setQuery(query);
+        url.setQuery(encoded(query), QUrl::StrictMode);
     }
     return url;
 }
@@ -110,9 +122,7 @@ Endpoint& Endpoint::withJsonBody(const QJsonObject& object)
 
 Endpoint& Endpoint::withFormBody(const QUrlQuery& form)
 {
-    body = form.toString(QUrl::FullyEncoded).toUtf8();
-    // QUrlQuery leaves a plus sign as it is, and a server reads it as a space.
-    body.replace('+', "%2B");
+    body = encoded(form).toUtf8();
     contentType = QByteArrayLiteral("application/x-www-form-urlencoded");
     return *this;
 }

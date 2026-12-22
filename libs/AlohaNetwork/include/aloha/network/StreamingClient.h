@@ -66,6 +66,9 @@ public:
 
     void start();
     void stop();
+    /// Drops the connection and opens a new one at once. After the computer
+    /// slept the old one is dead without anybody having said so.
+    void restart();
 
     void subscribe(Stream, const QString& parameter = {});
     void unsubscribe(Stream, const QString& parameter = {});
@@ -81,6 +84,8 @@ Q_SIGNALS:
     /// A `update` event on a subscribed stream: one status, already decoded
     /// by the caller from this raw payload.
     void statusReceived(const QString& stream, const QByteArray& payload);
+    /// An edited post, as it now is (`status.update`).
+    void statusUpdated(const QString& stream, const QByteArray& payload);
     void statusDeleted(const QString& stream, const QString& statusId);
     void notificationReceived(const QByteArray& payload);
     /// Anything else the server sends. Kept as a signal rather than dropped

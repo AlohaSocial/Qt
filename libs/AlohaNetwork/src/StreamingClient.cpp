@@ -18,6 +18,9 @@ namespace {
 /// client, not one a second from all of them.
 constexpr int kBaseBackoffMs = 1000;
 constexpr int kMaxBackoffMs  = 60000;
+/// A connection that carries nothing, not even the answer to a ping, for
+/// two of these is gone, whatever the operating system still believes.
+constexpr int kKeepAliveMs   = 60000;
 
 struct Subscription {
     StreamingClient::Stream stream;
@@ -40,6 +43,8 @@ size_t qHash(const Subscription& s, size_t seed = 0)
 struct StreamingClient::Private {
     QWebSocket socket;
     QTimer reconnectTimer;
+    QTimer keepAlive;
+    bool heardSomething = false;
     QUrl base;
     QString token;
     State state = State::Unavailable;
@@ -78,6 +83,8 @@ StreamingClient::StreamingClient(QObject* parent)
     connect(&d->socket, &QWebSocket::connected, this, [this] {
         d->attempt = 0;
         d->state = State::Connected;
+        d->heardSomething = true;
+        d->keepAlive.start(kKeepAliveMs);
         // Re-send every subscription: the server holds none across a
         // reconnect, and a silently unsubscribed stream looks exactly like a
         // quiet one.
@@ -88,7 +95,19 @@ StreamingClient::StreamingClient(QObject* parent)
         Q_EMIT stateChanged();
     });
 
+    connect(&d->socket, &QWebSocket::pong, this,
+            [this](quint64, const QByteArray&) { d->heardSomething = true; });
+    connect(&d->keepAlive, &QTimer::timeout, this, [this] {
+        if (!d->heardSomething) {
+            d->socket.abort();   // disconnected() schedules the next attempt
+            return;
+        }
+        d->heardSomething = false;
+        d->socket.ping();
+    });
+
     connect(&d->socket, &QWebSocket::disconnected, this, [this] {
+        d->keepAlive.stop();
         if (!d->wantRunning) {
             d->state = State::Unavailable;
             Q_EMIT stateChanged();
@@ -101,6 +120,7 @@ StreamingClient::StreamingClient(QObject* parent)
 
     connect(&d->socket, &QWebSocket::textMessageReceived, this,
             [this](const QString& message) {
+        d->heardSomething = true;
         const QJsonObject frame = QJsonDocument::fromJson(message.toUtf8()).object();
         const QString event = frame.value(u"event").toString();
         // `stream` is an array of one or two entries: ["user"], or
@@ -114,6 +134,8 @@ StreamingClient::StreamingClient(QObject* parent)
 
         if (event == QLatin1String("update")) {
             Q_EMIT statusReceived(stream, payload);
+        } else if (event == QLatin1String("status.update")) {
+            Q_EMIT statusUpdated(stream, payload);
         } else if (event == QLatin1String("delete")) {
             Q_EMIT statusDeleted(stream, QString::fromUtf8(payload));
         } else if (event == QLatin1String("notification")) {
@@ -235,6 +257,18 @@ void StreamingClient::stop()
     d->socket.close();
     d->state = State::Unavailable;
     Q_EMIT stateChanged();
+}
+
+void StreamingClient::restart()
+{
+    if (!d->wantRunning) {
+        return;
+    }
+    d->wantRunning = false;
+    d->reconnectTimer.stop();
+    d->socket.abort();
+    d->attempt = 0;
+    start();
 }
 
 void StreamingClient::subscribe(Stream stream, const QString& parameter)

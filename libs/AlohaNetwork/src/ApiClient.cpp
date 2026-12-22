@@ -184,6 +184,32 @@ QFuture<Result<Response>> ApiClient::send(const Endpoint& endpoint)
     return dispatch(request, &copy);
 }
 
+namespace {
+
+/// The longest a request waits for its turn. Whoever asked is showing a
+/// spinner meanwhile; past this it hears that the server wants a break.
+constexpr auto kLongestWait = std::chrono::seconds(10);
+
+/// Retry-After is a number of seconds or a date (RFC 9110 §10.2.3).
+std::chrono::seconds retryAfterFrom(const QByteArray& header, const QDateTime& now)
+{
+    if (header.isEmpty()) {
+        return std::chrono::seconds(60);
+    }
+    bool isNumber = false;
+    const int seconds = header.trimmed().toInt(&isNumber);
+    if (isNumber) {
+        return std::chrono::seconds(std::clamp(seconds, 1, 3600));
+    }
+    const QDateTime until = QDateTime::fromString(QString::fromLatin1(header.trimmed()),
+                                                  Qt::RFC2822Date);
+    return std::chrono::seconds(until.isValid()
+                                    ? std::clamp<qint64>(now.secsTo(until), 1, 3600)
+                                    : 60);
+}
+
+}  // namespace
+
 QFuture<Result<Response>> ApiClient::dispatch(const QNetworkRequest& request,
                                               const Endpoint* endpoint)
 {
@@ -196,6 +222,14 @@ QFuture<Result<Response>> ApiClient::dispatch(const QNetworkRequest& request,
     const QString host = request.url().host();
     const QDateTime now = QDateTime::currentDateTimeUtc();
     const auto delay = limiter_.delayFor(host, now);
+
+    if (delay > kLongestWait) {
+        // The server said to stay away for longer than anybody waits. Held
+        // back, the request would leave whoever asked loading for minutes.
+        ApiError error = ApiError::http(429);
+        error.retryAfter = std::chrono::duration_cast<std::chrono::seconds>(delay);
+        return readyFuture<Response>(std::unexpected(std::move(error)));
+    }
 
     // The bucket is charged at scheduling time rather than at completion, so
     // a burst of parallel requests is counted as a burst.
@@ -269,12 +303,10 @@ QFuture<Result<Response>> ApiClient::dispatch(const QNetworkRequest& request,
             error.heldForReview = status == 422
                 && QJsonDocument::fromJson(payload).object().value(u"held_for_review").toBool();
             if (status == 429) {
-                const QByteArray retryAfter = reply->rawHeader("Retry-After");
-                const auto seconds = std::chrono::seconds(
-                    retryAfter.isEmpty() ? 60 : std::max(1, retryAfter.toInt()));
+                const QDateTime answered = QDateTime::currentDateTimeUtc();
+                const auto seconds = retryAfterFrom(reply->rawHeader("Retry-After"), answered);
                 error.retryAfter = seconds;
-                limiter_.applyRetryAfter(host, seconds,
-                                         QDateTime::currentDateTimeUtc());
+                limiter_.applyRetryAfter(host, seconds, answered);
             }
             if (withToken && error.requiresReauthentication() && !authFailureReported_) {
                 authFailureReported_ = true;

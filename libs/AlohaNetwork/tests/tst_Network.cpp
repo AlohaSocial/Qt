@@ -5,7 +5,11 @@
 // URLs are ordinary escaped literals, not raw strings: moc mis-lexes "//"
 // inside a raw string literal. See 12 §2.
 
+#include <QHostAddress>
 #include <QTest>
+#include <QTimeZone>
+#include <QWebSocket>
+#include <QWebSocketServer>
 #include <QTemporaryFile>
 #include <QJsonObject>
 #include <QJsonDocument>
@@ -21,6 +25,7 @@
 #include "aloha/network/ApiClient.h"
 #include "aloha/network/Endpoint.h"
 #include "aloha/network/MediaUploader.h"
+#include "aloha/network/RateLimiter.h"
 #include "aloha/network/StreamingClient.h"
 #include "aloha/network/LinkHeader.h"
 #include "aloha/network/LoopbackReceiver.h"
@@ -661,7 +666,99 @@ private slots:
                  QStringLiteral("50"));
     }
 
+    void aPlusInASearchArrivesAsAPlus()
+    {
+        const QUrl base(QStringLiteral("https://cloud.example/"));
+        const QUrl url = Endpoint::misc::search(QStringLiteral("C++ & 1+1=2"), {}, true, 5)
+                             .resolve(base);
+        // What a server decodes: '+' would be a space.
+        const QByteArray raw = url.query(QUrl::FullyEncoded).toLatin1();
+        QVERIFY2(raw.contains("q=C%2B%2B%20%26%201%2B1%3D2")
+                     || raw.contains("q=C%2B%2B%20%26%201%2B1=2"), raw.constData());
+        QVERIFY(!raw.contains('+'));
+        QUrlQuery form;
+        form.addQueryItem(QStringLiteral("phrase"), QStringLiteral("a+b"));
+        Endpoint e;
+        e.withFormBody(form);
+        QCOMPARE(e.body, QByteArray("phrase=a%2Bb"));
+    }
+
+    // ---- 08 §3: the rate limiter -------------------------------------------
+
+    void aRefusalHalvesTheRateForAnHourOnly()
+    {
+        RateLimiter limiter;
+        const QString host = QStringLiteral("e.example");
+        const QDateTime start(QDate(2026, 1, 1), QTime(12, 0), QTimeZone::UTC);
+        const auto waitWhenEmpty = [&](const QDateTime& at) {
+            for (int i = 0; i < 100; ++i) {
+                limiter.recordRequest(host, at);
+            }
+            return limiter.delayFor(host, at).count();
+        };
+        const qint64 usual = waitWhenEmpty(start);
+        limiter.applyRetryAfter(host, std::chrono::seconds(30), start);
+        QCOMPARE(limiter.delayFor(host, start).count(), 30000);
+        // A second refusal does not halve it again and again.
+        limiter.applyRetryAfter(host, std::chrono::seconds(30), start.addSecs(60));
+        QCOMPARE(waitWhenEmpty(start.addSecs(600)), usual * 2);
+        QCOMPARE(waitWhenEmpty(start.addSecs(2 * 3600)), usual);
+    }
+
+    void aLongBreakIsSaidRatherThanWaitedFor()
+    {
+        MockServer server(MockServer::Flavour::NextcloudRewritten);
+        ApiClient client;
+        client.setNetworkAccessManager(&server);
+        client.setApiBase(server.expectedApiBase());
+        QVERIFY(await(client.statuses(Endpoint::timelines::home())).has_value());
+        client.rateLimiter().applyRetryAfter(server.expectedApiBase().host(),
+                                             std::chrono::seconds(120),
+                                             QDateTime::currentDateTimeUtc());
+        const auto future = client.statuses(Endpoint::timelines::home());
+        QVERIFY2(QTest::qWaitFor([&future] { return future.isFinished(); }, 1000),
+                 "the caller must not be left loading for two minutes");
+        QVERIFY(!future.result().has_value());
+        QCOMPARE(future.result().error().httpStatus, 429);
+    }
+
     // ---- Streaming: 08 §2 -------------------------------------------------
+
+    void theStreamCarriesEditsAndDeletionsAndComesBack()
+    {
+        QWebSocketServer server(QStringLiteral("stream"), QWebSocketServer::NonSecureMode);
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        QList<QWebSocket*> sockets;
+        connect(&server, &QWebSocketServer::newConnection, this, [&] {
+            sockets.append(server.nextPendingConnection());
+        });
+        StreamingClient streaming;
+        aloha::models::ServerCapabilities capabilities;
+        const QUrl base(QStringLiteral("http://127.0.0.1:%1/").arg(server.serverPort()));
+        capabilities.streamingUrl = base;
+        streaming.configure(capabilities, QStringLiteral("token"), base);
+        streaming.start();
+        QTRY_VERIFY(streaming.connected());
+        QTRY_COMPARE(sockets.size(), 1);
+
+        QSignalSpy updated(&streaming, &StreamingClient::statusUpdated);
+        QSignalSpy deleted(&streaming, &StreamingClient::statusDeleted);
+        sockets.first()->sendTextMessage(QStringLiteral(
+            "{\"stream\":[\"user\"],\"event\":\"status.update\","
+            "\"payload\":\"{\\\"id\\\":\\\"7\\\"}\"}"));
+        sockets.first()->sendTextMessage(QStringLiteral(
+            "{\"stream\":[\"user\"],\"event\":\"delete\",\"payload\":\"8\"}"));
+        QTRY_COMPARE(updated.size(), 1);
+        QCOMPARE(updated.first().at(1).toByteArray(), QByteArray("{\"id\":\"7\"}"));
+        QTRY_COMPARE(deleted.size(), 1);
+        QCOMPARE(deleted.first().at(1).toString(), QStringLiteral("8"));
+
+        streaming.restart();
+        QTRY_COMPARE(sockets.size(), 2);
+        QTRY_VERIFY(streaming.connected());
+        streaming.stop();
+        qDeleteAll(sockets);
+    }
 
     void aServerWithoutStreamingIsUnavailableAndSilent()
     {
