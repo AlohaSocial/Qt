@@ -331,6 +331,11 @@ Unchanged from [Apple 07 §8](../../Apple/docs/07-composer.md).
   the stored draft: it carries every choice (quote, policies, place, team, AI
   mark), and after each part of a thread it is saved as what is left. A post
   the server holds for review (`held_for_review`) is not sent again. File → Drafts…, and the own profile's **Drafts** tab (G57).
+- **Several accounts.** Every account that posts has a client and an uploader
+  of its own (`PostingAccounts`), signed in as nobody else. What is being
+  written, uploaded or waiting stays with the account it was started for when
+  another one is shown; an empty composer follows the shown account. The
+  outboxes of all accounts drain side by side.
 - **Scheduled posts (G48).** A month grid and hour/minute picker beside the
   presets; File → Scheduled Posts… lists them with Change time, Post now
   (the scheduled one is cancelled first) and Cancel.

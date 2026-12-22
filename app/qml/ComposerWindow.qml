@@ -95,6 +95,17 @@ ApplicationWindow {
         anchors { fill: parent; margins: Theme.s4 }
         spacing: Theme.s3
 
+        // What is being written stays with its account when another is shown.
+        Text {
+            Layout.fillWidth: true
+            visible: !composer.authorIsShown
+            text: qsTr("Posting as %1").arg("@" + composer.author.handle)
+            textFormat: Text.PlainText
+            color: Theme.secondaryLabel
+            font.pointSize: Theme.caption
+            elide: Text.ElideRight
+        }
+
         // Reply context, collapsible — 07 §1.
         Rectangle {
             Layout.fillWidth: true
@@ -266,7 +277,8 @@ ApplicationWindow {
                 anchors { fill: parent; margins: Theme.s3 }
                 spacing: Theme.s1
                 Text {
-                    text: session.displayName || qsTr("You")
+                    text: composer.author.name || qsTr("You")
+                    textFormat: Text.PlainText
                     color: Theme.label
                     font.bold: true
                     font.pointSize: Theme.footnote

@@ -123,6 +123,16 @@ private:
         server_->clearLog();
     }
 
+    /// A small picture in a file.
+    [[nodiscard]] QUrl picture(const QString& name = QStringLiteral("beach.png")) const
+    {
+        QImage image(8, 8, QImage::Format_RGB32);
+        image.fill(Qt::blue);
+        const QString path = dir_.filePath(name);
+        image.save(path);
+        return QUrl::fromLocalFile(path);
+    }
+
     void writeThread(const QStringList& parts)
     {
         composer_->setBody(parts.first());
@@ -329,6 +339,110 @@ private slots:
         QCOMPARE(composer_->outboxCount(), 1);
         composer_->sendOutbox();
         QTRY_COMPARE(composer_->outboxCount(), 0);
+    }
+
+    // ---- Several accounts ------------------------------------------------------
+
+    void whatIsBeingWrittenStaysWithItsAuthor()
+    {
+        startWithTwoAccounts();
+        composer_->replyTo(QStringLiteral("7"), QStringLiteral("@bob@other.example"),
+                           QStringLiteral("text"), QStringLiteral("public"));
+        composer_->setBody(QStringLiteral("Alice's answer"));
+        session_->switchAccount(bea_);
+        QVERIFY(!composer_->authorIsShown());
+        QCOMPARE(composer_->author().value(QStringLiteral("handle")).toString(),
+                 QStringLiteral("alice@cloud.example"));
+        QCOMPARE(composer_->body(), QStringLiteral("Alice's answer"));
+        server_->clearLog();
+        composer_->post();
+        QTRY_COMPARE(creates().size(), 1);
+        QCOMPARE(creates().first().authorization, QByteArray("Bearer ") + kAlice.toUtf8());
+        // Posted: the next one is Bea's.
+        QTRY_VERIFY(composer_->authorIsShown());
+        composer_->setBody(QStringLiteral("Bea's own"));
+        composer_->post();
+        QTRY_COMPARE(creates().size(), 2);
+        QCOMPARE(creates().last().authorization, QByteArray("Bearer ") + kBea.toUtf8());
+        QVERIFY(!server_->sentPosts().last().contains(u"in_reply_to_id"));
+    }
+
+    void anEmptyComposerBelongsToWhoeverIsShown()
+    {
+        startWithTwoAccounts();
+        session_->switchAccount(bea_);
+        QVERIFY(composer_->authorIsShown());
+        composer_->setBody(QStringLiteral("Hello"));
+        composer_->saveDraft();
+        QCOMPARE(composer_->drafts().size(), 1);
+        session_->switchAccount(alice_);
+        QCOMPARE(composer_->drafts().size(), 0);
+    }
+
+    void aThreadUnderWayStaysWithItsAuthor()
+    {
+        startWithTwoAccounts();
+        writeThread({QStringLiteral("One"), QStringLiteral("Two"), QStringLiteral("Three")});
+        composer_->post();
+        session_->switchAccount(bea_);
+        QTRY_COMPARE(creates().size(), 3);
+        for (const auto& r : creates()) {
+            QCOMPARE(r.authorization, QByteArray("Bearer ") + kAlice.toUtf8());
+        }
+    }
+
+    void everyAccountsOutboxGoesOutAsItself()
+    {
+        startWithTwoAccounts();
+        composer_->setBody(QStringLiteral("From Alice"));
+        queueCurrent();
+        // Alice's server turns hers away; Bea's is not held up by that.
+        server_->answerNext("POST", kStatuses, 503);
+        composer_->sendOutbox();
+        QTRY_COMPARE(creates().size(), 1);
+        QTest::qWait(30);
+        QCOMPARE(composer_->outboxCount(), 1);
+        server_->answerNext("POST", kStatuses, 503);
+        session_->switchAccount(bea_);
+        QTRY_COMPARE(creates().size(), 2);
+        QTest::qWait(30);
+        composer_->setBody(QStringLiteral("From Bea"));
+        queueCurrent();
+        QSignalSpy sent(composer_.get(), &ComposerController::outboxSent);
+        composer_->sendOutbox();
+        QTRY_COMPARE(sent.count(), 2);
+        QHash<QString, QByteArray> as;
+        const auto posts = server_->sentPosts();
+        for (qsizetype i = 0; i < posts.size(); ++i) {
+            as.insert(posts.at(i).value(u"status").toString(), creates().at(i).authorization);
+        }
+        QCOMPARE(as.value(QStringLiteral("From Alice")), QByteArray("Bearer ") + kAlice.toUtf8());
+        QCOMPARE(as.value(QStringLiteral("From Bea")), QByteArray("Bearer ") + kBea.toUtf8());
+    }
+
+    void anUploadStaysWithItsAuthor()
+    {
+        startWithTwoAccounts();
+        composer_->attachments()->attach(picture());
+        session_->switchAccount(bea_);
+        QTRY_VERIFY(!composer_->attachments()->busy());
+        QCOMPARE(composer_->attachments()->readyMediaIds().size(), 1);
+        QVERIFY(!composer_->authorIsShown());
+        composer_->post();
+        QTRY_COMPARE(creates().size(), 1);
+        QCOMPARE(creates().first().authorization, QByteArray("Bearer ") + kAlice.toUtf8());
+    }
+
+    void signingOutTakesTheOpenPostAlong()
+    {
+        startWithTwoAccounts();
+        composer_->setBody(QStringLiteral("Alice's"));
+        session_->switchAccount(bea_);
+        session_->removeAccount(alice_);
+        QVERIFY(composer_->body().isEmpty());
+        QVERIFY(composer_->authorIsShown());
+        composer_->setBody(QStringLiteral("Bea's"));
+        QVERIFY(composer_->canPost());
     }
 };
 

@@ -85,7 +85,7 @@ store::Draft ComposerController::toDraft() const
 {
     store::Draft d;
     d.id = draftId_.isEmpty() ? newKey() : draftId_;
-    d.accountId = draftAccount_;
+    d.accountId = draftOwner();
     d.body = body_;
     d.spoilerText = contentWarning_ ? spoiler_ : QString();
     d.visibility = visibility_;
@@ -121,6 +121,12 @@ store::Draft ComposerController::toDraft() const
 void ComposerController::fill(const store::Draft& d)
 {
     reset();
+    // A draft is written on by whoever wrote it.
+    if (accounts_ != nullptr && d.accountId != author_.id) {
+        if (const auto writer = accounts_->find(d.accountId)) {
+            adopt(*writer);
+        }
+    }
     draftId_ = d.id;
     body_ = d.body;
     spoiler_ = d.spoilerText;
@@ -189,7 +195,7 @@ void ComposerController::scheduleAutosave()
 void ComposerController::saveDraft()
 {
     autosave_.stop();
-    if (draftStore_ == nullptr || draftAccount_.isEmpty() || !editingId_.isEmpty()
+    if (draftStore_ == nullptr || draftOwner().isEmpty() || !editingId_.isEmpty()
         || !hasContent()) {
         return;
     }
@@ -289,16 +295,29 @@ int ComposerController::outboxCount() const
 
 void ComposerController::sendOutbox()
 {
-    if (draftStore_ == nullptr || draftAccount_.isEmpty() || client_ == nullptr
-        || outboxRuns_.contains(draftAccount_)) {
+    if (draftStore_ == nullptr) {
         return;
     }
-    outboxRuns_.insert(draftAccount_, {});
-    sendNextWaiting(draftAccount_);
+    // Every account's, not only the shown one's: they wait side by side, and
+    // none waits for another.
+    const QStringList owners = accounts_ != nullptr ? draftStore_->outboxAccounts()
+                                                    : QStringList{draftAccount_};
+    for (const QString& id : owners) {
+        if (!id.isEmpty() && !outboxRuns_.contains(id)) {
+            outboxRuns_.insert(id, {});
+            sendNextWaiting(id);
+        }
+    }
 }
 
 void ComposerController::sendNextWaiting(const QString& accountId)
 {
+    network::ApiClient* client = accounts_ == nullptr ? client_ : nullptr;
+    if (accounts_ != nullptr) {
+        if (const auto account = accounts_->find(accountId); account && account->signedIn) {
+            client = account->client;
+        }
+    }
     OutboxRun& run = outboxRuns_[accountId];
     run.sending.clear();
     std::optional<store::Draft> next;
@@ -311,17 +330,18 @@ void ComposerController::sendNextWaiting(const QString& accountId)
     const auto endRun = [this, accountId] {
         const int sent = outboxRuns_.take(accountId).sent;
         if (sent > 0) {
-            Q_EMIT outboxSent(sent);
+            Q_EMIT outboxSent(sent, accountId);
         }
         Q_EMIT draftsChanged();
     };
-    if (!next || client_ == nullptr) {
+    if (!next || client == nullptr) {
         endRun();
         return;
     }
     run.tried.insert(next->id);
     run.sending = next->id;
-    auto* job = new PostJob(client_, *next, this);
+    auto* job = new PostJob(client, *next, this);
+    run.job = job;
     connect(job, &PostJob::partSent, this, [this, job] { draftStore_->save(job->draft()); });
     connect(job, &PostJob::finished, this, [this, job, accountId, endRun](PostJob::Outcome outcome) {
         const store::Draft rest = job->draft();
@@ -376,13 +396,14 @@ void ComposerController::post()
     // Kept as a draft first, so nothing written is lost whatever happens.
     const store::Draft d = toDraft();
     draftId_ = d.id;
-    if (draftStore_ != nullptr && !draftAccount_.isEmpty()) {
+    if (draftStore_ != nullptr && !d.accountId.isEmpty()) {
         draftStore_->save(d);
     }
     setPosting(true);
     const bool wasScheduled = scheduledAt_.isValid();
     const QDateTime when = scheduledAt_;
     auto* job = new PostJob(client_, d, this);
+    job_ = job;
     connect(job, &PostJob::partSent, this, [this, job] {
         if (draftStore_ != nullptr && !job->draft().accountId.isEmpty()) {
             draftStore_->save(job->draft());
@@ -479,17 +500,17 @@ void ComposerController::sendEdit()
 
 void ComposerController::beginEdit(const QString& statusId)
 {
-    if (client_ == nullptr || statusId.isEmpty()) {
+    if (shownClient() == nullptr || statusId.isEmpty()) {
         return;
     }
-    client_->send(network::Endpoint::statuses::fetch(statusId))
+    shownClient()->send(network::Endpoint::statuses::fetch(statusId))
         .then(this, [this, statusId](const network::Result<network::Response>& status) {
             if (!status) {
                 Q_EMIT notice(tr("Couldn't open the post for editing."));
                 return;
             }
             const QJsonObject s = status->object();
-            client_->send(network::Endpoint::statuses::source(statusId))
+            shownClient()->send(network::Endpoint::statuses::source(statusId))
                 .then(this, [this, statusId, s](const network::Result<network::Response>& source) {
                     if (!source) {
                         Q_EMIT notice(tr("Couldn't open the post for editing."));
@@ -535,12 +556,12 @@ void ComposerController::beginEdit(const QString& statusId)
 
 void ComposerController::redraft(const QString& statusId)
 {
-    if (client_ == nullptr || statusId.isEmpty()) {
+    if (shownClient() == nullptr || statusId.isEmpty()) {
         return;
     }
     // Delete first, as the web app does: the media are kept and only free
     // to go into a new post once the old one no longer holds them.
-    client_->send(network::Endpoint::statuses::redraft(statusId))
+    shownClient()->send(network::Endpoint::statuses::redraft(statusId))
         .then(this, [this, statusId](const network::Result<network::Response>& r) {
             if (!r) {
                 Q_EMIT notice(tr("Couldn't delete the post. It is still up."));
@@ -915,12 +936,12 @@ QVariantList ComposerController::languages()
 
 void ComposerController::refreshScheduled()
 {
-    if (client_ == nullptr) {
+    if (shownClient() == nullptr) {
         return;
     }
     scheduledLoading_ = true;
     Q_EMIT scheduledPostsChanged();
-    client_->send(network::Endpoint::scheduled::all())
+    shownClient()->send(network::Endpoint::scheduled::all())
         .then(this, [this](const network::Result<network::Response>& r) {
             scheduledLoading_ = false;
             QVariantList list;
@@ -961,14 +982,14 @@ void ComposerController::refreshScheduled()
 
 void ComposerController::rescheduleScheduled(const QString& id, const QDateTime& when)
 {
-    if (client_ == nullptr) {
+    if (shownClient() == nullptr) {
         return;
     }
     if (when.toUTC() < QDateTime::currentDateTimeUtc().addSecs(kMinScheduleSeconds)) {
         Q_EMIT notice(tr("Choose a time at least five minutes from now."));
         return;
     }
-    client_->send(network::Endpoint::scheduled::reschedule(id, when))
+    shownClient()->send(network::Endpoint::scheduled::reschedule(id, when))
         .then(this, [this](const network::Result<network::Response>& r) {
             if (!r) {
                 Q_EMIT notice(r.error().serverMessage.isEmpty() ? r.error().toString()
@@ -980,16 +1001,16 @@ void ComposerController::rescheduleScheduled(const QString& id, const QDateTime&
 
 void ComposerController::cancelScheduled(const QString& id)
 {
-    if (client_ == nullptr) {
+    if (shownClient() == nullptr) {
         return;
     }
-    client_->send(network::Endpoint::scheduled::cancel(id))
+    shownClient()->send(network::Endpoint::scheduled::cancel(id))
         .then(this, [this](const network::Result<network::Response>&) { refreshScheduled(); });
 }
 
 void ComposerController::postScheduledNow(const QString& id)
 {
-    if (client_ == nullptr) {
+    if (shownClient() == nullptr) {
         return;
     }
     QVariantMap item;
@@ -1002,7 +1023,7 @@ void ComposerController::postScheduledNow(const QString& id)
         return;
     }
     // The scheduled one goes first, so the post cannot exist twice.
-    client_->send(network::Endpoint::scheduled::cancel(id))
+    shownClient()->send(network::Endpoint::scheduled::cancel(id))
         .then(this, [this, item](const network::Result<network::Response>& cancelled) {
             if (!cancelled) {
                 Q_EMIT notice(tr("Couldn't post it now. It is still scheduled."));
@@ -1024,7 +1045,7 @@ void ComposerController::postScheduledNow(const QString& id)
             if (!media.isEmpty()) {
                 payload[u"media_ids"] = QJsonArray::fromStringList(media);
             }
-            client_->send(network::Endpoint::statuses::create(payload, newKey()))
+            shownClient()->send(network::Endpoint::statuses::create(payload, newKey()))
                 .then(this, [this](const network::Result<network::Response>& r) {
                     if (!r) {
                         Q_EMIT notice(tr("Couldn't post it: %1").arg(

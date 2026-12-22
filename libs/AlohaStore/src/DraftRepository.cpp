@@ -104,6 +104,19 @@ QList<Draft> DraftRepository::outbox(const QString& accountId) const
     return query(accountId, true);
 }
 
+QStringList DraftRepository::outboxAccounts() const
+{
+    QStringList out;
+    QSqlDatabase db = db_.connection();
+    QSqlQuery q(db);
+    if (q.exec(QStringLiteral("SELECT DISTINCT account_id FROM draft WHERE queued_for_send = 1"))) {
+        while (q.next()) {
+            out.append(q.value(0).toString());
+        }
+    }
+    return out;
+}
+
 QList<Draft> DraftRepository::query(const QString& accountId, bool queuedOnly) const
 {
     QSqlDatabase db = db_.connection();

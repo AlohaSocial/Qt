@@ -7,6 +7,7 @@ aloha_library(AlohaUI
         src/IconProvider.cpp
         src/ComposerFlows.cpp
         src/PostJob.cpp
+        src/PostingAccounts.cpp
         src/FiltersController.cpp
         src/NotificationPolicyController.cpp
         src/ChatController.cpp
@@ -75,6 +76,7 @@ aloha_library(AlohaUI
         include/aloha/ui/ThreadModel.h
         include/aloha/ui/ComposerController.h
         include/aloha/ui/PostJob.h
+        include/aloha/ui/PostingAccounts.h
         include/aloha/ui/AttachmentModel.h
         include/aloha/ui/AvatarIdentity.h
         include/aloha/ui/AccountListModel.h

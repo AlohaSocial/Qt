@@ -10,8 +10,10 @@
 #include "aloha/models/Status.h"
 #include "aloha/ui/AttachmentModel.h"
 #include "aloha/ui/PostJob.h"
+#include "aloha/ui/PostingAccounts.h"
 
 #include <QHash>
+#include <QPointer>
 #include <QSet>
 #include <QTimer>
 #include <QVariantList>
@@ -114,6 +116,12 @@ class ComposerController : public QObject {
     Q_PROPERTY(bool aiGenerated READ aiGenerated WRITE setAiGenerated NOTIFY extrasChanged)
     Q_PROPERTY(QVariantMap place READ place WRITE setPlace NOTIFY extrasChanged)
     Q_PROPERTY(QString postAs READ postAs WRITE setPostAs NOTIFY extrasChanged)
+    /// Who this post goes out as: {id, handle, name, avatar, nextcloud}. What
+    /// is being written stays with the account it was started for, whichever
+    /// is shown meanwhile.
+    Q_PROPERTY(QVariantMap author READ author NOTIFY authorChanged)
+    /// False while the post belongs to another account than the one shown.
+    Q_PROPERTY(bool authorIsShown READ authorIsShown NOTIFY authorChanged)
 
 public:
     explicit ComposerController(network::ApiClient* client = nullptr,
@@ -121,6 +129,16 @@ public:
     /// The session owns the per-account client and hands it over once it
     /// exists, so the composer is never bound to a stale one.
     void setClient(network::ApiClient*);
+    /// Everybody who can post from here. Not owned.
+    void setAccounts(PostingAccounts*);
+    /// The account the session shows now. An empty composer becomes its;
+    /// one with something in it keeps its author.
+    void setAccount(const PostingAccount&);
+    /// The account was signed out: what was being written as it goes too.
+    void forgetAccount(const QString& id);
+    [[nodiscard]] QVariantMap author() const;
+    [[nodiscard]] QString authorId() const { return author_.id; }
+    [[nodiscard]] bool authorIsShown() const { return author_.id == shown_.id; }
 
     [[nodiscard]] QString body() const { return body_; }
     void setBody(const QString&);
@@ -303,7 +321,7 @@ Q_SIGNALS:
     void redrafted(const QString& statusId);
     /// G47 — the post could not reach the server and waits in the outbox.
     void queued();
-    void outboxSent(int count);
+    void outboxSent(int count, const QString& accountId);
     /// The server keeps the post until a moderator has looked at it: it is
     /// neither shown nor to be sent again.
     void held(const QString& message);
@@ -312,8 +330,27 @@ Q_SIGNALS:
     void notice(const QString& message);
     void quoteChanged();
     void extrasChanged();
+    void authorChanged();
 
 private:
+    void adopt(const PostingAccount&);
+    /// Something in it that belongs to its author.
+    [[nodiscard]] bool inUse() const;
+    /// Whose draft this is.
+    [[nodiscard]] QString draftOwner() const
+    {
+        return author_.id.isEmpty() ? draftAccount_ : author_.id;
+    }
+    /// The client lists and changes of the shown account go through.
+    [[nodiscard]] network::ApiClient* shownClient() const
+    {
+        return shown_.client != nullptr ? shown_.client : client_;
+    }
+
+    PostingAccounts* accounts_ = nullptr;
+    PostingAccount shown_;
+    PostingAccount author_;
+    QPointer<PostJob> job_;
     void setPosting(bool, const QString& error = {});
     [[nodiscard]] static int visibilityRank(const QString&);
 
@@ -392,6 +429,7 @@ private:
         /// Each waiting post is tried once per run.
         QSet<QString> tried;
         QString sending;
+        QPointer<PostJob> job;
     };
     /// One run per account, so one account's trouble holds up nobody else's.
     QHash<QString, OutboxRun> outboxRuns_;

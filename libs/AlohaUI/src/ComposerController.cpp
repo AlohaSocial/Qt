@@ -60,6 +60,82 @@ void ComposerController::setClient(network::ApiClient* client)
     client_ = client;
 }
 
+void ComposerController::setAccounts(PostingAccounts* accounts) { accounts_ = accounts; }
+
+QVariantMap ComposerController::author() const
+{
+    return {{QStringLiteral("id"), author_.id},
+            {QStringLiteral("handle"), author_.handle},
+            {QStringLiteral("name"), author_.name},
+            {QStringLiteral("avatar"), author_.avatar},
+            {QStringLiteral("nextcloud"), author_.capabilities.isNextcloudSocial()}};
+}
+
+bool ComposerController::inUse() const
+{
+    return posting_ || hasContent() || !editingId_.isEmpty() || !replyToId_.isEmpty()
+        || !quoting_.isEmpty();
+}
+
+void ComposerController::setAccount(const PostingAccount& account)
+{
+    const bool another = shown_.id != account.id;
+    shown_ = account;
+    draftAccount_ = account.id;
+    if (another) {
+        scheduled_.clear();
+        scheduledLoading_ = false;
+        Q_EMIT scheduledPostsChanged();
+    }
+    if (author_.id == account.id) {
+        adopt(account);
+    } else if (!inUse()) {
+        reset();
+    } else {
+        saveDraft();
+        Q_EMIT authorChanged();
+    }
+    Q_EMIT draftsChanged();
+}
+
+void ComposerController::adopt(const PostingAccount& account)
+{
+    const bool another = author_.id != account.id;
+    author_ = account;
+    client_ = account.client;
+    signedIn_ = account.signedIn;
+    if (uploader_ != account.uploader) {
+        setUploader(account.uploader);
+    }
+    setLimits(account.capabilities.limits);
+    if (another) {
+        // The other server has emoji of its own.
+        customEmojis_.clear();
+        customEmojisLoaded_ = false;
+        clearCompletions();
+        Q_EMIT customEmojisChanged();
+    }
+    setDefaults(account.visibility, account.language, account.sensitive);
+    Q_EMIT authorChanged();
+    Q_EMIT bodyChanged();
+}
+
+void ComposerController::forgetAccount(const QString& id)
+{
+    if (const auto run = outboxRuns_.take(id); run.job != nullptr) {
+        delete run.job;
+    }
+    if (author_.id != id) {
+        return;
+    }
+    delete job_;
+    posting_ = false;
+    draftId_.clear();
+    author_ = {};
+    client_ = nullptr;
+    reset();
+}
+
 void ComposerController::setBody(const QString& value)
 {
     if (body_ == value) {
@@ -432,6 +508,10 @@ void ComposerController::reset()
     Q_EMIT draftsChanged();
     if (wasEditing) {
         Q_EMIT modeChanged();
+    }
+    // The next post is the shown account's, whoever wrote the last one.
+    if (author_.id != shown_.id) {
+        adopt(shown_);
     }
 }
 
