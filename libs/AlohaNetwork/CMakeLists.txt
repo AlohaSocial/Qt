@@ -16,6 +16,7 @@ aloha_library(AlohaNetwork
         src/MockServerPosting.cpp
         src/MockStories.cpp
         src/MockSocial.cpp
+        src/MockDav.cpp
         src/ServerProbe.cpp
         src/OAuthFlow.cpp
     HEADERS

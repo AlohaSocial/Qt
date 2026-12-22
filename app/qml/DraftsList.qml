@@ -206,6 +206,15 @@ ColumnLayout {
                                  entry.modelData.updatedText]
                                 .filter((t) => !!t).join(" · ")
                     }
+                    // G104 — what a sync between two devices left to say.
+                    SettingsHint {
+                        visible: !!entry.modelData.conflictCopy
+                        text: qsTr("Changed on two devices at once. This is the older version, kept so nothing is lost.")
+                    }
+                    SettingsHint {
+                        visible: entry.modelData.attachmentsLeft > 0
+                        text: visible ? qsTr("%n attachment(s) stayed on the device this was written on.", "", entry.modelData.attachmentsLeft) : ""
+                    }
                 }
                 Button {
                     visible: root.section === "drafts"

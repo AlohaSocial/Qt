@@ -67,11 +67,17 @@ public:
         QByteArray body;
         QByteArray authorization;
         QByteArray idempotencyKey;
+        QByteArray ifMatch;
+        QByteArray ifNoneMatch;
     };
     [[nodiscard]] QList<LoggedRequest> requests() const { return requests_; }
     /// The requests whose method matches and whose path ends with `suffix`.
     [[nodiscard]] QList<LoggedRequest> requestsTo(const QByteArray& method,
                                                   const QString& suffix) const;
+
+    /// The files in the account's Nextcloud, by path ("Aloha Social/…").
+    [[nodiscard]] QMap<QString, QByteArray>& files() { return files_; }
+    [[nodiscard]] QSet<QString>& folders() { return folders_; }
 
     /// Every request that carries a bearer token is refused with 401, as a
     /// server does once a token has been revoked or has expired — 03 §5.
@@ -283,6 +289,7 @@ private:
         QByteArray body;
         QByteArray link;
         QByteArray contentType = "application/json";
+        QByteArray etag;
 
         // Constructors rather than aggregate initialisation: almost every
         // route names two of the four fields, and -Wmissing-field-initializers
@@ -364,10 +371,13 @@ private:
     [[nodiscard]] std::optional<Route> socialRoute(const QString& path, const QUrlQuery&,
                                                    const LoggedRequest&);
     [[nodiscard]] QJsonObject& socialState();
+    [[nodiscard]] std::optional<Route> davRoute(const QUrl&, const LoggedRequest&);
 
     Flavour flavour_;
     QString host_ = QStringLiteral("cloud.example");
     QStringList requestLog_;
+    QMap<QString, QByteArray> files_;
+    QSet<QString> folders_;
     QList<LoggedRequest> requests_;
     bool rejectTokens_ = false;
     bool failStatusActions_ = false;

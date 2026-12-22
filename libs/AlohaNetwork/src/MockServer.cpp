@@ -69,6 +69,7 @@ public:
             answer();
         }
     }
+    void setETag(const QByteArray& etag) { setRawHeader("ETag", etag); }
     [[nodiscard]] qint64 bytesAvailable() const override
     {
         return body_.size() - offset_ + QIODevice::bytesAvailable();
@@ -1991,6 +1992,8 @@ QNetworkReply* MockServer::createRequest(Operation op, const QNetworkRequest& re
     }
     logged.authorization = request.rawHeader("Authorization");
     logged.idempotencyKey = request.rawHeader("Idempotency-Key");
+    logged.ifMatch = request.rawHeader("If-Match");
+    logged.ifNoneMatch = request.rawHeader("If-None-Match");
     requests_.append(logged);
 
     if (offline_) {
@@ -2029,6 +2032,13 @@ QNetworkReply* MockServer::createRequest(Operation op, const QNetworkRequest& re
     if (const auto media = mediaRoute(url.path(), logged)) {
         return new MockReply(op, request, media->status, media->body, media->link,
                              media->contentType, this);
+    }
+    if (const auto dav = davRoute(url, logged)) {
+        auto* reply = new MockReply(op, request, dav->status, dav->body, {}, dav->contentType, this);
+        if (!dav->etag.isEmpty()) {
+            reply->setETag(dav->etag);
+        }
+        return reply;
     }
     if (const auto social = socialRoute(url.path(), QUrlQuery(url), logged)) {
         return new MockReply(op, request, social->status, social->body, social->link,

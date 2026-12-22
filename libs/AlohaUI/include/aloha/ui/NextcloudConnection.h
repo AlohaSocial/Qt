@@ -7,6 +7,7 @@
 // Files (G53 browse, G103 save, G104 draft sync) and OCS for Talk (G71).
 
 #include "aloha/store/DraftRepository.h"
+#include "aloha/ui/DraftSync.h"
 
 #include <QNetworkAccessManager>
 #include <QObject>
@@ -29,6 +30,7 @@ class NextcloudConnection : public QObject {
     Q_PROPERTY(QVariantList listing READ listing NOTIFY listingChanged)
     Q_PROPERTY(QString listingPath READ listingPath NOTIFY listingChanged)
     Q_PROPERTY(bool syncDrafts READ syncDrafts WRITE setSyncDrafts NOTIFY changed)
+    Q_PROPERTY(QObject* draftSync READ draftSync CONSTANT)
     /// G97–G99 — the Nextcloud Assistant (TaskProcessing), asked only when
     /// the person presses Rewrite, Describe or Summarize. Off until switched
     /// on in Settings → Nextcloud.
@@ -75,8 +77,10 @@ public:
     Q_INVOKABLE void saveToFiles(const QUrl& url);
     /// G71 — a public Talk room; `done(link)` with its address.
     Q_INVOKABLE void createTalkRoom(const QString& name);
-    /// G104 — pushes every draft and pulls newer ones.
-    Q_INVOKABLE void syncDraftsNow();
+    /// G104 — how keeping the drafts in step is going.
+    [[nodiscard]] QObject* draftSync() { return &draftSync_; }
+    /// The draft open in the composer, which sync leaves alone.
+    void setOpenDraft(std::function<QString()> openDraft) { draftSync_.setOpenDraft(std::move(openDraft)); }
 
     [[nodiscard]] bool assistantEnabled() const { return assistantEnabled_; }
     void setAssistantEnabled(bool on);
@@ -133,7 +137,8 @@ private:
     QString listingPath_;
     bool syncDrafts_ = false;
     store::DraftRepository* drafts_ = nullptr;
-    QTimer draftPush_;
+    DraftSync draftSync_;
+    void updateDraftSync();
     [[nodiscard]] QNetworkRequest ocsRequest(const QString& path) const;
     void schedule(int request, const QString& type, const QJsonObject& input,
                   std::function<void()> cleanup = {});

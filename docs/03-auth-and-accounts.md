@@ -415,5 +415,18 @@ one action.
 - Some Nextcloud Social routes take only a Nextcloud login:
   `Endpoint::Auth::NextcloudLogin`, `SessionController::nextcloudApi`, sent with
   the app password of the connected Nextcloud when it is the account's own.
+
+**As built (2026-12-22, Nextcloud Social's own features):**
+- Every route is declared once in `SocialEndpoints` with the server file it was
+  read from, its fields, who may ask and how it is paged. Pages call
+  `session.pages` (`ServerPages`), never a path. Without the Nextcloud login a
+  page shows `NextcloudNeeded`: one line and the way to connect.
+- Routes the server wants the password for (`#[PasswordConfirmationRequired]`)
+  are not satisfied by an app password. `PasswordDialog` asks for the person's
+  own; `Endpoint::password` sends it with that one request and keeps it nowhere.
+- `MockServer` answers these routes as the controllers do and refuses the wrong
+  sign-in (`MockSocial.cpp`), and has the account's Files (`MockDav.cpp`).
+  `tst_AlohaPages` runs the real QML against it, without a screen; a QML warning
+  fails it.
 - A credential store that could not be read (`lastReadFailed`) is said, never
   written down as an expired sign-in, and is tried again by "Sign in".

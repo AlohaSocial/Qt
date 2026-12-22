@@ -44,6 +44,27 @@ bool DraftRepository::save(Draft d)
         return false;
     }
     d.updatedAt = QDateTime::currentDateTimeUtc();
+    return write(d);
+}
+
+bool DraftRepository::isStill(const QString& id, const QDateTime& expected) const
+{
+    const std::optional<Draft> now = get(id);
+    return now ? expected.isValid() && now->updatedAt == expected : !expected.isValid();
+}
+
+bool DraftRepository::saveSynced(const Draft& d, const QDateTime& expected)
+{
+    return !d.id.isEmpty() && !d.accountId.isEmpty() && d.updatedAt.isValid() && isStill(d.id, expected) && write(d);
+}
+
+bool DraftRepository::removeSynced(const QString& id, const QDateTime& expected)
+{
+    return isStill(id, expected) && remove(id);
+}
+
+bool DraftRepository::write(const Draft& d)
+{
     QSqlDatabase db = db_.connection();
     QSqlQuery q(db);
     q.prepare(QStringLiteral("INSERT OR REPLACE INTO draft (%1) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")

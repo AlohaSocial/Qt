@@ -379,8 +379,21 @@ Unchanged from [Apple 07 §8](../../Apple/docs/07-composer.md).
   chosen here.
 - **Not built:** the text-card's own fonts and layouts beyond one; language
   detection; Android's "Unlisted replies to public posts" and "re:" before a
-  reply's warning; held and archived posts in Drafts (Nextcloud, Batch 11);
+  reply's warning;
   the three-way sensitive-media choice (Reading keeps its switch).
+
+## As built — drafts on several devices (G104, 2026-12-22)
+
+`DraftSync` keeps the drafts in step with `Aloha Social/Drafts/<ID>.json` in
+the account's Files, in the Apple app's format (`DraftFile`; its `docs/14` §7),
+so both apps can share the folder. It is a three-way merge against a ledger of
+what was last agreed (`accounts/<id>/draftSync`): a sent or deleted draft
+leaves a tombstone for 60 days, only an unchanged draft is replaced or deleted,
+and two different edits both survive, the older as a copy that says so. Fields
+only another app knows travel on unchanged. Files are written with `If-Match`.
+The draft open in the composer is left alone. Whether a draft waits to be sent
+is the device's own business and is not in the file; neither are attachments
+that were not uploaded yet, only their number.
 
 ## As built — Batches 10–13
 

@@ -24,6 +24,8 @@ aloha_library(AlohaUI
         src/GettingStartedController.cpp
         src/ApiCall.cpp
         src/ServerPages.cpp
+        src/DraftFile.cpp
+        src/DraftSync.cpp
         src/NextcloudConnection.cpp
         src/RouteResolver.cpp
         src/AccountBackup.cpp
@@ -82,6 +84,8 @@ aloha_library(AlohaUI
         include/aloha/ui/GettingStartedController.h
         include/aloha/ui/ApiCall.h
         include/aloha/ui/ServerPages.h
+        include/aloha/ui/DraftFile.h
+        include/aloha/ui/DraftSync.h
         include/aloha/ui/NextcloudConnection.h
         include/aloha/ui/RouteResolver.h
         include/aloha/ui/AccountBackup.h
@@ -226,6 +230,10 @@ aloha_test(tst_AlohaPhotoFilters
 aloha_test(tst_AlohaServerPages
     SOURCES tests/tst_ServerPages.cpp
     LINK AlohaUI)
+
+aloha_test(tst_AlohaDraftSync
+    SOURCES tests/tst_DraftSync.cpp
+    LINK AlohaUI AlohaStore AlohaNetwork)
 
 aloha_test(tst_AlohaAccountBackup
     SOURCES tests/tst_AccountBackup.cpp

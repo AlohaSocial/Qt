@@ -178,6 +178,9 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
     filters_.setClient(client_);
     nextcloud_ = new NextcloudConnection(client_->networkAccessManager(), this);
     nextcloud_->setUrlOpener([this](const QUrl& url) { openExternal_(url); });
+    nextcloud_->setOpenDraft([this] {
+        return composer_ != nullptr && composer_->hasContent() ? composer_->draftId() : QString();
+    });
     connect(nextcloud_, &NextcloudConnection::changed, this, &SessionController::passNextcloudLogin);
     connect(nextcloud_, &NextcloudConnection::message, this, &SessionController::toast);
     notificationPolicy_.setClient(client_);

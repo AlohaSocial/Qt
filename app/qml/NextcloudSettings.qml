@@ -49,9 +49,21 @@ ColumnLayout {
     }
     CheckBox {
         visible: root.nc.connected
-        text: qsTr("Keep drafts in sync through Nextcloud")
+        text: qsTr("Sync drafts")
         checked: root.nc.syncDrafts
         onToggled: root.nc.syncDrafts = checked
+    }
+    SettingsHint {
+        visible: root.nc.connected
+        text: qsTr("Keeps your drafts in the Aloha Social/Drafts folder of your Nextcloud, so a post started on one device can be finished on another. Photos already uploaded go with them.")
+    }
+    SettingsHint {
+        readonly property var sync: root.nc.draftSync
+        visible: root.nc.connected && root.nc.syncDrafts && text.length > 0
+        text: sync.error.length > 0 ? sync.error : sync.running ? qsTr("Syncing drafts…")
+              : isNaN(sync.lastSynced) ? ""
+              : qsTr("Last synced %1").arg(sync.lastSynced.toLocaleString(Qt.locale(), Locale.ShortFormat))
+        color: sync.error.length > 0 ? Theme.destructive : Theme.tertiaryLabel
     }
     // G97–G99 — the server's Assistant, never the app's own AI (docs/10).
     CheckBox {
