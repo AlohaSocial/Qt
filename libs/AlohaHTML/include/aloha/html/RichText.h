@@ -39,6 +39,11 @@ struct RichText {
     [[nodiscard]] bool isEmpty() const { return plain.isEmpty(); }
     [[nodiscard]] const LinkTarget* resolve(const QString& href) const;
 
+    /// `styled` with each link's own address in place of its "aloha:N": for a
+    /// text shown outside a post's row (a profile, an announcement, a server
+    /// page), where nobody is left to resolve the number.
+    [[nodiscard]] QString styledWithAddresses() const;
+
     /// The href written into the styled output for link index i.
     [[nodiscard]] static QString hrefForIndex(int i);
     [[nodiscard]] static int indexForHref(const QString& href);

@@ -6,6 +6,9 @@
 
 using aloha::html::LinkPermission;
 using aloha::html::linkPermission;
+using aloha::html::claimedHost;
+using aloha::html::hostMatches;
+using aloha::html::textNamesAccount;
 
 class LinkSafetyTest : public QObject {
     Q_OBJECT
@@ -37,6 +40,50 @@ private Q_SLOTS:
         QFETCH(QString, url);
         QFETCH(int, expected);
         QCOMPARE(static_cast<int>(linkPermission(QUrl(url))), expected);
+    }
+
+    void whatALinksTextClaims_data()
+    {
+        QTest::addColumn<QString>("text");
+        QTest::addColumn<QString>("host");
+        QTest::newRow("address") << "https://www.Example.com/page" << "www.example.com";
+        QTest::newRow("bare") << " example.com/page " << "example.com";
+        QTest::newRow("port") << "example.com:8080/x" << "example.com";
+        QTest::newRow("handle") << "@bob@trusted.test" << "trusted.test";
+        QTest::newRow("local handle") << "@bob" << QString();
+        QTest::newRow("words") << "this article" << QString();
+        QTest::newRow("a version") << "v2.0" << QString();
+        QTest::newRow("empty") << "" << QString();
+    }
+    void whatALinksTextClaims()
+    {
+        QFETCH(QString, text);
+        QFETCH(QString, host);
+        QCOMPARE(claimedHost(text).value_or(QString()), host);
+    }
+
+    void aHostIsHonestAboutItself()
+    {
+        QVERIFY(hostMatches(QStringLiteral("www.example.com"), QStringLiteral("example.com")));
+        QVERIFY(hostMatches(QStringLiteral("blog.example.com"), QStringLiteral("Example.com")));
+        QVERIFY(!hostMatches(QStringLiteral("example.com"), QStringLiteral("blog.example.com")));
+        QVERIFY(!hostMatches(QStringLiteral("notexample.com"), QStringLiteral("example.com")));
+        // A Cyrillic first letter is another host, however it looks.
+        QVERIFY(!hostMatches(QStringLiteral("\u0430pple.com"), QStringLiteral("apple.com")));
+        QVERIFY(hostMatches(QStringLiteral("xn--mnchen-3ya.example"),
+                            QStringLiteral("m\u00fcnchen.example")));
+    }
+
+    void aMentionNamesItsAccount()
+    {
+        const QUrl url(QStringLiteral("https://social.example.test/users/carol"));
+        const QString acct = QStringLiteral("carol@example.test");
+        QVERIFY(textNamesAccount(u"@carol", acct, url));
+        QVERIFY(textNamesAccount(u"@Carol@example.test", acct, url));
+        QVERIFY(textNamesAccount(u"@carol@social.example.test", acct, url));
+        QVERIFY(!textNamesAccount(u"@bob", acct, url));
+        QVERIFY(!textNamesAccount(u"@carol@bank.example", acct, url));
+        QVERIFY(!textNamesAccount(u"", acct, url));
     }
 };
 
