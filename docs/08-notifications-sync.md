@@ -97,7 +97,18 @@ other timeline is polled; they refresh on appear.
 is chosen — see [04 §3](04-data-model.md)), the first page of notifications
 (merged over what is loaded, so older pages stay; nothing redraws when nothing
 changed) and the unread count. There is no request budget and no "only when
-visible" rule yet.
+visible" rule yet. When nothing on the first page of notifications is known, up
+to four more are read until one is, so a long night loses none.
+
+*As built* (`SyncScheduler`), instead of the modes and the table above: one
+interval the person chooses, 30 to 300 seconds, 90 by default. It is at least
+300 seconds while the stream is up, twice as long while no window is visible,
+and twice as long again while the system saves power. Only the account shown is
+synced. The clock is looked at every 10 seconds; a jump of more than a minute
+means the computer slept. That, and the network coming back
+(`QNetworkInformation`), drops what was under way, reconnects the stream and
+refreshes at once. After a 429 without `Retry-After` the host gets half the
+requests for an hour.
 
 ### Backoff and etiquette
 
@@ -164,6 +175,12 @@ fatal — a socket that dies on one bad status is worse than one that skips it.
 **Rate.** A busy federated timeline can deliver several `update` events per
 second. Events are coalesced in a 250 ms window and applied as one batch of
 model insertions, so a lively timeline does not become a lively CPU.
+
+*As built:* one `user` stream, which carries the notifications too. A reconnect
+reads the head of My Feed and the notifications cold, and the gap rules do the
+rest. `announcement` events refetch the announcements. Posts are applied one by
+one, without the 250 ms window, since each costs about 2 ms; notification
+events within half a second are read together.
 
 ## 5. Desktop notifications
 
@@ -232,7 +249,8 @@ Behaviour, following [Apple 08 §5](../../Apple/docs/08-notifications-sync.md):
   (sound, active interruption, urgency 1): mentions, follow requests,
   moderation warnings; everything else quiet. Thread: the post's id.
 - A click opens the post (it paints at once from Activities), the person for
-  a follow, or Activities for a follow request and for the summary.
+  a follow, or Activities for a follow request and for the summary. The target
+  names the account it was raised for; a click after a switch goes there first.
 - Not built: Reply / Like / Boost actions on the notification, the digest,
   Android's "Get notifications from", the account's handle as a subtitle
   (only the showing account polls, so other accounts are not counted), following the system's Do Not Disturb, withdrawing
@@ -313,10 +331,10 @@ Unchanged from [Apple 08 §8](../../Apple/docs/08-notifications-sync.md), with
 one added for the socket.
 
 1. **Never insert a status into a timeline without an anchor.** Every fetch is
-   either `min_id` from the newest cached entry, `max_id` from the oldest, or a
-   cold load. Anything else risks an invisible gap.
-2. **A full page from a `min_id` fetch means there may be more** — insert a gap
-   marker rather than joining.
+   either a cold load of the head, or `max_id` from the oldest entry or a gap.
+   Anything else risks an invisible gap.
+2. **A full head page that shares no post with the cache means there may be
+   more** — insert a gap marker rather than joining.
 3. **Deletions** remove the `status` row and every `timeline_entry` pointing at
    it.
 4. **Edits** replace the row in place, keeping timeline positions, and mark it
@@ -326,5 +344,5 @@ one added for the socket.
    response. A failure reverts and explains.
 6. **One refresh in flight per timeline key.** A second request coalesces onto
    the first.
-7. **A streaming reconnect is a refresh with an anchor, never a resume.**
+7. **A streaming reconnect is a refresh, never a resume.**
    Rule 2 applies to what it returns. See §4.

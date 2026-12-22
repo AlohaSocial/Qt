@@ -184,6 +184,30 @@ private slots:
 
     // ---- Rule 2: meta as [] and absent poll -----------------------------
 
+    void theSmallerPictureAndItsSize()
+    {
+        MediaAttachment a;
+        a.url = QUrl(QStringLiteral("https://e.example/full.jpg"));
+        QVERIFY(a.still().isEmpty());
+        a.previewUrl = a.url;   // a server without one names the media itself
+        QVERIFY(a.still().isEmpty());
+        a.previewUrl = QUrl(QStringLiteral("https://e.example/small.jpg"));
+        QCOMPARE(a.still(), *a.previewUrl);
+
+        // Fitted into 800 × 800, unless stated or smaller to begin with.
+        a.original.width = 4000;
+        a.original.height = 2000;
+        QCOMPARE(a.stillSize(), QSize(800, 400));
+        a.original.width = 300;
+        a.original.height = 200;
+        QCOMPARE(a.stillSize(), QSize(300, 200));
+        a.small.width = 640;
+        a.small.height = 360;
+        QCOMPARE(a.stillSize(), QSize(640, 360));
+        const MediaAttachment unknown;
+        QCOMPARE(unknown.stillSize(), QSize(800, 600));
+    }
+
     void metaAsArrayDecodesAsEmptyRatherThanFailing()
     {
         const auto a = MediaAttachment::fromJson(obj(

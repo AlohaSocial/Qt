@@ -29,8 +29,8 @@ public:
     /// Adopts the server's own numbers when it publishes them.
     void applyHeaders(const QString& host, const QByteArray& limit,
                       const QByteArray& remaining, const QByteArray& reset);
-    /// 02 §5 — on 429, honour Retry-After; absent it, back off and halve the
-    /// frequency for an hour.
+    /// 02 §5 — on 429, honour Retry-After; absent it, back off. Either way
+    /// the frequency is halved for an hour, and is the usual one after it.
     void applyRetryAfter(const QString& host, std::chrono::seconds,
                          const QDateTime& now);
 
@@ -43,6 +43,10 @@ private:
         double capacity = kDefaultBurst;
         QDateTime lastRefill;
         QDateTime blockedUntil;
+        /// Until then only half as many requests are sent.
+        QDateTime slowedUntil;
+
+        [[nodiscard]] double refillAt(const QDateTime& now) const;
     };
     Bucket& bucketFor(const QString& host, const QDateTime& now);
 

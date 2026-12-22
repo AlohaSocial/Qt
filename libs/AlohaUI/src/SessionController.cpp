@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/ui/SessionController.h"
 
+#include "aloha/ui/CachedEntries.h"
+
 #include "aloha/network/NetworkManager.h"
 #include "aloha/ui/RouteResolver.h"
 #include "aloha/ui/ImageCache.h"
@@ -42,6 +44,15 @@ using network::ApiClient;
 using network::Endpoint;
 using network::ServerProbe;
 
+namespace {
+
+/// How many posts a page of My Feed is asked for with, and how many cached
+/// ones the list starts with.
+constexpr int kPage = 40;
+constexpr int kShownAtFirst = 200;
+
+}  // namespace
+
 SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
                                      ComposerController* composer,
                                      NotificationModel* notifications,
@@ -52,16 +63,8 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
       notifications_(notifications), tokens_(tokens),
       openExternal_([](const QUrl& url) { QDesktopServices::openUrl(url); })
 {
-    db_ = std::make_unique<store::Database>(store::Database::defaultFilePath());
-    QString error;
-    storeAvailable_ = db_->open(&error);
-    if (!storeAvailable_) {
-        // 01 §6 — offline and degraded are first-class states, not errors.
-        // Without a cache the timeline still works; it just does not survive
-        // a restart, and nothing silently does nothing.
-        qCWarning(lcSession) << "store unavailable:" << error;
-        storeError_ = error;
-    } else {
+    openStore();
+    if (storeAvailable_) {
         repo_ = std::make_unique<store::TimelineRepository>(*db_);
         drafts_ = std::make_unique<store::DraftRepository>(*db_);
         accounts_ = std::make_unique<store::AccountRepository>(*db_);
@@ -118,50 +121,7 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
                     QVariantMap{{QStringLiteral("hide"), !show}}, this);
     });
 
-    connect(streaming_, &network::StreamingClient::stateChanged, this,
-            &SessionController::syncChanged);
-    // 08 §2 — streaming does not replace polling, it sits on top of it. The
-    // timer runs whether or not the socket is up, because a dropped socket
-    // that nobody noticed is indistinguishable from a quiet timeline.
-    pollTimer_.setSingleShot(false);
-    connect(&pollTimer_, &QTimer::timeout, this, [this] {
-        if (state_ == State::Connected) {
-            fetch(true);
-            refreshNotifications();
-            // What a busy server turned away is offered again.
-            if (!offline_ && composer_ != nullptr) {
-                composer_->sendOutbox();
-            }
-        }
-    });
-    connect(settings_, &SettingsController::syncChanged, this, [this] {
-        if (pollTimer_.isActive()) {
-            pollTimer_.setInterval(settings_->pollIntervalSeconds() * 1000);
-        }
-        Q_EMIT syncChanged();
-    });
-
-    // A status arriving over the socket is merged exactly as a polled one is,
-    // so there is one path into the store and one set of gap rules.
-    connect(streaming_, &network::StreamingClient::statusReceived, this,
-            [this](const QString&, const QByteArray& payload) {
-                auto status = models::Status::fromJson(
-                    QJsonDocument::fromJson(payload).object());
-                if (!status || !repo_) {
-                    return;
-                }
-                // The user stream is the home timeline's, whatever My Feed
-                // shows now; it is shown only while My Feed shows home.
-                const QString home = QStringLiteral("home");
-                const bool wasEmpty = repo_->newestId(accountId_, home).isEmpty();
-                const auto merged = repo_->merge(accountId_, home, {*status}, true, false);
-                if (source_ == home) {
-                    adoptNewPosts(merged.insertedIds, wasEmpty);
-                    loadFromCache();
-                }
-            });
-    connect(streaming_, &network::StreamingClient::notificationReceived, this,
-            [this](const QByteArray&) { refreshNotifications(); });
+    connectSync();
 
     connect(translation_, &intelligence::TranslationService::translated, this,
             [this](const QString& statusId, const intelligence::Translation& t) {
@@ -337,11 +297,11 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
         // without waiting for the next refresh.
         connect(composer_, &ComposerController::posted, this,
                 [this](const QString&) {
-                    if (composer_->authorIsShown()) {
-                        fetch(true);
-                    } else {
+                    if (!composer_->authorIsShown()) {
                         Q_EMIT toast(tr("Posted as %1").arg(
                             u'@' + composer_->author().value(QStringLiteral("handle")).toString()));
+                    } else if (!rankedSource()) {
+                        fetch(true);
                     }
                 });
         // G45 — an edit replaces the post wherever it is shown; a redraft's
@@ -354,14 +314,8 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
                     }
                     Q_EMIT toast(tr("Post updated"));
                 });
-        connect(composer_, &ComposerController::redrafted, this, [this](const QString& id) {
-            for (TimelineModel* m : timelineModels()) {
-                m->removeStatus(id);
-            }
-            if (repo_) {
-                repo_->removeStatus(accountId_, id);
-            }
-        });
+        connect(composer_, &ComposerController::redrafted, this,
+                &SessionController::removeEverywhere);
         connect(composer_, &ComposerController::notice, this, &SessionController::toast);
         connect(composer_, &ComposerController::queued, this, [this] {
             Q_EMIT toast(tr("You're offline. The post will be sent when you're back online."));
@@ -427,8 +381,13 @@ void SessionController::resetTimelineState()
 {
     ++fetchGeneration_;
     fetching_ = false;
+    headQueued_ = false;
+    homeContinuous_ = false;
+    timelineExhausted_ = false;
+    olderCursor_.clear();
+    olderFailed_.invalidate();
     held_.clear();
-    shownLimit_ = 200;
+    shownLimit_ = kShownAtFirst;
     fillingGap_.clear();
     offline_ = false;
     markerTimer_.stop();
@@ -445,6 +404,8 @@ void SessionController::resetTimelineState()
     notificationsExhausted_ = false;
     notificationsFilterLoaded_.clear();
     ++notificationsGeneration_;
+    ++notificationsListGeneration_;
+    notificationsSoon_.stop();
     if (notifications_ != nullptr) {
         notifications_->setReadMarker({});
     }
@@ -481,8 +442,7 @@ void SessionController::rewireForAccount()
     profile_.close();
     profileEditor_.close();
     timelineError_.clear();
-    search_.setSignedIn(signedIn());
-    search_.clear();
+    search_.setAccount(accountId_, signedIn());
     saved_.close();
     pinned_.close();
     conversations_.clear();
@@ -516,7 +476,7 @@ void SessionController::rewireForAccount()
         // chosen their own here.
         if (signedIn() && client_ != nullptr) {
             client_->send(network::Endpoint::instance::preferences())
-                .then(this, [this](const network::Result<network::Response>& r) {
+                .then(this, forThisAccount([this](const network::Result<network::Response>& r) {
                     if (!r) {
                         return;
                     }
@@ -525,7 +485,7 @@ void SessionController::rewireForAccount()
                         p.value(u"posting:default:visibility").toString(),
                         p.value(u"posting:default:language").toString(),
                         p.value(u"posting:default:sensitive").toBool());
-                });
+                }));
         }
         if (signedIn() && !offline_) {
             composer_->sendOutbox();
@@ -553,16 +513,19 @@ void SessionController::startSync()
     }
     if (capabilities_.streamingUrl.has_value()
         && !capabilities_.streamingUrl->isEmpty()) {
+        // "user" carries the notifications too; subscribed to both, each
+        // came twice.
         streaming_->start();
         streaming_->subscribe(network::StreamingClient::Stream::User);
-        streaming_->subscribe(network::StreamingClient::Stream::UserNotification);
     }
-    pollTimer_.start(settings_->pollIntervalSeconds() * 1000);
+    scheduler_.setInterval(settings_->pollIntervalSeconds());
+    scheduler_.setStreaming(streaming_->connected());
+    scheduler_.start();
 }
 
 void SessionController::stopSync()
 {
-    pollTimer_.stop();
+    scheduler_.stop();
     streaming_->stop();
 }
 
@@ -699,14 +662,29 @@ void SessionController::restoreLastAccount()
 
 void SessionController::leaveAccount()
 {
+    Q_EMIT leavingAccount();
     client_->setNextcloudLogin({}, {});
     // A read marker waiting to be sent goes while the sign-in still works.
     flushMarkers();
     stopSync();
+    // From here on every answer still on its way belongs to nobody.
+    ++accountVisit_;
+    quickReplySending_ = false;
     openThreadId_.clear();
     if (thread_ != nullptr) {
         thread_->clear();
     }
+    // The windows close; until they have, and if one does not, they hold
+    // nothing of the account that left.
+    for (const QPointer<ThreadModel>& window : std::as_const(windowThreads_)) {
+        if (window != nullptr) {
+            window->clear();
+        }
+    }
+    catchUp_.setStatuses({});
+    currentTag_.clear();
+    followedTags_.clear();
+    Q_EMIT tagsChanged();
     // What is on screen is the next account's cache or nothing: never the
     // previous account's posts under another name.
     model_->setStatuses({});
@@ -719,7 +697,7 @@ void SessionController::leaveAccount()
     }
     quotesRequested_.clear();
     ++linkLookup_;
-    moderation_.cancelReport();
+    moderation_.leaveAccount();
     translation_->clearCache();
 }
 
@@ -909,8 +887,7 @@ void SessionController::showNoAccount()
     followRequests_.clear();
     profile_.close();
     profileEditor_.close();
-    search_.clear();
-    search_.setSignedIn(false);
+    search_.setAccount(accountId_, false);
     breakReminder_->setSignedIn(false);
     breakReminderPreference_->setAccount(accountId_, nullptr);
     passPostingAccount();
@@ -1112,7 +1089,7 @@ void SessionController::expireSession()
     // The account, its row and its cache stay; only what would act as it
     // stops, until the person signs in again.
     breakReminder_->setSignedIn(false);
-    search_.setSignedIn(false);
+    search_.setAccount(accountId_, false);
     passPostingAccount();
     configureFeeds();
     setState(State::Connected, tr("Your sign-in has expired"));
@@ -1124,6 +1101,13 @@ SessionController::~SessionController()
     // they are stopped here; a poll that fires during teardown reaches a
     // half-destroyed model.
     stopSync();
+    maintenanceCancelled_ = true;
+    if (maintenance_ != nullptr) {
+        maintenance_->wait();
+    }
+    if (db_ != nullptr) {
+        db_->setProblemHandler({});
+    }
 }
 
 void SessionController::setState(State state, const QString& text)
@@ -1135,29 +1119,30 @@ void SessionController::setState(State state, const QString& text)
 
 void SessionController::loadFromCache()
 {
+    loadFromCache(std::nullopt);
+}
+
+void SessionController::loadFromCache(const std::optional<QSet<QString>>& changed)
+{
     if (!repo_) {
         return;   // memory-only: the model already holds what was fetched
     }
-    auto cached = repo_->entries(accountId_, timelineKey_, shownLimit_);
-    if (cached.isEmpty()) {
-        return;
-    }
-    // G14 — posts held behind the pill stay out until it is pressed. G16 —
-    // the model leaves out what Show boosts / Show replies turn off.
-    QList<TimelineModel::Entry> entries;
-    entries.reserve(cached.size());
-    for (store::TimelineEntry& e : cached) {
-        if (!e.isGap() && held_.contains(e.status.id)) {
-            continue;
-        }
-        entries.append({e.gapId, std::move(e.status)});
-    }
+    // G16 — the model leaves out what Show boosts / Show replies turn off.
     TimelineModel::FeedFilter filter;
     filter.showBoosts = settings_->showBoosts();
     filter.showReplies = settings_->showReplies();
     filter.readerAccountId = account_.serverAccountId;
     model_->setFeedFilter(filter);
-    model_->setEntries(entries);
+
+    // G14 — posts held behind the pill stay out until it is pressed.
+    QList<store::TimelineRow> rows = repo_->rows(accountId_, timelineKey_, shownLimit_);
+    if (!held_.isEmpty()) {
+        const QSet<QString> held(held_.cbegin(), held_.cend());
+        rows.removeIf([&held](const store::TimelineRow& row) {
+            return !row.isGapMarker && held.contains(row.statusId);
+        });
+    }
+    model_->setEntries(cachedEntries(*repo_, accountId_, *model_, rows, changed));
 }
 
 void SessionController::connectToServer(const QString& typed)
@@ -1238,8 +1223,13 @@ void SessionController::loadOlder()
     // The cache may already hold older posts than the list shows (an earlier
     // visit read further): those first, without asking the server.
     if (repo_ && repo_->count(accountId_, timelineKey_) > shownLimit_) {
-        shownLimit_ += 40;
-        loadFromCache();
+        shownLimit_ += kPage;
+        loadFromCache(QSet<QString>{});
+        return;
+    }
+    // The list asks with every pixel scrolled near its end. The end of the
+    // timeline is the end, and a server that just failed gets a moment.
+    if (timelineExhausted_ || (olderFailed_.isValid() && !olderFailed_.hasExpired(10000))) {
         return;
     }
     fetch(false);
@@ -1252,42 +1242,53 @@ void SessionController::fetch(bool atHead)
     if (fetching_ || expired_) {
         return;
     }
-    fetching_ = true;
-    Q_EMIT timelineStateChanged();
-
-    constexpr int kLimit = 40;
     // G12 — My Feed's source: home, the server's own public timeline, or
     // the federated one.
     Endpoint endpoint = FeedController::sourceEndpoint(source_);
     const QString anchorOldest =
         repo_ ? repo_->oldestId(accountId_, timelineKey_) : QString();
+    // "For you" answers a max_id with an empty page: it is paged by the
+    // cursor of the page before, which a list from the cache does not have.
+    const bool byCursor = !atHead && (rankedSource() || !olderCursor_.isEmpty());
+    if (byCursor && olderCursor_.isEmpty()) {
+        return;
+    }
+    fetching_ = true;
+    Q_EMIT timelineStateChanged();
 
     // 08 §8 rule 1, G14 — the head is read cold, the newest page as it is
     // now, and joined to the cache only where the two share a post; a full
     // page that shares none leaves a gap row for the posts in between.
     // Older pages are max_id from the oldest cached entry.
     if (atHead) {
-        endpoint.paged(kLimit);
+        endpoint.paged(kPage);
     } else {
-        endpoint.paged(kLimit, anchorOldest);
+        endpoint.paged(kPage, anchorOldest);
     }
 
     setState(State::Connected, atHead ? tr("Refreshing…") : tr("Loading older…"));
 
     const int generation = fetchGeneration_;
     const QString key = timelineKey_;
-    client_->statuses(endpoint).then(this, [this, atHead, generation, key](
-                                              const network::Result<
-                                                  network::Paginated<models::Status>>& r) {
+    // Asked for while the stream is up: what it has brought and will bring
+    // follows on this page.
+    const int epoch = streaming_->connected() ? streamEpoch_ : -1;
+    auto reply = byCursor ? client_->statuses(olderCursor_) : client_->statuses(endpoint);
+    reply.then(this, [this, atHead, generation, key, epoch](
+                         const network::Result<network::Paginated<models::Status>>& r) {
         if (generation != fetchGeneration_) {
             return;   // another source or account since
         }
         fetching_ = false;
         Q_EMIT timelineStateChanged();
+        const bool again = std::exchange(headQueued_, false);
         if (!r) {
             // 05 §11 — no reply at all is offline, which the list says over
             // what is cached; a reply that refused is said as it was.
             const bool transport = r.error().kind == network::ApiError::Kind::Transport;
+            if (!atHead) {
+                olderFailed_.start();
+            }
             setOffline(transport);
             const QString why = r.error().serverMessage.isEmpty() ? r.error().toString()
                                                                   : r.error().serverMessage;
@@ -1303,25 +1304,54 @@ void SessionController::fetch(bool atHead)
             timelineError_.clear();
             Q_EMIT timelineStateChanged();
         }
-        const bool pageWasFull = r->items.size() >= kLimit;
+        // The server knows best whether there is more: a full page may come
+        // out short where it left posts out.
+        const bool mayHaveMore = r->next.has_value() || r->items.size() >= kPage;
         if (!repo_) {
             model_->setStatuses(r->items);
             return;
         }
+        if (rankedSource()) {
+            olderCursor_ = r->next.value_or(QUrl());
+        }
+        if (!atHead) {
+            olderFailed_.invalidate();
+            timelineExhausted_ = !mayHaveMore;
+        } else if (rankedSource() || r->items.isEmpty()) {
+            timelineExhausted_ = !mayHaveMore;
+        }
+        if (timelineExhausted_) {
+            Q_EMIT timelineStateChanged();
+        }
         const bool wasEmpty = repo_->newestId(accountId_, key).isEmpty();
-        const auto merged = repo_->merge(accountId_, key, r->items, atHead, pageWasFull);
+        const bool home = key == QLatin1String("home");
+        const bool meetsStream = atHead && home && epoch == streamEpoch_;
+        const auto merged = repo_->merge(accountId_, key, r->items, atHead, mayHaveMore, false,
+                                         meetsStream);
+        if (meetsStream) {
+            homeContinuous_ = true;
+        }
         if (atHead) {
-            adoptNewPosts(merged.insertedIds, wasEmpty);
+            // The ranked feed read anew is a new list: nothing to hold back.
+            adoptNewPosts(merged.insertedIds, wasEmpty || rankedSource());
         } else {
             shownLimit_ += merged.inserted;
+            // A page of which the server left everything out still names the
+            // next one; asked for by the last post again, it would come back.
+            if (!rankedSource()) {
+                olderCursor_ = merged.inserted == 0 ? r->next.value_or(QUrl()) : QUrl();
+            }
         }
-        loadFromCache();
+        loadFromCache(idsIn(r->items));
 
         QString text = tr("%n post(s)", nullptr, model_->rowCount());
         if (r->decodeFailures > 0) {
             text += tr(" · %n skipped", nullptr, r->decodeFailures);
         }
         setState(State::Connected, text);
+        if (again) {
+            fetch(true);
+        }
     });
 }
 
@@ -1340,8 +1370,13 @@ void SessionController::setOffline(bool offline)
 void SessionController::adoptNewPosts(const QStringList& insertedIds, bool wasEmpty)
 {
     // The list grows by what arrived, so its oldest rows are not pushed out
-    // from under a reader.
-    shownLimit_ += static_cast<int>(insertedIds.size());
+    // from under a reader. Back at the top, the long tail of a visit further
+    // down is let go; it is still in the cache.
+    if (readingAtTop_) {
+        shownLimit_ = std::min(shownLimit_, kShownAtFirst);
+    } else {
+        shownLimit_ += static_cast<int>(insertedIds.size());
+    }
     if (wasEmpty || insertedIds.isEmpty() || readingAtTop_ || !settings_->holdNewPosts()
         || !repo_) {
         return;
@@ -1353,9 +1388,11 @@ void SessionController::adoptNewPosts(const QStringList& insertedIds, bool wasEm
     filter.showReplies = settings_->showReplies();
     filter.readerAccountId = account_.serverAccountId;
     QStringList held;
+    const auto inserted = repo_->statusesById(accountId_, insertedIds);
     for (const QString& id : insertedIds) {
-        const auto status = repo_->status(accountId_, id);
-        if (status && TimelineModel::passes(filter, *status) && !held_.contains(id)) {
+        const auto status = inserted.constFind(id);
+        if (status != inserted.cend() && TimelineModel::passes(filter, *status)
+            && !held_.contains(id)) {
             held.append(id);
         }
     }
@@ -1393,8 +1430,12 @@ void SessionController::setSource(const QString& source)
     settings_->setFeedSource(QStringLiteral("home"), source);
     ++fetchGeneration_;
     fetching_ = false;
+    headQueued_ = false;
+    timelineExhausted_ = false;
+    olderCursor_.clear();
+    olderFailed_.invalidate();
     held_.clear();
-    shownLimit_ = 200;
+    shownLimit_ = kShownAtFirst;
     fillingGap_.clear();
     applySource(source);
     // What this source cached last time shows at once, or nothing: never
@@ -1419,13 +1460,12 @@ void SessionController::loadGap(const QString& gapId)
         loadFromCache();   // gone already
         return;
     }
-    constexpr int kLimit = 40;
     fillingGap_ = gapId;
     Q_EMIT timelineStateChanged();
 
     // The page under the post above the gap, down to the post below it.
     Endpoint endpoint = FeedController::sourceEndpoint(source_);
-    endpoint.paged(kLimit, bounds->above, {}, bounds->below);
+    endpoint.paged(kPage, bounds->above, {}, bounds->below);
     const int generation = fetchGeneration_;
     const QString key = timelineKey_;
     client_->statuses(endpoint).then(this, [this, gapId, generation, key](
@@ -1443,9 +1483,9 @@ void SessionController::loadGap(const QString& gapId)
         }
         setOffline(false);
         const auto fill = repo_->fillGap(accountId_, key, gapId, r->items,
-                                         r->items.size() >= kLimit);
+                                         r->next.has_value() || r->items.size() >= kPage);
         shownLimit_ += fill.inserted;
-        loadFromCache();
+        loadFromCache(QSet<QString>(fill.touchedIds.cbegin(), fill.touchedIds.cend()));
     });
 }
 
@@ -1571,11 +1611,11 @@ void SessionController::sendHomeMarker()
         return;
     }
     client_->send(Endpoint::misc::setMarkers(id, {}))
-        .then(this, [this](const network::Result<network::Response>& r) {
+        .then(this, forThisAccount([this](const network::Result<network::Response>& r) {
             if (!r && r.error().httpStatus == 404) {
                 markersAvailable_ = false;
             }
-        });
+        }));
 }
 
 void SessionController::openThread(const QString& statusId)
@@ -1654,7 +1694,7 @@ void SessionController::loadThread(const QString& statusId, bool refresh)
                         && shown.content.contains(QLatin1String("href"))) {
                         const QString id = shown.id;
                         client_->send(network::Endpoint::statuses::card(id))
-                            .then(this, [this, id](const network::Result<network::Response>& c) {
+                            .then(this, forThisAccount([this, id](const network::Result<network::Response>& c) {
                                 if (!c) {
                                     return;
                                 }
@@ -1667,7 +1707,7 @@ void SessionController::loadThread(const QString& statusId, bool refresh)
                                         st.card = *card;
                                     });
                                 }
-                            });
+                            }));
                     }
                 });
         });
@@ -1812,14 +1852,14 @@ void SessionController::loadQuote(const QString& statusId)
     // A failure leaves the row saying the post is not available, rather
     // than asking again every time it scrolls by.
     client_->status(Endpoint::statuses::fetch(quotedId))
-        .then(this, [this, quotedId](const network::Result<models::Status>& r) {
+        .then(this, forThisAccount([this, quotedId](const network::Result<models::Status>& r) {
             quotesRequested_.remove(quotedId);
             const std::optional<models::Status> quoted =
                 r ? std::optional<models::Status>(r->displayed()) : std::nullopt;
             for (TimelineModel* m : timelineModels()) {
                 m->setQuote(quotedId, quoted);
             }
-        });
+        }));
 }
 
 void SessionController::closeThread()
@@ -2136,18 +2176,8 @@ void SessionController::deleteStatus(const QString& statusId)
                 Q_EMIT toast(tr("Couldn't delete the post. It is still up. %1").arg(why));
                 return;
             }
-            // 08 §8 rule 3 — out of every list and the cache. The open thread
-            // about it has nothing left to show.
-            const bool wasOpen = thread_ != nullptr && thread_->focusedStatusId() == statusId;
-            for (TimelineModel* m : timelineModels()) {
-                m->removeStatus(statusId);
-            }
-            if (repo_) {
-                repo_->removeStatus(accountId_, statusId);
-            }
-            if (wasOpen) {
-                closeThread();
-            }
+            // 08 §8 rule 3 — out of every list and the cache.
+            removeEverywhere(statusId);
             Q_EMIT toast(tr("Post deleted"));
         });
 }
@@ -2359,30 +2389,45 @@ void SessionController::toggleReaction(const QString& statusId, const QString& n
             reactions.append(r);
         }
     };
-    const auto apply = [change](models::Status& s) {
-        if (s.reblog) {
-            // A boost holds the post it boosts read-only; it gets a new copy.
-            models::Status boosted = *s.reblog;
-            change(boosted.reactions);
-            s.reblog = std::make_shared<const models::Status>(std::move(boosted));
-        } else {
-            change(s.reactions);
-        }
+    const auto withReactions = [](auto edit) {
+        return [edit](models::Status& s) {
+            if (s.reblog) {
+                // A boost holds the post it boosts read-only; it gets a new copy.
+                models::Status boosted = *s.reblog;
+                edit(boosted.reactions);
+                s.reblog = std::make_shared<const models::Status>(std::move(boosted));
+            } else {
+                edit(s.reactions);
+            }
+        };
     };
+    std::optional<QList<models::Reaction>> before;
+    if (const auto status = findStatus(statusId)) {
+        before = status->displayed().reactions;
+    }
     for (TimelineModel* m : timelineModels()) {
-        m->modifyStatus(statusId, apply);
+        m->modifyStatus(statusId, withReactions(change));
     }
     const auto endpoint = mine ? network::Endpoint::reactions::unreact(statusId, name)
                                : network::Endpoint::reactions::react(statusId, name);
-    client_->send(endpoint).then(this, [this](const network::Result<network::Response>& r) {
+    client_->send(endpoint).then(this, forThisAccount([this, statusId, before, withReactions](
+                                     const network::Result<network::Response>& r) {
         if (!r) {
+            // The server's word stands: the reaction it still has, or never
+            // got, shows as it was.
+            if (before) {
+                for (TimelineModel* m : timelineModels()) {
+                    m->modifyStatus(statusId, withReactions(
+                        [before](QList<models::Reaction>& now) { now = *before; }));
+                }
+            }
             Q_EMIT toast(tr("Couldn't change the reaction"));
             return;
         }
         if (const auto fresh = models::Status::fromJson(r->object())) {
             adoptFreshStatus(*fresh);
         }
-    });
+    }));
 }
 
 void SessionController::quoteStatus(const QString& statusId)
@@ -2411,7 +2456,7 @@ void SessionController::detachQuote(const QString& ownStatusId, const QString& q
         return;
     }
     client_->send(network::Endpoint::quotes::revoke(ownStatusId, quotingId))
-        .then(this, [this, quotingId](const network::Result<network::Response>& r) {
+        .then(this, forThisAccount([this, quotingId](const network::Result<network::Response>& r) {
             if (!r) {
                 Q_EMIT toast(tr("Couldn't remove your post from the quote"));
                 return;
@@ -2424,7 +2469,7 @@ void SessionController::detachQuote(const QString& ownStatusId, const QString& q
                 });
             }
             Q_EMIT toast(tr("Your post was removed from the quote"));
-        });
+        }));
 }
 
 void SessionController::refreshRole()
@@ -2516,7 +2561,11 @@ void SessionController::pullCountsPreference()
         return;
     }
     auto* call = new ApiCall(client_, QStringLiteral("GET"), QStringLiteral("/api/v1/social/counts"), {}, this);
-    connect(call, &ApiCall::finished, this, [this](bool ok, const QVariant& data, const QString&) {
+    connect(call, &ApiCall::finished, this, [this, visit = accountVisit_](
+                                                bool ok, const QVariant& data, const QString&) {
+        if (visit != accountVisit_) {
+            return;
+        }
         const QVariantMap answer = data.toMap();
         if (ok && answer.contains(QStringLiteral("hide"))) {
             syncingCounts_ = true;
@@ -2658,7 +2707,7 @@ void SessionController::loadThreadInto(QObject* model, const QString& statusId)
     }
     thread->setLoading(true);
     client_->send(network::Endpoint::statuses::context(statusId))
-        .then(this, [this, thread, statusId](const network::Result<network::Response>& r) {
+        .then(this, forThisAccount([this, thread, statusId](const network::Result<network::Response>& r) {
             if (thread == nullptr) {
                 return;   // the window closed
             }
@@ -2671,7 +2720,7 @@ void SessionController::loadThreadInto(QObject* model, const QString& statusId)
             const auto ancestors = models::lossyArray<models::Status>(o.value(u"ancestors").toArray());
             const auto descendants = models::lossyArray<models::Status>(o.value(u"descendants").toArray());
             client_->status(network::Endpoint::statuses::fetch(statusId))
-                .then(this, [thread, ancestors, descendants](const network::Result<models::Status>& s) {
+                .then(this, forThisAccount([thread, ancestors, descendants](const network::Result<models::Status>& s) {
                     if (thread == nullptr) {
                         return;
                     }
@@ -2681,8 +2730,8 @@ void SessionController::loadThreadInto(QObject* model, const QString& statusId)
                     }
                     thread->setThread(*s, ancestors, descendants);
                     thread->setLoading(false);
-                });
-        });
+                }));
+        }));
 }
 
 QVariantMap SessionController::statusCard(const QString& statusId)
@@ -2911,7 +2960,12 @@ QUrl SessionController::eventCalendarFile(const QString& statusId)
     if (calendar.isEmpty()) {
         return {};
     }
-    const QString path = QDir::temp().filePath(QStringLiteral("aloha-event-%1.ics")
+    // In a folder of its own that goes when the app quits: the calendar has
+    // read the file long before.
+    if (eventFiles_ == nullptr) {
+        eventFiles_ = std::make_unique<QTemporaryDir>();
+    }
+    const QString path = eventFiles_->filePath(QStringLiteral("aloha-event-%1.ics")
                                                    .arg(QString(s.id).remove(QRegularExpression(QStringLiteral("[^A-Za-z0-9_-]")))));
     QFile file(path);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
@@ -2925,6 +2979,8 @@ void SessionController::clearCache()
 {
     if (db_ != nullptr) {
         db_->clearCachedContent();
+        timelineExhausted_ = false;
+        homeContinuous_ = false;
         QSqlDatabase conn = db_->connection();
         QSqlQuery(conn).exec(QStringLiteral("VACUUM"));
     }
@@ -3130,80 +3186,6 @@ QList<models::Notification> SessionController::decodeNotifications(
     return out;
 }
 
-namespace {
-constexpr int kNotificationPage = 40;
-}
-
-void SessionController::refreshNotifications()
-{
-    // G70 — the Direct messages badge keeps up with the same poll.
-    if (signedIn()) {
-        conversations_.refresh();
-    }
-    if (notifications_ == nullptr || !signedIn()) {
-        return;
-    }
-    const QString filter = notifications_->filter();
-    const QStringList types = NotificationModel::typesFor(filter);
-
-    // 05 §7 — prefer v2 grouped; fall back to v1 where the capability is
-    // absent. The two payloads are genuinely different shapes.
-    const bool grouped = capabilities_.groupedNotifications;
-    network::Endpoint endpoint = grouped
-        ? network::Endpoint::notifications::listV2(types, {})
-        : network::Endpoint::notifications::listV1(types, {});
-    endpoint.paged(kNotificationPage);
-
-    const int generation = ++notificationsGeneration_;
-    client_->send(endpoint).then(this, [this, grouped, generation, filter](
-                                          const network::Result<network::Response>& r) {
-        if (generation != notificationsGeneration_) {
-            return;   // a newer request — another filter — is on its way
-        }
-        if (!r) {
-            if (grouped && r.error().httpStatus == 404) {
-                // The capability probe said v2 and the server disagrees.
-                capabilities_.groupedNotifications = false;
-                refreshNotifications();
-            }
-            return;
-        }
-        const QList<models::Notification> page = decodeNotifications(*r);
-        // G68 — a poll over the same filter adds what is new at the top and
-        // keeps older pages already loaded; another filter starts over.
-        if (notificationsFilterLoaded_ == filter) {
-            notifications_->mergeNewest(page);
-        } else {
-            notifications_->setNotifications(page);
-            notificationsFilterLoaded_ = filter;
-            notificationsExhausted_ = page.size() < kNotificationPage;
-            Q_EMIT notificationsStateChanged();
-        }
-        // G65 — told before reading it on screen moves the marker, so what
-        // is decided about desktop notifications sees the marker as it was.
-        Q_EMIT notificationsFetched(page);
-        // G64 — a request that arrived since the list was read.
-        for (const models::Notification& n : page) {
-            if (n.kind == models::NotificationKind::FollowRequest
-                && models::isNewerId(n.newestId, newestRequestNote_)) {
-                const bool known = !newestRequestNote_.isEmpty();
-                newestRequestNote_ = n.newestId;
-                if (known) {
-                    refreshFollowRequests();
-                }
-                break;
-            }
-        }
-        if (notificationsVisible_) {
-            advanceNotificationsMarker();
-        }
-        if (!unreadCountAvailable_) {
-            refreshUnreadCount();
-        }
-    });
-    refreshUnreadCount();
-}
-
 void SessionController::refreshUnreadCount()
 {
     if (notifications_ == nullptr || !signedIn()) {
@@ -3221,7 +3203,7 @@ void SessionController::refreshUnreadCount()
     client_->send(capabilities_.groupedNotifications
                       ? network::Endpoint::notifications::unreadCountV2()
                       : network::Endpoint::notifications::unreadCountV1())
-        .then(this, [this](const network::Result<network::Response>& r) {
+        .then(this, forThisAccount([this](const network::Result<network::Response>& r) {
             if (r) {
                 notifications_->setUnread(r->object().value(u"count").toInt());
                 return;
@@ -3231,42 +3213,7 @@ void SessionController::refreshUnreadCount()
                 unreadCountAvailable_ = false;
                 refreshUnreadCount();
             }
-        });
-}
-
-void SessionController::loadOlderNotifications()
-{
-    if (notifications_ == nullptr || !signedIn() || notificationsLoading_
-        || notificationsExhausted_) {
-        return;
-    }
-    const QString maxId = notifications_->oldestId();
-    if (maxId.isEmpty()) {
-        return;
-    }
-    const QString filter = notifications_->filter();
-    const QStringList types = NotificationModel::typesFor(filter);
-    network::Endpoint endpoint = capabilities_.groupedNotifications
-        ? network::Endpoint::notifications::listV2(types, {})
-        : network::Endpoint::notifications::listV1(types, {});
-    endpoint.paged(kNotificationPage, maxId);
-    notificationsLoading_ = true;
-    Q_EMIT notificationsStateChanged();
-    const int generation = notificationsGeneration_;
-    client_->send(endpoint).then(this, [this, generation, filter](
-                                          const network::Result<network::Response>& r) {
-        notificationsLoading_ = false;
-        if (generation != notificationsGeneration_ || filter != notifications_->filter()) {
-            Q_EMIT notificationsStateChanged();
-            return;
-        }
-        if (r) {
-            const QList<models::Notification> page = decodeNotifications(*r);
-            notifications_->appendNotifications(page);
-            notificationsExhausted_ = page.size() < kNotificationPage;
-        }
-        Q_EMIT notificationsStateChanged();
-    });
+        }));
 }
 
 void SessionController::advanceNotificationsMarker(bool asked)
@@ -3288,12 +3235,12 @@ void SessionController::advanceNotificationsMarker(bool asked)
         return;
     }
     client_->send(Endpoint::misc::setMarkers({}, newest))
-        .then(this, [this](const network::Result<network::Response>& r) {
+        .then(this, forThisAccount([this](const network::Result<network::Response>& r) {
             if (!r && r.error().httpStatus == 404) {
                 markersAvailable_ = false;
             }
             refreshUnreadCount();
-        });
+        }));
 }
 
 void SessionController::markNotificationsRead()
@@ -3567,7 +3514,7 @@ void SessionController::openHashtag(const QString& tag)
         return;
     }
     client_->send(network::Endpoint::discovery::tag(name))
-        .then(this, [this, name](const network::Result<network::Response>& r) {
+        .then(this, forThisAccount([this, name](const network::Result<network::Response>& r) {
             if (!r || currentTag_.value(QStringLiteral("name")).toString() != name) {
                 return;
             }
@@ -3582,7 +3529,7 @@ void SessionController::openHashtag(const QString& tag)
             currentTag_[QStringLiteral("uses")] = uses;
             currentTag_[QStringLiteral("people")] = people;
             Q_EMIT tagsChanged();
-        });
+        }));
 }
 
 void SessionController::followTag(const QString& name, bool on)
@@ -3591,7 +3538,7 @@ void SessionController::followTag(const QString& name, bool on)
         return;
     }
     client_->send(network::Endpoint::discovery::followTag(name, on))
-        .then(this, [this, name, on](const network::Result<network::Response>& r) {
+        .then(this, forThisAccount([this, name, on](const network::Result<network::Response>& r) {
             if (!r) {
                 Q_EMIT toast(on ? tr("Couldn't follow #%1").arg(name)
                                 : tr("Couldn't unfollow #%1").arg(name));
@@ -3601,7 +3548,7 @@ void SessionController::followTag(const QString& name, bool on)
                 currentTag_[QStringLiteral("following")] = on;
             }
             refreshFollowedTags();
-        });
+        }));
 }
 
 void SessionController::refreshFollowedTags()
@@ -3612,7 +3559,7 @@ void SessionController::refreshFollowedTags()
         return;
     }
     client_->send(network::Endpoint::discovery::followedTags())
-        .then(this, [this](const network::Result<network::Response>& r) {
+        .then(this, forThisAccount([this](const network::Result<network::Response>& r) {
             if (!r) {
                 return;
             }
@@ -3622,7 +3569,7 @@ void SessionController::refreshFollowedTags()
             }
             followedTags_ = tags;
             Q_EMIT tagsChanged();
-        });
+        }));
 }
 
 // ---- Translation. 10 §4. --------------------------------------------------
@@ -3676,7 +3623,7 @@ void SessionController::voteInPoll(const QString& pollId, const QList<int>& choi
         return;
     }
     client_->send(network::Endpoint::polls::vote(pollId, choices))
-        .then(this, [this](const network::Result<network::Response>& r) {
+        .then(this, forThisAccount([this](const network::Result<network::Response>& r) {
             if (!r) {
                 Q_EMIT toast(tr("Couldn't vote: %1")
                                  .arg(r.error().serverMessage.isEmpty()
@@ -3690,7 +3637,7 @@ void SessionController::voteInPoll(const QString& pollId, const QList<int>& choi
             if (const auto poll = models::Poll::fromJson(r->object())) {
                 adoptPoll(*poll);
             }
-        });
+        }));
 }
 
 void SessionController::refreshPoll(const QString& pollId)
@@ -3699,7 +3646,7 @@ void SessionController::refreshPoll(const QString& pollId)
         return;
     }
     client_->send(network::Endpoint::polls::fetch(pollId))
-        .then(this, [this](const network::Result<network::Response>& r) {
+        .then(this, forThisAccount([this](const network::Result<network::Response>& r) {
             if (!r) {
                 Q_EMIT toast(tr("Couldn't refresh the results: %1")
                                  .arg(r.error().serverMessage.isEmpty()
@@ -3710,7 +3657,7 @@ void SessionController::refreshPoll(const QString& pollId)
             if (const auto poll = models::Poll::fromJson(r->object())) {
                 adoptPoll(*poll);
             }
-        });
+        }));
 }
 
 void SessionController::adoptPoll(const models::Poll& poll)

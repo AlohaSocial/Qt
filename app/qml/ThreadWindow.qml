@@ -27,19 +27,29 @@ ApplicationWindow {
         session.loadThreadInto(root.model, root.statusId)
     }
     onClosing: {
+        pane.active = false
         session.releaseThreadModel(root.model)
         root.model = null
         Qt.callLater(root.destroy)
     }
 
+    // Another account may not be able to read it, and must not act on it.
+    Connections {
+        target: session
+        function onLeavingAccount() { root.close() }
+    }
+
     Shortcut { sequences: [StandardKey.Close]; onActivated: root.close() }
 
-    ThreadPane {
+    Loader {
+        id: pane
         anchors.fill: parent
-        visible: root.model !== null
-        thread: root.model
-        inWindow: true
-        onCloseRequested: root.close()
-        onMediaRequested: (a, i, who) => root.mediaRequested(a, i, who)
+        active: root.model !== null
+        sourceComponent: ThreadPane {
+            thread: root.model
+            inWindow: true
+            onCloseRequested: root.close()
+            onMediaRequested: (a, i, who) => root.mediaRequested(a, i, who)
+        }
     }
 }

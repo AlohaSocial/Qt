@@ -264,6 +264,48 @@ private slots:
         QCOMPARE(timeline_->rowCount(), 20);   // from her cache, at once
     }
 
+    void searchAndDiscoverAreEachAccountsOwn()
+    {
+        // What everybody at this computer shared before.
+        QSettings().setValue(QStringLiteral("search/recent"),
+                             QStringList{QStringLiteral("whose?")});
+        seedTwo();
+        start();
+        QTRY_COMPARE(timeline_->rowCount(), 20);
+        SearchController* search = session_->search();
+        QVERIFY(search->recentSearches().isEmpty());
+        search->setQuery(QStringLiteral("alices secret"));
+        search->searchNow();
+        search->loadDiscovery();
+        QTRY_VERIFY(search->hasResults());
+        QTRY_VERIFY(search->suggestions()->rowCount() > 0);
+        QCOMPARE(search->recentSearches().size(), 1);
+
+        // A question asked as Alice is not answered to Bob.
+        search->setQuery(QStringLiteral("another"));
+        search->searchNow();
+        search->directory()->load(network::Endpoint::discovery::directory(
+            QStringLiteral("active"), true, 0));
+        session_->switchAccount(bob_);
+        QTest::qWait(30);
+        QVERIFY(search->query().isEmpty());
+        QVERIFY(!search->searching());
+        QVERIFY(!search->hasResults());
+        QCOMPARE(search->suggestions()->rowCount(), 0);
+        QCOMPARE(search->directory()->rowCount(), 0);
+        QVERIFY(search->recentSearches().isEmpty());
+        // His own suggestions are asked for.
+        server_->clearLog();
+        search->loadDiscovery();
+        QTRY_VERIFY(!requests("GET", QStringLiteral("/api/v2/suggestions")).isEmpty());
+
+        session_->switchAccount(alice_);
+        QCOMPARE(search->recentSearches().size(), 2);
+        session_->removeAccount(alice_);
+        QVERIFY(!QSettings().contains(
+            QStringLiteral("accounts/%1/recentSearches").arg(alice_)));
+    }
+
     void theShortcutsSwitchByRow()
     {
         seedTwo();

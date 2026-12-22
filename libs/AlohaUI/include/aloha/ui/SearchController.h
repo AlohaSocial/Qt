@@ -86,7 +86,10 @@ public:
     explicit SearchController(QObject* parent = nullptr);
 
     void setClient(network::ApiClient*);
-    void setSignedIn(bool);
+    /// The account that searches, by its local id. What was found, suggested
+    /// and trending for the one before goes; what was searched for lately is
+    /// each account's own.
+    void setAccount(const QString& accountId, bool signedIn);
 
     [[nodiscard]] QString query() const { return query_; }
     void setQuery(const QString&);
@@ -109,6 +112,7 @@ public:
     /// on every visit to an empty field.
     Q_INVOKABLE void loadDiscovery();
 
+    [[nodiscard]] QString recentsKey() const;
     [[nodiscard]] QString scope() const { return scope_; }
     void setScope(const QString&);
     [[nodiscard]] bool canLoadMore() const { return scope_ != QLatin1String("all") && !exhausted_ && hasResults(); }
@@ -153,6 +157,9 @@ private:
     bool searching_ = false;
     bool signedIn_ = false;
     bool discoveryLoaded_ = false;
+    QString accountId_;
+    /// Counts up with every account; a late answer to another is dropped.
+    int generation_ = 0;
     bool discoveryAvailable_ = false;
     QString scope_ = QStringLiteral("all");
     int offset_ = 0;

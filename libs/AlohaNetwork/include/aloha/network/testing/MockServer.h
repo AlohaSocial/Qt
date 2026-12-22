@@ -13,6 +13,8 @@
 #include <QHash>
 #include <QJsonObject>
 #include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QPointer>
 #include <QSet>
 #include <QStringList>
 #include <QUrl>
@@ -107,11 +109,27 @@ public:
     /// New posts arriving on the server.
     void addToTimeline(const QList<int>& posts);
     /// What a post in that timeline is: "boost" (a boost by bob of post
-    /// n + 100000), "reply" (to someone else), "selfreply" (to its author's
+    /// n + 100000), "photo", "video" (long, landscape), "short" or "audio"
+    /// (with that attachment), "reply" (to someone else), "selfreply" (to its author's
     /// own post) or "replytome" (to the reader, account 1's post… the reader
     /// is account 1, so a reply to them is in_reply_to_account_id 1 from
     /// another author).
     void setTimelineKind(int post, const QString& kind) { timelineKinds_.insert(post, kind); }
+    /// The direct-message threads, by number, the latest first; the ones in
+    /// `unread` are.
+    void setConversations(const QList<int>& latestFirst, const QList<int>& unread = {})
+    {
+        conversations_ = latestFirst;
+        unreadConversations_ = unread;
+    }
+    /// A post the server no longer has: gone from its timeline.
+    void removeFromTimeline(int post) { timeline_.removeAll(post); }
+    /// Requests whose path contains `part` get no answer at all until it is
+    /// set empty again, as on a connection that died; the ones already
+    /// waiting then are answered.
+    void setSilent(const QString& part);
+    /// Answers new requests again, and never those already waiting.
+    void forgetSilent() { silent_.clear(); waiting_.clear(); }
     /// Every request fails without a reply, as it does with no network.
     void setOffline(bool offline) { offline_ = offline; }
     /// G69 — this many filtered notification requests, from strangers.
@@ -288,10 +306,12 @@ private:
     mutable QJsonObject policy_;
     mutable QJsonArray filteredRequests_;
     bool directMessages_ = false;
+    QList<int> conversations_;
+    QList<int> unreadConversations_;
     int storyPeople_ = 0;
     mutable QJsonArray lists_;
     mutable QMap<QString, QStringList> listMembers_;
-    [[nodiscard]] QByteArray worldPage(const QUrlQuery&) const;
+    [[nodiscard]] Route worldPage(const QString& path, const QUrlQuery&) const;
     [[nodiscard]] int postNumber(const QString& id) const;
     [[nodiscard]] Route notificationsPage(bool grouped, const QUrlQuery&) const;
     [[nodiscard]] Route markersRoute(Operation, const QByteArray& body) const;
@@ -323,6 +343,8 @@ private:
     QList<int> timeline_;
     QHash<int, QString> timelineKinds_;
     bool offline_ = false;
+    QString silent_;
+    QList<QPointer<QNetworkReply>> waiting_;
     QString liveFeedsLocal_;
     QString liveFeedsRemote_;
     bool markersMissing_ = false;

@@ -15,6 +15,7 @@
 #include "aloha/models/Status.h"
 
 #include <QAbstractListModel>
+#include <QSet>
 
 #include <functional>
 #include <memory>
@@ -126,8 +127,11 @@ public:
     /// G14 — one row as a list with gaps draws it: a post, or (gapId set)
     /// a "Load the posts in between" row.
     struct Entry {
-        QString gapId;
-        models::Status status;
+        QString gapId = {};
+        models::Status status = {};
+        /// Set instead of the two above for a post the list has already and
+        /// that has not changed (see knownEntries()): the row stays as it is.
+        QString keep = {};
     };
 
     /// G16 — what My Feed leaves out. Boosts go when showBoosts is off.
@@ -138,6 +142,8 @@ public:
         bool showBoosts  = true;
         bool showReplies = true;
         QString readerAccountId;
+
+        friend bool operator==(const FeedFilter&, const FeedFilter&) = default;
     };
     [[nodiscard]] static bool passes(const FeedFilter&, const models::Status&);
 
@@ -154,8 +160,14 @@ public:
     /// every refresh. Falls back to a reset only if the order of rows that
     /// stay has changed. The feed filter applies.
     void setEntries(const QList<Entry>&);
+    /// The timeline ids setEntries() can be given as `keep`: every post this
+    /// list shows or has left out by the feed filter, except those that are,
+    /// boost or quote one of `changed`.
+    [[nodiscard]] QSet<QString> knownEntries(const QSet<QString>& changed) const;
     /// Applies to the next setEntries; the caller sets the entries again.
-    void setFeedFilter(const FeedFilter& filter) { filter_ = filter; }
+    void setFeedFilter(const FeedFilter& filter);
+    /// The relative times are read again. Called once a minute.
+    void refreshTimes();
     /// G78 — the person's filters, matched against every row in `context`
     /// (Home, a public timeline, a thread, a profile). Cached and offline
     /// rows are filtered too, which the server's per-request results
@@ -299,7 +311,12 @@ private:
     [[nodiscard]] static QString keyOf(const Row&);
     [[nodiscard]] int caughtUpRow() const;
     void applyFilters(Row&) const;
+    /// Takes a fresher copy into the row; redraws it only if it differs.
+    void updateRow(qsizetype row, const models::Status& fresh);
     FeedFilter filter_;
+    /// What the feed filter left out of the last entries, so it does not
+    /// have to be read again to be left out again.
+    QSet<QString> filteredOut_;
     QString caughtUpId_;
     QList<models::FilterV2> filters_;
     models::FilterContext filterContext_ = models::FilterContext::HomeTimeline;

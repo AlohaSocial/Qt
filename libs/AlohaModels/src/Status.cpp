@@ -90,6 +90,17 @@ QJsonObject Poll::toJson() const
     o[u"votes_count"] = votesCount;
     o[u"voted"]       = voted;
     if (expiresAt) { o[u"expires_at"] = expiresAt->toString(Qt::ISODateWithMs); }
+    if (votersCount) { o[u"voters_count"] = *votersCount; }
+    QJsonArray own;
+    for (const int choice : ownVotes) { own.append(choice); }
+    o[u"own_votes"] = own;
+    QJsonArray custom;
+    for (const CustomEmoji& e : emojis) {
+        custom.append(QJsonObject{{QStringLiteral("shortcode"), e.shortcode},
+                                  {QStringLiteral("url"), e.url.toString()},
+                                  {QStringLiteral("static_url"), e.staticUrl.toString()}});
+    }
+    o[u"emojis"] = custom;
     QJsonArray opts;
     for (const PollOption& option : options) {
         QJsonObject oo;
@@ -130,6 +141,7 @@ QJsonObject Card::toJson() const
     o[u"title"] = title;
     o[u"description"]   = description;
     o[u"type"]          = kind;
+    o[u"author_name"]   = authorName;
     o[u"provider_name"] = providerName;
     if (image) { o[u"image"] = image->toString(); }
     o[u"blurhash"] = blurhash;
@@ -150,6 +162,16 @@ Decoded<Reaction> Reaction::fromJson(const QJsonObject& o)
     r.me    = readBool(o[u"me"]);
     r.url   = readUrl(o[u"url"]);
     return r;
+}
+
+QJsonObject Reaction::toJson() const
+{
+    QJsonObject o;
+    o[u"name"]  = name;
+    o[u"count"] = count;
+    o[u"me"]    = me;
+    if (url) { o[u"url"] = url->toString(); }
+    return o;
 }
 
 Decoded<Status> Status::fromJson(const QJsonObject& o)
@@ -328,6 +350,11 @@ QJsonObject Status::toJson() const
     if (poll) { o[u"poll"] = poll->toJson(); }
     if (card) { o[u"card"] = card->toJson(); }
     if (event) { o[u"event"] = event->toJson(); }
+    if (!reactions.isEmpty()) {
+        QJsonArray list;
+        for (const Reaction& r : reactions) { list.append(r.toJson()); }
+        o[u"reactions"] = list;
+    }
     o[u"muted"] = muted;
     if (inReplyToId) { o[u"in_reply_to_id"] = *inReplyToId; }
     if (inReplyToAccountId) { o[u"in_reply_to_account_id"] = *inReplyToAccountId; }

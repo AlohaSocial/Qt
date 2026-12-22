@@ -65,9 +65,12 @@ Item {
                 }
                 RemoteImage {
                     anchors.fill: parent
-                    // A video's still is its preview; an image is itself.
-                    source: root.covered ? "" : (cell.moving ? cell.item.preview
-                                                             : cell.item.url)
+                    // A video's still is its preview; an image is itself, or
+                    // its thumbnail where that fills the cell.
+                    source: root.covered ? "" : (cell.moving || !cell.item.url
+                                                 ? cell.item.preview : cell.item.url)
+                    preview: root.covered ? "" : (cell.item.preview || "")
+                    previewSize: cell.item.previewSize || Qt.size(0, 0)
                     blurHash: cell.item.blurHash
                     aspect: cell.item.aspect
                 }

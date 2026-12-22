@@ -30,6 +30,7 @@
 #include "aloha/ui/NextcloudConnection.h"
 #include "aloha/ui/AccountBackup.h"
 #include "aloha/ui/StoriesController.h"
+#include "aloha/ui/SyncScheduler.h"
 #include "aloha/ui/FiltersController.h"
 #include "aloha/ui/NotificationPolicyController.h"
 #include "aloha/ui/ModerationController.h"
@@ -43,11 +44,15 @@
 #include "aloha/ui/ThreadModel.h"
 #include "aloha/ui/TimelineModel.h"
 
+#include <QElapsedTimer>
 #include <QObject>
 #include <QPointer>
 #include <QSet>
+#include <QTemporaryDir>
+#include <QThread>
 #include <QTimer>
 
+#include <atomic>
 #include <functional>
 #include <optional>
 
@@ -68,6 +73,10 @@ class SessionController : public QObject {
     Q_PROPERTY(bool connected READ connected NOTIFY stateChanged)
     Q_PROPERTY(QStringList attempted READ attempted NOTIFY stateChanged)
     Q_PROPERTY(bool storeAvailable READ storeAvailable CONSTANT)
+    /// What the person should know about the posts kept on this computer: a
+    /// damaged file was replaced, the disk is full, a newer version wrote
+    /// it. Empty when all is well, or once dismissed.
+    Q_PROPERTY(QString storeNotice READ storeNotice NOTIFY storeNoticeChanged)
     Q_PROPERTY(bool signedIn READ signedIn NOTIFY stateChanged)
     Q_PROPERTY(bool signingIn READ signingIn NOTIFY stateChanged)
     Q_PROPERTY(QString handle READ handle NOTIFY stateChanged)
@@ -172,6 +181,8 @@ class SessionController : public QObject {
     /// The last refresh failed without reaching the server: what shows is
     /// the cache.
     Q_PROPERTY(bool offline READ offline NOTIFY timelineStateChanged)
+    /// There is nothing older to load.
+    Q_PROPERTY(bool timelineExhausted READ timelineExhausted NOTIFY timelineStateChanged)
     /// A My Feed page is on its way.
     Q_PROPERTY(bool timelineLoading READ timelineLoading NOTIFY timelineStateChanged)
     /// G68 — an older page of notifications is on its way; and whether
@@ -232,6 +243,15 @@ public:
     /// False when no writable location was found. The timeline still works;
     /// it just does not survive a restart, and the UI says so.
     [[nodiscard]] bool storeAvailable() const { return storeAvailable_; }
+    [[nodiscard]] QString storeNotice() const { return storeNotice_; }
+    Q_INVOKABLE void dismissStoreNotice();
+    [[nodiscard]] bool timelineExhausted() const { return timelineExhausted_; }
+    /// For tests: when the server is asked for news, and what brings it.
+    [[nodiscard]] SyncScheduler* scheduler() { return &scheduler_; }
+    [[nodiscard]] network::StreamingClient* streaming() { return streaming_; }
+    /// 04 §4 — checks and prunes the cache on a worker. Runs by itself a
+    /// minute after the start.
+    void maintainStore();
     [[nodiscard]] bool signedIn() const { return !token_.isEmpty(); }
     [[nodiscard]] bool signingIn() const;
     [[nodiscard]] QString handle() const { return account_.handle; }
@@ -630,6 +650,10 @@ public:
     void loadFromCache();
 
 Q_SIGNALS:
+    void storeNoticeChanged();
+    /// Another account is about to show, or none: windows holding the one
+    /// that leaves close.
+    void leavingAccount();
     void externalLinkConfirmationRequested(const QString& address);
     void actAsRequested(const QString& statusId);
     void moderationRequested();
@@ -828,7 +852,7 @@ private:
     AccountListModel interactions_;
     QString interactionsKind_;
     QString interactionsStatusId_;
-    QTimer pollTimer_;
+    SyncScheduler scheduler_;
     store::StoredAccount account_;
     QString token_;
     network::ApiClient* client_ = nullptr;
@@ -914,7 +938,64 @@ private:
     QString newestRequestNote_;
     void answerFollowRequest(const QString& accountId, bool accept);
     bool storeAvailable_ = false;
-    QString storeError_;
+
+    // ---- Keeping up to date. SessionSync.cpp ------------------------------
+    /// Wraps the handler of a reply so that it only runs while the account
+    /// that asked is still the one showing: after a switch, or after signing
+    /// in again, a late answer belongs to nobody.
+    template <typename Handler>
+    [[nodiscard]] auto forThisAccount(Handler handler)
+    {
+        return [this, visit = accountVisit_, handler = std::move(handler)]<typename T>(
+                   const network::Result<T>& reply) mutable {
+            if (visit == accountVisit_) {
+                handler(reply);
+            }
+        };
+    }
+    /// Counts up whenever an account is shown or left.
+    int accountVisit_ = 0;
+
+    void openStore();
+    void tellStoreProblem(store::StoreProblem);
+    void connectSync();
+    /// The connection was lost, or the computer slept: what was under way
+    /// is given up and everything on screen is asked for again.
+    void resumeSync();
+    void adoptStreamedStatus(const QByteArray& payload);
+    /// The server said the post is gone: out of every list and the cache.
+    void removeEverywhere(const QString& statusId);
+    /// Shows the cached list again. With `changed`, only those posts (and
+    /// those boosting or quoting them) are read; the other rows stay.
+    void loadFromCache(const std::optional<QSet<QString>>& changed);
+    [[nodiscard]] bool rankedSource() const { return source_ == QLatin1String("interests"); }
+    void readNotificationPages(bool grouped, const QString& filter, int generation,
+                               QList<models::Notification> collected, int pages);
+    void adoptNotifications(const QList<models::Notification>& page, bool more, bool meets,
+                            const QString& filter);
+
+    QString storeNotice_;
+    std::unique_ptr<QThread> maintenance_;
+    std::atomic_bool maintenanceCancelled_ = false;
+    /// Nothing can be missing between the newest post cached for Home and
+    /// the next one the stream brings.
+    bool homeContinuous_ = false;
+    bool wasStreaming_ = false;
+    /// Counts the stream's connections, so a page knows whether the one it
+    /// was asked for under still stands.
+    int streamEpoch_ = 0;
+    /// Another look at the top is wanted once the page under way is in.
+    bool headQueued_ = false;
+    bool timelineExhausted_ = false;
+    /// "For you" is paged by the server's cursor: its ids have no order.
+    QUrl olderCursor_;
+    /// The last older page failed then; the list asks again on every pixel
+    /// scrolled, the server is asked again after a while.
+    QElapsedTimer olderFailed_;
+    QTimer notificationsSoon_;
+    int notificationsListGeneration_ = 0;
+    /// Calendar files handed to another program; gone with the app.
+    std::unique_ptr<QTemporaryDir> eventFiles_;
 };
 
 }  // namespace aloha::ui

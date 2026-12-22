@@ -28,7 +28,8 @@ if(APPLE)
         src/AutostartService_mac.mm
         src/Icons_mac.mm
         src/NowPlayingService_mac.mm
-        src/GlobalShortcut_mac.mm)
+        src/GlobalShortcut_mac.mm
+        src/PowerState_mac.mm)
 elseif(UNIX)
     # 09 §3 — notifications and the launcher badge go over the session bus.
     find_package(Qt6 REQUIRED COMPONENTS DBus)
@@ -40,11 +41,13 @@ elseif(UNIX)
         src/PortalAutostart.cpp
         src/PortalGlobalShortcut.cpp
         src/PortalRequest.cpp
+        src/PowerState_linux.cpp
         src/CredentialStore_secretservice.cpp)
 elseif(WIN32)
     list(APPEND ALOHA_PLATFORM_SOURCES src/WindowChrome_win.cpp src/Icons_win.cpp
         src/GlobalShortcut_win.cpp src/CredentialStore_win.cpp
-        src/NotificationService_win.cpp src/NowPlayingService_win.cpp)
+        src/NotificationService_win.cpp src/NowPlayingService_win.cpp
+        src/PowerState_win.cpp)
 endif()
 
 aloha_library(AlohaPlatform
@@ -59,6 +62,7 @@ aloha_library(AlohaPlatform
         include/aloha/platform/NowPlayingService.h
         include/aloha/platform/MenuBar.h
         include/aloha/platform/NotificationService.h
+        include/aloha/platform/PowerState.h
         include/aloha/platform/ShareService.h
         include/aloha/platform/GlobalShortcut.h
         include/aloha/platform/SingleInstance.h
@@ -75,7 +79,7 @@ if(APPLE)
     set_source_files_properties(src/WindowChrome_mac.mm src/CredentialStore_mac.mm
         src/ShareService_mac.mm src/NotificationService_mac.mm src/BadgeService_mac.mm
         src/AutostartService_mac.mm src/Icons_mac.mm src/NowPlayingService_mac.mm
-        src/GlobalShortcut_mac.mm
+        src/GlobalShortcut_mac.mm src/PowerState_mac.mm
         PROPERTIES COMPILE_FLAGS "-fobjc-arc")
     target_link_libraries(AlohaPlatform PRIVATE
         "-framework AppKit" "-framework Security" "-framework Foundation"

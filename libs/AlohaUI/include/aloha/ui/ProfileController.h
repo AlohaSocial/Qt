@@ -236,6 +236,7 @@ private:
     void fetchExtras();
     void fetchStatuses(bool atHead);
     void applyAccount(const models::Account&, const QJsonObject& raw);
+    void showCached(const QString& accountId);
     /// Resets everything about the account shown, for another one.
     void resetAccount();
     /// Sends a relationship change optimistically: `change` is applied at

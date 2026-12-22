@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/ui/AvatarIdentity.h"
+#include "aloha/ui/MinuteClock.h"
 #include "aloha/ui/TimelineModel.h"
 
 #include "aloha/models/ContentClassifier.h"
@@ -20,7 +21,8 @@ QVariantList attachmentMaps(const QList<models::MediaAttachment>& attachments)
     for (const models::MediaAttachment& a : attachments) {
         QVariantMap item;
         item[QStringLiteral("url")] = a.url.toString();
-        item[QStringLiteral("preview")] = a.previewUrl ? a.previewUrl->toString() : a.url.toString();
+        item[QStringLiteral("preview")] = a.still().toString();
+        item[QStringLiteral("previewSize")] = a.stillSize();
         item[QStringLiteral("blurHash")] = a.blurhash;
         item[QStringLiteral("aspect")] = a.original.effectiveAspect().value_or(4.0 / 3.0);
         // An ALT badge only where a description exists; never a fake one.
@@ -89,7 +91,20 @@ QString compactCount(int n)
 }
 
 
-TimelineModel::TimelineModel(QObject* parent) : QAbstractListModel(parent) {}
+TimelineModel::TimelineModel(QObject* parent) : QAbstractListModel(parent)
+{
+    connect(MinuteClock::instance(), &MinuteClock::minute, this, &TimelineModel::refreshTimes);
+}
+
+void TimelineModel::refreshTimes()
+{
+    if (!rows_.isEmpty()) {
+        // One signal for the whole list: a view reads the roles again for
+        // the rows it has on screen and for no others.
+        Q_EMIT dataChanged(index(0), index(static_cast<int>(rows_.size()) - 1),
+                           {TimeAgoRole, QuoteRole, EventRole});
+    }
+}
 
 int TimelineModel::rowCount(const QModelIndex& parent) const
 {
@@ -349,12 +364,12 @@ QVariant TimelineModel::data(const QModelIndex& index, int role) const
             return QString{};
         }
         const models::MediaAttachment& a = s.attachments.front();
-        // A video's still is its preview_url; only an image is fetched at
-        // full size, and even then the scene graph is told a target size.
+        // A video's still is its preview; of an image, the picture itself.
+        // A list draws the smaller one where that is enough: AttachmentsRole.
         if (a.kind == models::AttachmentKind::Image) {
-            return a.url.toString();
+            return a.url.isEmpty() ? a.still().toString() : a.url.toString();
         }
-        return a.previewUrl ? a.previewUrl->toString() : QString{};
+        return a.still().toString();
     }
     case AttachmentBlurHashRole:
         return s.attachments.isEmpty() ? QString{} : s.attachments.front().blurhash;
@@ -461,14 +476,17 @@ QVariant TimelineModel::data(const QModelIndex& index, int role) const
             s.quote ? s.quote.get() : row.fetchedQuote.get();
         if (quoted != nullptr) {
             QString mediaUrl;
+            QString mediaPreview;
+            QSize mediaPreviewSize;
             QString mediaBlurHash;
             for (const models::MediaAttachment& a : quoted->attachments) {
                 if (!a.isVisual()) {
                     continue;
                 }
-                mediaUrl = a.kind == models::AttachmentKind::Image
-                               ? a.url.toString()
-                               : (a.previewUrl ? a.previewUrl->toString() : QString());
+                mediaPreview = a.still().toString();
+                mediaPreviewSize = a.stillSize();
+                mediaUrl = a.kind == models::AttachmentKind::Image && !a.url.isEmpty()
+                               ? a.url.toString() : mediaPreview;
                 mediaBlurHash = a.blurhash;
                 break;
             }
@@ -489,6 +507,8 @@ QVariant TimelineModel::data(const QModelIndex& index, int role) const
                 {QStringLiteral("spoilerText"), quoted->spoilerText},
                 {QStringLiteral("hasContentWarning"), quoted->hasContentWarning()},
                 {QStringLiteral("mediaUrl"), mediaUrl},
+                {QStringLiteral("mediaPreview"), mediaPreview},
+                {QStringLiteral("mediaPreviewSize"), mediaPreviewSize},
                 {QStringLiteral("mediaBlurHash"), mediaBlurHash},
                 {QStringLiteral("sensitive"), quoted->sensitive},
                 {QStringLiteral("notice"), QString()},
@@ -657,6 +677,7 @@ void TimelineModel::removeRowAt(int row)
 void TimelineModel::setStatuses(QList<models::Status> statuses)
 {
     beginResetModel();
+    filteredOut_.clear();
     rows_.clear();
     rows_.reserve(statuses.size());
     for (models::Status& s : statuses) {
@@ -680,6 +701,7 @@ bool samePoll(const std::optional<models::Poll>& a, const std::optional<models::
         return true;
     }
     if (a->votesCount != b->votesCount || a->expired != b->expired || a->voted != b->voted
+        || a->votersCount != b->votersCount || a->ownVotes != b->ownVotes
         || a->options.size() != b->options.size()) {
         return false;
     }
@@ -689,6 +711,30 @@ bool samePoll(const std::optional<models::Poll>& a, const std::optional<models::
         }
     }
     return true;
+}
+
+bool sameReactions(const QList<models::Reaction>& a, const QList<models::Reaction>& b)
+{
+    return std::equal(a.begin(), a.end(), b.begin(), b.end(),
+                      [](const models::Reaction& x, const models::Reaction& y) {
+                          return x.name == y.name && x.count == y.count && x.me == y.me;
+                      });
+}
+
+bool sameAttachments(const QList<models::MediaAttachment>& a,
+                     const QList<models::MediaAttachment>& b)
+{
+    return std::equal(a.begin(), a.end(), b.begin(), b.end(),
+                      [](const models::MediaAttachment& x, const models::MediaAttachment& y) {
+                          return x.url == y.url && x.previewUrl == y.previewUrl
+                              && x.description == y.description;
+                      });
+}
+
+bool sameEvent(const std::optional<models::StatusEvent>& a,
+               const std::optional<models::StatusEvent>& b)
+{
+    return a.has_value() == b.has_value() && (!a || a->toJson() == b->toJson());
 }
 
 /// Whether a refreshed copy of a post would draw any differently. A row
@@ -709,10 +755,15 @@ bool sameForDisplay(const models::Status& a, const models::Status& b)
         && a.pinned == b.pinned && a.muted == b.muted
         && a.account.displayName == b.account.displayName
         && a.account.avatar == b.account.avatar
-        && a.attachments.size() == b.attachments.size()
+        && a.visibilityRaw == b.visibilityRaw && a.language == b.language
+        && sameAttachments(a.attachments, b.attachments)
+        && sameReactions(a.reactions, b.reactions) && sameEvent(a.event, b.event)
+        && a.application.has_value() == b.application.has_value()
         && a.card.has_value() == b.card.has_value()
         && (!a.card || a.card->url == b.card->url)
+        && (!a.card || a.card->title == b.card->title)
         && a.quoteOfId == b.quoteOfId && a.quoteState == b.quoteState
+        && static_cast<bool>(a.quote) == static_cast<bool>(b.quote)
         && samePoll(a.poll, b.poll);
 }
 
@@ -742,19 +793,77 @@ QString TimelineModel::keyOf(const Row& row)
     return row.gapId.isEmpty() ? row.status.id : row.gapId;
 }
 
+void TimelineModel::setFeedFilter(const FeedFilter& filter)
+{
+    if (!(filter_ == filter)) {
+        filter_ = filter;
+        filteredOut_.clear();
+    }
+}
+
+QSet<QString> TimelineModel::knownEntries(const QSet<QString>& changed) const
+{
+    QSet<QString> known;
+    known.reserve(rows_.size() + filteredOut_.size());
+    for (const QString& id : filteredOut_) {
+        if (!changed.contains(id)) {
+            known.insert(id);
+        }
+    }
+    for (const Row& row : rows_) {
+        const models::Status& shown = row.status.displayed();
+        if (row.gapId.isEmpty() && !changed.contains(row.status.id)
+            && !changed.contains(shown.id)
+            && !(shown.quoteOfId && changed.contains(*shown.quoteOfId))) {
+            known.insert(row.status.id);
+        }
+    }
+    return known;
+}
+
+void TimelineModel::updateRow(qsizetype at, const models::Status& fresh)
+{
+    Row& row = rows_[at];
+    if (!row.gapId.isEmpty() || sameForDisplay(row.status, fresh)) {
+        return;
+    }
+    const bool sameBody = row.status.displayed().content == fresh.displayed().content;
+    const bool sameQuote = row.status.displayed().quoteOfId == fresh.displayed().quoteOfId;
+    row.status = fresh;
+    if (!sameBody) {
+        row.translatedStyled.clear();
+        row.translationAttribution.clear();
+    }
+    if (!sameQuote) {
+        row.fetchedQuote.reset();
+        row.quoteFailed = false;
+    }
+    rebuild(row);
+    const QModelIndex changed = index(static_cast<int>(at));
+    Q_EMIT dataChanged(changed, changed);
+}
+
 void TimelineModel::setEntries(const QList<Entry>& incoming)
 {
+    const auto keyOfEntry = [](const Entry* e) {
+        return !e->keep.isEmpty() ? e->keep : e->gapId.isEmpty() ? e->status.id : e->gapId;
+    };
     // The filter first, and a gap that would now sit first or next to
     // another gap is dropped with what it stood between.
     QList<const Entry*> wanted;
     wanted.reserve(incoming.size());
     for (const Entry& e : incoming) {
-        if (e.gapId.isEmpty() && !passes(filter_, e.status)) {
+        const bool gap = !e.gapId.isEmpty();
+        if (!e.keep.isEmpty() ? filteredOut_.contains(e.keep)
+                              : !gap && !passes(filter_, e.status)) {
+            filteredOut_.insert(keyOfEntry(&e));
             continue;
         }
-        if (!e.gapId.isEmpty()
-            && (wanted.isEmpty() || !wanted.back()->gapId.isEmpty())) {
+        if (gap && (wanted.isEmpty() || !wanted.back()->gapId.isEmpty())) {
             continue;
+        }
+        if (e.keep.isEmpty() && !gap && !filteredOut_.isEmpty()) {
+            filteredOut_.remove(e.status.id);
         }
         wanted.append(&e);
     }
@@ -762,106 +871,114 @@ void TimelineModel::setEntries(const QList<Entry>& incoming)
         wanted.removeLast();
     }
 
-    const auto keyOfEntry = [](const Entry* e) {
-        return e->gapId.isEmpty() ? e->status.id : e->gapId;
-    };
-    QSet<QString> newKeys;
-    for (const Entry* e : std::as_const(wanted)) {
-        newKeys.insert(keyOfEntry(e));
+    // A refresh leaves nearly everything where it is. The rows that are the
+    // same at the top and at the bottom are set aside, and only what is
+    // between them is looked at closely.
+    const qsizetype shorter = std::min(rows_.size(), wanted.size());
+    qsizetype head = 0;
+    while (head < shorter && keyOf(rows_.at(head)) == keyOfEntry(wanted.at(head))) {
+        ++head;
     }
-    QSet<QString> oldKeys;
-    for (const Row& r : std::as_const(rows_)) {
-        oldKeys.insert(keyOf(r));
+    qsizetype tail = 0;
+    while (tail < shorter - head
+           && keyOf(rows_.at(rows_.size() - 1 - tail))
+                  == keyOfEntry(wanted.at(wanted.size() - 1 - tail))) {
+        ++tail;
     }
-
-    // Rows that stay must keep their order; if they do not (a reorder is
-    // not something a timeline does), start over.
-    {
-        QStringList keptOld;
-        for (const Row& r : std::as_const(rows_)) {
-            if (newKeys.contains(keyOf(r))) {
-                keptOld.append(keyOf(r));
-            }
-        }
-        QStringList keptNew;
-        for (const Entry* e : std::as_const(wanted)) {
-            if (oldKeys.contains(keyOfEntry(e))) {
-                keptNew.append(keyOfEntry(e));
-            }
-        }
-        if (keptOld != keptNew || newKeys.size() != wanted.size()) {
-            beginResetModel();
-            rows_.clear();
-            for (const Entry* e : std::as_const(wanted)) {
-                Row row;
-                row.gapId = e->gapId;
-                row.status = e->status;
-                if (row.gapId.isEmpty()) {
-                    rebuild(row);
-                }
-                rows_.append(std::move(row));
-            }
-            endResetModel();
-            Q_EMIT countChanged();
-            return;
-        }
-    }
-
+    const qsizetype oldEnd = rows_.size() - tail;
+    const qsizetype newEnd = wanted.size() - tail;
     const int countBefore = static_cast<int>(rows_.size());
-    qsizetype i = 0;
-    qsizetype j = 0;
-    while (j < wanted.size()) {
-        const Entry* e = wanted.at(j);
-        const QString key = keyOfEntry(e);
-        if (i < rows_.size() && keyOf(rows_.at(i)) == key) {
-            Row& row = rows_[i];
-            if (row.gapId.isEmpty() && !sameForDisplay(row.status, e->status)) {
-                const bool sameBody = row.status.displayed().content
-                                   == e->status.displayed().content;
-                const bool sameQuote = row.status.displayed().quoteOfId
-                                    == e->status.displayed().quoteOfId;
-                row.status = e->status;
-                if (!sameBody) {
-                    row.translatedStyled.clear();
-                    row.translationAttribution.clear();
-                }
-                if (!sameQuote) {
-                    row.fetchedQuote.reset();
-                    row.quoteFailed = false;
-                }
-                rebuild(row);
-                const QModelIndex at = index(static_cast<int>(i));
-                Q_EMIT dataChanged(at, at);
+
+    const auto newRow = [this](const Entry* e) {
+        Row row;
+        row.gapId = e->gapId;
+        row.status = e->status;
+        if (row.gapId.isEmpty()) {
+            rebuild(row);
+        }
+        return row;
+    };
+    const auto update = [this, &wanted](qsizetype row, qsizetype entry) {
+        if (wanted.at(entry)->keep.isEmpty()) {
+            updateRow(row, wanted.at(entry)->status);
+        }
+    };
+
+    QSet<QString> newKeys;
+    for (qsizetype j = head; j < newEnd; ++j) {
+        newKeys.insert(keyOfEntry(wanted.at(j)));
+    }
+    QHash<QString, qsizetype> oldKeys;
+    for (qsizetype i = head; i < oldEnd; ++i) {
+        oldKeys.insert(keyOf(rows_.at(i)), i);
+    }
+
+    // Rows that stay must keep their order; if they do not (the ranked feed
+    // read anew), start over.
+    bool inOrder = newKeys.size() == newEnd - head;
+    qsizetype last = -1;
+    for (qsizetype j = head; j < newEnd && inOrder; ++j) {
+        if (const auto it = oldKeys.constFind(keyOfEntry(wanted.at(j))); it != oldKeys.cend()) {
+            inOrder = *it > last;
+            last = *it;
+        }
+    }
+    if (!inOrder) {
+        beginResetModel();
+        QHash<QString, Row> old;
+        for (Row& row : rows_) {
+            const QString key = keyOf(row);
+            old.insert(key, std::move(row));
+        }
+        rows_.clear();
+        for (const Entry* e : std::as_const(wanted)) {
+            if (e->keep.isEmpty()) {
+                rows_.append(newRow(e));
+            } else if (const auto it = old.constFind(e->keep); it != old.cend()) {
+                rows_.append(*it);
             }
+        }
+        endResetModel();
+        Q_EMIT countChanged();
+        return;
+    }
+
+    for (qsizetype i = 0; i < head; ++i) {
+        update(i, i);
+    }
+    qsizetype i = head;
+    qsizetype j = head;
+    while (j < newEnd) {
+        const QString key = keyOfEntry(wanted.at(j));
+        if (i < rows_.size() - tail && keyOf(rows_.at(i)) == key) {
+            update(i, j);
             ++i;
             ++j;
             continue;
         }
-        if (i < rows_.size() && !newKeys.contains(keyOf(rows_.at(i)))) {
+        if (i < rows_.size() - tail && !newKeys.contains(keyOf(rows_.at(i)))) {
             removeRowAt(static_cast<int>(i));
             continue;
         }
         // A run of new rows goes in at once.
         qsizetype run = j;
-        while (run < wanted.size() && !oldKeys.contains(keyOfEntry(wanted.at(run)))) {
+        while (run < newEnd && !oldKeys.contains(keyOfEntry(wanted.at(run)))) {
             ++run;
         }
         beginInsertRows({}, static_cast<int>(i), static_cast<int>(i + (run - j)) - 1);
+        rows_.insert(i, run - j, Row{});
         for (qsizetype k = j; k < run; ++k) {
-            Row row;
-            row.gapId = wanted.at(k)->gapId;
-            row.status = wanted.at(k)->status;
-            if (row.gapId.isEmpty()) {
-                rebuild(row);
-            }
-            rows_.insert(i + (k - j), std::move(row));
+            rows_[i + (k - j)] = newRow(wanted.at(k));
         }
         endInsertRows();
         i += run - j;
         j = run;
     }
-    while (i < rows_.size()) {
-        removeRowAt(static_cast<int>(rows_.size()) - 1);
+    while (i < rows_.size() - tail) {
+        removeRowAt(static_cast<int>(rows_.size() - tail) - 1);
+    }
+    for (qsizetype t = 0; t < tail; ++t) {
+        update(rows_.size() - 1 - t, wanted.size() - 1 - t);
     }
     // The caught-up line belongs above its row only while something is
     // above it, which an insertion at the top changes.

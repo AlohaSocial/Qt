@@ -68,6 +68,8 @@ ColumnLayout {
         // Adaptive, minimum 180 px cell — 06 §5.
         cellWidth: Math.max(180, width / Math.max(1, Math.floor(width / 220)))
         cellHeight: cellWidth
+        FeedPaging { view: grid; feed: root.feed }
+        footer: FeedFooter { view: grid; feed: root.feed }
         ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
         delegate: Item {
@@ -81,6 +83,7 @@ ColumnLayout {
             required property var    attachments
             required property string authorName
             required property bool   favourited
+            readonly property var first: cell.attachments ? cell.attachments[0] : null
             /// G24 — a sensitive photo stays covered until asked for.
             property bool revealed: false
             readonly property bool covered: cell.sensitive && !root.showSensitive && !cell.revealed
@@ -91,6 +94,8 @@ ColumnLayout {
             RemoteImage {
                 anchors { fill: parent; margins: 1 }
                 source: cell.covered ? "" : cell.attachmentUrl
+                preview: cell.covered || !cell.first ? "" : cell.first.preview
+                previewSize: cell.first ? cell.first.previewSize : Qt.size(0, 0)
                 blurHash: cell.attachmentBlurHash
                 aspect: 1
                 radius: 2
@@ -159,9 +164,14 @@ ColumnLayout {
 
     // The single-column large-image feed people expect from a photo app.
     ListView {
+        id: feedList
         Layout.fillWidth: true
         Layout.fillHeight: true
         visible: !root.gridLayout
+        FeedPaging { view: feedList; feed: root.feed }
+        footer: FeedFooter { view: feedList; feed: root.feed }
+        FeedEmptyState { anchors.centerIn: parent; feed: root.feed
+                         visible: feedList.count === 0 }
         clip: true
         model: root.feed.model
         reuseItems: true

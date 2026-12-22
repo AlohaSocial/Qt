@@ -1377,12 +1377,51 @@ ApplicationWindow {
                 }
             }
 
+            // 04 §5 — the posts kept on this computer were damaged, can't be
+            // kept, or belong to a newer version.
+            Rectangle {
+                id: storeBanner
+                Layout.fillWidth: true
+                visible: window.app.storeNotice.length > 0
+                implicitHeight: storeRow.implicitHeight + Theme.s1 * 2
+                color: Theme.surface
+                Accessible.role: Accessible.AlertMessage
+                Accessible.name: window.app.storeNotice
+                RowLayout {
+                    id: storeRow
+                    anchors { fill: parent; margins: Theme.s1
+                              leftMargin: Theme.s4; rightMargin: Theme.s4 }
+                    spacing: Theme.s2
+                    Text {
+                        Layout.fillWidth: true
+                        textFormat: Text.PlainText
+                        text: window.app.storeNotice
+                        color: Theme.secondaryLabel
+                        font.pointSize: Theme.caption
+                        wrapMode: Text.Wrap
+                    }
+                    Button {
+                        flat: true
+                        text: qsTr("OK")
+                        font.pointSize: Theme.caption
+                        onClicked: window.app.dismissStoreNotice()
+                    }
+                }
+                Rectangle {
+                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                    height: 1
+                    color: Theme.separator
+                }
+            }
+
             // G14 — no reply from the server: what shows is the cache, and
             // the list says so rather than looking merely quiet.
             Rectangle {
                 Layout.fillWidth: true
-                visible: window.app.offline && !window.app.sessionExpired
-                         && sidebar.currentMode === 0
+                readonly property var feed: window.feedForMode(sidebar.currentMode)
+                visible: !window.app.sessionExpired
+                         && (feed ? feed.offline && feed.model.count > 0
+                                  : window.app.offline && sidebar.currentMode === 0)
                 implicitHeight: offlineText.implicitHeight + Theme.s2 * 2
                 color: Theme.surface
                 Accessible.role: Accessible.AlertMessage
@@ -1666,7 +1705,8 @@ ApplicationWindow {
                     }
                     // Triggered ten rows from the end, one request in flight
                     // at a time (the controller drops re-entrant calls).
-                    if (indexAt(contentX, contentY + height) >= count - 10) {
+                    const last = indexAt(contentX, contentY + height)
+                    if (last < 0 || last >= count - 10) {
                         window.app.loadOlder()
                     }
                 }
@@ -1800,7 +1840,8 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                         text: window.app.timelineLoading ? qsTr("Looking…")
-                                                         : qsTr("Nothing here yet")
+                              : window.app.offline ? qsTr("You're offline")
+                                                   : qsTr("Nothing here yet")
                         color: Theme.tertiaryLabel
                         font.pointSize: Theme.body
                         wrapMode: Text.Wrap
@@ -1810,17 +1851,29 @@ ApplicationWindow {
                         horizontalAlignment: Text.AlignHCenter
                         visible: window.app.connected && !window.app.timelineLoading
                                  && !window.app.sessionExpired
-                        text: window.app.source === "home"
+                                 && window.app.timelineError.length === 0
+                        text: window.app.offline
+                              ? qsTr("Posts show up here as soon as the server answers again.")
+                              : window.app.source === "home"
                               ? qsTr("Follow people and their posts show up here.")
                               : qsTr("No posts here yet.")
                         color: Theme.tertiaryLabel
                         font.pointSize: Theme.footnote
                         wrapMode: Text.Wrap
                     }
+                    Button {
+                        Layout.alignment: Qt.AlignHCenter
+                        visible: window.app.connected && !window.app.timelineLoading
+                                 && (window.app.offline || window.app.timelineError.length > 0)
+                        flat: true
+                        text: qsTr("Try again")
+                        onClicked: window.app.refresh()
+                    }
                     // Android's way out of an empty My Feed.
                     Button {
                         Layout.alignment: Qt.AlignHCenter
                         visible: window.app.connected && !window.app.timelineLoading
+                                 && !window.app.offline && window.app.timelineError.length === 0
                                  && window.app.source === "home"
                                  && window.app.sourceChoices.some((c) => c.key === "local")
                         flat: true
@@ -1844,7 +1897,8 @@ ApplicationWindow {
             // G06 — nothing signed in: the sign-in screen, over the content
             // column, until an account or a server is there.
             Rectangle {
-                anchors.fill: parent
+                anchors { fill: parent
+                          topMargin: storeBanner.visible ? storeBanner.y + storeBanner.height : 0 }
                 visible: window.showSignIn
                 color: Theme.background
                 SignInView {

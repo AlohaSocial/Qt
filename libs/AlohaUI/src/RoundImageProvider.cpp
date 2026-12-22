@@ -39,9 +39,12 @@ public:
     }
     ~RoundResponse() override
     {
-        if (reply_ != nullptr) {
-            reply_->abort();
-            reply_->deleteLater();
+        // Disconnected first: abort() ends in finished(), whose handler
+        // forgets the reply and would announce a picture nobody waits for.
+        if (QNetworkReply* reply = reply_.data()) {
+            reply->disconnect(this);
+            reply->abort();
+            reply->deleteLater();
         }
     }
     QQuickTextureFactory* textureFactory() const override

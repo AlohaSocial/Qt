@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/ui/NotificationPolicyController.h"
 
+#include "aloha/ui/ReplyGuard.h"
+
 #include "aloha/html/Parser.h"
 #include "aloha/network/Endpoint.h"
 
@@ -67,7 +69,7 @@ void NotificationPolicyController::setPolicyValue(const QString& key, const QStr
     policy_.insert(key, value);
     Q_EMIT changed();
     client_->send(network::Endpoint::notifications::setPolicy(QJsonObject{{key, value}}))
-        .then(this, [this](const network::Result<network::Response>&) { refresh(); });
+        .then(this, whileCurrent(generation_, [this](const network::Result<network::Response>&) { refresh(); }));
 }
 
 void NotificationPolicyController::loadRequests()
@@ -126,12 +128,12 @@ void NotificationPolicyController::decide(const QString& id, bool accept)
     Q_EMIT changed();
     const auto endpoint = accept ? network::Endpoint::notifications::acceptRequest(id)
                                  : network::Endpoint::notifications::dismissRequest(id);
-    client_->send(endpoint).then(this, [this, accept](const network::Result<network::Response>& r) {
+    client_->send(endpoint).then(this, whileCurrent(generation_, [this, accept](const network::Result<network::Response>& r) {
         if (r && accept) {
             Q_EMIT accepted();
         }
         refresh();
-    });
+    }));
 }
 
 }  // namespace aloha::ui

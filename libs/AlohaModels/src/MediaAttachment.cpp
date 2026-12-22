@@ -42,6 +42,26 @@ bool MediaAttachment::isVisual() const
         || kind == AttachmentKind::Video;
 }
 
+QUrl MediaAttachment::still() const
+{
+    return previewUrl && *previewUrl != url ? *previewUrl : QUrl();
+}
+
+QSize MediaAttachment::stillSize() const
+{
+    if (small.width.value_or(0) > 0 && small.height.value_or(0) > 0) {
+        return {*small.width, *small.height};
+    }
+    constexpr int kBox = 800;
+    if (original.width.value_or(0) > 0 && original.height.value_or(0) > 0) {
+        const QSize size(*original.width, *original.height);
+        return size.width() <= kBox && size.height() <= kBox
+                   ? size : size.scaled(kBox, kBox, Qt::KeepAspectRatio);
+    }
+    const double aspect = original.effectiveAspect().value_or(4.0 / 3.0);
+    return aspect >= 1.0 ? QSize(kBox, qRound(kBox / aspect)) : QSize(qRound(kBox * aspect), kBox);
+}
+
 Decoded<MediaAttachment> MediaAttachment::fromJson(const QJsonObject& o)
 {
     MediaAttachment a;

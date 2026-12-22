@@ -5,11 +5,14 @@
 
 #include <QTest>
 #include <QSignalSpy>
+#include <QSqlError>
 #include <QSqlQuery>
 #include <QTemporaryDir>
 
 #include "aloha/store/AccountRepository.h"
 #include "aloha/store/Database.h"
+#include "aloha/store/DraftRepository.h"
+#include "aloha/store/Maintenance.h"
 #include "aloha/store/TimelineRepository.h"
 
 using namespace aloha::store;
@@ -337,6 +340,124 @@ private slots:
         QVERIFY(!repo_->hasGap(kAccount, kTimeline));
     }
 
+    // ---- Streamed posts and pages that meet them -------------------------
+
+    QStringList ids(const QString& key = kTimeline)
+    {
+        QStringList out;
+        for (const TimelineRow& row : repo_->rows(kAccount, key, 1000)) {
+            out.append(row.isGapMarker ? QStringLiteral("gap")
+                                       : QString::number(row.statusId.toInt() - 1000));
+        }
+        return out;
+    }
+
+    void aStreamedPostAfterAReconnectLeavesAGapUnderIt()
+    {
+        repo_->merge(kAccount, kTimeline, range(5, 1), true, false);
+        // The connection was down: posts may be missing below this one.
+        QVERIFY(repo_->mergeStreamed(kAccount, kTimeline, makeStatus(9), false).gapInserted);
+        QCOMPARE(ids(), (QStringList{"9", "gap", "5", "4", "3", "2", "1"}));
+        // The next one follows on it.
+        QVERIFY(!repo_->mergeStreamed(kAccount, kTimeline, makeStatus(10), true).gapInserted);
+        QCOMPARE(ids().mid(0, 3), (QStringList{"10", "9", "gap"}));
+    }
+
+    void thePageAfterAReconnectGoesUnderTheStreamedPost()
+    {
+        // The page was asked for before 9 arrived and is written after it.
+        // It used to land above 9, and the hole between 8 and 5 was joined.
+        repo_->merge(kAccount, kTimeline, range(3, 1), true, false);
+        repo_->mergeStreamed(kAccount, kTimeline, makeStatus(9), false);
+        const auto page = repo_->merge(kAccount, kTimeline, range(9, 6), true, true);
+        QVERIFY(page.gapInserted);
+        QCOMPARE(ids(), (QStringList{"9", "8", "7", "6", "gap", "3", "2", "1"}));
+        // The same without a hole: the page reaches the cache.
+        repo_->merge(kAccount, kTimeline, range(9, 3), true, true);
+        QCOMPARE(ids(), (QStringList{"9", "8", "7", "6", "5", "4", "3", "2", "1"}));
+    }
+
+    void anOlderPageThanTheTopIsPlacedByItsIds()
+    {
+        repo_->merge(kAccount, kTimeline, range(5, 1), true, false);
+        repo_->mergeStreamed(kAccount, kTimeline, makeStatus(9), true);
+        repo_->merge(kAccount, kTimeline, range(8, 4), true, true);
+        QCOMPARE(ids(), (QStringList{"9", "8", "7", "6", "5", "4", "3", "2", "1"}));
+    }
+
+    void aPageOverOneOfTwoGapsKeepsTheOther()
+    {
+        repo_->merge(kAccount, kTimeline, range(3, 1), true, false);
+        repo_->merge(kAccount, kTimeline, range(12, 10), true, true);
+        repo_->merge(kAccount, kTimeline, range(22, 20), true, true);
+        QCOMPARE(ids(), (QStringList{"22", "21", "20", "gap", "12", "11", "10", "gap",
+                                     "3", "2", "1"}));
+        // It meets 12…10 and ends below them, so what lies between it and 3
+        // is as unknown as before.
+        const auto page = repo_->merge(kAccount, kTimeline, range(22, 8), true, true);
+        QVERIFY(page.gapInserted);
+        QVERIFY(ids().endsWith("1"));
+        QCOMPARE(ids().count(QStringLiteral("gap")), 1);
+        QCOMPARE(ids().indexOf(QStringLiteral("gap")), 15);
+    }
+
+    void aPostMissingFromItsPlaceInAFreshPageLeaves()
+    {
+        repo_->merge(kAccount, kTimeline, range(10, 1), true, false);
+        QList<Status> page = range(10, 5);
+        page.removeAt(3);   // 7 was deleted while this computer was off
+        const auto result = repo_->merge(kAccount, kTimeline, page, true, true);
+        QCOMPARE(result.removedIds, QStringList{makeStatus(7).id});
+        QCOMPARE(ids(), (QStringList{"10", "9", "8", "6", "5", "4", "3", "2", "1"}));
+    }
+
+    void aLatePostGoesBetweenItsNeighboursWithoutAGap()
+    {
+        QList<Status> page = range(10, 1);
+        page.removeAt(4);   // 6
+        repo_->merge(kAccount, kTimeline, page, true, false);
+        QVERIFY(!repo_->mergeStreamed(kAccount, kTimeline, makeStatus(6), false).gapInserted);
+        QCOMPARE(ids().indexOf(QStringLiteral("6")), 4);
+        QVERIFY(!repo_->hasGap(kAccount, kTimeline));
+    }
+
+    void manyLatePostsNeverRunOutOfRoom()
+    {
+        // The gaps between positions are halved with every one of these.
+        repo_->merge(kAccount, kTimeline, {makeStatus(100), makeStatus(1)}, true, false);
+        for (int i = 2; i < 40; ++i) {
+            repo_->mergeStreamed(kAccount, kTimeline, makeStatus(i), true);
+        }
+        QStringList expected{QStringLiteral("100")};
+        for (int i = 39; i >= 1; --i) {
+            expected.append(QString::number(i));
+        }
+        QCOMPARE(ids(), expected);
+    }
+
+    void aRankedListIsReplacedByItsFirstPage()
+    {
+        const QString key = QStringLiteral("interests");
+        repo_->merge(kAccount, key, {makeStatus(3), makeStatus(9), makeStatus(1)}, true, true);
+        QCOMPARE(ids(key), (QStringList{"3", "9", "1"}));
+        repo_->merge(kAccount, key, {makeStatus(7), makeStatus(3)}, false, true);
+        QCOMPARE(ids(key), (QStringList{"3", "9", "1", "7"}));
+        repo_->merge(kAccount, key, {makeStatus(1), makeStatus(8)}, true, true);
+        QCOMPARE(ids(key), (QStringList{"1", "8"}));
+    }
+
+    void twoGapsWithNothingBetweenThemAreDrawnOnce()
+    {
+        repo_->merge(kAccount, kTimeline, range(3, 1), true, false);
+        repo_->merge(kAccount, kTimeline, range(12, 11), true, true);
+        repo_->merge(kAccount, kTimeline, range(22, 21), true, true);
+        repo_->removeStatus(kAccount, makeStatus(12).id);
+        repo_->removeStatus(kAccount, makeStatus(11).id);
+        const auto entries = repo_->entries(kAccount, kTimeline);
+        QCOMPARE(std::count_if(entries.begin(), entries.end(),
+                               [](const TimelineEntry& e) { return e.isGap(); }), 1);
+    }
+
     void markersAreKeptPerAccountAndTimeline()
     {
         QVERIFY(repo_->marker(kAccount, QStringLiteral("home")).isEmpty());
@@ -462,6 +583,84 @@ private slots:
         QCOMPARE(shown.poll->options.at(0).votesCount.value_or(-1), 3);
     }
 
+    void whatAPostDrawsSurvivesTheCache()
+    {
+        Status quoted = makeStatus(1, QStringLiteral("<p>the quoted words</p>"));
+        Status s = makeStatus(2);
+        s.quote = std::make_shared<const Status>(quoted);
+        s.quoteOfId = quoted.id;
+        s.quoteState = QStringLiteral("accepted");
+        s.reactions = {Reaction{QStringLiteral("🎉"), 3, true, std::nullopt}};
+        StatusEvent event;
+        event.name = QStringLiteral("Picnic");
+        event.start = QDateTime(QDate(2027, 5, 1), QTime(12, 0), QTimeZone::UTC);
+        event.location = QStringLiteral("The park");
+        s.event = event;
+        s.application = StatusApplication{QStringLiteral("Aloha Social"),
+                                          QUrl(QStringLiteral("https://aloha.social"))};
+        s.dislikesCount = 4;
+        Poll poll;
+        poll.id = QStringLiteral("p");
+        poll.options = {PollOption{QStringLiteral("Yes"), 1}};
+        poll.votersCount = 1;
+        poll.ownVotes = {0};
+        s.poll = poll;
+        repo_->merge(kAccount, kTimeline, {s}, true, false);
+
+        Status back = repo_->statuses(kAccount, kTimeline).first();
+        QCOMPARE(back.reactions.size(), 1);
+        QCOMPARE(back.reactions.first().count, 3);
+        QVERIFY(back.reactions.first().me);
+        QVERIFY(back.event.has_value());
+        QCOMPARE(back.event->name, QStringLiteral("Picnic"));
+        QCOMPARE(back.event->start, event.start);
+        QVERIFY(back.application.has_value());
+        QCOMPARE(back.application->name, QStringLiteral("Aloha Social"));
+        QCOMPARE(back.quoteState, QStringLiteral("accepted"));
+        QVERIFY2(back.quote, "the quoted post is drawn from the cache too");
+        QCOMPARE(back.quote->content, quoted.content);
+        QCOMPARE(back.dislikesCount.value_or(0), 4);
+        QCOMPARE(back.poll->votersCount.value_or(0), 1);
+        QCOMPARE(back.poll->ownVotes, QList<int>{0});
+
+        // A list leaves out the app; the opened post had said it.
+        Status again = s;
+        again.application.reset();
+        again.reactions.clear();
+        again.quoteState = QStringLiteral("revoked");
+        again.quote.reset();
+        repo_->merge(kAccount, kTimeline, {again}, true, false);
+        back = repo_->statuses(kAccount, kTimeline).first();
+        QVERIFY(back.application.has_value());
+        QVERIFY(back.reactions.isEmpty());
+        QVERIFY2(!back.quote, "a revoked quote is not drawn from an older copy");
+    }
+
+    void aFresherCopyReplacesEverything()
+    {
+        // The author renamed themself, and the edit changed the audience,
+        // the hashtags and the mentions.
+        Status s = makeStatus(1);
+        repo_->merge(kAccount, kTimeline, {s}, true, false);
+        s.account.displayName = QStringLiteral("Alice, renamed");
+        s.visibilityRaw = QStringLiteral("unlisted");
+        s.language = QStringLiteral("de");
+        Tag tag;
+        tag.name = QStringLiteral("spring");
+        s.tags = {tag};
+        Mention m;
+        m.id = QStringLiteral("7");
+        m.acct = QStringLiteral("bob@b.example");
+        s.mentions = {m};
+        QVERIFY(repo_->updateStatus(kAccount, s));
+        const auto back = repo_->status(kAccount, s.id);
+        QCOMPARE(back->account.displayName, QStringLiteral("Alice, renamed"));
+        QCOMPARE(back->visibilityRaw, QStringLiteral("unlisted"));
+        QCOMPARE(back->language, QStringLiteral("de"));
+        QCOMPARE(back->tags.size(), 1);
+        QCOMPARE(back->mentions.size(), 1);
+    }
+
     void blockingRemovesTheAuthorsPostsAndTheirBoosts()
     {
         Status mine = makeStatus(1);
@@ -479,6 +678,100 @@ private slots:
         const QList<Status> left = repo_->statuses(kAccount, kTimeline);
         QCOMPARE(left.size(), 1);
         QCOMPARE(left.front().id, mine.id);
+    }
+
+    // ---- 04 §4: what the cache keeps --------------------------------------
+
+    MaintenanceReport maintainInBackground(const CachePolicy& policy = {})
+    {
+        MaintenanceReport report;
+        const std::atomic_bool cancelled = false;
+        std::unique_ptr<QThread> worker(QThread::create(
+            [&] { report = maintain(*db_, policy, cancelled); }));
+        worker->start();
+        worker->wait();
+        return report;
+    }
+
+    void age(int days)
+    {
+        QSqlQuery q(db_->connection());
+        q.prepare(QStringLiteral("UPDATE status SET cached_at = cached_at - ?"));
+        q.addBindValue(days * 24 * 3600);
+        QVERIFY(q.exec());
+    }
+
+    void theOldestEntriesOfALongListGo()
+    {
+        repo_->merge(kAccount, kTimeline, range(700, 1), true, false);
+        repo_->merge(kAccount, QStringLiteral("public:local"), range(700, 401), true, false);
+        repo_->merge(kAccount, QStringLiteral("mode:photos:home"), range(700, 401), true, false);
+        CachePolicy policy;
+        policy.shown.insert(CachePolicy::shownKey(kAccount, QStringLiteral("mode:photos:home")), 250);
+        const auto report = maintainInBackground(policy);
+        QVERIFY(report.healthy);
+        QCOMPARE(report.entriesRemoved, 200 + 100 + 50);
+        QCOMPARE(repo_->count(kAccount, kTimeline), 500);
+        QCOMPARE(repo_->newestId(kAccount, kTimeline), makeStatus(700).id);
+        QCOMPARE(repo_->oldestId(kAccount, kTimeline), makeStatus(201).id);
+        QCOMPARE(repo_->count(kAccount, QStringLiteral("public:local")), 200);
+        QCOMPARE(repo_->count(kAccount, QStringLiteral("mode:photos:home")), 250);
+        // Posts nothing shows stay a week: 700…201 are in a list, 200…1 not.
+        QCOMPARE(report.statusesRemoved, 0);
+        age(8);
+        QCOMPARE(maintainInBackground(policy).statusesRemoved, 200);
+        QVERIFY(repo_->status(kAccount, makeStatus(201).id).has_value());
+        QVERIFY(!repo_->status(kAccount, makeStatus(200).id).has_value());
+    }
+
+    void whatIsStillWantedIsNotSwept()
+    {
+        QSqlQuery q(db_->connection());
+        QVERIFY(q.exec(QStringLiteral("UPDATE account SET server_account_id = '42'")));
+        Status bookmarked = makeStatus(1);
+        bookmarked.bookmarked = true;
+        Status own = makeStatus(2);
+        own.account.id = QStringLiteral("42");
+        const Status answered = makeStatus(3);
+        const Status quotedInDraft = makeStatus(4);
+        const Status forgotten = makeStatus(5);
+        for (const Status& s : {bookmarked, own, answered, quotedInDraft, forgotten}) {
+            QVERIFY(repo_->updateStatus(kAccount, s));
+        }
+        Status boost = makeStatus(20);
+        Status target = makeStatus(10);
+        target.quote = std::make_shared<const Status>(makeStatus(9));
+        target.quoteOfId = makeStatus(9).id;
+        boost.reblog = std::make_shared<const Status>(target);
+        repo_->merge(kAccount, kTimeline, {boost}, true, false);
+        DraftRepository drafts(*db_);
+        Draft draft;
+        draft.id = QStringLiteral("d");
+        draft.accountId = kAccount;
+        draft.inReplyToId = answered.id;
+        draft.extra = {{QStringLiteral("quote"), QJsonObject{{QStringLiteral("id"), quotedInDraft.id}}}};
+        QVERIFY(drafts.save(draft));
+
+        age(8);
+        QCOMPARE(maintainInBackground().statusesRemoved, 1);
+        QVERIFY(!repo_->status(kAccount, forgotten.id).has_value());
+        for (const Status& s : {bookmarked, own, answered, quotedInDraft}) {
+            QVERIFY(repo_->status(kAccount, s.id).has_value());
+        }
+        const Status shown = repo_->statuses(kAccount, kTimeline).first().displayed();
+        QCOMPARE(shown.id, target.id);
+        QVERIFY(shown.quote);
+    }
+
+    void aListNobodyOpensAnyMoreGoes()
+    {
+        const QString profile = QStringLiteral("account:9:0");
+        repo_->merge(kAccount, kTimeline, range(3, 1), true, false);
+        repo_->merge(kAccount, profile, range(13, 11), true, false);
+        age(31);
+        maintainInBackground();
+        QCOMPARE(repo_->count(kAccount, profile), 0);
+        QCOMPARE(repo_->count(kAccount, kTimeline), 3);
     }
 
     void contentKindIsClassifiedOnInsert()
@@ -704,6 +997,31 @@ private slots:
         }
     }
 
+    void aDatabaseOfVersion2IsUpgraded()
+    {
+        const QString path = dir_.filePath(QStringLiteral("v2.sqlite"));
+        {
+            Database db(path);
+            QVERIFY(db.open());
+            QSqlQuery q(db.connection());
+            QVERIFY(q.exec(QStringLiteral("DROP INDEX status_by_reblog")));
+            for (const char* column : {"event_json", "application_json", "quote_state",
+                                       "dislikes_count"}) {
+                QVERIFY(q.exec(QStringLiteral("ALTER TABLE status DROP COLUMN %1")
+                                   .arg(QLatin1String(column))));
+            }
+            QVERIFY(q.exec(QStringLiteral("UPDATE schema_meta SET version = 2")));
+        }
+        Database db(path);
+        QString error;
+        QVERIFY2(db.open(&error), qPrintable(error));
+        QVERIFY(!db.wasRecreated());
+        QCOMPARE(db.schemaVersion(), Database::kSchemaVersion);
+        QSqlQuery q(db.connection());
+        QVERIFY(q.exec(QStringLiteral(
+            "SELECT event_json, application_json, quote_state, dislikes_count FROM status")));
+    }
+
     void aCorruptFileIsMovedAsideRatherThanAborting()
     {
         const QString path = dir_.filePath(QStringLiteral("corrupt.sqlite"));
@@ -717,6 +1035,131 @@ private slots:
         // It must come up working rather than refusing to start.
         QVERIFY2(broken.open(&error), qPrintable(error));
         QCOMPARE(broken.schemaVersion(), Database::kSchemaVersion);
+        QVERIFY(broken.wasRecreated());
+        QCOMPARE(broken.salvagedAccounts(), 0);
+        QCOMPARE(QDir(dir_.path()).entryList({QStringLiteral("corrupt.sqlite.corrupt-*")}).size(), 1);
+    }
+
+    void aDamagedDatabaseKeepsItsAccountsAndDrafts()
+    {
+        const QString path = dir_.filePath(QStringLiteral("damaged.sqlite"));
+        {
+            Database db(path);
+            QVERIFY(db.open());
+            AccountRepository accounts(db);
+            StoredAccount alice;
+            alice.id = QStringLiteral("a1");
+            alice.instanceHost = QStringLiteral("e.example");
+            alice.apiBase = QUrl(QStringLiteral("https://e.example/"));
+            alice.handle = QStringLiteral("alice@e.example");
+            QCOMPARE(accounts.upsert(alice), QStringLiteral("a1"));
+            DraftRepository drafts(db);
+            Draft draft;
+            draft.id = QStringLiteral("d1");
+            draft.accountId = QStringLiteral("a1");
+            draft.body = QStringLiteral("half a thought");
+            QVERIFY(drafts.save(draft));
+            // What a failed quick_check, or a read that hit a damaged page,
+            // leaves for the next start.
+            db.markDamaged();
+        }
+        Database again(path);
+        QVERIFY(again.open());
+        QVERIFY(again.wasRecreated());
+        QCOMPARE(again.salvagedAccounts(), 1);
+        AccountRepository accounts(again);
+        QCOMPARE(accounts.all().size(), 1);
+        QCOMPARE(accounts.all().first().handle, QStringLiteral("alice@e.example"));
+        DraftRepository drafts(again);
+        QVERIFY(drafts.get(QStringLiteral("d1")).has_value());
+        QCOMPARE(drafts.get(QStringLiteral("d1"))->body, QStringLiteral("half a thought"));
+        again.close();
+        // Repaired once, not on every start.
+        Database third(path);
+        QVERIFY(third.open());
+        QVERIFY(!third.wasRecreated());
+    }
+
+    void aDatabaseFromANewerVersionIsLeftAlone()
+    {
+        const QString path = dir_.filePath(QStringLiteral("newer.sqlite"));
+        {
+            Database db(path);
+            QVERIFY(db.open());
+            QSqlQuery q(db.connection());
+            QVERIFY(q.exec(QStringLiteral("UPDATE schema_meta SET version = 999")));
+        }
+        Database db(path);
+        QString error;
+        QVERIFY(!db.open(&error));
+        QCOMPARE(db.problem(), StoreProblem::NewerVersion);
+        QVERIFY(!db.wasRecreated());
+        QVERIFY(QFile::exists(path));
+        // The app still works for this session, in memory.
+        QVERIFY(db.openInMemory());
+        QVERIFY(db.isInMemory());
+        QCOMPARE(db.problem(), StoreProblem::NewerVersion);
+        db.close();
+        QSqlDatabase raw = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), QStringLiteral("raw"));
+        raw.setDatabaseName(path);
+        QVERIFY(raw.open());
+        {
+            QSqlQuery q(raw);
+            QVERIFY(q.exec(QStringLiteral("SELECT version FROM schema_meta")) && q.next());
+            QCOMPARE(q.value(0).toInt(), 999);
+        }
+        raw.close();
+        raw = {};
+        QSqlDatabase::removeDatabase(QStringLiteral("raw"));
+    }
+
+    void aFileThatCannotBeOpenedIsNotCalledDamaged()
+    {
+        // A directory in its place is what SQLite cannot open: the same
+        // answer as a missing permission or a failing disk.
+        const QString path = dir_.filePath(QStringLiteral("blocked.sqlite"));
+        QVERIFY(QDir().mkpath(path));
+        Database db(path);
+        QVERIFY(!db.open());
+        QCOMPARE(db.problem(), StoreProblem::Unavailable);
+        QVERIFY(!db.wasRecreated());
+        QVERIFY(QFileInfo(path).isDir());
+    }
+
+    void aDamagedPageIsReportedOnceAndRepairedNextTime()
+    {
+        const QString path = dir_.filePath(QStringLiteral("page.sqlite"));
+        Database db(path);
+        QVERIFY(db.open());
+        QList<StoreProblem> said;
+        db.setProblemHandler([&said](StoreProblem p) { said.append(p); });
+        const QSqlError corrupt(QStringLiteral("x"), QStringLiteral("malformed"),
+                                QSqlError::StatementError, QStringLiteral("11"));
+        db.report(QSqlError(QStringLiteral("x"), QStringLiteral("no such column"),
+                            QSqlError::StatementError, QStringLiteral("1")));
+        QVERIFY(said.isEmpty());
+        db.report(corrupt);
+        db.report(corrupt);
+        QCOMPARE(said, QList<StoreProblem>{StoreProblem::Damaged});
+        db.close();
+        Database again(path);
+        QVERIFY(again.open());
+        QVERIFY(again.wasRecreated());
+    }
+
+    void theFilesAreReadableByTheirOwnerOnly()
+    {
+#ifdef Q_OS_WIN
+        QSKIP("Windows keeps the profile private by its access lists.");
+#endif
+        const auto others = QFileDevice::ReadGroup | QFileDevice::WriteGroup
+                          | QFileDevice::ReadOther | QFileDevice::WriteOther;
+        repo_->merge(kAccount, kTimeline, range(3, 1), true, false);
+        for (const char* suffix : {"", "-wal", "-shm"}) {
+            const QString path = db_->filePath() + QLatin1String(suffix);
+            QVERIFY2(QFile::exists(path), qPrintable(path));
+            QVERIFY2(!(QFile::permissions(path) & others), qPrintable(path));
+        }
     }
 };
 

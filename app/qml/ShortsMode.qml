@@ -61,6 +61,8 @@ Item {
         // the reader scrolls — and with none, nothing plays and the keys
         // act on nothing. The first short is the current one.
         onCountChanged: if (count > 0 && currentIndex < 0) currentIndex = 0
+        // One short is one screen: a handful before the last, more is asked for.
+        FeedPaging { view: pager; feed: root.feed; ahead: 4 }
 
         delegate: Item {
             id: page
@@ -291,6 +293,16 @@ Item {
         anchors.centerIn: parent
         feed: root.feed
         visible: pager.count === 0
+    }
+    // The last one, and none in the stretch before it: whether to go on.
+    Button {
+        anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter
+                  bottomMargin: Theme.s3 }
+        visible: pager.count > 0 && pager.currentIndex === pager.count - 1
+                 && root.feed.canLookFurther
+        text: qsTr("Look further back")
+        font.pointSize: Theme.footnote
+        onClicked: root.feed.loadOlder()
     }
 
     // Every pointer-only action has a keyboard equivalent, and the list of

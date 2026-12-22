@@ -196,15 +196,23 @@ void DesktopController::evaluate(const QList<models::Notification>& page)
         }
     }
     if (services_.notifications != nullptr) {
-        for (const platform::DesktopNotification& n : decision.post) {
+        for (platform::DesktopNotification n : decision.post) {
+            n.target = DesktopNotifier::forAccount(accountKey_, n.target);
             services_.notifications->post(n);
         }
     }
 }
 
-void DesktopController::activate(const QString& target)
+void DesktopController::activate(const QString& address)
 {
     Q_EMIT showWindowRequested();
+    const auto [account, target] = DesktopNotifier::accountAndTarget(address);
+    if (!account.isEmpty() && account != session_->accountKey()) {
+        session_->switchAccount(account);
+        if (session_->accountKey() != account) {
+            return;   // signed out since: nobody else may answer for it
+        }
+    }
     if (target.startsWith(QLatin1String("status:"))) {
         session_->openThread(target.mid(7));
     } else if (target.startsWith(QLatin1String("profile:"))) {
