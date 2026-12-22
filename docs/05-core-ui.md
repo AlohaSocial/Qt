@@ -897,6 +897,10 @@ here; GAPS.md numbers name each part.
   every list (`ListKeys.js`); Space shows the selected post whole (Quick
   Look, `PeekPopup`); Ctrl+K "Go to…" over modes, menu items and accounts.
 - **Direct messages (G70)** open as a chat (`ChatController`).
+  Pictures and videos go with a message as they do with a post: the paperclip,
+  pasting or dropping fills the same tray, one for each conversation, and a
+  picture alone is a message. Media in a message is shown in its bubble and
+  opens in the viewer; sensitive media stays covered until clicked.
 - **Appearance (G81).** Colour scheme, and a theme over it: Standard, Warm,
   High contrast (all text 7:1), Dim and Black (dark only) —
   `Palette::withVariant`, tested per look. Density (row padding), serif body

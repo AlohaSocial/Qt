@@ -1595,6 +1595,7 @@ ApplicationWindow {
                 sourceComponent: ConversationsPane {
                     onOpenStatus: (id) => window.app.openThread(id)
                     onReplyTo: (handles) => window.draft.compose(handles + " ", "direct")
+                    onOpenMedia: (a, i, who) => mediaViewer.show(a, i, who)
                 }
             }
             Loader {

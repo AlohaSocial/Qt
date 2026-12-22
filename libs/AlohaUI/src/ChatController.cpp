@@ -10,22 +10,80 @@
 
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QPointer>
+#include <QQmlEngine>
 #include <QRegularExpression>
 
 #include <algorithm>
 
 namespace aloha::ui {
 
-ChatController::ChatController(QObject* parent) : QObject(parent) {}
+ChatController::ChatController(QObject* parent) : QObject(parent)
+{
+    connect(this, &ChatController::changed, this, &ChatController::canSendChanged);
+    connect(this, &ChatController::draftChanged, this, &ChatController::canSendChanged);
+}
 
-void ChatController::setClient(network::ApiClient* client, const QString& selfAccountId)
+void ChatController::setClient(network::ApiClient* client, const QString& accountId,
+                               const QString& selfAccountId)
 {
     close();
     client_ = client;
+    account_ = accountId;
     self_ = selfAccountId;
+    ++recipientRequest_;
     recipients_.clear();
     Q_EMIT recipientsChanged();
     Q_EMIT draftChanged();
+}
+
+void ChatController::setUploader(network::MediaUploader* uploader, int maxAttachments)
+{
+    uploader_ = uploader;
+    maxAttachments_ = maxAttachments;
+}
+
+void ChatController::forgetAccount(const QString& accountId)
+{
+    for (auto it = talks_.begin(); it != talks_.end();) {
+        if (it.key().startsWith(accountId + u'|')) {
+            delete it->tray;
+            it = talks_.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    Q_EMIT draftChanged();
+}
+
+AttachmentModel* ChatController::attachments()
+{
+    // One for each conversation, so that a file goes on uploading while
+    // another one is looked at, and lands in this one.
+    AttachmentModel*& tray = talks_[key()].tray;
+    if (tray == nullptr) {
+        tray = new AttachmentModel(uploader_, this);
+        QQmlEngine::setObjectOwnership(tray, QQmlEngine::CppOwnership);
+        connect(tray, &AttachmentModel::countChanged, this, &ChatController::canSendChanged);
+        connect(tray, &AttachmentModel::dataChanged, this, &ChatController::canSendChanged);
+        connect(tray, &AttachmentModel::rejected, this,
+                [this, tray = tray](const QString& reason) {
+                    if (talks_.value(key()).tray == tray) {
+                        error_ = reason;
+                        Q_EMIT changed();
+                    }
+                });
+    }
+    tray->setMaxAttachments(maxAttachments_);
+    return tray;
+}
+
+bool ChatController::canSend() const
+{
+    const Talk talk = talks_.value(key());
+    const bool files = talk.tray != nullptr && talk.tray->rowCount() > 0;
+    return open_ && client_ != nullptr && !talk.sending
+        && (files || !talk.draft.trimmed().isEmpty()) && !(files && talk.tray->busy());
 }
 
 void ChatController::openConversation(const QString& title, const QString& handles,
@@ -152,7 +210,8 @@ void ChatController::load(const QString& statusId)
                             {QStringLiteral("styled"), rich.styled},
                             {QStringLiteral("plain"), rich.plain},
                             {QStringLiteral("time"), s.createdAt ? relativeTime(*s.createdAt, now) : QString()},
-                            {QStringLiteral("media"), static_cast<int>(s.attachments.size())}});
+                            {QStringLiteral("attachments"), attachmentMaps(s.attachments)},
+                            {QStringLiteral("sensitive"), s.sensitive}});
                         lastStatusId_ = s.id;
                     }
                     messages_ = list;
@@ -161,15 +220,59 @@ void ChatController::load(const QString& statusId)
         });
 }
 
+ChatController::Outgoing ChatController::outgoing(const QString& text) const
+{
+    return {key(), handles_, lastStatusId_, text, conversation_, nullptr};
+}
+
 void ChatController::send(const QString& text)
 {
-    const QString body = text.trimmed();
-    if (!open_ || client_ == nullptr || body.isEmpty() || sending()) {
+    if (open_ && client_ != nullptr && !text.trimmed().isEmpty() && !sending()) {
+        deliver(outgoing(text));
+    }
+}
+
+void ChatController::sendDraft()
+{
+    if (!canSend()) {
         return;
     }
+    Outgoing message = outgoing(draft());
+    message.tray = attachments();
+    if (const QString problem = message.tray->problem(); !problem.isEmpty()) {
+        error_ = problem;
+        Q_EMIT changed();
+        return;
+    }
+    if (!message.tray->saveDescriptions()) {
+        deliver(message);
+        return;
+    }
+    // The descriptions first: once the message is out, the server takes no
+    // more of them.
+    talks_[message.talk].sending = true;
+    error_.clear();
+    Q_EMIT changed();
+    connect(message.tray, &AttachmentModel::descriptionsSettled, this,
+            [this, message, client = QPointer(client_)](bool ok) {
+                talks_[message.talk].sending = false;
+                if (ok && client != nullptr && client == client_) {
+                    deliver(message);
+                    return;
+                }
+                if (!ok && message.conversation == conversation_) {
+                    error_ = message.tray->problem();
+                }
+                Q_EMIT changed();
+            }, Qt::SingleShotConnection);
+}
+
+void ChatController::deliver(const Outgoing& message)
+{
+    const QString body = message.text.trimmed();
     // Everyone in the conversation is named, or the message reaches no one.
     QStringList missing;
-    for (const QString& handle : handles_.split(u' ', Qt::SkipEmptyParts)) {
+    for (const QString& handle : message.handles.split(u' ', Qt::SkipEmptyParts)) {
         // The whole name: "@bobby" does not name "@bob".
         const QRegularExpression named(
             QStringLiteral(R"((^|[^\w@])%1(?![\w@-]|\.\w))").arg(QRegularExpression::escape(handle)),
@@ -178,27 +281,33 @@ void ChatController::send(const QString& text)
             missing.append(handle);
         }
     }
-    const QString status = missing.isEmpty() ? body : missing.join(u' ') + u' ' + body;
-    const QString talkKey = key();
-    Talk& talk = talks_[talkKey];
-    if (status != talk.attempt) {
-        talk.attempt = status;
+    const QString status = (missing.join(u' ') + u' ' + body).trimmed();
+    const QStringList media = message.tray != nullptr ? message.tray->readyMediaIds() : QStringList();
+    Talk& talk = talks_[message.talk];
+    // The same words with the same files again are the same message.
+    if (const QString attempt = status + u'\n' + media.join(u','); attempt != talk.attempt) {
+        talk.attempt = attempt;
         talk.attemptKey = QUuid::createUuid().toString(QUuid::WithoutBraces);
     }
     QJsonObject payload{{QStringLiteral("status"), status},
                         {QStringLiteral("visibility"), QStringLiteral("direct")}};
-    if (!lastStatusId_.isEmpty()) {
-        payload[u"in_reply_to_id"] = lastStatusId_;
+    if (!message.inReplyTo.isEmpty()) {
+        payload[u"in_reply_to_id"] = message.inReplyTo;
+    }
+    if (!media.isEmpty()) {
+        payload[u"media_ids"] = QJsonArray::fromStringList(media);
     }
     talk.sending = true;
     error_.clear();
     Q_EMIT changed();
     client_->send(network::Endpoint::statuses::create(payload, talk.attemptKey))
-        .then(this, [this, talkKey, text, where = conversation_](
-                        const network::Result<network::Response>& r) {
-            Talk& from = talks_[talkKey];
+        .then(this, [this, message](const network::Result<network::Response>& r) {
+            if (!talks_.contains(message.talk)) {
+                return;   // the account was removed
+            }
+            Talk& from = talks_[message.talk];
             from.sending = false;
-            const bool shown = where == conversation_;
+            const bool shown = message.conversation == conversation_;
             const bool held = !r && r.error().heldForReview;
             if (!r && !held) {
                 // What was written stays in the box, to be sent again.
@@ -211,8 +320,11 @@ void ChatController::send(const QString& text)
                 return;
             }
             from.attempt.clear();
-            if (from.draft == text) {
-                from.draft.clear();
+            if (message.tray != nullptr) {
+                message.tray->clear();
+            }
+            if (talks_[message.talk].draft == message.text) {
+                talks_[message.talk].draft.clear();
                 Q_EMIT draftChanged();
             }
             if (held) {
@@ -233,12 +345,16 @@ void ChatController::send(const QString& text)
 void ChatController::searchRecipients(const QString& query)
 {
     if (client_ == nullptr || query.trimmed().size() < 1) {
+        ++recipientRequest_;
         recipients_.clear();
         Q_EMIT recipientsChanged();
         return;
     }
     client_->send(network::Endpoint::accounts::search(query.trimmed(), 8))
-        .then(this, [this](const network::Result<network::Response>& r) {
+        .then(this, [this, request = ++recipientRequest_](const network::Result<network::Response>& r) {
+            if (request != recipientRequest_) {
+                return;
+            }
             recipients_.clear();
             if (r) {
                 for (const QJsonValue& v : r->array()) {

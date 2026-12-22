@@ -7,6 +7,8 @@ import QtQuick.Layouts
 // focal point, where the subject is, so servers and apps crop around it.
 Popup {
     id: root
+    /// The composer's, or a conversation's.
+    property var attachments: composer.attachments
     property int row: -1
     property url source
     property var previews: []
@@ -24,9 +26,9 @@ Popup {
     function edit(row, file) {
         root.row = row
         root.source = file
-        root.filter = composer.attachments.filterOf(row)
-        root.focusPoint = composer.attachments.focusOf(row)
-        root.previews = composer.attachments.filterPreviews(row)
+        root.filter = root.attachments.filterOf(row)
+        root.focusPoint = root.attachments.focusOf(row)
+        root.previews = root.attachments.filterPreviews(row)
         root.open()
     }
 
@@ -70,7 +72,7 @@ Popup {
                         const x = point.position.x / painted.width * 2 - 1
                         const y = 1 - point.position.y / painted.height * 2
                         root.focusPoint = Qt.point(x, y)
-                        composer.attachments.setFocus(root.row, x, y)
+                        root.attachments.setFocus(root.row, x, y)
                     }
                 }
                 HoverHandler { cursorShape: Qt.CrossCursor }
@@ -107,7 +109,7 @@ Popup {
                         TapHandler {
                             onTapped: {
                                 root.filter = choice.modelData.name
-                                composer.attachments.applyFilter(root.row, choice.modelData.name)
+                                root.attachments.applyFilter(root.row, choice.modelData.name)
                             }
                         }
                         HoverHandler { cursorShape: Qt.PointingHandCursor }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Dialogs
 import QtQuick.Layouts
 
 // 05 §12 — the direct-message inbox. The banner at the top is not decoration:
@@ -17,6 +18,7 @@ Item {
 
     signal openStatus(string statusId)
     signal replyTo(string handles)
+    signal openMedia(var attachments, int index, string author)
 
     ColumnLayout {
         anchors.fill: parent
@@ -62,6 +64,32 @@ Item {
             Layout.fillHeight: true
             visible: root.chat.open
             spacing: 0
+            // Pictures and videos dropped anywhere on the conversation.
+            DropArea {
+                id: chatDrop
+                parent: root
+                anchors.fill: parent
+                enabled: root.chat.open && !root.chat.sending
+                keys: ["text/uri-list"]
+                onDropped: (drop) => {
+                    for (let i = 0; i < drop.urls.length; ++i) {
+                        root.chat.attachments.attach(drop.urls[i])
+                    }
+                    drop.accept()
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    visible: chatDrop.containsDrag
+                    color: Theme.accentMuted
+                    border.color: Theme.accent
+                    Text {
+                        anchors.centerIn: parent
+                        text: qsTr("Drop to attach")
+                        color: Theme.accent
+                        font.pointSize: Theme.title3
+                    }
+                }
+            }
             RowLayout {
                 Layout.fillWidth: true
                 Layout.margins: Theme.s2
@@ -74,9 +102,9 @@ Item {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 0
-                    Text { Layout.fillWidth: true; text: root.chat.title; color: Theme.label
+                    Text { Layout.fillWidth: true; text: root.chat.title; textFormat: Text.PlainText; color: Theme.label
                            font.pointSize: Theme.footnote; font.bold: true; elide: Text.ElideRight }
-                    Text { Layout.fillWidth: true; text: root.chat.handles; color: Theme.tertiaryLabel
+                    Text { Layout.fillWidth: true; text: root.chat.handles; textFormat: Text.PlainText; color: Theme.tertiaryLabel
                            font.pointSize: Theme.caption; elide: Text.ElideRight }
                 }
                 // G71 — a Talk call: a room on the Nextcloud underneath, its
@@ -114,11 +142,19 @@ Item {
                 clip: true
                 spacing: Theme.s2
                 model: root.chat.messages
-                onCountChanged: positionViewAtEnd()
+                /// At the newest message until somebody scrolls up: pictures
+                /// find their height late, and the tray takes some away.
+                property bool atNewest: true
+                onModelChanged: { atNewest = true; Qt.callLater(positionViewAtEnd) }
+                onMovementEnded: atNewest = atYEnd
+                onContentHeightChanged: if (atNewest) Qt.callLater(positionViewAtEnd)
+                onHeightChanged: if (atNewest) Qt.callLater(positionViewAtEnd)
                 ScrollBar.vertical: ScrollBar {}
                 delegate: Item {
                     id: bubble
                     required property var modelData
+                    readonly property bool hasMedia: modelData.attachments.length > 0
+                    property bool revealed: false
                     width: ListView.view.width
                     implicitHeight: bubbleBox.implicitHeight + Theme.s1
                     Rectangle {
@@ -127,7 +163,8 @@ Item {
                                   left: bubble.modelData.mine ? undefined : parent.left
                                   rightMargin: Theme.s3; leftMargin: Theme.s3 }
                         width: Math.min(bubble.width * 0.75,
-                                        Math.max(measure.implicitWidth, meta.implicitWidth) + Theme.s3 * 2 + 2)
+                                        Math.max(measure.implicitWidth, meta.implicitWidth,
+                                                 bubble.hasMedia ? 300 : 0) + Theme.s3 * 2 + 2)
                         // The text's own width, unwrapped: a short message
                         // makes a narrow bubble.
                         Text {
@@ -144,14 +181,26 @@ Item {
                             id: bubbleColumn
                             anchors { fill: parent; margins: Theme.s2; leftMargin: Theme.s3; rightMargin: Theme.s3 }
                             spacing: 2
+                            MediaGrid {
+                                Layout.fillWidth: true
+                                Layout.topMargin: Theme.s1
+                                visible: bubble.hasMedia
+                                attachments: bubble.modelData.attachments
+                                covered: bubble.modelData.sensitive && !settings.alwaysShowSensitiveMedia
+                                         && !bubble.revealed
+                                onRevealRequested: bubble.revealed = true
+                                onOpenRequested: (index) => root.openMedia(bubble.modelData.attachments, index,
+                                                                          bubble.modelData.author)
+                            }
                             Text {
                                 id: bubbleText
                                 Layout.fillWidth: true
+                                visible: bubble.modelData.plain.trim().length > 0
                                 text: bubble.modelData.styled
                                 textFormat: Text.RichText
                                 wrapMode: Text.Wrap
-                                color: bubble.modelData.mine ? "#ffffff" : Theme.label
-                                linkColor: bubble.modelData.mine ? "#ffffff" : Theme.accent
+                                color: bubble.modelData.mine ? palette.highlightedText : Theme.label
+                                linkColor: bubble.modelData.mine ? palette.highlightedText : Theme.accent
                                 font.pointSize: Theme.body
                                 onLinkActivated: (link) => session.activateLink(link, "url")
                             }
@@ -159,14 +208,15 @@ Item {
                                 id: meta
                                 text: (bubble.modelData.mine ? "" : bubble.modelData.author + " · ")
                                       + bubble.modelData.time
-                                      + (bubble.modelData.media > 0 ? " · " + qsTr("%n attachment(s)", "", bubble.modelData.media) : "")
-                                color: bubble.modelData.mine ? Qt.rgba(1, 1, 1, 0.8) : Theme.tertiaryLabel
+                                textFormat: Text.PlainText
+                                color: bubble.modelData.mine ? Qt.alpha(palette.highlightedText, 0.8) : Theme.tertiaryLabel
                                 font.pointSize: Theme.caption
                             }
                         }
                         Accessible.role: Accessible.StaticText
                         Accessible.name: (bubble.modelData.mine ? qsTr("You") : bubble.modelData.author)
                                          + ": " + bubble.modelData.plain
+                                         + (bubble.hasMedia ? " " + qsTr("%n attachment(s)", "", bubble.modelData.attachments.length) : "")
                     }
                 }
             }
@@ -175,13 +225,40 @@ Item {
                 Layout.leftMargin: Theme.s3
                 visible: root.chat.error.length > 0
                 text: root.chat.error
+                textFormat: Text.PlainText
                 color: Theme.destructive
                 font.pointSize: Theme.caption
                 wrapMode: Text.Wrap
             }
+            ScrollView {
+                Layout.fillWidth: true
+                Layout.leftMargin: Theme.s2
+                Layout.rightMargin: Theme.s2
+                // Four files at once leave room for the messages.
+                Layout.preferredHeight: Math.min(chatTray.implicitHeight, root.height / 3)
+                visible: root.chat.attachments.count > 0
+                enabled: !root.chat.sending
+                contentWidth: availableWidth
+                clip: true
+                AttachmentTray {
+                    id: chatTray
+                    width: parent.width
+                    attachments: root.chat.attachments
+                }
+            }
             RowLayout {
                 Layout.fillWidth: true
                 Layout.margins: Theme.s2
+                ToolButton {
+                    text: "+"
+                    contentItem: Icon { name: "attach"; fallback: "+"; size: 16; color: Theme.secondaryLabel }
+                    enabled: !root.chat.sending
+                    onClicked: chatFiles.open()
+                    Accessible.name: qsTr("Attach")
+                    ToolTip.text: qsTr("Attach")
+                    ToolTip.visible: hovered
+                    ToolTip.delay: 800
+                }
                 TextArea {
                     id: messageField
                     Layout.fillWidth: true
@@ -193,6 +270,12 @@ Item {
                     text: root.chat.draft
                     onTextChanged: root.chat.draft = text
                     readOnly: root.chat.sending
+                    Keys.onPressed: (event) => {
+                        if (event.matches(StandardKey.Paste) && !root.chat.sending
+                                && root.chat.attachments.pasteFromClipboard()) {
+                            event.accepted = true
+                        }
+                    }
                     Keys.onReturnPressed: (event) => {
                         if (event.modifiers & Qt.ShiftModifier) {
                             event.accepted = false
@@ -205,7 +288,7 @@ Item {
                 Button {
                     text: qsTr("Send")
                     highlighted: true
-                    enabled: messageField.text.trim().length > 0 && !root.chat.sending
+                    enabled: root.chat.canSend
                     onClicked: root.chat.sendDraft()
                 }
             }
@@ -347,6 +430,20 @@ Item {
                     font.pointSize: Theme.footnote
                     wrapMode: Text.Wrap
                 }
+            }
+        }
+    }
+
+    FileDialog {
+        id: chatFiles
+        title: qsTr("Attach")
+        fileMode: FileDialog.OpenFiles
+        nameFilters: [qsTr("Images and video (*.png *.jpg *.jpeg *.gif *.webp *.heic "
+                           + "*.mp4 *.mov *.webm *.m4v)"),
+                      qsTr("All files (*)")]
+        onAccepted: {
+            for (let i = 0; i < selectedFiles.length; ++i) {
+                root.chat.attachments.attach(selectedFiles[i])
             }
         }
     }

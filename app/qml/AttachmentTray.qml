@@ -11,6 +11,8 @@ import QtQuick.Layouts
 // A field you have to go and find is a field that stays empty.
 Rectangle {
     id: root
+    /// The composer's, or a conversation's.
+    property var attachments: composer.attachments
 
     implicitHeight: visible ? column.implicitHeight + Theme.s2 * 2 : 0
     radius: Theme.radius
@@ -22,7 +24,7 @@ Rectangle {
         spacing: Theme.s2
 
         Repeater {
-            model: composer.attachments
+            model: root.attachments
             delegate: RowLayout {
                 id: row
                 required property int index
@@ -45,7 +47,7 @@ Rectangle {
                         if (request !== row.describing) return
                         row.describing = 0
                         if (ok && text.length > 0) {
-                            composer.attachments.setDescription(row.index, text)
+                            root.attachments.setDescription(row.index, text)
                             row.drafted = true
                         } else {
                             session.toast(error)
@@ -130,7 +132,7 @@ Rectangle {
                         text: row.description
                         // As it is typed: a field left by pressing Post, or
                         // while the file is still uploading, counts too.
-                        onTextEdited: composer.attachments.setDescription(row.index, text)
+                        onTextEdited: root.attachments.setDescription(row.index, text)
                         color: Theme.label
                         font.pointSize: Theme.caption
                         Accessible.name: qsTr("Description for %1").arg(row.fileName)
@@ -179,7 +181,7 @@ Rectangle {
                     visible: row.state === 3
                     text: "↻"
                     contentItem: Icon { name: "refresh"; fallback: "↻"; size: 16; color: Theme.label }
-                    onClicked: composer.attachments.retry(row.index)
+                    onClicked: root.attachments.retry(row.index)
                     Accessible.name: qsTr("Try again")
                     ToolTip.text: qsTr("Try again")
                     ToolTip.visible: hovered
@@ -188,12 +190,12 @@ Rectangle {
                     Layout.alignment: Qt.AlignTop
                     text: "✕"
                     contentItem: Icon { name: "close"; fallback: "✕"; size: 16; color: Theme.label }
-                    onClicked: composer.attachments.remove(row.index)
+                    onClicked: root.attachments.remove(row.index)
                     Accessible.name: qsTr("Remove %1").arg(row.fileName)
                 }
             }
         }
     }
 
-    MediaEditor { id: editor }
+    MediaEditor { id: editor; attachments: root.attachments }
 }

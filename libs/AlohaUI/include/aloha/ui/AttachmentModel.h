@@ -82,6 +82,9 @@ public:
     Q_INVOKABLE void attach(const QUrl& localFile, const QString& description = {});
     /// 07 §6 — a file already on the Nextcloud, copied server-side.
     Q_INVOKABLE void attachNextcloudFile(const QString& path);
+    /// G52 — the pictures and videos on the clipboard. False when there are
+    /// none, and the text field pastes as usual.
+    Q_INVOKABLE bool pasteFromClipboard();
     Q_INVOKABLE void remove(int row);
     Q_INVOKABLE void setDescription(int row, const QString& text);
     /// G50 — the subject's place, x and y from -1 to 1 (y up), as Mastodon
