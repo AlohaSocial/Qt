@@ -280,8 +280,11 @@ including on metered connections."
 **As built:** the toggle is Settings → Reading → "Play videos automatically"
 (default on). It decides whether the short on screen and a video opened in the
 media viewer start by themselves; a click, `Space` or `P` plays and pauses
-either way, and the paused state is drawn. In-row videos in Home and Photos do
-not play inline yet, and there is no preload or metered/battery adaptation.
+either way, and the paused state is drawn. A GIF (`InlineLoop.qml`) plays in its
+row, silent and over and over, while its middle is on the screen and the list
+is not moving; it stays a still with this setting off, with Reduce motion, or
+covered as sensitive. In-row videos in Home and Photos do not play inline yet,
+and there is no preload or metered/battery adaptation.
 "Start videos muted" holds for every video player (watch page, viewer, Shorts,
 stories); a video taken into its own window keeps the sound it had. A window
 closed to the tray, or closed on macOS while the app runs on, pauses its video;

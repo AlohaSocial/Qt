@@ -153,6 +153,7 @@ set(ALOHA_QML
     StoryComposer.qml
     StoryPlayer.qml
     StoryAnswerBar.qml
+    InlineLoop.qml
     StoryAnswersDialog.qml
     NextcloudSettings.qml
     ComposerAuthor.qml

@@ -30,6 +30,7 @@ QVariantList attachmentMaps(const QList<models::MediaAttachment>& attachments)
         item[QStringLiteral("description")] = a.description;
         item[QStringLiteral("isVideo")] = a.kind != models::AttachmentKind::Image && a.isVisual();
         item[QStringLiteral("kind")] = models::attachmentKindToString(a.kind);
+        item[QStringLiteral("animated")] = a.isAnimated();
         out.append(item);
     }
     return out;

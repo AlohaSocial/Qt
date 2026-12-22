@@ -32,20 +32,30 @@ Item {
         index = startIndex || 0
         authorName = author || ""
         open = attachments.length > 0
-        zoom = 1
-        panX = 0; panY = 0
+        reset()
         forceActiveFocus()
     }
     function close() { open = false; altVisible = false }
     function next() { if (index < attachments.length - 1) { index++; reset() } }
     function previous() { if (index > 0) { index--; reset() } }
-    function reset() { zoom = 1; panX = 0; panY = 0; altVisible = false }
+    function fit() { zoom = 1; panX = 0; panY = 0 }
+    function reset() {
+        fit()
+        altVisible = false
+        pictureMoves = prefs.autoplayVideo && !Theme.reduceMotion
+    }
 
     property real zoom: 1
     property real panX: 0
     property real panY: 0
     property bool altVisible: false
     readonly property real maxZoom: 5
+    /// A GIF starts as a video does, and a click or Space holds it.
+    property bool pictureMoves: true
+    function togglePlay() {
+        if (root.video) root.video.togglePlay()
+        else root.pictureMoves = !root.pictureMoves
+    }
 
     // 06 §8 — arrows move, space plays, +/- zoom, 0 fits, escape dismisses.
     Keys.onPressed: (event) => {
@@ -56,9 +66,9 @@ Item {
         case Qt.Key_Plus: case Qt.Key_Equal:
             zoom = Math.min(maxZoom, zoom * 1.25); break
         case Qt.Key_Minus:
-            zoom = Math.max(1, zoom / 1.25); if (zoom === 1) reset(); break
-        case Qt.Key_0: reset(); break
-        case Qt.Key_Space: if (root.video) root.video.togglePlay(); break
+            zoom = Math.max(1, zoom / 1.25); if (zoom === 1) fit(); break
+        case Qt.Key_0: fit(); break
+        case Qt.Key_Space: root.togglePlay(); break
         default: return
         }
         event.accepted = true
@@ -85,7 +95,24 @@ Item {
             anchors.fill: parent
             active: root.current !== null && !root.current.isVideo
             visible: active
-            sourceComponent: Image {
+            sourceComponent: root.current && root.current.animated === true ? movingPicture : picture
+        }
+        Component {
+            id: movingPicture
+            AnimatedImage {
+                source: root.open && root.current ? root.current.url : ""
+                fillMode: Image.PreserveAspectFit
+                asynchronous: true
+                cache: true   // or it plays only once, see InlineLoop
+                paused: !root.pictureMoves
+                scale: root.zoom
+                x: root.panX
+                y: root.panY
+            }
+        }
+        Component {
+            id: picture
+            Image {
                 source: root.current ? root.current.url : ""
                 fillMode: Image.PreserveAspectFit
                 asynchronous: true
@@ -111,7 +138,7 @@ Item {
             sourceComponent: MpvPlayer {
                 source: root.current ? root.current.url : ""
                 muted: root.prefs.startMuted
-                loop: false
+                loop: root.current !== null && root.current.kind === "gifv"
             }
             PauseWhenHidden { onHidden: if (root.video) root.video.pause() }
             onLoaded: if (root.prefs.autoplayVideo) root.video.play()
@@ -159,7 +186,7 @@ Item {
             }
         }
         TapHandler {
-            onSingleTapped: if (root.video) root.video.togglePlay()
+            onSingleTapped: root.togglePlay()
             onDoubleTapped: root.zoom = root.zoom > 1 ? 1 : 2.5
         }
     }

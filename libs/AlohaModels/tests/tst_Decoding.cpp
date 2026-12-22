@@ -217,6 +217,24 @@ private slots:
         QVERIFY(!a->original.width.has_value());
     }
 
+    void aGifIsKnownByItsTypeWhereTheServerSaysIt()
+    {
+        const auto moves = [](const char* json) {
+            const auto a = MediaAttachment::fromJson(obj(json));
+            // Kept in the store, it must still move tomorrow.
+            const auto again = a ? MediaAttachment::fromJson(a->toJson()) : a;
+            return a && again && a->isAnimated() && again->isAnimated();
+        };
+        // Nextcloud Social: an address without an ending, and `media_type`.
+        QVERIFY(moves(R"({"id":"1","type":"image","url":"https:\/\/e/media/0a1b","media_type":"image\/gif"})"));
+        QVERIFY(!moves(R"({"id":"1","type":"image","url":"https:\/\/e/media/0a1b","media_type":"image\/jpeg"})"));
+        // Mastodon: a film it calls gifv, and nothing said about pictures.
+        QVERIFY(moves(R"({"id":"1","type":"gifv","url":"https:\/\/e/a.mp4"})"));
+        QVERIFY(moves(R"({"id":"1","type":"image","url":"https:\/\/e/a.GIF?1"})"));
+        QVERIFY(!moves(R"({"id":"1","type":"image","url":"https:\/\/e/a.png"})"));
+        QVERIFY(!moves(R"({"id":"1","type":"video","url":"https:\/\/e/a.mp4"})"));
+    }
+
     void absentAndNullPollBothMeanNoPoll()
     {
         const auto absent = Status::fromJson(statusWith(QString()));

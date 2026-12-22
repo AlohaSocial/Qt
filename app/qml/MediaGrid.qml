@@ -45,7 +45,7 @@ Item {
                 readonly property bool described:
                     cell.item.description !== undefined && cell.item.description.length > 0
                 readonly property bool moving: cell.item.isVideo
-                readonly property bool gif: cell.item.kind === "gifv"
+                readonly property bool gif: cell.item.animated === true
 
                 width: root.count === 1 ? grid.width : (grid.width - grid.spacing) / 2
                 height: root.count === 1 ? grid.height
@@ -75,10 +75,23 @@ Item {
                     aspect: cell.item.aspect
                 }
 
+                // A GIF plays here, over its still; the fourth of more than
+                // four is only there to say how many follow.
+                Loader {
+                    id: loop
+                    anchors.fill: parent
+                    active: cell.gif && !root.covered && !(cell.index === 3 && root.count > 4)
+                    sourceComponent: InlineLoop {
+                        source: cell.item.url
+                        film: cell.moving
+                        aspect: cell.item.aspect
+                    }
+                }
+
                 // A video carries a play affordance; playback is the viewer's.
                 Rectangle {
                     anchors.centerIn: parent
-                    visible: cell.moving && !root.covered
+                    visible: cell.moving && !root.covered && !(loop.item && loop.item.playing)
                     width: 44; height: 44; radius: 22
                     color: Qt.rgba(0, 0, 0, 0.5)
                     Icon {
