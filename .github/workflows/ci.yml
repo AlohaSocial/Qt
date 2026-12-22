@@ -35,6 +35,7 @@ jobs:
         run: tools/check-spdx.sh
       - name: Install the validators
         run: |
+          printf 'Acquire::Retries "5";\nAcquire::http::Timeout "20";\nAcquire::https::Timeout "20";\n' | sudo tee /etc/apt/apt.conf.d/80-retries >/dev/null
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends appstream desktop-file-utils
       - name: Desktop entry and AppStream metadata
@@ -66,6 +67,7 @@ jobs:
           persist-credentials: false
       - name: Install the tools and libraries
         run: |
+          printf 'Acquire::Retries "5";\nAcquire::http::Timeout "20";\nAcquire::https::Timeout "20";\n' | sudo tee /etc/apt/apt.conf.d/80-retries >/dev/null
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             ninja-build xvfb dbus fonts-dejavu-core \
@@ -208,20 +210,23 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # On Intel: GitHub often has no Apple Silicon machine free, and the job is then
+  # cancelled. Without libmpv: Homebrew has no Intel build of it any more, and
+  # making one takes most of an hour. The Apple Silicon package has libmpv.
   macos:
     name: macOS
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install libmpv, ninja and a message bus for the Linux suites
+      - name: Install ninja and a message bus for the Linux suites
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
           HOMEBREW_NO_INSTALL_CLEANUP: "1"
         run: |
-          for formula in mpv ninja dbus; do
+          for formula in ninja dbus; do
             brew list "$formula" >/dev/null 2>&1 || brew install --quiet "$formula"
           done
       - name: Install Qt
@@ -236,6 +241,7 @@ jobs:
           cmake -S . -B build -G Ninja
           -DCMAKE_BUILD_TYPE=RelWithDebInfo
           -DALOHA_WARNINGS_AS_ERRORS=ON
+          -DALOHA_WITH_MPV=OFF
       - name: Build
         run: cmake --build build -- -k 0
       - name: Test

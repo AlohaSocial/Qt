@@ -50,15 +50,16 @@ jobs:
     name: macOS (${{ matrix.arch }})
     needs: version
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 75
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: macos-15
-            arch: arm64
-          - os: macos-15-intel
-            arch: x86_64
+        # Homebrew has no Intel build of libmpv any more: making one takes most of
+        # an hour, so a pull request leaves the Intel package out.
+        include: >-
+          ${{ fromJSON(github.event_name == 'pull_request'
+          && '[{"os":"macos-15","arch":"arm64"}]'
+          || '[{"os":"macos-15","arch":"arm64"},{"os":"macos-15-intel","arch":"x86_64"}]') }}
     env:
       DMG: AlohaSocial-${{ needs.version.outputs.version }}-macos-${{ matrix.arch }}.dmg
       # Homebrew's libmpv runs on the system it was built for, and later.
@@ -241,6 +242,7 @@ jobs:
           persist-credentials: false
       - name: Install the tools and libraries
         run: |
+          printf 'Acquire::Retries "5";\nAcquire::http::Timeout "20";\nAcquire::https::Timeout "20";\n' | sudo tee /etc/apt/apt.conf.d/80-retries >/dev/null
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             ninja-build patchelf xvfb dbus fonts-dejavu-core desktop-file-utils \
@@ -297,6 +299,7 @@ jobs:
           persist-credentials: false
       - name: Install flatpak-builder
         run: |
+          printf 'Acquire::Retries "5";\nAcquire::http::Timeout "20";\nAcquire::https::Timeout "20";\n' | sudo tee /etc/apt/apt.conf.d/80-retries >/dev/null
           sudo apt-get update
           sudo apt-get install -y flatpak flatpak-builder
           # Ubuntu 24.04 keeps bubblewrap from making its sandbox.
