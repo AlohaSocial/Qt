@@ -73,6 +73,39 @@ private Q_SLOTS:
         n.urgent = true;
         QVERIFY(!toastXml(n).contains(QLatin1String("silent")));
     }
+    void buttonsAndAFieldToAnswerIn()
+    {
+        DesktopNotification n = sample();
+        QVERIFY(!toastXml(n).contains(QLatin1String("<actions>")));
+        n.actions = {{QStringLiteral("reply"), QStringLiteral("Reply"), true,
+                      QStringLiteral("Your \"answer\""), QStringLiteral("Send")},
+                     {QStringLiteral("like"), QStringLiteral("Like <3"), false, {}, {}}};
+        QStringList seen;
+        QXmlStreamReader reader(toastXml(n));
+        while (!reader.atEnd()) {
+            if (reader.readNext() != QXmlStreamReader::StartElement) {
+                continue;
+            }
+            const auto a = reader.attributes();
+            if (reader.name() == QLatin1String("input")) {
+                seen << a.value(QLatin1String("id")).toString() + u'|' + a.value(QLatin1String("placeHolderContent")).toString();
+            } else if (reader.name() == QLatin1String("action")) {
+                seen << a.value(QLatin1String("arguments")).toString() + u'|' + a.value(QLatin1String("content")).toString() + u'|'
+                        + a.value(QLatin1String("hint-inputId")).toString();
+            }
+        }
+        QVERIFY(!reader.hasError());
+        QCOMPARE(seen, (QStringList{QStringLiteral("reply|Your \"answer\""), QStringLiteral("reply|Send|reply"),
+                                    QStringLiteral("like|Like <3|")}));
+    }
+    void moreButtonsThanWindowsTakesAreLeftOut()
+    {
+        DesktopNotification n = sample();
+        for (int i = 0; i < 8; ++i) {
+            n.actions.append({QString::number(i), QString::number(i), false, {}, {}});
+        }
+        QCOMPARE(toastXml(n).count(QLatin1String("<action ")), 5);
+    }
     void tagsAreShortAndTellKeysApart()
     {
         const QString key(300, u'k');

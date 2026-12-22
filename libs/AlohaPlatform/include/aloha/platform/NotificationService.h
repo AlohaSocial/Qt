@@ -41,9 +41,9 @@ class TrayService;
 ///
 ///   macOS    UNNotificationAction, UNTextInputNotificationAction
 ///   Linux    the actions of Notify; "inline-reply" where it is advertised
-///   Windows  a toast's <actions>: <input type="text"> with a reply button
-///            (hint-inputId) and buttons with activationType "background" or
-///            "foreground"; arguments carry id and payload. Not written yet.
+///   Windows  a toast's <actions>: an <input type="text"> beside its button
+///            (hint-inputId) and plain buttons, argument = id. Only while the
+///            app runs: starting it from a press needs a COM activator.
 struct NotificationAction {
     QString id;
     QString title;
