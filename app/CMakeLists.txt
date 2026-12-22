@@ -254,6 +254,16 @@ endif()
 
 aloha_set_warnings(alohasocial)
 
+if(APPLE)
+    # What Info.plist promises is what the compiler was told. Told nothing, it
+    # builds for the system it runs on.
+    set(ALOHA_MACOS_MINIMUM ${CMAKE_OSX_DEPLOYMENT_TARGET})
+    if(NOT ALOHA_MACOS_MINIMUM)
+        execute_process(COMMAND sw_vers -productVersion
+            OUTPUT_VARIABLE ALOHA_MACOS_MINIMUM OUTPUT_STRIP_TRAILING_WHITESPACE)
+    endif()
+endif()
+
 set_target_properties(alohasocial PROPERTIES
     MACOSX_BUNDLE_BUNDLE_NAME "Aloha Social"
     MACOSX_BUNDLE_GUI_IDENTIFIER com.nextcloud.AlohaSocial
