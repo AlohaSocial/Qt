@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/ui/AttachmentModel.h"
 #include <QPointF>
+#include <QClipboard>
 #include <QDir>
+#include <QGuiApplication>
+#include <QImage>
+#include <QMimeData>
 #include <QImageReader>
 #include "aloha/models/Json.h"
 #include "aloha/ui/PhotoFilters.h"
@@ -361,6 +365,45 @@ void AttachmentModel::drop(const Row& row)
     if (row.state == State::Processing) {
         uploader_->stopFollowing(row.mediaId);
     }
+}
+
+bool AttachmentModel::pasteFromClipboard()
+{
+    auto* app = qobject_cast<QGuiApplication*>(QCoreApplication::instance());
+    if (app == nullptr) {
+        return false;
+    }
+    const QMimeData* mime = QGuiApplication::clipboard()->mimeData();
+    if (mime == nullptr) {
+        return false;
+    }
+    // Files first: a copied photo file pastes as itself, not as a re-encoded
+    // screenshot of its icon.
+    static const QStringList mediaSuffixes{
+        QStringLiteral("jpg"), QStringLiteral("jpeg"), QStringLiteral("png"), QStringLiteral("gif"),
+        QStringLiteral("webp"), QStringLiteral("heic"), QStringLiteral("avif"), QStringLiteral("mp4"),
+        QStringLiteral("mov"), QStringLiteral("webm"), QStringLiteral("m4v")};
+    bool attached = false;
+    if (mime->hasUrls()) {
+        for (const QUrl& url : mime->urls()) {
+            if (url.isLocalFile()
+                && mediaSuffixes.contains(QFileInfo(url.toLocalFile()).suffix().toLower())) {
+                attach(url);
+                attached = true;
+            }
+        }
+    }
+    if (!attached && mime->hasImage()) {
+        const QImage image = qvariant_cast<QImage>(mime->imageData());
+        if (!image.isNull()) {
+            const QUrl target = QUrl::fromLocalFile(privatemedia::newFile(QStringLiteral("png")));
+            if (image.save(target.toLocalFile(), "PNG")) {
+                attach(target);
+                attached = true;
+            }
+        }
+    }
+    return attached;
 }
 
 void AttachmentModel::remove(int row)

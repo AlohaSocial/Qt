@@ -11,6 +11,27 @@
 
 namespace aloha::ui {
 
+QVariantList attachmentMaps(const QList<models::MediaAttachment>& attachments)
+{
+    // 06 §8 — the viewer takes a list of attachments and a start index,
+    // and knows nothing about which mode opened it.
+    QVariantList out;
+    out.reserve(attachments.size());
+    for (const models::MediaAttachment& a : attachments) {
+        QVariantMap item;
+        item[QStringLiteral("url")] = a.url.toString();
+        item[QStringLiteral("preview")] = a.previewUrl ? a.previewUrl->toString() : a.url.toString();
+        item[QStringLiteral("blurHash")] = a.blurhash;
+        item[QStringLiteral("aspect")] = a.original.effectiveAspect().value_or(4.0 / 3.0);
+        // An ALT badge only where a description exists; never a fake one.
+        item[QStringLiteral("description")] = a.description;
+        item[QStringLiteral("isVideo")] = a.kind != models::AttachmentKind::Image && a.isVisual();
+        item[QStringLiteral("kind")] = models::attachmentKindToString(a.kind);
+        out.append(item);
+    }
+    return out;
+}
+
 QString relativeTime(const QDateTime& when, const QDateTime& now)
 {
     if (!when.isValid()) {
@@ -347,28 +368,8 @@ QVariant TimelineModel::data(const QModelIndex& index, int role) const
         const auto aspect = s.attachments.front().original.effectiveAspect();
         return aspect.value_or(4.0 / 3.0);
     }
-    case AttachmentsRole: {
-        // 06 §8 — the viewer takes a list of attachments and a start index,
-        // and knows nothing about which mode opened it.
-        QVariantList out;
-        out.reserve(s.attachments.size());
-        for (const models::MediaAttachment& a : s.attachments) {
-            QVariantMap item;
-            item[QStringLiteral("url")] = a.url.toString();
-            item[QStringLiteral("preview")] =
-                a.previewUrl ? a.previewUrl->toString() : a.url.toString();
-            item[QStringLiteral("blurHash")] = a.blurhash;
-            item[QStringLiteral("aspect")] =
-                a.original.effectiveAspect().value_or(4.0 / 3.0);
-            // An ALT badge only where a description exists; never a fake one.
-            item[QStringLiteral("description")] = a.description;
-            item[QStringLiteral("isVideo")] =
-                a.kind != models::AttachmentKind::Image && a.isVisual();
-            item[QStringLiteral("kind")] = models::attachmentKindToString(a.kind);
-            out.append(item);
-        }
-        return out;
-    }
+    case AttachmentsRole:
+        return attachmentMaps(s.attachments);
     case AttachmentIsVideoRole:
         return !s.attachments.isEmpty() && s.attachments.front().isVisual()
             && s.attachments.front().kind != models::AttachmentKind::Image;

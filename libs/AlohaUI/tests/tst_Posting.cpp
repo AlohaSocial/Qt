@@ -1026,6 +1026,80 @@ private slots:
         QCOMPARE(server_->sentPosts().first().value(u"post_as").toString(), QStringLiteral("garden"));
         QTRY_VERIFY(composer_->postAs().isEmpty());
     }
+
+    // ---- Pictures in a conversation ----------------------------------------------
+
+    void aMessageCanBeJustAPicture()
+    {
+        startSignedIn();
+        ChatController* chat = session_->chat();
+        chat->startNew(QStringLiteral("@bob"), QStringLiteral("Bob"));
+        QVERIFY(!chat->canSend());
+        AttachmentModel* tray = chat->attachments();
+        QCOMPARE(chat->attachments(), tray);
+        tray->attach(picture());
+        QVERIFY(!chat->canSend());   // still uploading
+        QTRY_VERIFY(chat->canSend());
+        tray->setDescription(0, QStringLiteral("A beach"));
+        server_->answerNext("POST", kStatuses, 500, R"({"error":"Broken"})");
+        chat->sendDraft();
+        QTRY_VERIFY(!chat->error().isEmpty());
+        QCOMPARE(tray->rowCount(), 1);
+        chat->sendDraft();
+        QTRY_COMPARE(tray->rowCount(), 0);
+        QCOMPARE(creates().size(), 2);
+        QCOMPARE(creates().at(0).idempotencyKey, creates().at(1).idempotencyKey);
+        const QJsonObject sent = server_->sentPosts().last();
+        QCOMPARE(sent.value(u"status").toString(), QStringLiteral("@bob"));
+        QCOMPARE(sent.value(u"media_ids").toArray().size(), 1);
+        QCOMPARE(sent.value(u"visibility").toString(), QStringLiteral("direct"));
+        // The description was on the server before the message went out.
+        const auto log = server_->requests();
+        qsizetype described = -1;
+        qsizetype posted = -1;
+        for (qsizetype i = 0; i < log.size(); ++i) {
+            if (log.at(i).method == "PUT" && log.at(i).body.contains("beach")) {
+                described = i;
+            } else if (log.at(i).method == "POST" && log.at(i).url.path() == kStatuses && posted < 0) {
+                posted = i;
+            }
+        }
+        QVERIFY(described >= 0 && described < posted);
+    }
+
+    void aPictureStaysInItsConversation()
+    {
+        startWithTwoAccounts();
+        ChatController* chat = session_->chat();
+        chat->startNew(QStringLiteral("@bob"), QStringLiteral("Bob"));
+        chat->attachments()->attach(picture());
+        chat->startNew(QStringLiteral("@carol"), QStringLiteral("Carol"));
+        QCOMPARE(chat->attachments()->rowCount(), 0);
+        session_->switchAccount(bea_);
+        chat->startNew(QStringLiteral("@bob"), QStringLiteral("Bob"));
+        QCOMPARE(chat->attachments()->rowCount(), 0);
+        session_->switchAccount(alice_);
+        chat->startNew(QStringLiteral("@bob"), QStringLiteral("Bob"));
+        QCOMPARE(chat->attachments()->rowCount(), 1);
+        QTRY_VERIFY(chat->canSend());
+        const auto uploads = server_->requestsTo("POST", QStringLiteral("/api/v2/media"));
+        QCOMPARE(uploads.size(), 1);
+        QCOMPARE(uploads.first().authorization, QByteArray("Bearer ") + kAlice.toUtf8());
+    }
+
+    void aCallLinkLeavesThePictureBehind()
+    {
+        startSignedIn();
+        ChatController* chat = session_->chat();
+        chat->startNew(QStringLiteral("@bob"), QStringLiteral("Bob"));
+        chat->attachments()->attach(picture());
+        QTRY_VERIFY(chat->canSend());
+        chat->send(QStringLiteral("Join me in a call: https://cloud.example/call/abc"));
+        QTRY_VERIFY(!chat->sending());
+        QCOMPARE(server_->sentPosts().size(), 1);
+        QVERIFY(!server_->sentPosts().first().contains(u"media_ids"));
+        QCOMPARE(chat->attachments()->rowCount(), 1);
+    }
 };
 
 QTEST_MAIN(TestPosting)

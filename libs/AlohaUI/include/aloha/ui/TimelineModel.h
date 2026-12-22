@@ -307,6 +307,10 @@ private:
 
 /// Relative time, the one place it is formatted. Exposed for tests.
 [[nodiscard]] QString relativeTime(const QDateTime& when, const QDateTime& now);
+
+/// A post's media as MediaGrid and the viewer take them: [{url, preview,
+/// blurHash, aspect, description, isVideo, kind}].
+[[nodiscard]] QVariantList attachmentMaps(const QList<models::MediaAttachment>&);
 /// The full local date and time, for the thread footer and edit history.
 [[nodiscard]] QString absoluteTime(const QDateTime& when);
 /// 05 §4 — counts are hidden when zero, and compact above a thousand.

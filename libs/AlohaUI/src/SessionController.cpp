@@ -498,7 +498,7 @@ void SessionController::rewireForAccount()
     if (composer_ != nullptr) {
         composer_->setDrafts(drafts_.get(), account_.id);
         passPostingAccount();
-        chat_.setClient(postingClient_, signedIn() ? account_.serverAccountId : QString());
+        chat_.setClient(postingClient_, account_.id, signedIn() ? account_.serverAccountId : QString());
         stories_.configure(postingClient_, postingUploader_, signedIn() && capabilities_.stories,
                            account_.serverAccountId);
         // The Nextcloud a Social account lives on is where it is suggested.
@@ -848,6 +848,7 @@ void SessionController::removeAccount(const QString& localId)
     if (composer_ != nullptr) {
         composer_->forgetAccount(id);
     }
+    chat_.forgetAccount(id);
     posting_->forget(id);
     // 03 §4 — every local trace: the token, the rows and the cache (the
     // tables cascade from the account's row), and its settings. The picture
@@ -2559,6 +2560,7 @@ void SessionController::passPostingAccount()
     }
     postingClient_ = me.client;
     postingUploader_ = me.uploader;
+    chat_.setUploader(postingUploader_, me.capabilities.limits.maxMediaAttachments);
     if (composer_ != nullptr) {
         composer_->setAccount(me);
     }
