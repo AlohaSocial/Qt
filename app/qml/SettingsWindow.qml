@@ -868,7 +868,9 @@ Window {
                     SettingsHint {
                         visible: root.presence.globalShortcutAvailable
                         text: root.presence.globalShortcutRefused
-                              ? qsTr("Another app already uses this shortcut.")
+                              ? (Qt.platform.os === "linux"
+                                 ? qsTr("Your desktop did not set the shortcut up. Switch this off and on again to be asked once more.")
+                                 : qsTr("Another app already uses this shortcut."))
                               : Qt.platform.os === "osx"
                                 ? qsTr("Selected text in any app can also be sent here: Services → Post to Aloha Social.")
                                 : Qt.platform.os === "linux"

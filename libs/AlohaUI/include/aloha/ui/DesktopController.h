@@ -73,7 +73,7 @@ class DesktopController : public QObject {
     Q_PROPERTY(int badgeCount READ badgeCount NOTIFY changed)
     /// G115 — New Post from anywhere.
     Q_PROPERTY(bool globalShortcutAvailable READ globalShortcutAvailable CONSTANT)
-    Q_PROPERTY(QString globalShortcutKey READ globalShortcutKey CONSTANT)
+    Q_PROPERTY(QString globalShortcutKey READ globalShortcutKey NOTIFY changed)
     Q_PROPERTY(bool globalShortcut READ globalShortcut WRITE setGlobalShortcut NOTIFY changed)
     Q_PROPERTY(bool globalShortcutRefused READ globalShortcutRefused NOTIFY changed)
     /// G91 — Focus: no numbers, no boosts, no trends, notifications held

@@ -36,6 +36,9 @@ elseif(UNIX)
         src/Icons_theme.cpp
         src/NowPlayingService_linux.cpp
         src/GlobalShortcut_linux.cpp
+        src/PortalAutostart.cpp
+        src/PortalGlobalShortcut.cpp
+        src/PortalRequest.cpp
         src/CredentialStore_secretservice.cpp)
 elseif(WIN32)
     list(APPEND ALOHA_PLATFORM_SOURCES src/WindowChrome_win.cpp src/Icons_win.cpp
@@ -110,5 +113,20 @@ if(TARGET Qt6::DBus AND NOT WIN32)
         LINK AlohaPlatform Qt6::DBus)
     if(TARGET tst_AlohaSecretService)
         target_include_directories(tst_AlohaSecretService PRIVATE src)
+    endif()
+
+    # The same for what talks to the desktop over the session bus:
+    # notifications, the portals, the media controls.
+    set(_aloha_desktop_sources tests/tst_LinuxDesktop.cpp)
+    if(APPLE)
+        list(APPEND _aloha_desktop_sources src/NotificationService_linux.cpp
+            src/NowPlayingService_linux.cpp src/PortalAutostart.cpp
+            src/PortalGlobalShortcut.cpp src/PortalRequest.cpp)
+    endif()
+    aloha_test(tst_AlohaLinuxDesktop
+        SOURCES ${_aloha_desktop_sources}
+        LINK AlohaPlatform Qt6::DBus)
+    if(TARGET tst_AlohaLinuxDesktop)
+        target_include_directories(tst_AlohaLinuxDesktop PRIVATE src)
     endif()
 endif()

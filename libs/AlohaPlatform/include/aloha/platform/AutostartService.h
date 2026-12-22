@@ -6,7 +6,8 @@
 //   macOS    SMAppService.mainApp (Login Items). The app opens as usual; macOS
 //            gives no way to tell a login launch from any other.
 //   Windows  a value under HKCU\Software\Microsoft\Windows\CurrentVersion\Run
-//   Linux    an XDG autostart entry, ~/.config/autostart/<id>.desktop
+//   Linux    an XDG autostart entry, ~/.config/autostart/<id>.desktop; in a
+//            Flatpak the Background portal, which asks the person
 //
 // Off by default, and nothing is written until the person turns it on. On
 // Windows and Linux the entry passes --background, which starts the app in
@@ -18,6 +19,7 @@
 
 #include <QString>
 
+#include <functional>
 #include <memory>
 
 class QSettings;
@@ -39,10 +41,17 @@ public:
     [[nodiscard]] virtual bool available() const = 0;
     [[nodiscard]] virtual QString unavailableReason() const { return {}; }
     [[nodiscard]] virtual State state() const = 0;
-    /// Returns false with `error` set when the system refused.
+    /// Returns false with `error` set when the system refused. Where the
+    /// system asks the person first (the Flatpak portal) it is true as soon
+    /// as the question is asked, and the answer handler hears the rest.
     virtual bool setEnabled(bool enabled, QString* error = nullptr) = 0;
     /// macOS: opens Login Items, where a pending approval is given.
     virtual void openSystemSettings() {}
+    /// Called when a later answer is in, with what went wrong or nothing.
+    void setAnswerHandler(std::function<void(const QString& error)> handler)
+    {
+        handler_ = std::move(handler);
+    }
 
     [[nodiscard]] static std::unique_ptr<AutostartService> create();
     /// The argument a login launch carries on Windows and Linux.
@@ -50,6 +59,17 @@ public:
     /// The executable a login should start: the AppImage when running from
     /// one (its own path is a temporary mount), else this binary.
     [[nodiscard]] static QString executablePath();
+
+protected:
+    void answered(const QString& error) const
+    {
+        if (handler_) {
+            handler_(error);
+        }
+    }
+
+private:
+    std::function<void(const QString&)> handler_;
 };
 
 /// Nothing to register with.

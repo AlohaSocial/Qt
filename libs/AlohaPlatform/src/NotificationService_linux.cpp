@@ -3,10 +3,7 @@
 // Notifications Specification 1.2). 09 §3: the daemon's capabilities are read
 // once; a click arrives as ActionInvoked("default"), which every daemon that
 // advertises "actions" sends. Where no daemon answers, the tray balloon is
-// the fallback.
-//
-// Not compiled on the machine this was written on (macOS); written against
-// the specification and QtDBus's documented API.
+// the fallback. tst_AlohaLinuxDesktop runs it against a stand-in daemon.
 
 #include "aloha/platform/NotificationService.h"
 #include "aloha/platform/TrayService.h"
@@ -43,6 +40,9 @@ public:
         }
         bus_.connect(kService, kPath, kInterface, QStringLiteral("ActionInvoked"), this,
                      SLOT(onActionInvoked(uint,QString)));
+        // Sent just before ActionInvoked by daemons on Wayland.
+        bus_.connect(kService, kPath, kInterface, QStringLiteral("ActivationToken"), this,
+                     SLOT(onActivationToken(uint,QString)));
         bus_.connect(kService, kPath, kInterface, QStringLiteral("NotificationClosed"), this,
                      SLOT(onClosed(uint,uint)));
     }
@@ -67,12 +67,9 @@ public:
         if (!n.threadId.isEmpty()) {
             hints.insert(QStringLiteral("x-aloha-thread"), n.threadId);
         }
-        QString body = n.body;
+        QString body = n.subtitle.isEmpty() ? n.body : n.subtitle + QLatin1Char('\n') + n.body;
         if (capabilities_.contains(QLatin1String("body-markup"))) {
-            body = body.toHtmlEscaped();
-        }
-        if (!n.subtitle.isEmpty()) {
-            body = n.subtitle + QLatin1Char('\n') + body;
+            body = body.toHtmlEscaped();   // the subtitle is a handle, someone's text too
         }
         const uint replaces = ids_.value(n.key, 0);
         QDBusPendingCall call = daemon_.asyncCall(
@@ -108,6 +105,15 @@ private Q_SLOTS:
         const QString target = targets_.value(id);
         if (!target.isEmpty()) {
             Q_EMIT activated(target);
+        }
+    }
+
+    void onActivationToken(uint id, const QString& token)
+    {
+        // Wayland lets a window come forward only with a token from the
+        // click; Qt takes it from here when the window is activated.
+        if (targets_.contains(id) && !token.isEmpty()) {
+            qputenv("XDG_ACTIVATION_TOKEN", token.toUtf8());
         }
     }
 

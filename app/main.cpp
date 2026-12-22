@@ -310,6 +310,8 @@ int main(int argc, char* argv[])
     // G112 — the system's Now Playing and media keys.
     const auto nowPlaying = aloha::platform::NowPlayingService::create();
     session.media()->setService(nowPlaying.get());
+    QObject::connect(nowPlaying.get(), &aloha::platform::NowPlayingService::raiseRequested, &desktop,
+                     &aloha::ui::DesktopController::showWindowRequested);
 
     // 05 §9 — native on macOS, in-window elsewhere, identical in content.
     // Items that need no view model (editing, the window, quitting) are

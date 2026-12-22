@@ -23,7 +23,8 @@ public:
     /// (another app holds the key) or has no way to register one.
     virtual bool setEnabled(bool enabled) = 0;
     [[nodiscard]] virtual bool available() const = 0;
-    /// The key as the person should read it ("⌃⌥N", "Ctrl+Alt+N").
+    /// The key as the person should read it ("⌃⌥N", "Ctrl+Alt+N"); on Linux
+    /// the one the desktop assigned, once it has.
     [[nodiscard]] virtual QString keyText() const;
 
     [[nodiscard]] static std::unique_ptr<GlobalShortcut> create();
@@ -32,6 +33,9 @@ public:
 
 Q_SIGNALS:
     void activated();
+    /// Linux: the desktop answered after setEnabled(true) — the shortcut is
+    /// set up, or the person or the desktop said no.
+    void resolved(bool granted);
 };
 
 }  // namespace aloha::platform

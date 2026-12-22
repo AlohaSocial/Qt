@@ -14,6 +14,7 @@
 
 #include <QGuiApplication>
 #include <QLocale>
+#include <QPointer>
 #include <QScreen>
 #include <QSettings>
 
@@ -48,6 +49,11 @@ DesktopController::DesktopController(SessionController* session,
             if (globalShortcut_) {
                 Q_EMIT composeRequested();
             }
+        });
+        // Linux: the desktop asks the person and answers later.
+        connect(services_.shortcut, &platform::GlobalShortcut::resolved, this, [this](bool granted) {
+            shortcutRefused_ = globalShortcut_ && !granted;
+            Q_EMIT changed();
         });
         if (globalShortcut_) {
             shortcutRefused_ = !services_.shortcut->setEnabled(true);
@@ -95,6 +101,15 @@ DesktopController::DesktopController(SessionController* session,
                 &DesktopController::onTrayMenu);
         services_.badge->setMenu({{QStringLiteral("newPost"), tr("New Post")},
                                   {QStringLiteral("activities"), tr("Activities")}});
+    }
+    if (services_.autostart != nullptr) {
+        services_.autostart->setAnswerHandler([self = QPointer(this)](const QString& error) {
+            if (self != nullptr) {
+                self->startAtLoginError_ = error.isEmpty() ? QString()
+                                                           : tr("That did not work: %1").arg(error);
+                Q_EMIT self->changed();
+            }
+        });
     }
     if (closingKeepsRunning()
         && qobject_cast<QGuiApplication*>(QCoreApplication::instance()) != nullptr) {

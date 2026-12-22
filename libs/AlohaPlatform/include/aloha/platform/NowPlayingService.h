@@ -42,6 +42,8 @@ Q_SIGNALS:
     void nextRequested();
     void previousRequested();
     void stopRequested();
+    /// Linux: the media applet asked for the app's window.
+    void raiseRequested();
 };
 
 }  // namespace aloha::platform
