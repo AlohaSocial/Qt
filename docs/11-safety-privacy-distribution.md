@@ -60,17 +60,19 @@ the page opens, so it is right for a GPL build and an LGPL one alike.
 
 ## 2. Account deletion path
 
-Unchanged from [Apple 11 §2](../../Apple/docs/11-safety-privacy-appstore.md).
+As in the Apple app.
 
-The app cannot delete a fediverse account: Nextcloud Social's account is a
-Nextcloud account, and Mastodon's deletion flow is the server's. What it does:
+On Nextcloud Social the app deletes the Social account itself; on any other
+server deletion is that server's own page. What it does:
 
+- **Delete this Social account…** under Settings → Nextcloud (2026-12-22) asks
+  the server to delete it: the whole handle has to be typed and one question
+  answered, after an offer to take a copy. It takes the Nextcloud login. The
+  Nextcloud account stays, except one that was made just for Social. When the
+  server has said so, the app signs out of it as below.
 - **Sign out** revokes the token, then deletes every local trace of the account
   — credential-store entries, database rows, cached media, drafts — and says so
   before doing it.
-- **Delete your account** under Settings → Accounts links to the server's own
-  account settings page, with one line explaining that the account lives on the
-  server and only the server can remove it.
 - Removing the last account returns the app to the sign-in screen with nothing
   retained.
 
