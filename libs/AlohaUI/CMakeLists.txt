@@ -6,6 +6,7 @@ aloha_library(AlohaUI
         src/SyncScheduler.cpp
         src/SampleData.cpp
         src/SessionController.cpp
+        src/SessionSync.cpp
         src/IconProvider.cpp
         src/ComposerFlows.cpp
         src/PostJob.cpp
@@ -143,6 +144,14 @@ aloha_test(tst_AlohaTimeline
     LINK AlohaUI)
 if(TARGET tst_AlohaTimeline)
     set_tests_properties(tst_AlohaTimeline PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()
+
+aloha_test(tst_AlohaSync
+    SOURCES tests/tst_Sync.cpp
+    LINK AlohaUI Qt6::WebSockets)
+if(TARGET tst_AlohaSync)
+    set_tests_properties(tst_AlohaSync PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
 
