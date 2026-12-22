@@ -64,7 +64,7 @@ Rectangle {
             visible: root.onThisDay > 0
             text: qsTr("Look back")
             flat: true
-            onClicked: session.openFeed("api/v1/memories/on_this_day", qsTr("On this day"))
+            onClicked: session.pages.open("memories")
         }
         ToolButton {
             text: qsTr("Hide")

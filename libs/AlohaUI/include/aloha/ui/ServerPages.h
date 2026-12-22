@@ -107,6 +107,7 @@ public:
     Q_INVOKABLE void markAnnualReportRead(int year);
     Q_INVOKABLE QObject* onThisDay();
     Q_INVOKABLE QObject* recap();
+    Q_INVOKABLE QObject* setRecap(bool enabled);
 
     /// The beginning of what a post says, without its markup.
     Q_INVOKABLE static QString excerpt(const QVariantMap& status);

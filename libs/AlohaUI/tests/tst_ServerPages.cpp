@@ -499,6 +499,8 @@ private Q_SLOTS:
         QCOMPARE(week.value(QStringLiteral("this_week")).toInt(), 4);
         QCOMPARE(week.value(QStringLiteral("last_week")).toInt(), 7);
         QCOMPARE(ask(pages_->onThisDay()).list().size(), 2);
+        QCOMPARE(ask(pages_->setRecap(true)).map(), (QVariantMap{{QStringLiteral("enabled"), true}}));
+        QVERIFY(ask(pages_->recap()).map().value(QStringLiteral("enabled")).toBool());
     }
 };
 

@@ -109,6 +109,8 @@ set(ALOHA_QML
     ForYouBanner.qml
     ForYouUndo.qml
     InterestsWindow.qml
+    MemoriesWindow.qml
+    PostLine.qml
     TrayPopover.qml
     BreakReminderSetting.qml
     SignInView.qml

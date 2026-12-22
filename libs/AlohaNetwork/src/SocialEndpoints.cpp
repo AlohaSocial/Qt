@@ -295,4 +295,10 @@ Endpoint onThisDay() { return route(Method::Get, QStringLiteral("api/v1/memories
 
 Endpoint recap() { return route(Method::Get, QStringLiteral("api/v1/memories/recap")); }
 
+Endpoint setRecap(bool enabled)
+{
+    return withBody(route(Method::Post, QStringLiteral("api/v1/memories/recap")),
+                    {{QStringLiteral("enabled"), enabled}});
+}
+
 }  // namespace aloha::network::social

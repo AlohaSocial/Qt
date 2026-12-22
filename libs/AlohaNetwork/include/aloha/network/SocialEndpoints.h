@@ -92,5 +92,6 @@ namespace aloha::network::social {
 [[nodiscard]] Endpoint markAnnualReportRead(int year);                   // AnnualReportApiController :138
 [[nodiscard]] Endpoint onThisDay();                                      // MemoriesController :58
 [[nodiscard]] Endpoint recap();                                          // MemoriesController :89
+[[nodiscard]] Endpoint setRecap(bool enabled);                           // MemoriesController :114
 
 }  // namespace aloha::network::social

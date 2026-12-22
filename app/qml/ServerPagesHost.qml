@@ -10,11 +10,12 @@ Item {
     visible: false
     signal settingsPageRequested(string page)
     signal forwardRequested()
+    signal weekChanged()
 
     property var made: ({})
     readonly property var kinds: ({
         "bluesky": blueskyPage, "statistics": statisticsPage, "year": yearPage, "delivery": deliveryPage,
-        "interests": interestsPage
+        "interests": interestsPage, "memories": memoriesPage
     })
 
     /// What Ctrl+K offers: [{page, title}].
@@ -22,7 +23,8 @@ Item {
         { page: "bluesky", title: qsTr("Bluesky") },
         { page: "interests", title: qsTr("For you settings") },
         { page: "statistics", title: qsTr("Statistics") },
-        { page: "year", title: qsTr("Your year") }
+        { page: "year", title: qsTr("Your year") },
+        { page: "memories", title: qsTr("On this day") }
     ]
 
     function open(page, about) {
@@ -50,5 +52,6 @@ Item {
     Component { id: statisticsPage; StatisticsWindow { onOpenPost: (id) => root.showPost(id) } }
     Component { id: yearPage; YearWindow { onOpenPost: (id) => root.showPost(id) } }
     Component { id: deliveryPage; DeliveryWindow {} }
+    Component { id: memoriesPage; MemoriesWindow { onOpenPost: (id) => root.showPost(id); onWeekChanged: root.weekChanged() } }
     Component { id: interestsPage; InterestsWindow { onOpenTag: (name) => root.showTag(name) } }
 }

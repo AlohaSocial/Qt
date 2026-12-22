@@ -256,5 +256,6 @@ QObject* ServerPages::annualReports() { return call(social::annualReports(), &Se
 void ServerPages::markAnnualReportRead(int year) { call(social::markAnnualReportRead(year)); }
 QObject* ServerPages::onThisDay() { return call(social::onThisDay()); }
 QObject* ServerPages::recap() { return call(social::recap()); }
+QObject* ServerPages::setRecap(bool enabled) { return call(social::setRecap(enabled)); }
 
 }  // namespace aloha::ui

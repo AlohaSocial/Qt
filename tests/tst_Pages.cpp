@@ -446,6 +446,22 @@ private Q_SLOTS:
         picture(window(), QStringLiteral("looking-back"));
     }
 
+    void onThisDayAndTheWeek()
+    {
+        start();
+        press(window(), QStringLiteral("Look back"));
+        QQuickWindow* w = nullptr;
+        QTRY_VERIFY((w = titled(QStringLiteral("On this day"))) != nullptr);
+        QTRY_VERIFY(shows(w, QStringLiteral("1 year(s) ago")) || shows(w, QStringLiteral("1 year ago")));
+        QVERIFY(!shows(window(), QStringLiteral("this week.")));
+        press(w, QStringLiteral("Weekly recap"));
+        QTRY_COMPARE(sent("POST", QStringLiteral("/api/v1/memories/recap")),
+                     (QJsonObject{{QStringLiteral("enabled"), true}}));
+        QTRY_VERIFY(shows(w, QStringLiteral("this week.")));
+        QTRY_VERIFY(shows(window(), QStringLiteral("this week.")));
+        picture(w, QStringLiteral("memories"));
+    }
+
     void theSwitchesOnTheServer()
     {
         start();
