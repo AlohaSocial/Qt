@@ -7,6 +7,8 @@
 #include <QObject>
 #include <QVariantList>
 
+#include <functional>
+
 namespace aloha::ui {
 
 class AboutInfo : public QObject {
@@ -19,7 +21,15 @@ class AboutInfo : public QObject {
     /// [{name, version, licence, file}]
     Q_PROPERTY(QVariantList components READ components CONSTANT)
 public:
-    explicit AboutInfo(QString mpvVersion = {}, QObject* parent = nullptr);
+    /// A library this build uses and what it says about itself.
+    struct Library {
+        QString name;
+        QString version;
+        QString licence;   // SPDX
+    };
+    /// `media` names the video libraries; it is asked when the list is first
+    /// shown, because the answer comes from starting them.
+    explicit AboutInfo(std::function<QList<Library>()> media = {}, QObject* parent = nullptr);
 
     [[nodiscard]] QString version() const;
     [[nodiscard]] QString qtVersion() const;
@@ -30,8 +40,13 @@ public:
     /// The text of a file in LICENSES/ (embedded at :/licenses/).
     Q_INVOKABLE [[nodiscard]] QString licenceText(const QString& file) const;
 
+    /// The file in LICENSES/ with that licence's text. A GPL-2.0-or-later
+    /// library is passed on under version 3, as the app is.
+    [[nodiscard]] static QString licenceFile(const QString& spdx);
+
 private:
-    QString mpvVersion_;
+    std::function<QList<Library>()> media_;
+    mutable QVariantList components_;
 };
 
 }  // namespace aloha::ui

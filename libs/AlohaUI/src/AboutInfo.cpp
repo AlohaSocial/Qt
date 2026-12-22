@@ -10,8 +10,8 @@
 
 namespace aloha::ui {
 
-AboutInfo::AboutInfo(QString mpvVersion, QObject* parent)
-    : QObject(parent), mpvVersion_(std::move(mpvVersion))
+AboutInfo::AboutInfo(std::function<QList<Library>()> media, QObject* parent)
+    : QObject(parent), media_(std::move(media))
 {
 }
 
@@ -41,26 +41,34 @@ QString AboutInfo::issueUrl() const
     return sourceUrl() + QStringLiteral("/issues/new");
 }
 
+QString AboutInfo::licenceFile(const QString& spdx)
+{
+    if (spdx.startsWith(QLatin1String("LGPL-2"))) {
+        return QStringLiteral("LGPL-2.1-or-later.txt");
+    }
+    if (spdx.startsWith(QLatin1String("LGPL-3"))) {
+        return QStringLiteral("LGPL-3.0-only.txt");
+    }
+    return QStringLiteral("GPL-3.0-or-later.txt");
+}
+
 QVariantList AboutInfo::components() const
 {
-    const auto row = [](const QString& name, const QString& version, const QString& licence,
-                        const QString& file) {
-        return QVariantMap{{QStringLiteral("name"), name}, {QStringLiteral("version"), version},
-                           {QStringLiteral("licence"), licence}, {QStringLiteral("file"), file}};
-    };
-    QVariantList out{
-        row(QStringLiteral("Aloha Social"), version(), QStringLiteral("GPL-3.0-or-later"),
-            QStringLiteral("GPL-3.0-or-later.txt")),
-        row(QStringLiteral("Qt"), qtVersion(), QStringLiteral("LGPL-3.0-only"),
-            QStringLiteral("LGPL-3.0-only.txt")),
-    };
-    if (!mpvVersion_.isEmpty()) {
-        out.append(row(QStringLiteral("libmpv"), mpvVersion_, QStringLiteral("LGPL-2.1-or-later"),
-                       QStringLiteral("LGPL-2.1-or-later.txt")));
-        out.append(row(QStringLiteral("FFmpeg (through libmpv)"), QString(),
-                       QStringLiteral("LGPL-2.1-or-later"), QStringLiteral("LGPL-2.1-or-later.txt")));
+    if (!components_.isEmpty()) {
+        return components_;
     }
-    return out;
+    QList<Library> all{{QStringLiteral("Aloha Social"), version(), QStringLiteral("GPL-3.0-or-later")},
+                       {QStringLiteral("Qt"), qtVersion(), QStringLiteral("LGPL-3.0-only")}};
+    if (media_) {
+        all += media_();
+    }
+    for (const Library& library : std::as_const(all)) {
+        components_.append(QVariantMap{{QStringLiteral("name"), library.name},
+                                       {QStringLiteral("version"), library.version},
+                                       {QStringLiteral("licence"), library.licence},
+                                       {QStringLiteral("file"), licenceFile(library.licence)}});
+    }
+    return components_;
 }
 
 QString AboutInfo::licenceText(const QString& file) const

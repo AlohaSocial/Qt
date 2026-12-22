@@ -1264,8 +1264,9 @@ Window {
                     SettingsSeparator {}
                     SettingsLabel { text: qsTr("Licences") }
                     SettingsHint {
-                        text: qsTr("Aloha Social is free software under the GNU GPL, version 3 or later. It uses Qt and libmpv "
-                                   + "under the GNU LGPL, linked so you can replace them with your own builds.")
+                        text: qsTr("Aloha Social is free software under the GNU GPL, version 3 or later. It uses the "
+                                   + "libraries below, each under its own licence. They are separate files, which you can "
+                                   + "replace with your own builds.")
                     }
                     Repeater {
                         model: aboutApp.components

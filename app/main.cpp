@@ -50,9 +50,6 @@ Q_IMPORT_QML_PLUGIN(AlohaStylePlugin)
 #include "aloha/ui/RoundImageProvider.h"
 #include <QNetworkAccessManager>
 #include "aloha/ui/AboutInfo.h"
-#ifdef ALOHA_WITH_MPV
-#include <mpv/client.h>
-#endif
 #include "aloha/ui/StylePalette.h"
 #include "aloha/ui/ThreadModel.h"
 #include "aloha/ui/TimelineModel.h"
@@ -361,12 +358,13 @@ int main(int argc, char* argv[])
     // to outlive the engine.
     aloha::ui::ImageCacheFactory imageCache;
     // G85 — before the engine too: bindings still read it while it tears down.
-#ifdef ALOHA_WITH_MPV
-    const unsigned long mpvApi = mpv_client_api_version();
-    aloha::ui::AboutInfo about(QStringLiteral("client API %1.%2").arg(mpvApi >> 16).arg(mpvApi & 0xffff));
-#else
-    aloha::ui::AboutInfo about;
-#endif
+    aloha::ui::AboutInfo about([] {
+        QList<aloha::ui::AboutInfo::Library> out;
+        for (const aloha::media::MediaLibrary& library : aloha::media::MpvPlayer::libraries()) {
+            out.append({library.name, library.version, library.licence});
+        }
+        return out;
+    });
     QQmlApplicationEngine engine;
     engine.setNetworkAccessManagerFactory(&imageCache);
     engine.addImageProvider(QString::fromLatin1(aloha::media::BlurHashProvider::kId),
