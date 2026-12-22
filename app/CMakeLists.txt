@@ -144,6 +144,11 @@ set(ALOHA_QML
     ServerPagesHost.qml
     ServerSection.qml
     ServerSwitch.qml
+    ServerSwitches.qml
+    DeliverySettings.qml
+    AuthorizedApps.qml
+    VideoChannels.qml
+    YourData.qml
     NextcloudNeeded.qml
     PageHeading.qml
     PasswordDialog.qml
