@@ -27,8 +27,14 @@ qm=$(qtpaths --query QT_INSTALL_TRANSLATIONS)/qtbase_de.qm
 if [ -f "$qm" ]; then
     mkdir -p "$app/Contents/Resources/translations"
     cp "$qm" "$app/Contents/Resources/translations/"
-    echo "Translations = Resources/translations" >>"$app/Contents/Resources/qt.conf"
 fi
+# The one from the build points into the build folder.
+cat >"$app/Contents/Resources/qt.conf" <<'EOF'
+[Paths]
+Plugins = PlugIns
+QmlImports = Resources/qml
+Translations = Resources/translations
+EOF
 # The app uses SQLite; the other drivers want libraries nobody has.
 find "$app/Contents/PlugIns/sqldrivers" -name '*.dylib' ! -name '*sqlite*' -delete
 "$here/bundle-dylibs.py" "$app"
