@@ -30,6 +30,9 @@ struct MergeResult {
     /// The ids that were not in the timeline before, newest first — what
     /// a new-posts pill counts (G14).
     QStringList insertedIds;
+    /// The rows that left it: posts the server no longer lists inside the
+    /// page's range, and markers of gaps the page closed.
+    QStringList removedIds;
 };
 
 /// G14 — one entry as a list draws it: a post, or a "Load the posts in
@@ -53,6 +56,7 @@ struct GapFill {
     /// The hole is gone: the page was short, or it reached a post already
     /// cached below it. Otherwise the marker moved down under the page.
     bool closed = false;
+    QStringList touchedIds;
 };
 
 class TimelineRepository : public QObject {
@@ -61,21 +65,31 @@ class TimelineRepository : public QObject {
 public:
     explicit TimelineRepository(Database&, QObject* parent = nullptr);
 
-    /// Writes the statuses and their timeline entries. `atHead` means the page
-    /// came from a refresh (min_id or a cold load) rather than from paging
-    /// backwards, which is what decides whether a gap can appear.
+    /// Works a page (newest first, as the server sends it) into a timeline.
     ///
-    /// `pageWasFull` is items.size() == limit. A full page from a min_id fetch
-    /// means there may be more — 08 §8 rule 2.
+    /// Home, the public timelines and the modes are ordered by id on the
+    /// server, and so is the cache: a page is placed where its ids belong,
+    /// whatever was cached or streamed meanwhile. Within the page's range the
+    /// server's word is final — a cached post it no longer lists there is
+    /// gone. "For you" and a profile come in the server's own order; their
+    /// first page replaces the list.
     ///
-    /// The gap rule (04 §3, 08 §8 rule 2): a full page at the head that
-    /// shares no post with the cache may have left posts out between them,
-    /// so a gap marker goes between rather than joining the two. `anchored`
-    /// says the page was asked for with min_id = the newest cached post,
-    /// which makes it contiguous with the cache by construction: no gap.
+    /// `atHead` is a refresh rather than paging backwards. `pageWasFull` says
+    /// there may be more below the page.
+    ///
+    /// The gap rule (04 §3, 08 §8 rule 2): where nothing proves that the
+    /// page's lowest post and the cached one below it are neighbours, a gap
+    /// marker goes between rather than joining the two. `anchored` says the
+    /// page was asked for with min_id = the newest cached post, which makes
+    /// it contiguous with the cache by construction: no gap.
     MergeResult merge(const QString& accountId, const QString& timelineKey,
                       const QList<models::Status>& page, bool atHead,
                       bool pageWasFull, bool anchored = false);
+    /// One post from the stream. `continuous` says the stream has been up
+    /// since the last page from the top was fetched, so nothing can be
+    /// missing below the post; otherwise a gap marker goes under it.
+    MergeResult mergeStreamed(const QString& accountId, const QString& timelineKey,
+                              const models::Status& status, bool continuous);
 
     /// G14 — the timeline as a list draws it, gap rows included, newest
     /// first.
@@ -163,8 +177,23 @@ Q_SIGNALS:
 private:
     [[nodiscard]] bool writeStatus(QSqlDatabase&, const QString& accountId,
                                    const models::Status&);
-    [[nodiscard]] qint64 nextPosition(QSqlDatabase&, const QString& accountId,
-                                      const QString& key, bool atHead);
+    int removeWhere(const QString& accountId, const QString& condition, const QString& value);
+    struct Slot;
+    struct Placement {
+        bool atHead = false;
+        bool mayHaveMore = false;
+        bool joined = false;
+        QString fillsGap = {};
+        bool wholeList = false;
+    };
+    MergeResult place(const QString& accountId, const QString& timelineKey,
+                      const QList<models::Status>& page, const Placement&);
+    [[nodiscard]] bool readSlots(QSqlDatabase&, const QString& accountId, const QString& key,
+                                 const QString& downTo, QList<Slot>* out);
+    enum class Stored { Yes, No, NoRoom };
+    [[nodiscard]] Stored store(QSqlDatabase&, const QString& accountId,
+                               const QString& timelineKey, const QStringList& dropped,
+                               QList<Slot> rows, bool partly);
 
     Database& db_;
 };

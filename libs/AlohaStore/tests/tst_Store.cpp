@@ -339,6 +339,124 @@ private slots:
         QVERIFY(!repo_->hasGap(kAccount, kTimeline));
     }
 
+    // ---- Streamed posts and pages that meet them -------------------------
+
+    QStringList ids(const QString& key = kTimeline)
+    {
+        QStringList out;
+        for (const TimelineRow& row : repo_->rows(kAccount, key, 1000)) {
+            out.append(row.isGapMarker ? QStringLiteral("gap")
+                                       : QString::number(row.statusId.toInt() - 1000));
+        }
+        return out;
+    }
+
+    void aStreamedPostAfterAReconnectLeavesAGapUnderIt()
+    {
+        repo_->merge(kAccount, kTimeline, range(5, 1), true, false);
+        // The connection was down: posts may be missing below this one.
+        QVERIFY(repo_->mergeStreamed(kAccount, kTimeline, makeStatus(9), false).gapInserted);
+        QCOMPARE(ids(), (QStringList{"9", "gap", "5", "4", "3", "2", "1"}));
+        // The next one follows on it.
+        QVERIFY(!repo_->mergeStreamed(kAccount, kTimeline, makeStatus(10), true).gapInserted);
+        QCOMPARE(ids().mid(0, 3), (QStringList{"10", "9", "gap"}));
+    }
+
+    void thePageAfterAReconnectGoesUnderTheStreamedPost()
+    {
+        // The page was asked for before 9 arrived and is written after it.
+        // It used to land above 9, and the hole between 8 and 5 was joined.
+        repo_->merge(kAccount, kTimeline, range(3, 1), true, false);
+        repo_->mergeStreamed(kAccount, kTimeline, makeStatus(9), false);
+        const auto page = repo_->merge(kAccount, kTimeline, range(9, 6), true, true);
+        QVERIFY(page.gapInserted);
+        QCOMPARE(ids(), (QStringList{"9", "8", "7", "6", "gap", "3", "2", "1"}));
+        // The same without a hole: the page reaches the cache.
+        repo_->merge(kAccount, kTimeline, range(9, 3), true, true);
+        QCOMPARE(ids(), (QStringList{"9", "8", "7", "6", "5", "4", "3", "2", "1"}));
+    }
+
+    void anOlderPageThanTheTopIsPlacedByItsIds()
+    {
+        repo_->merge(kAccount, kTimeline, range(5, 1), true, false);
+        repo_->mergeStreamed(kAccount, kTimeline, makeStatus(9), true);
+        repo_->merge(kAccount, kTimeline, range(8, 4), true, true);
+        QCOMPARE(ids(), (QStringList{"9", "8", "7", "6", "5", "4", "3", "2", "1"}));
+    }
+
+    void aPageOverOneOfTwoGapsKeepsTheOther()
+    {
+        repo_->merge(kAccount, kTimeline, range(3, 1), true, false);
+        repo_->merge(kAccount, kTimeline, range(12, 10), true, true);
+        repo_->merge(kAccount, kTimeline, range(22, 20), true, true);
+        QCOMPARE(ids(), (QStringList{"22", "21", "20", "gap", "12", "11", "10", "gap",
+                                     "3", "2", "1"}));
+        // It meets 12…10 and ends below them, so what lies between it and 3
+        // is as unknown as before.
+        const auto page = repo_->merge(kAccount, kTimeline, range(22, 8), true, true);
+        QVERIFY(page.gapInserted);
+        QVERIFY(ids().endsWith("1"));
+        QCOMPARE(ids().count(QStringLiteral("gap")), 1);
+        QCOMPARE(ids().indexOf(QStringLiteral("gap")), 15);
+    }
+
+    void aPostMissingFromItsPlaceInAFreshPageLeaves()
+    {
+        repo_->merge(kAccount, kTimeline, range(10, 1), true, false);
+        QList<Status> page = range(10, 5);
+        page.removeAt(3);   // 7 was deleted while this computer was off
+        const auto result = repo_->merge(kAccount, kTimeline, page, true, true);
+        QCOMPARE(result.removedIds, QStringList{makeStatus(7).id});
+        QCOMPARE(ids(), (QStringList{"10", "9", "8", "6", "5", "4", "3", "2", "1"}));
+    }
+
+    void aLatePostGoesBetweenItsNeighboursWithoutAGap()
+    {
+        QList<Status> page = range(10, 1);
+        page.removeAt(4);   // 6
+        repo_->merge(kAccount, kTimeline, page, true, false);
+        QVERIFY(!repo_->mergeStreamed(kAccount, kTimeline, makeStatus(6), false).gapInserted);
+        QCOMPARE(ids().indexOf(QStringLiteral("6")), 4);
+        QVERIFY(!repo_->hasGap(kAccount, kTimeline));
+    }
+
+    void manyLatePostsNeverRunOutOfRoom()
+    {
+        // The gaps between positions are halved with every one of these.
+        repo_->merge(kAccount, kTimeline, {makeStatus(100), makeStatus(1)}, true, false);
+        for (int i = 2; i < 40; ++i) {
+            repo_->mergeStreamed(kAccount, kTimeline, makeStatus(i), true);
+        }
+        QStringList expected{QStringLiteral("100")};
+        for (int i = 39; i >= 1; --i) {
+            expected.append(QString::number(i));
+        }
+        QCOMPARE(ids(), expected);
+    }
+
+    void aRankedListIsReplacedByItsFirstPage()
+    {
+        const QString key = QStringLiteral("interests");
+        repo_->merge(kAccount, key, {makeStatus(3), makeStatus(9), makeStatus(1)}, true, true);
+        QCOMPARE(ids(key), (QStringList{"3", "9", "1"}));
+        repo_->merge(kAccount, key, {makeStatus(7), makeStatus(3)}, false, true);
+        QCOMPARE(ids(key), (QStringList{"3", "9", "1", "7"}));
+        repo_->merge(kAccount, key, {makeStatus(1), makeStatus(8)}, true, true);
+        QCOMPARE(ids(key), (QStringList{"1", "8"}));
+    }
+
+    void twoGapsWithNothingBetweenThemAreDrawnOnce()
+    {
+        repo_->merge(kAccount, kTimeline, range(3, 1), true, false);
+        repo_->merge(kAccount, kTimeline, range(12, 11), true, true);
+        repo_->merge(kAccount, kTimeline, range(22, 21), true, true);
+        repo_->removeStatus(kAccount, makeStatus(12).id);
+        repo_->removeStatus(kAccount, makeStatus(11).id);
+        const auto entries = repo_->entries(kAccount, kTimeline);
+        QCOMPARE(std::count_if(entries.begin(), entries.end(),
+                               [](const TimelineEntry& e) { return e.isGap(); }), 1);
+    }
+
     void markersAreKeptPerAccountAndTimeline()
     {
         QVERIFY(repo_->marker(kAccount, QStringLiteral("home")).isEmpty());

@@ -3,6 +3,7 @@
 
 #include "aloha/html/Parser.h"
 #include "aloha/models/ContentClassifier.h"
+#include "aloha/models/Json.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -176,37 +177,85 @@ bool TimelineRepository::writeStatus(QSqlDatabase& db, const QString& accountId,
     return true;
 }
 
-/// Positions advance by a stride rather than by one, so there is always room
-/// to place a row *between* two existing ones. A gap marker has to sit
-/// between the page just fetched and the cache below it, and with a stride of
-/// 1 there is no such integer.
-static constexpr qint64 kPositionStride = 1024;
+namespace {
 
-qint64 TimelineRepository::nextPosition(QSqlDatabase& db, const QString& accountId,
-                                        const QString& key, bool atHead)
+/// Positions advance by a stride rather than by one, so there is always room
+/// to place a row *between* two existing ones: a post that arrives late, or
+/// a gap marker between the page just fetched and the cache below it.
+constexpr qint64 kPositionStride = 1024;
+
+}  // namespace
+
+/// One row of a timeline while a page is worked into it.
+struct TimelineRepository::Slot {
+    /// The post's id, or for a gap marker the id of the post it stood under
+    /// when it was made: its place, which outlives the post.
+    QString id;
+    bool gap = false;
+    /// Unset for a row that is new or has to move.
+    std::optional<qint64> position;
+
+    [[nodiscard]] QString rowId() const { return gap ? u"gap:" + id : id; }
+};
+
+namespace {
+
+/// The lists whose order is the server's own and not that of the ids: the
+/// ranked "For you", and a profile with its pinned posts first.
+bool isServerOrdered(const QString& timelineKey)
 {
-    QSqlQuery q(db);
-    q.prepare(QStringLiteral(
-        "SELECT COALESCE(MAX(position), 0), COALESCE(MIN(position), 0) "
-        "FROM timeline_entry WHERE account_id = ? AND timeline_key = ?"));
-    q.addBindValue(accountId);
-    q.addBindValue(key);
-    q.exec();
-    if (!q.next()) {
-        return 0;
-    }
-    const qint64 highest = q.value(0).toLongLong();
-    const qint64 lowest  = q.value(1).toLongLong();
-    // 04 §3 — position comes from a per-timeline descending counter rather
-    // than from created_at, because boosts sort by boost time and the
-    // server's order is authoritative.
-    return atHead ? highest + kPositionStride : lowest - kPositionStride;
+    return timelineKey.endsWith(QLatin1String("interests"))
+        || timelineKey.startsWith(QLatin1String("account:"));
 }
 
-MergeResult TimelineRepository::merge(const QString& accountId,
-                                      const QString& timelineKey,
-                                      const QList<models::Status>& page,
-                                      bool atHead, bool pageWasFull, bool anchored)
+}  // namespace
+
+bool TimelineRepository::readSlots(QSqlDatabase& db, const QString& accountId,
+                                   const QString& key, const QString& downTo,
+                                   QList<Slot>* out)
+{
+    QSqlQuery q(db);
+    q.setForwardOnly(true);
+    q.prepare(QStringLiteral(
+        "SELECT status_server_id, is_gap_marker, position FROM timeline_entry "
+        "WHERE account_id = ? AND timeline_key = ? ORDER BY position DESC"));
+    q.addBindValue(accountId);
+    q.addBindValue(key);
+    if (!q.exec()) {
+        db_.report(q.lastError());
+        return false;
+    }
+    while (q.next()) {
+        const bool gap = q.value(1).toBool();
+        const QString id = q.value(0).toString();
+        out->append({gap ? id.mid(4) : id, gap, q.value(2).toLongLong()});
+        // A refresh of the top of a list thousands of posts long only
+        // concerns its top.
+        if (!downTo.isEmpty() && !gap && models::isNewerId(downTo, id)) {
+            break;
+        }
+    }
+    return true;
+}
+
+MergeResult TimelineRepository::merge(const QString& accountId, const QString& timelineKey,
+                                      const QList<models::Status>& page, bool atHead,
+                                      bool pageWasFull, bool anchored)
+{
+    return place(accountId, timelineKey, page,
+                 {.atHead = atHead, .mayHaveMore = pageWasFull, .joined = anchored});
+}
+
+MergeResult TimelineRepository::mergeStreamed(const QString& accountId,
+                                              const QString& timelineKey,
+                                              const models::Status& status, bool continuous)
+{
+    return place(accountId, timelineKey, {status},
+                 {.atHead = true, .mayHaveMore = !continuous, .joined = continuous});
+}
+
+MergeResult TimelineRepository::place(const QString& accountId, const QString& timelineKey,
+                                      const QList<models::Status>& page, const Placement& how)
 {
     MergeResult result;
     if (page.isEmpty()) {
@@ -214,122 +263,235 @@ MergeResult TimelineRepository::merge(const QString& accountId,
     }
     QSqlDatabase db = db_.connection();
     if (!db.transaction()) {
+        db_.report(db.lastError());
         return result;
     }
 
-    const bool cacheWasEmpty = newestId(accountId, timelineKey).isEmpty();
-
-    // Captured before anything is written: does the page share a post with
-    // what is already cached? A shared post proves the two ranges touch.
-    bool overlaps = false;
-    {
-        QStringList placeholders;
-        for (qsizetype i = 0; i < page.size(); ++i) {
-            placeholders.append(QStringLiteral("?"));
-        }
-        QSqlQuery q(db);
-        q.prepare(QStringLiteral(
-            "SELECT COUNT(*) FROM timeline_entry WHERE account_id = ? "
-            "AND timeline_key = ? AND is_gap_marker = 0 AND status_server_id IN (%1)")
-                      .arg(placeholders.join(u',')));
-        q.addBindValue(accountId);
-        q.addBindValue(timelineKey);
-        for (const models::Status& s : page) {
-            q.addBindValue(s.id);
-        }
-        if (q.exec() && q.next()) {
-            overlaps = q.value(0).toInt() > 0;
+    QList<Slot> before;
+    const bool partly = !how.wholeList && !isServerOrdered(timelineKey);
+    if (!readSlots(db, accountId, timelineKey, partly ? page.last().id : QString(), &before)) {
+        db.rollback();
+        return result;
+    }
+    QHash<QString, qsizetype> indexOf;
+    for (qsizetype i = 0; i < before.size(); ++i) {
+        if (!before.at(i).gap) {
+            indexOf.insert(before.at(i).id, i);
         }
     }
 
-    // The gap marker is placed between the top of the existing cache and
-    // the bottom of the page being added.
-    qint64 highestBefore = 0;
-    {
-        QSqlQuery top(db);
-        top.prepare(QStringLiteral(
-            "SELECT COALESCE(MAX(position), 0) FROM timeline_entry "
-            "WHERE account_id = ? AND timeline_key = ?"));
-        top.addBindValue(accountId);
-        top.addBindValue(timelineKey);
-        top.exec();
-        if (top.next()) {
-            highestBefore = top.value(0).toLongLong();
+    QList<Slot> fetched;
+    QSet<QString> inPage;
+    for (const models::Status& s : page) {
+        if (inPage.contains(s.id)) {
+            continue;
         }
-    }
-
-    const qint64 startPosition = nextPosition(db, accountId, timelineKey, atHead);
-    qint64 position = startPosition;
-
-    // Head insertions count upward from the highest existing position, in
-    // reverse page order, so the newest row keeps the highest position.
-    QList<models::Status> ordered = page;
-    if (atHead) {
-        std::reverse(ordered.begin(), ordered.end());
-    }
-
-    for (const models::Status& s : ordered) {
         if (!writeStatus(db, accountId, s)) {
             db.rollback();
-            return result;
+            return {};
         }
-        QSqlQuery entry(db);
-        entry.prepare(QStringLiteral(
-            "INSERT INTO timeline_entry (account_id, timeline_key, "
-            " status_server_id, position, inserted_at, is_gap_marker) "
-            "VALUES (?,?,?,?,?,0) "
-            "ON CONFLICT(account_id, timeline_key, status_server_id) DO NOTHING"));
-        entry.addBindValue(accountId);
-        entry.addBindValue(timelineKey);
-        entry.addBindValue(s.id);
-        entry.addBindValue(position);
-        position += atHead ? kPositionStride : -kPositionStride;
-        entry.addBindValue(QDateTime::currentSecsSinceEpoch());
-        if (!entry.exec()) {
-            db.rollback();
-            return result;
-        }
-        if (entry.numRowsAffected() > 0) {
+        inPage.insert(s.id);
+        const auto known = indexOf.constFind(s.id);
+        fetched.append({s.id, false,
+                        known == indexOf.cend() ? std::nullopt : before.at(*known).position});
+        if (known == indexOf.cend()) {
             ++result.inserted;
             result.insertedIds.append(s.id);
         } else {
             ++result.updated;
         }
     }
-    if (atHead) {
-        std::reverse(result.insertedIds.begin(), result.insertedIds.end());
+    // The new order: what is above the page, the page as the server sent it,
+    // what is below it.
+    QList<Slot> after;
+    QStringList dropped;
+    if (isServerOrdered(timelineKey)) {
+        // A first page is the list anew: yesterday's ranking under today's
+        // would be two lists drawn as one. A further page goes on the end.
+        if (!how.atHead) {
+            after = before;
+        } else {
+            for (const Slot& row : std::as_const(before)) {
+                if (row.gap || !inPage.contains(row.id)) {
+                    dropped.append(row.rowId());
+                }
+            }
+        }
+        for (const Slot& row : std::as_const(fetched)) {
+            if (how.atHead || !indexOf.contains(row.id)) {
+                after.append(row);
+            }
+        }
+    } else {
+        const QString top = fetched.first().id;
+        const QString bottom = fetched.last().id;
+        qsizetype firstBelow = -1;
+        QList<Slot> below;
+        for (qsizetype i = 0; i < before.size(); ++i) {
+            const Slot& row = before.at(i);
+            if (!row.gap && inPage.contains(row.id)) {
+                continue;
+            }
+            if (row.gap && row.rowId() == how.fillsGap) {
+                dropped.append(row.rowId());
+                continue;
+            }
+            if (models::isNewerId(row.id, top)) {
+                after.append(row);
+            } else if (row.gap ? row.id == bottom || models::isNewerId(bottom, row.id)
+                               : models::isNewerId(bottom, row.id)) {
+                if (!row.gap && firstBelow < 0) {
+                    firstBelow = i;
+                }
+                below.append(row);
+            } else {
+                // Inside the page's range and not in the page. A post there
+                // is gone from the server's list; a gap there is closed.
+                dropped.append(row.rowId());
+            }
+        }
+        // A page asked for below the oldest post joins on to it, so a marker
+        // left hanging under that post marks nothing.
+        while (!how.atHead && !after.isEmpty() && after.last().gap) {
+            dropped.append(after.takeLast().rowId());
+        }
+        after += fetched;
+
+        // 04 §3 / 08 §8 rule 2 — the lowest post of the page and the first
+        // one below it are only neighbours if something says so: the page
+        // was asked for so that they are, it was the last there is, or the
+        // two ranges were already known to touch. Otherwise there may be
+        // posts between them, and a gap marker stands there. Silently
+        // joining two disjoint ranges is how a timeline grows invisible
+        // holes.
+        const bool touched = firstBelow > 0 && !before.at(firstBelow - 1).gap;
+        if (how.mayHaveMore && !how.joined && !touched && !indexOf.contains(bottom)
+            && !below.isEmpty() && !below.first().gap) {
+            Slot gap;
+            gap.id = bottom;
+            gap.gap = true;
+            after.append(gap);
+            result.gapInserted = true;
+        }
+        after += below;
     }
 
-    // 04 §3 / 08 §8 rule 2 — a full page arriving at the head that shares
-    // nothing with the cache may have skipped posts between the two. Insert
-    // a gap marker rather than joining: silently joining two disjoint
-    // ranges is how a timeline grows invisible holes. Decided by overlap,
-    // not by comparing ids, which are not comparable as numbers (04 §2
-    // rule 4).
-    if (atHead && pageWasFull && !anchored && !cacheWasEmpty && !overlaps) {
-        QSqlQuery gap(db);
-        gap.prepare(QStringLiteral(
-            "INSERT INTO timeline_entry (account_id, timeline_key, "
-            " status_server_id, position, inserted_at, is_gap_marker) "
-            "VALUES (?,?,?,?,?,1) "
-            "ON CONFLICT(account_id, timeline_key, status_server_id) DO NOTHING"));
-        gap.addBindValue(accountId);
-        gap.addBindValue(timelineKey);
-        gap.addBindValue(QStringLiteral("gap:%1").arg(page.last().id));
-        // Exactly where the hole is: below the page just written and
-        // above what was already cached.
-        gap.addBindValue((highestBefore + startPosition) / 2);
-        gap.addBindValue(QDateTime::currentSecsSinceEpoch());
-        if (gap.exec() && gap.numRowsAffected() > 0) {
-            result.gapInserted = true;
+    switch (store(db, accountId, timelineKey, dropped, after, partly)) {
+    case Stored::Yes:
+        break;
+    case Stored::No:
+        db.rollback();
+        return {};
+    case Stored::NoRoom: {
+        // Every row has to be numbered again, so every row has to be known.
+        db.rollback();
+        Placement whole = how;
+        whole.wholeList = true;
+        return place(accountId, timelineKey, page, whole);
+    }
+    }
+    if (!db.commit()) {
+        db_.report(db.lastError());
+        db.rollback();
+        return {};
+    }
+    result.removedIds = dropped;
+    Q_EMIT timelineChanged(accountId, timelineKey);
+    return result;
+}
+TimelineRepository::Stored TimelineRepository::store(QSqlDatabase& db, const QString& accountId,
+                                                     const QString& timelineKey,
+                                                     const QStringList& dropped,
+                                                     QList<Slot> rows, bool partly)
+{
+    // Rows that are still in order keep their position, so one new post is
+    // one row written. A run of new ones shares the room between its
+    // neighbours; where there is none, the whole list is numbered again.
+    QList<bool> write(rows.size(), false);
+    std::optional<qint64> last;
+    for (qsizetype i = 0; i < rows.size(); ++i) {
+        if (rows[i].position && last && *rows[i].position >= *last) {
+            rows[i].position.reset();
+        }
+        if (rows[i].position) {
+            last = rows[i].position;
+        } else {
+            write[i] = true;
+        }
+    }
+    bool room = true;
+    for (qsizetype i = 0; i < rows.size() && room;) {
+        if (rows[i].position) {
+            ++i;
+            continue;
+        }
+        qsizetype end = i;
+        while (end < rows.size() && !rows[end].position) {
+            ++end;
+        }
+        const qint64 count = end - i;
+        qint64 step = kPositionStride;
+        qint64 upper = 0;
+        if (end == rows.size()) {
+            upper = i == 0 ? (count + 1) * step : *rows[i - 1].position;
+        } else if (i == 0) {
+            upper = *rows[end].position + (count + 1) * step;
+        } else {
+            upper = *rows[i - 1].position;
+            step = (upper - *rows[end].position) / (count + 1);
+            room = step > 0;
+        }
+        for (qint64 n = 0; n < count; ++n) {
+            rows[i + n].position = upper - (n + 1) * step;
+        }
+        i = end;
+    }
+    if (!room) {
+        if (partly) {
+            return Stored::NoRoom;
+        }
+        for (qsizetype i = 0; i < rows.size(); ++i) {
+            rows[i].position = (rows.size() - i) * kPositionStride;
+            write[i] = true;
         }
     }
 
-    if (!db.commit()) {
-        return result;
+    QSqlQuery remove(db);
+    remove.prepare(QStringLiteral(
+        "DELETE FROM timeline_entry WHERE account_id = ? AND timeline_key = ? "
+        "AND status_server_id = ?"));
+    for (const QString& id : dropped) {
+        remove.addBindValue(accountId);
+        remove.addBindValue(timelineKey);
+        remove.addBindValue(id);
+        if (!remove.exec()) {
+            db_.report(remove.lastError());
+            return Stored::No;
+        }
     }
-    Q_EMIT timelineChanged(accountId, timelineKey);
-    return result;
+    QSqlQuery insert(db);
+    insert.prepare(QStringLiteral(
+        "INSERT INTO timeline_entry (account_id, timeline_key, status_server_id, "
+        " position, inserted_at, is_gap_marker) VALUES (?,?,?,?,?,?) "
+        "ON CONFLICT(account_id, timeline_key, status_server_id) DO UPDATE SET "
+        " position = excluded.position"));
+    const qint64 now = QDateTime::currentSecsSinceEpoch();
+    for (qsizetype i = 0; i < rows.size(); ++i) {
+        if (!write.at(i)) {
+            continue;
+        }
+        insert.addBindValue(accountId);
+        insert.addBindValue(timelineKey);
+        insert.addBindValue(rows.at(i).rowId());
+        insert.addBindValue(*rows.at(i).position);
+        insert.addBindValue(now);
+        insert.addBindValue(rows.at(i).gap ? 1 : 0);
+        if (!insert.exec()) {
+            db_.report(insert.lastError());
+            return Stored::No;
+        }
+    }
+    return Stored::Yes;
 }
 
 QList<TimelineEntry> TimelineRepository::entries(const QString& accountId,
@@ -369,7 +531,7 @@ QList<TimelineEntry> TimelineRepository::entries(const QString& accountId,
 
 namespace {
 
-std::optional<qint64> gapPosition(QSqlDatabase& db, const QString& accountId,
+std::optional<qint64> gapPosition(const QSqlDatabase& db, const QString& accountId,
                                   const QString& key, const QString& gapId)
 {
     QSqlQuery q(db);
@@ -427,94 +589,21 @@ GapFill TimelineRepository::fillGap(const QString& accountId, const QString& tim
                                     const QList<models::Status>& page, bool pageWasFull)
 {
     GapFill result;
-    QSqlDatabase db = db_.connection();
-    const auto gapAt = gapPosition(db, accountId, timelineKey, gapId);
-    if (!gapAt) {
+    if (!gapPosition(db_.connection(), accountId, timelineKey, gapId)) {
         result.closed = true;
         return result;
     }
-    if (!db.transaction()) {
+    if (page.isEmpty()) {
+        result.closed = clearGap(accountId, timelineKey, gapId);
         return result;
     }
-
-    // Room for the page between the marker and the post above it: every
-    // entry above moves up by the page's height. Their order is unchanged,
-    // and positions are never shown, only compared.
-    const qint64 shift = (page.size() + 1) * kPositionStride;
-    {
-        QSqlQuery q(db);
-        q.prepare(QStringLiteral(
-            "UPDATE timeline_entry SET position = position + ? WHERE account_id = ? "
-            "AND timeline_key = ? AND position > ?"));
-        q.addBindValue(shift);
-        q.addBindValue(accountId);
-        q.addBindValue(timelineKey);
-        q.addBindValue(*gapAt);
-        if (!q.exec()) {
-            db.rollback();
-            return result;
-        }
-    }
-
-    bool reachedCache = false;
-    qint64 position = *gapAt + page.size() * kPositionStride;
-    QString lowestWritten;
-    for (const models::Status& s : page) {
-        if (!writeStatus(db, accountId, s)) {
-            db.rollback();
-            return result;
-        }
-        QSqlQuery entry(db);
-        entry.prepare(QStringLiteral(
-            "INSERT INTO timeline_entry (account_id, timeline_key, "
-            " status_server_id, position, inserted_at, is_gap_marker) "
-            "VALUES (?,?,?,?,?,0) "
-            "ON CONFLICT(account_id, timeline_key, status_server_id) DO NOTHING"));
-        entry.addBindValue(accountId);
-        entry.addBindValue(timelineKey);
-        entry.addBindValue(s.id);
-        entry.addBindValue(position);
-        entry.addBindValue(QDateTime::currentSecsSinceEpoch());
-        position -= kPositionStride;
-        if (!entry.exec()) {
-            db.rollback();
-            return result;
-        }
-        if (entry.numRowsAffected() > 0) {
-            ++result.inserted;
-            lowestWritten = s.id;
-        } else {
-            // Already cached, so already below the hole: the page has
-            // reached the posts under it.
-            reachedCache = true;
-        }
-    }
-
-    result.closed = !pageWasFull || reachedCache || page.isEmpty();
-    QSqlQuery marker(db);
-    if (result.closed) {
-        marker.prepare(QStringLiteral(
-            "DELETE FROM timeline_entry WHERE account_id = ? AND timeline_key = ? "
-            "AND is_gap_marker = 1 AND status_server_id = ?"));
-        marker.addBindValue(accountId);
-        marker.addBindValue(timelineKey);
-        marker.addBindValue(gapId);
-    } else {
-        // Still a hole, now under the page just written. Renamed for the
-        // post above it, as every marker is.
-        marker.prepare(QStringLiteral(
-            "UPDATE timeline_entry SET status_server_id = ? WHERE account_id = ? "
-            "AND timeline_key = ? AND is_gap_marker = 1 AND status_server_id = ?"));
-        marker.addBindValue(QStringLiteral("gap:%1").arg(lowestWritten));
-        marker.addBindValue(accountId);
-        marker.addBindValue(timelineKey);
-        marker.addBindValue(gapId);
-    }
-    if (!marker.exec() || !db.commit()) {
-        db.rollback();
-        return {};
-    }
-    Q_EMIT timelineChanged(accountId, timelineKey);
+    // Still a hole where the page was full and did not reach the posts
+    // under it: then place() leaves a marker below the page.
+    const MergeResult merged = place(accountId, timelineKey, page,
+                                     {.mayHaveMore = pageWasFull, .fillsGap = gapId});
+    result.inserted = merged.inserted;
+    result.closed = !merged.gapInserted;
+    result.touchedIds = merged.insertedIds;
     return result;
 }
 
@@ -815,33 +904,56 @@ QHash<QString, models::Status> TimelineRepository::statusesById(const QString& a
     return out;
 }
 
+int TimelineRepository::removeWhere(const QString& accountId, const QString& condition,
+                                    const QString& value)
+{
+    QSqlDatabase db = db_.connection();
+    if (!db.transaction()) {
+        db_.report(db.lastError());
+        return 0;
+    }
+    // The posts, and the boosts of them: a boost of a deleted post has
+    // nothing left to show, whoever made it. Two statements however many
+    // posts there are.
+    const QString posts = QStringLiteral(
+        "SELECT server_id FROM status WHERE account_id = :account AND %1").arg(condition);
+    const QString all = QStringLiteral(
+        "%1 UNION SELECT server_id FROM status WHERE account_id = :account "
+        "AND reblog_of_id IN (%1)").arg(posts);
+    const auto removeFrom = [&](const QString& table, const QString& column) {
+        QSqlQuery q(db);
+        q.prepare(QStringLiteral("DELETE FROM %1 WHERE account_id = :account AND %2 IN (%3)")
+                      .arg(table, column, all));
+        q.bindValue(QStringLiteral(":account"), accountId);
+        q.bindValue(QStringLiteral(":value"), value);
+        if (!q.exec()) {
+            db_.report(q.lastError());
+            return -1;
+        }
+        return q.numRowsAffected();
+    };
+    const int removed = removeFrom(QStringLiteral("timeline_entry"),
+                                   QStringLiteral("status_server_id"));
+    if (removed < 0 || removeFrom(QStringLiteral("status"), QStringLiteral("server_id")) < 0
+        || !db.commit()) {
+        db.rollback();
+        return 0;
+    }
+    return removed;
+}
+
 int TimelineRepository::removeStatusesByAuthor(const QString& accountId,
                                                const QString& authorId)
 {
-    if (authorId.isEmpty()) {
-        return 0;
-    }
-    QSqlDatabase db = db_.connection();
-    // The author is in author_json; the ids are collected first so the
-    // boosts wrapping their posts (written by somebody else) go too.
-    QStringList ids;
-    {
-        QSqlQuery q(db);
-        q.prepare(QStringLiteral(
-            "SELECT server_id FROM status WHERE account_id = ? "
-            " AND json_extract(author_json, '$.id') = ?"));
-        q.addBindValue(accountId);
-        q.addBindValue(authorId);
-        q.exec();
-        while (q.next()) {
-            ids.append(q.value(0).toString());
-        }
-    }
-    int removed = 0;
-    for (const QString& id : std::as_const(ids)) {
-        removed += removeStatus(accountId, id);
-    }
-    return removed;
+    return authorId.isEmpty()
+        ? 0
+        : removeWhere(accountId,
+                      QStringLiteral("json_extract(author_json, '$.id') = :value"), authorId);
+}
+
+int TimelineRepository::removeStatus(const QString& accountId, const QString& serverId)
+{
+    return removeWhere(accountId, QStringLiteral("server_id = :value"), serverId);
 }
 
 QList<models::Status> TimelineRepository::statuses(const QString& accountId,
@@ -914,50 +1026,6 @@ bool TimelineRepository::clearGap(const QString& accountId, const QString& key,
         Q_EMIT timelineChanged(accountId, key);
     }
     return ok;
-}
-
-int TimelineRepository::removeStatus(const QString& accountId, const QString& serverId)
-{
-    QSqlDatabase db = db_.connection();
-    // A boost of a deleted post has nothing left to show: it goes with it.
-    QStringList boosts;
-    {
-        QSqlQuery q(db);
-        q.prepare(QStringLiteral(
-            "SELECT server_id FROM status WHERE account_id = ? AND reblog_of_id = ?"));
-        q.addBindValue(accountId);
-        q.addBindValue(serverId);
-        q.exec();
-        while (q.next()) {
-            boosts.append(q.value(0).toString());
-        }
-    }
-    int boostEntries = 0;
-    for (const QString& boost : std::as_const(boosts)) {
-        if (boost != serverId) {
-            boostEntries += removeStatus(accountId, boost);
-        }
-    }
-    if (!db.transaction()) {
-        return boostEntries;
-    }
-    QSqlQuery entries(db);
-    entries.prepare(QStringLiteral(
-        "DELETE FROM timeline_entry WHERE account_id = ? AND status_server_id = ?"));
-    entries.addBindValue(accountId);
-    entries.addBindValue(serverId);
-    entries.exec();
-    const int removed = entries.numRowsAffected();
-
-    QSqlQuery statusRow(db);
-    statusRow.prepare(QStringLiteral(
-        "DELETE FROM status WHERE account_id = ? AND server_id = ?"));
-    statusRow.addBindValue(accountId);
-    statusRow.addBindValue(serverId);
-    statusRow.exec();
-
-    db.commit();
-    return removed + boostEntries;
 }
 
 bool TimelineRepository::setInteraction(const QString& accountId,
