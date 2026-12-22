@@ -67,6 +67,8 @@ void TrayNotificationService::withdraw(const QString& key)
 std::unique_ptr<NotificationService> createMacNotificationService();   // _mac.mm
 #elif defined(Q_OS_LINUX)
 std::unique_ptr<NotificationService> createFreedesktopNotificationService(TrayService*);
+#elif defined(Q_OS_WIN)
+std::unique_ptr<NotificationService> createWindowsNotificationService(TrayService*);
 #endif
 
 std::unique_ptr<NotificationService> NotificationService::create(TrayService* tray)
@@ -85,7 +87,11 @@ std::unique_ptr<NotificationService> NotificationService::create(TrayService* tr
 #elif defined(Q_OS_LINUX)
     return createFreedesktopNotificationService(tray);
 #else
-    // Windows: the tray balloon, until a WinRT toast is written.
+#if defined(Q_OS_WIN)
+    if (auto windows = createWindowsNotificationService(tray)) {
+        return windows;
+    }
+#endif
     if (tray != nullptr) {
         return std::make_unique<TrayNotificationService>(tray);
     }

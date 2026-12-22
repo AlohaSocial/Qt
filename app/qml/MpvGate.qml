@@ -12,6 +12,7 @@ Item {
     MpvPlayer {
         id: player
         anchors.fill: parent
+        localFiles: true
         source: root.videoSource
         loop: true
         muted: true
@@ -48,7 +49,6 @@ Item {
         color: "#ff8c5a"
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 8
-        x: 24
         NumberAnimation on x {
             from: 24; to: root.width - 144
             duration: 1400; loops: Animation.Infinite; easing.type: Easing.InOutQuad

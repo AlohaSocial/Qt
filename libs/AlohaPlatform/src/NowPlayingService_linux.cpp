@@ -26,15 +26,19 @@ class MprisRoot : public QDBusAbstractAdaptor {
     Q_PROPERTY(QStringList SupportedUriSchemes READ none)
     Q_PROPERTY(QStringList SupportedMimeTypes READ none)
 public:
-    explicit MprisRoot(QObject* parent) : QDBusAbstractAdaptor(parent) {}
+    MprisRoot(QObject* parent, NowPlayingService* service)
+        : QDBusAbstractAdaptor(parent), service_(service) {}
     bool no() const { return false; }
     bool yes() const { return true; }
     QString identity() const { return QStringLiteral("Aloha Social"); }
     QString desktopEntry() const { return QStringLiteral("com.nextcloud.AlohaSocial"); }
     QStringList none() const { return {}; }
 public Q_SLOTS:
-    void Raise() {}
+    void Raise() { Q_EMIT service_->raiseRequested(); }
     void Quit() {}
+
+private:
+    NowPlayingService* service_;
 };
 
 class MprisPlayer : public QDBusAbstractAdaptor {
@@ -112,7 +116,7 @@ public:
     LinuxNowPlaying()
     {
         holder_ = new QObject(this);
-        new MprisRoot(holder_);
+        new MprisRoot(holder_, this);
         player_ = new MprisPlayer(holder_, this);
         QDBusConnection bus = QDBusConnection::sessionBus();
         registered_ = bus.isConnected()

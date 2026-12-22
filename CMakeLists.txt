@@ -17,21 +17,36 @@ list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake)
 
 include(AlohaWarnings)
 
+if(WIN32)
+    # windows.h defines min, max and a crowd of old short words as macros;
+    # the app's own headers use some of them as names.
+    add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN)
+endif()
+
 option(ALOHA_BUILD_TESTS "Build the test suites" ON)
 option(ALOHA_WITH_MPV     "Build the libmpv video backend" ON)
+# 11 §7 — for the packages people download from the releases page. Off for
+# everything that is kept up to date by something else: a Flatpak, a
+# distribution's package, a build of one's own.
+option(ALOHA_UPDATE_CHECK "Ask GitHub once a day for a newer version" OFF)
 
-find_package(Qt6 6.7 REQUIRED COMPONENTS
-    OpenGL
-    Sql
-    Core Gui Network Sql Qml Quick QuickControls2 Svg WebSockets Widgets
+# 6.8 is the oldest Qt the app is built and tested against (12 §6): the long
+# term support release, and the one with the Fluent style Windows needs.
+find_package(Qt6 6.8 REQUIRED COMPONENTS
+    Core Gui Network OpenGL Sql Qml Quick QuickControls2 Svg WebSockets Widgets
     LinguistTools)
+
+if(ALOHA_WITH_MPV)
+    # Here and not in AlohaMedia: the app target has to see it too.
+    find_package(Mpv REQUIRED)
+endif()
 
 if(ALOHA_BUILD_TESTS)
     find_package(Qt6 REQUIRED COMPONENTS Test)
     enable_testing()
 endif()
 
-qt_standard_project_setup(REQUIRES 6.7)
+qt_standard_project_setup(REQUIRES 6.8)
 
 # 01 §3 — the dependency graph is a DAG and the link order below is it.
 add_subdirectory(libs/AlohaModels)

@@ -173,7 +173,7 @@ The app raises its own from what streaming or polling finds, through
 | Platform | Backend | Notes |
 |---|---|---|
 | macOS | `UNUserNotificationCenter` | Requires a signed, bundled app; an unsigned development build silently gets nothing, which the dev docs say out loud. Actions and inline reply supported. |
-| Windows | WinRT `ToastNotification` | Requires an AUMID, registered by the MSIX manifest or by a Start Menu shortcut the installer writes. Actions and inline reply supported. |
+| Windows | WinRT `ToastNotification` | Requires an AUMID, which the installer's Start Menu shortcut carries. A copy run from the zip has none and uses the row below but one. |
 | Linux | `org.freedesktop.Notifications` over QtDBus | Actions where the daemon advertises `actions`; inline reply where it advertises `inline-reply` (GNOME does, several do not). Capabilities are queried once at startup and the UI offers only what is there. |
 | any | `QSystemTrayIcon::showMessage` | The fallback when the above is unavailable. No actions, no reply. |
 

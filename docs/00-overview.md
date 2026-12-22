@@ -3,7 +3,7 @@
 ## 1. What this is
 
 Aloha Social for desktop: a native client for the fediverse, built with Qt 6 and
-C++20, for **macOS, Windows and Linux**.
+C++23, for **macOS, Windows and Linux**.
 
 It is the same product as [the Apple app](../../Apple/docs/00-overview.md) — the
 same server contract, the same data model, the same six content modes, the same
@@ -35,11 +35,11 @@ one-tap sign-in targets. See [03 §9](03-auth-and-accounts.md).
 
 | Platform | Minimum | Role |
 |---|---|---|
-| macOS | 14.0 (Sonoma), universal binary | Full feature set. Native menu bar, multi-window. |
+| macOS | 15.0 (Sequoia), one disk image for Apple silicon and one for Intel | Full feature set. Native menu bar, multi-window. |
 | Windows | 11 (22H2) | Full feature set. |
-| Linux | glibc 2.35+ / Flatpak runtime 24.08 | Full feature set. X11 and Wayland. |
+| Linux | the Flatpak anywhere; the AppImage from glibc 2.39 (Ubuntu 24.04, Debian 13, Fedora 40) | Full feature set. X11 and Wayland. |
 
-Toolchain: **Qt 6.10 LTS** (LGPLv3, dynamically linked), **C++20**,
+Toolchain: **Qt 6** (6.8 or newer, LGPLv3, dynamically linked), **C++23**,
 **CMake 3.28+**, Ninja. Compilers: Apple Clang 15+, MSVC 19.38+, GCC 13+ /
 Clang 17+.
 

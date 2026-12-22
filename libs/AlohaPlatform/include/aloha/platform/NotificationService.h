@@ -8,9 +8,8 @@
 //
 //   macOS    UNUserNotificationCenter (needs a bundled app — a bare
 //            executable has no bundle identifier and gets nothing)
-//   Windows  QSystemTrayIcon::showMessage, through the tray. A WinRT toast
-//            needs C++/WinRT and an AUMID registered by an installer, and
-//            neither exists yet.
+//   Windows  a WinRT toast, for the installed app: Windows knows it by the
+//            AUMID on its Start menu shortcut. The tray balloon otherwise.
 //   Linux    org.freedesktop.Notifications over D-Bus; the tray where no
 //            notification daemon answers.
 //   any      the null implementation: nothing is shown, and Settings says why.

@@ -28,19 +28,18 @@ the same rule one step weaker:
 
 ### Non-Qt runtime dependencies — the whole list
 
-> **Built against Qt 6.11.2 and C++23, not 6.10/C++20.** Two deviations found
-> while implementing: `std::expected` — which [§3](#3-library-layout) makes the
-> decoder's return type — is C++23, not C++20, and all three of the minimum
-> compilers (Clang 17, GCC 13, MSVC 19.38) support it. Qt 6.11.2 is what the
-> reference build environment had; 6.10 LTS remains the target and nothing
-> below depends on a 6.11 feature.
+> **C++23, and Qt 6.8 or newer.** `std::expected` — which
+> [§3](#3-library-layout) makes the decoder's return type — is C++23, and all
+> three minimum compilers (Clang 17, GCC 13, MSVC 19.38) support it. Qt 6.8 is
+> the oldest version the app is built and tested against, 6.10 is what the
+> packages ship (12 §6); nothing below depends on a newer feature.
 
 | Library | Licence | Why Qt is not enough |
 |---|---|---|
-| **libmpv** (LGPL build) | LGPLv2.1+ | Qt Multimedia delegates to AVFoundation / Media Foundation / GStreamer, so HLS behaviour and adaptive-bitrate control differ per OS and are largely absent on Linux. This app's Video and Shorts modes are built on HLS ladders and a three-step source fallback ([06 §3](06-media-modes.md)); they cannot be specified against a backend that behaves differently on each platform. |
+| **libmpv** | LGPLv2.1+ or GPLv2+, depending on the build | Qt Multimedia delegates to AVFoundation / Media Foundation / GStreamer, so HLS behaviour and adaptive-bitrate control differ per OS and are largely absent on Linux. This app's Video and Shorts modes are built on HLS ladders and a three-step source fallback ([06 §3](06-media-modes.md)); they cannot be specified against a backend that behaves differently on each platform. |
 | **QtKeychain** | BSD-2-Clause | Tokens must live in the macOS Keychain, Windows Credential Manager and libsecret/KWallet. Qt has no credential API. |
 | **QCoro** | MIT | Header-only C++20 coroutine adapters for `QNetworkReply`, `QFuture` and signals. It is what lets the network and store layers read like the Swift originals instead of as callback chains. Removable: every `co_await` has a `QFuture::then` equivalent, at a real cost in legibility. |
-| **Sparkle** (macOS) / **WinSparkle** (Windows) | MIT | Signed, EdDSA-verified in-app updates. Rolling our own signature verification is a security defect waiting to happen; Linux needs neither, because Flatpak updates. |
+| **Sparkle** (macOS) / **WinSparkle** (Windows) | MIT | Signed, EdDSA-verified in-app updates. Rolling our own signature verification is a security defect waiting to happen; Linux needs neither, because Flatpak updates. *Not taken up:* the app only says that a newer version exists ([11 §7](11-safety-privacy-distribution.md)). |
 
 ### Bundled assets
 
@@ -58,17 +57,20 @@ eight image adjustments, and the text-card renderer.
 
 ### The libmpv licensing trap
 
-mpv is GPLv2+ **by default**. It must be built in its LGPL configuration
-(`--enable-lgpl`), against an LGPL FFmpeg (no `--enable-gpl`, no libx264,
-no libx265). Since the app is GPL-3.0-or-later (decided 2026-12-14, when the
-repository was published), a GPL libmpv would no longer break its licence; the
-LGPL build is kept as the default so the package stays relinkable as 11 §7
-describes.
+mpv is GPLv2+ **by default**, and so are the FFmpeg builds it usually comes
+with. The app is GPL-3.0-or-later (decided 2026-12-14, when the repository was
+published), so either kind may be shipped, and the packages say which:
 
-This is verified, not assumed: `licence` in CI ([12 §6](12-conventions-quality.md))
-asserts that the shipped `libmpv` reports no GPL-only components via
-`mpv_get_property("copyright")`, and the packaging manifests pin the LGPL build
-flags.
+| Package | libmpv | Licence |
+|---|---|---|
+| Flatpak | built by the manifest with `-Dgpl=false`, FFmpeg from the runtime | LGPL |
+| macOS | Homebrew's | GPL |
+| Windows | a pinned build of mpv-winbuild (`fetch-libmpv.ps1`) | GPL |
+| AppImage | Ubuntu 24.04's | GPL |
+
+Every package lists where the exact sources are (`THIRD-PARTY-SOURCES.txt`),
+and Settings → About asks the loaded libraries for their licence instead of
+stating one.
 
 ## 2. Targets
 
@@ -91,9 +93,9 @@ AlohaSocialQt/
 │   ├── AlohaPlatform/          aloha::platform
 │   └── AlohaUI/                aloha::ui          (QML module Aloha.UI)
 ├── app/                        main.cpp, resources, the composition root
-├── packaging/
+├── app/packaging/
 │   ├── macos/                  Info.plist, entitlements, notarisation, DMG
-│   ├── windows/                MSIX manifest, NSIS script, AUMID shortcut
+│   ├── windows/                Inno Setup script, zip, the pinned libmpv
 │   └── linux/                  Flatpak manifest, .desktop, AppStream, AppImage
 ├── tests/                      fixtures/ (shared with the Apple repository), mock/
 └── docs/                       this set
@@ -400,7 +402,7 @@ The interfaces, and their per-OS implementations:
 | `TaskbarProgress` | `NSDockTile` (.mm) | `ITaskbarList3` | `com.canonical.Unity.LauncherEntry` |
 | `CredentialStore` | Keychain, Security.framework (.mm) | Credential Manager, `wincred.h` | Secret Service over QtDBus (GNOME Keyring, KDE Wallet, KeePassXC) |
 | `GlobalHotkey` | `RegisterEventHotKey` (.mm) | `RegisterHotKey` | X11 `XGrabKey`; Wayland: a portal where present, otherwise unavailable and the setting says so |
-| `UpdateService` | Sparkle (.mm) | WinSparkle | no-op; Flatpak updates |
+| `UpdateChecker` (in `AlohaUI`) | says that a newer version exists, everywhere the same | same | same; compiled out of the Flatpak |
 | `FileHandlerRegistration` | `Info.plist` `CFBundleDocumentTypes` | registry / MSIX manifest | `.desktop` MimeType |
 | `AutostartService` | `SMAppService` (.mm) | registry Run key | XDG autostart `.desktop` |
 | `SystemTextScale` | none (returns 1.0) | `UISettings.TextScaleFactor` | `org.gnome.desktop.interface text-scaling-factor` / Qt font DPI |
@@ -416,14 +418,12 @@ picks the platform's implementation and a null one beside it:
 
 | Interface | macOS | Windows | Linux |
 |---|---|---|---|
-| `NotificationService` | `UNUserNotificationCenter` (.mm), only inside a bundle | `QSystemTrayIcon::showMessage` (no WinRT toast yet) | `org.freedesktop.Notifications` over QtDBus, the tray where no daemon answers |
+| `NotificationService` | `UNUserNotificationCenter` (.mm), only inside a bundle | a WinRT toast for the installed app, `QSystemTrayIcon::showMessage` for a copy from the zip | `org.freedesktop.Notifications` over QtDBus, the tray where no daemon answers |
 | `TrayService` | `QSystemTrayIcon` (an `NSStatusItem`, template icon) | `QSystemTrayIcon` | `QSystemTrayIcon` |
 | `BadgeService` (the table's `TaskbarProgress`, badge only) | `NSDockTile.badgeLabel` and `QMenu::setAsDockMenu` (.mm) | `ITaskbarList3::SetOverlayIcon` | `com.canonical.Unity.LauncherEntry` |
 | `AutostartService` | `SMAppService.mainAppService` (.mm) | the `Run` key, through `QSettings` | an XDG autostart `.desktop` |
 
-Only the macOS and shared code has been compiled; the Windows and Linux
-implementations are written against their APIs and wait for a build on those
-systems. `XdgAutostart` and `RegistryAutostart` are plain writers built on
+CI compiles all of them ([12 §6](12-conventions-quality.md)). `XdgAutostart` and `RegistryAutostart` are plain writers built on
 every platform, so the tests check the file and the value anywhere.
 `AlohaUI::DesktopController` (`desktop` in QML) is the only user of all four,
 and the tests give it fakes.

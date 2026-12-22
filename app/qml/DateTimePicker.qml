@@ -28,7 +28,14 @@ ColumnLayout {
             text: "‹"
             contentItem: Icon { name: "back"; fallback: "‹"; size: 16; color: Theme.label }
             Accessible.name: qsTr("Previous month")
-            onClicked: grid.month === 0 ? (grid.month = 11, grid.year--) : grid.month--
+            onClicked: {
+                if (grid.month === 0) {
+                    grid.month = 11;
+                    grid.year--;
+                } else {
+                    grid.month--;
+                }
+            }
         }
         Text {
             Layout.fillWidth: true
@@ -42,7 +49,14 @@ ColumnLayout {
             text: "›"
             contentItem: Icon { name: "forward"; fallback: "›"; size: 16; color: Theme.label }
             Accessible.name: qsTr("Next month")
-            onClicked: grid.month === 11 ? (grid.month = 0, grid.year++) : grid.month++
+            onClicked: {
+                if (grid.month === 11) {
+                    grid.month = 0;
+                    grid.year++;
+                } else {
+                    grid.month++;
+                }
+            }
         }
     }
     DayOfWeekRow {

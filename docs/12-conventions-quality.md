@@ -2,7 +2,7 @@
 
 ## 1. C++ conventions
 
-- **C++20**, `-std=c++20` / `/std:c++20`, no compiler extensions. Warnings as
+- **C++23**, `-std=c++23` / `/std:c++latest`, no compiler extensions. Warnings as
   errors in CI for **every** target, not a chosen few — the Apple app learned
   that the narrower rule lets through exactly the warnings that matter, and the
   same is true of `-Wshadow` and `-Wunused-result` here.
@@ -283,20 +283,32 @@ A test target asserts:
 
 ## 6. CI
 
-GitHub Actions, on every push and pull request. Qt installed via `aqtinstall`,
-pinned to an exact 6.10 patch version.
+`.github/workflows/ci.yml`, on every pull request and on `main`. Qt comes from
+`aqtinstall`, pinned to a patch version; every action is pinned to a commit.
 
 | Job | Runner | Does |
 |---|---|---|
-| `build-macos` | `macos-14` | Universal Release build, warnings as errors, then the app bundle and a signed DMG on a tag. |
-| `build-windows` | `windows-2022` | MSVC Release build, warnings as errors, then MSIX and NSIS on a tag. |
-| `build-linux` | `ubuntu-24.04` | GCC and Clang Release builds, warnings as errors, then Flatpak and AppImage on a tag. |
-| `test` | all three | Every library's test binary via CTest, **on all three platforms** — the decoding and store suites find different bugs on MSVC than on Clang, which is most of why the matrix exists. |
-| `ui` | `ubuntu-24.04` (offscreen) + `macos-14` | The QML tests and the screen tour, with screenshots and the pixel assertions kept as an artefact. |
-| `qmllint` | `ubuntu-24.04` | `qmllint` and `qmlformat --check` over every QML file; binding-loop and accessibility rules are errors. |
-| `lint` | `ubuntu-24.04` | `clang-format --dry-run --Werror` and `clang-tidy` with the checked-in `.clang-tidy`. |
-| `accessibility` | `ubuntu-24.04` | The localisation gate, the design-token suite, and the keyboard-only tour. |
-| `licence` | `ubuntu-24.04` | SPDX header on every source file; no dependency outside the [01 §1](01-architecture.md) list; **libmpv reports no GPL components**; Qt and libmpv dynamically linked; no analytics or crash-reporting library linked. |
+| Checks | `ubuntu-24.04` | An SPDX line in every source file (`tools/check-spdx.sh`), the desktop entry, the AppStream metadata. |
+| Linux, oldest Qt | `ubuntu-24.04` | Qt 6.8.3 and GCC 13, the oldest the app promises to build with. |
+| Linux, current Qt | `ubuntu-24.04` | Qt 6.10.3, the one the packages use, and `qmllint` (`tools/qmllint-gate.py`). |
+| Linux, without libmpv | `ubuntu-24.04` | `ALOHA_WITH_MPV=OFF`. |
+| Windows | `windows-2022`, `windows-2025` | MSVC, Qt 6.10.3, the pinned libmpv. |
+| macOS | `macos-15` | Apple Clang, Qt 6.10.3, Homebrew's libmpv. |
+
+Each build job runs every suite offscreen, then starts the app once with
+`--screenshot` and keeps the picture. Linux also runs the video suite on a real
+OpenGL under Xvfb, which the offscreen platform does not have. Warnings are
+errors on Linux and macOS; on Windows they are only shown so far.
+
+`qmllint` cannot see the context properties `main.cpp` sets, so `unqualified`
+and a few categories that follow from it are counted and do not fail. Any other
+finding does.
+
+Not there yet: `clang-format` and `clang-tidy`, a Clang build on Linux (Clang 18
+has no `std::expected` with Ubuntu's library), the screen tour with pixel
+assertions, and `qmlformat --check`.
+
+The packages have a workflow of their own ([11 §7](11-safety-privacy-distribution.md)).
 
 A pull request that fails any job does not merge. There are no exceptions for
 "just a small change".

@@ -744,9 +744,9 @@ platform-specific deltas marked:
   in a sentence, a month-by-month chart of posts and arrivals, the hashtags, and
   the three posts that travelled furthest. Nextcloud Social serves this and its
   own web client has no page for it. `generate` is still called before reading.
-- **Updates** *(new)* — channel, check now, automatic checks. Hidden entirely in
-  a Flatpak, an MSIX or a Homebrew install, where the platform updates the app.
-  [11 §7](11-safety-privacy-distribution.md).
+- **Updates** *(new)* — a switch and, when there is one, the newer version, on
+  the About page. Absent from a Flatpak and from distributions' packages, which
+  something else updates. [11 §7](11-safety-privacy-distribution.md).
 - **About** — version, licences, source link, the keyboard shortcuts, the
   server's privacy policy and terms (`/instance/privacy_policy`,
   `/instance/terms_of_service`, both of which 404 where the administrator has

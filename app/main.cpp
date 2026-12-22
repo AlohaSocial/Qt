@@ -10,14 +10,11 @@
 #include <QQmlContext>
 #include <QDir>
 #include <QIcon>
-#ifdef Q_OS_WIN
-#include <windows.h>
-#include <shobjidl.h>
-#endif
 #include <QFontDatabase>
 #include <QLibraryInfo>
 #include <QPalette>
 #include <QQuickStyle>
+#include <QSettings>
 #include <QtQml/qqmlextensionplugin.h>
 
 // 05 §2 — the app's own style (app/style/AlohaStyle), linked in statically.
@@ -31,6 +28,7 @@ Q_IMPORT_QML_PLUGIN(AlohaStylePlugin)
 #include "aloha/media/BlurHashProvider.h"
 #include "aloha/media/MpvPlayer.h"
 #include "aloha/platform/ActionTable.h"
+#include "aloha/platform/AppIdentity.h"
 #include "aloha/platform/AutostartService.h"
 #include "aloha/platform/BadgeService.h"
 #include "aloha/platform/MenuBar.h"
@@ -53,11 +51,9 @@ Q_IMPORT_QML_PLUGIN(AlohaStylePlugin)
 #include "aloha/ui/RoundImageProvider.h"
 #include <QNetworkAccessManager>
 #include "aloha/ui/AboutInfo.h"
-#ifdef ALOHA_WITH_MPV
-#include <mpv/client.h>
-#endif
 #include "aloha/ui/StylePalette.h"
 #include "aloha/ui/ThreadModel.h"
+#include "aloha/ui/UpdateChecker.h"
 #include "aloha/ui/TimelineModel.h"
 
 namespace {
@@ -86,6 +82,86 @@ private:
 
 int main(int argc, char* argv[])
 {
+    QCoreApplication::setOrganizationName(QStringLiteral("Nextcloud"));
+    QCoreApplication::setApplicationName(QStringLiteral("Aloha Social"));
+    QCoreApplication::setApplicationVersion(aloha::platform::appVersion());
+    // Settings in a folder of their own, for test runs and demos. On macOS they
+    // are the person's real ones even when HOME points elsewhere.
+    if (const QString dir = qEnvironmentVariable("ALOHA_SETTINGS_DIR"); !dir.isEmpty()) {
+        QSettings::setDefaultFormat(QSettings::IniFormat);
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir);
+    }
+
+    // 12 §2 — the screen tour. The window grabs itself rather than relying on
+    // an OS screen-capture permission, which CI does not have either. The
+    // pixel assertions the theme tests need read these files.
+    QCommandLineParser parser;
+    QCommandLineOption shotOption(QStringLiteral("screenshot"),
+                                  QStringLiteral("Render one frame to <file> and exit."),
+                                  QStringLiteral("file"));
+    QCommandLineOption connectOption(QStringLiteral("connect"),
+                                     QStringLiteral("Connect to <server> at launch."),
+                                     QStringLiteral("server"));
+    QCommandLineOption mediaOption(QStringLiteral("open-media"),
+                                   QStringLiteral("Open the first post's media "
+                                                  "in the viewer once loaded."));
+    QCommandLineOption modeOption(QStringLiteral("mode"),
+                                  QStringLiteral("Open mode <n> at launch "
+                                                 "(0 My Feed, 1 Activities, "
+                                                 "2 Photos, 3 Videos, 4 Shorts, "
+                                                 "9 News)."),
+                                  QStringLiteral("n"));
+    QCommandLineOption threadOption(QStringLiteral("open-first-thread"),
+                                    QStringLiteral("Open the first post's thread "
+                                                   "once connected."));
+    QCommandLineOption gateOption(QStringLiteral("mpv-gate"),
+                                  QStringLiteral("Run the Phase 0 video gate on <file>."),
+                                  QStringLiteral("video"));
+    // Tools of the people who build the app, not of the people who use it.
+    for (QCommandLineOption* tool : {&gateOption, &threadOption, &mediaOption}) {
+        tool->setFlags(QCommandLineOption::HiddenFromHelp);
+    }
+    parser.addOption(shotOption);
+    parser.addOption(gateOption);
+    parser.addOption(connectOption);
+    parser.addOption(threadOption);
+    parser.addOption(modeOption);
+    parser.addOption(mediaOption);
+    // G116 — what a login launch passes on Windows and Linux.
+    QCommandLineOption backgroundOption(
+        aloha::platform::AutostartService::backgroundArgument().mid(2),
+        QStringLiteral("Start in the tray, without a window (used at login)."));
+    parser.addOption(backgroundOption);
+    // G08 — launch routes: `--compose [text]`, `--open <url>`, and any
+    // alohasocial:// link, web link or file given without an option.
+    QCommandLineOption composeOption(QStringLiteral("compose"),
+                                     QStringLiteral("Open the composer (with [text] as positional argument)."));
+    QCommandLineOption openOption(QStringLiteral("open"),
+                                  QStringLiteral("Open <url>: a post, a profile or an alohasocial:// link."),
+                                  QStringLiteral("url"));
+    parser.addOption(composeOption);
+    parser.addOption(openOption);
+    parser.addPositionalArgument(QStringLiteral("links"),
+                                 QStringLiteral("Links or media files to open."), QStringLiteral("[links…]"));
+    const QCommandLineOption help = parser.addHelpOption();
+    const QCommandLineOption versionOption = parser.addVersionOption();
+    // --help and --version answer on a machine without a display too, so
+    // before the real application object, which needs one.
+    {
+        QStringList arguments;
+        for (int i = 0; i < argc; ++i) {
+            arguments << QString::fromLocal8Bit(argv[i]);
+        }
+        parser.parse(arguments);
+        if (parser.isSet(help) || parser.isSet(versionOption)) {
+            QCoreApplication core(argc, argv);
+            if (parser.isSet(versionOption)) {
+                parser.showVersion();
+            }
+            parser.showHelp();
+        }
+    }
+
     // 01 §8 — forced before the application object is constructed. libmpv's
     // render context offers OPENGL and SW, and the OpenGL path is the only
     // hardware one available uniformly across the three platforms.
@@ -145,18 +221,12 @@ int main(int argc, char* argv[])
         QApplication::setFont(font);
     }
 #endif
-    QCoreApplication::setOrganizationName(QStringLiteral("Nextcloud"));
-    QCoreApplication::setApplicationName(QStringLiteral("Aloha Social"));
-    QCoreApplication::setApplicationVersion(QStringLiteral("0.1.0"));
     // The desktop's name for this app: the Wayland app id, the window icon
     // and grouping in docks and task bars, the notification's sender.
-    QGuiApplication::setDesktopFileName(QStringLiteral("com.nextcloud.AlohaSocial"));
+    QGuiApplication::setDesktopFileName(QString::fromLatin1(aloha::platform::kAppId));
     QGuiApplication::setApplicationDisplayName(QStringLiteral("Aloha Social"));
     QApplication::setWindowIcon(QIcon(QStringLiteral(":/icons/window-256.png")));
-#ifdef Q_OS_WIN
-    // 09 §2 — the AUMID, so the task bar groups windows and toasts as one app.
-    SetCurrentProcessExplicitAppUserModelID(L"com.nextcloud.AlohaSocial");
-#endif
+    aloha::platform::claimAppIdentity();
 
     // 12 §4 — the English catalog is installed first and unconditionally, so
     // it is the fallback beneath any other language: it carries the plural
@@ -248,6 +318,8 @@ int main(int argc, char* argv[])
     // G112 — the system's Now Playing and media keys.
     const auto nowPlaying = aloha::platform::NowPlayingService::create();
     session.media()->setService(nowPlaying.get());
+    QObject::connect(nowPlaying.get(), &aloha::platform::NowPlayingService::raiseRequested, &desktop,
+                     &aloha::ui::DesktopController::showWindowRequested);
 
     // 05 §9 — native on macOS, in-window elsewhere, identical in content.
     // Items that need no view model (editing, the window, quitting) are
@@ -279,60 +351,12 @@ int main(int argc, char* argv[])
     // here. Folding it into a proper Aloha.Media module is Phase 5 work.
     qmlRegisterType<aloha::media::MpvPlayer>("Aloha.Media", 1, 0, "MpvPlayer");
 
-    // 12 §2 — the screen tour. The window grabs itself rather than relying on
-    // an OS screen-capture permission, which CI does not have either. The
-    // pixel assertions the theme tests need read these files.
-    QCommandLineParser parser;
-    QCommandLineOption shotOption(QStringLiteral("screenshot"),
-                                  QStringLiteral("Render one frame to <file> and exit."),
-                                  QStringLiteral("file"));
-    QCommandLineOption connectOption(QStringLiteral("connect"),
-                                     QStringLiteral("Connect to <server> at launch."),
-                                     QStringLiteral("server"));
-    QCommandLineOption mediaOption(QStringLiteral("open-media"),
-                                   QStringLiteral("Open the first post's media "
-                                                  "in the viewer once loaded."));
-    QCommandLineOption modeOption(QStringLiteral("mode"),
-                                  QStringLiteral("Open mode <n> at launch "
-                                                 "(0 My Feed, 1 Activities, "
-                                                 "2 Photos, 3 Videos, 4 Shorts, "
-                                                 "9 News)."),
-                                  QStringLiteral("n"));
-    QCommandLineOption threadOption(QStringLiteral("open-first-thread"),
-                                    QStringLiteral("Open the first post's thread "
-                                                   "once connected."));
-    QCommandLineOption gateOption(QStringLiteral("mpv-gate"),
-                                  QStringLiteral("Run the Phase 0 video gate on <file>."),
-                                  QStringLiteral("video"));
-    parser.addOption(shotOption);
-    parser.addOption(gateOption);
-    parser.addOption(connectOption);
-    parser.addOption(threadOption);
-    parser.addOption(modeOption);
-    parser.addOption(mediaOption);
-    // G116 — what a login launch passes on Windows and Linux.
-    QCommandLineOption backgroundOption(
-        aloha::platform::AutostartService::backgroundArgument().mid(2),
-        QStringLiteral("Start in the tray, without a window (used at login)."));
-    parser.addOption(backgroundOption);
-    // G08 — launch routes: `--compose [text]`, `--open <url>`, and any
-    // alohasocial:// link, web link or file given without an option.
-    QCommandLineOption composeOption(QStringLiteral("compose"),
-                                     QStringLiteral("Open the composer (with [text] as positional argument)."));
-    QCommandLineOption openOption(QStringLiteral("open"),
-                                  QStringLiteral("Open <url>: a post, a profile or an alohasocial:// link."),
-                                  QStringLiteral("url"));
-    parser.addOption(composeOption);
-    parser.addOption(openOption);
-    parser.addPositionalArgument(QStringLiteral("links"),
-                                 QStringLiteral("Links or media files to open."), QStringLiteral("[links…]"));
-    parser.addHelpOption();
     parser.parse(app.arguments());
 
     // G08 — one Aloha Social per person: a second launch hands over what it
     // was asked for and leaves. Tours and the video gate run on their own.
     const bool tooling = parser.isSet(shotOption) || parser.isSet(gateOption);
-    aloha::platform::SingleInstance instance(QStringLiteral("com.nextcloud.AlohaSocial"));
+    aloha::platform::SingleInstance instance(QString::fromLatin1(aloha::platform::kAppId));
     if (!tooling) {
         if (instance.forwardToRunning(app.arguments())) {
             return 0;
@@ -344,12 +368,19 @@ int main(int argc, char* argv[])
     // to outlive the engine.
     aloha::ui::ImageCacheFactory imageCache;
     // G85 — before the engine too: bindings still read it while it tears down.
-#ifdef ALOHA_WITH_MPV
-    const unsigned long mpvApi = mpv_client_api_version();
-    aloha::ui::AboutInfo about(QStringLiteral("client API %1.%2").arg(mpvApi >> 16).arg(mpvApi & 0xffff));
+    aloha::ui::AboutInfo about([] {
+        QList<aloha::ui::AboutInfo::Library> out;
+        for (const aloha::media::MediaLibrary& library : aloha::media::MpvPlayer::libraries()) {
+            out.append({library.name, library.version, library.licence});
+        }
+        return out;
+    });
+#ifdef ALOHA_UPDATE_CHECK
+    constexpr bool updateCheck = true;
 #else
-    aloha::ui::AboutInfo about;
+    constexpr bool updateCheck = false;
 #endif
+    aloha::ui::UpdateChecker updates(updateCheck, aloha::platform::appVersion());
     QQmlApplicationEngine engine;
     engine.setNetworkAccessManagerFactory(&imageCache);
     engine.addImageProvider(QString::fromLatin1(aloha::media::BlurHashProvider::kId),
@@ -379,6 +410,10 @@ int main(int argc, char* argv[])
                                              session.settings());
     engine.rootContext()->setContextProperty(QStringLiteral("desktop"), &desktop);
     engine.rootContext()->setContextProperty(QStringLiteral("aboutApp"), &about);
+    engine.rootContext()->setContextProperty(QStringLiteral("updates"), &updates);
+    if (!tooling) {
+        updates.start();
+    }
     engine.rootContext()->setContextProperty(QStringLiteral("startupOpenMedia"),
                                              parser.isSet(mediaOption));
     engine.rootContext()->setContextProperty(

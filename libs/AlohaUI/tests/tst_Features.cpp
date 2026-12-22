@@ -5,6 +5,7 @@
 #include "aloha/design/DesignTokens.h"
 #include "aloha/network/testing/MockServer.h"
 #include "aloha/platform/CredentialStore.h"
+#include "aloha/ui/AboutInfo.h"
 #include "aloha/ui/EventCalendar.h"
 #include "aloha/ui/ImageCache.h"
 #include "aloha/ui/NextcloudConnection.h"
@@ -85,12 +86,16 @@ private Q_SLOTS:
     void aRowShowsItsEvent()
     {
         ui::TimelineModel model;
+        // Relative to today: "over" is decided against the clock.
+        models::Status next = eventPost();
+        next.event->start = QDateTime::currentDateTimeUtc().addDays(2);
+        next.event->end = next.event->start->addSecs(3600);
         models::Status past = eventPost();
         past.id = QStringLiteral("e2");
         past.event->start = QDateTime::currentDateTimeUtc().addDays(-2);
         past.event->end = past.event->start->addSecs(3600);
         past.event->status = QStringLiteral("cancelled");
-        model.setStatuses({eventPost(), past});
+        model.setStatuses({next, past});
         const QVariantMap upcoming = model.data(model.index(0), ui::TimelineModel::EventRole).toMap();
         QCOMPARE(upcoming.value(QStringLiteral("name")).toString(), QStringLiteral("Repair café; bring tools, cables"));
         QCOMPARE(upcoming.value(QStringLiteral("status")).toString(), QStringLiteral("tentative"));
@@ -99,6 +104,29 @@ private Q_SLOTS:
         const QVariantMap over = model.data(model.index(1), ui::TimelineModel::EventRole).toMap();
         QVERIFY(over.value(QStringLiteral("over")).toBool());
         QCOMPARE(over.value(QStringLiteral("status")).toString(), QStringLiteral("cancelled"));
+    }
+
+    // ---- G85 — the licence notices ----------------------------------------
+
+    void theNoticesNameTheLicenceTheLibraryHas()
+    {
+        int asked = 0;
+        const ui::AboutInfo about([&asked] {
+            ++asked;
+            return QList<ui::AboutInfo::Library>{
+                {QStringLiteral("libmpv"), QStringLiteral("v0.42.0"), QStringLiteral("GPL-2.0-or-later")},
+                {QStringLiteral("FFmpeg"), QStringLiteral("9.1"), QStringLiteral("LGPL-2.1-or-later")}};
+        });
+        QCOMPARE(asked, 0);   // starting the video library is not free
+        const QVariantList rows = about.components();
+        QCOMPARE(about.components().size(), rows.size());
+        QCOMPARE(asked, 1);
+        QCOMPARE(rows.size(), 4);
+        const QVariantMap mpv = rows.at(2).toMap();
+        QCOMPARE(mpv.value(QStringLiteral("licence")).toString(), QStringLiteral("GPL-2.0-or-later"));
+        QCOMPARE(mpv.value(QStringLiteral("file")).toString(), QStringLiteral("GPL-3.0-or-later.txt"));
+        QCOMPARE(rows.at(3).toMap().value(QStringLiteral("file")).toString(),
+                 QStringLiteral("LGPL-2.1-or-later.txt"));
     }
 
     // ---- G84 — the picture cache ------------------------------------------

@@ -113,7 +113,7 @@ bool XdgAutostart::setEnabled(bool enabled, QString* error)
         return false;
     }
     QSaveFile file(filePath());
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)
+    if (!file.open(QIODevice::WriteOnly)
         || file.write(desktopEntry(executable_).toUtf8()) < 0 || !file.commit()) {
         if (error != nullptr) {
             *error = QObject::tr("Could not write %1.").arg(filePath());
@@ -164,6 +164,8 @@ bool RegistryAutostart::setEnabled(bool enabled, QString* error)
 
 #if defined(Q_OS_MACOS)
 std::unique_ptr<AutostartService> createLoginItemAutostart();   // _mac.mm
+#elif defined(Q_OS_LINUX)
+std::unique_ptr<AutostartService> createPortalAutostart();   // PortalAutostart.cpp
 #endif
 
 std::unique_ptr<AutostartService> AutostartService::create()
@@ -177,10 +179,9 @@ std::unique_ptr<AutostartService> AutostartService::create()
         executablePath());
 #elif defined(Q_OS_LINUX)
     // In a Flatpak the sandbox cannot write the host's autostart directory;
-    // the Background portal is the way there, and it is not written yet.
+    // the Background portal is the way there.
     if (QFile::exists(QStringLiteral("/.flatpak-info"))) {
-        return std::make_unique<NullAutostart>(
-            QObject::tr("Opening at login is not available in the Flatpak yet."));
+        return createPortalAutostart();
     }
     return std::make_unique<XdgAutostart>(
         QDir(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation))

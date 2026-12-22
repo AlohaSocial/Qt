@@ -9,15 +9,22 @@ with the versions the running app was built against (docs/11 §7).
 | Component | Licence | Text | Linked |
 |---|---|---|---|
 | Qt 6 (Core, Gui, Quick, Quick Controls, Network, Sql, Widgets, DBus, Multimedia) | LGPL-3.0-only | `LGPL-3.0-only.txt` (with the GPL text it builds on) | dynamically |
-| libmpv | LGPL-2.1-or-later (the `--enable-lgpl` build) | `LGPL-2.1-or-later.txt` | dynamically |
-| FFmpeg, through libmpv | LGPL-2.1-or-later (an LGPL build) | `LGPL-2.1-or-later.txt` | dynamically |
+| libmpv | LGPL-2.1-or-later in the Flatpak, GPL-2.0-or-later as built by Homebrew, Ubuntu and mpv-winbuild (macOS, AppImage, Windows) | `LGPL-2.1-or-later.txt`, `GPL-3.0-or-later.txt` | dynamically |
+| FFmpeg, through libmpv | LGPL-2.1-or-later in the Flatpak, GPL-3.0-or-later in the same three packages | the same | dynamically |
+
+Settings → About shows the licence the loaded libmpv and FFmpeg report about
+themselves.
+
+Each package also carries what these libraries need. `THIRD-PARTY-SOURCES.txt`,
+beside the licence texts in the package, names every one of them with its
+version and where its source is.
 
 The app bundles no fonts and no third-party icon set: icons come from the
 platform (SF Symbols, Segoe Fluent Icons, the freedesktop icon theme), and
 the app icon is the project's own.
 
-## Relinking (LGPL)
+## Using other builds of these libraries
 
-Qt and libmpv are linked dynamically in every shipped build. Each release
-publishes the Qt and libmpv build configurations it used and a script that
-rebuilds the package against a replacement library (docs/11 §7, item 3).
+Qt and libmpv are separate files in every package and can be replaced. The
+package recipes are in `app/packaging/` and `.github/workflows/release.yml`, so
+a package can also be built again with another Qt or libmpv (docs/11 §7).

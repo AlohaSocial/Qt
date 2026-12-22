@@ -3,6 +3,7 @@
 
 #include "aloha/models/Instance.h"
 #include "aloha/network/ApiClient.h"
+#include "aloha/platform/AppIdentity.h"
 
 #include <QFile>
 #include <QFileInfo>
@@ -152,7 +153,7 @@ int MediaUploader::upload(const QUrl& localFile, const QString& description)
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                          QNetworkRequest::SameOriginRedirectPolicy);
     request.setRawHeader("Accept", "application/json");
-    request.setRawHeader("User-Agent", "AlohaSocial/0.1 (Qt)");
+    request.setRawHeader("User-Agent", platform::userAgent());
     request.setRawHeader("Authorization",
                          QByteArrayLiteral("Bearer ") + d->client->accessToken().toUtf8());
 

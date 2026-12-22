@@ -358,14 +358,14 @@ can.
   flow, the Nextcloud Desktop server list, mode selection.
 - P9.2 Safety: the report flow with instance rules, block/mute/domain-block
   management, the account-removal path, the moderator screens.
-- P9.3 Packaging: notarised DMG, signed MSIX and NSIS, Flatpak on Flathub,
-  AppImage, Homebrew Cask.
-- P9.4 Signing infrastructure: certificates in CI, the appcast, the EdDSA keys,
-  the tag-signing workflow.
-- P9.5 The updater on macOS and Windows, and the disabled states everywhere it
-  should be disabled.
-- P9.6 The LGPL obligations: dynamic-linking assertion, licence texts, the
-  published build configurations and the relink script.
+- P9.3 Packaging: DMG, Windows installer and zip, Flatpak, AppImage. *Built by
+  `release.yml`; Flathub and a Homebrew Cask are open.*
+- P9.4 Signing infrastructure: certificates in CI. *The workflow signs once the
+  secrets exist; none does yet.*
+- P9.5 The notice that a newer version exists, compiled out where something else
+  updates the app. *Done.*
+- P9.6 The GPL and LGPL obligations: dynamic linking, licence texts, where the
+  sources are. *Done, see [11 §7](11-safety-privacy-distribution.md).*
 - P9.7 Website, release notes, screenshots for three platforms, AppStream
   metadata, Flathub submission.
 - P9.8 Repository readiness: README, CONTRIBUTING, and a clean-clone build
@@ -376,8 +376,7 @@ can.
 - Every artifact installs and runs on a clean machine of its platform.
 - The macOS build passes Gatekeeper with no prompt; the Windows build passes
   SmartScreen; the Flatpak passes Flathub's review.
-- The relink script rebuilds each package against a replacement Qt.
-- The licence CI gate is green, including the libmpv GPL assertion.
+- Each package names the source of every library it carries.
 - A clean clone builds and runs with only a Qt installation.
 
 ---

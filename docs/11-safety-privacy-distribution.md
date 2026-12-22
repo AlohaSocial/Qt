@@ -54,9 +54,9 @@ during sign-in where the server publishes them and from Settings → About
 thereafter. Both 404 where the administrator has published none, and the row is
 then hidden, not shown broken.
 
-The app's own licence and the licences of Qt, libmpv, QtKeychain, QCoro, Lucide,
-Inter and Source Serif are in Settings → About → Licences, generated at build
-time from the dependency manifest so the list cannot drift from what shipped.
+The app's own licence and those of Qt, libmpv and FFmpeg are in Settings →
+About → Licences. The libraries are asked for their version and licence when
+the page opens, so it is right for a GPL build and an LGPL one alike.
 
 ## 2. Account deletion path
 
@@ -101,17 +101,17 @@ the job.
 - TLS at Qt's defaults, with no exception mechanism. An instance without a valid
   certificate cannot be added, and the sign-in screen says so plainly. There is
   no "trust anyway" affordance; adding one requires amending this section.
-- Media loads from the instance's own host, and for federated video from the
-  instance's proxy routes — **never from the origin**. This is why reading a
-  post does not announce the reader to a server they never chose to talk to, and
-  it is enforced by an mpv URL allowlist and asserted by test
-  ([06 §3](06-media-modes.md)).
+- Media loads from the address the instance gives, never from a post's
+  `remote_url`. Nextcloud Social gives its own proxy routes, so reading a post
+  there does not announce the reader to a server they never chose to talk to.
+  Another server may point to another host, and the app follows it. The player
+  opens `http` and `https` only, for playlists too ([06 §3](06-media-modes.md)).
 - Remote avatars and header images **are** loaded from their origin hosts,
   because Mastodon servers cache them and Nextcloud Social serves cached copies
   via `/document/get`. The local cache URL is preferred wherever the entity
   offers one.
-- The update check contacts one host, stated in Settings → Updates, and can be
-  turned off.
+- The update check contacts one host, api.github.com, stated in Settings →
+  About, and can be turned off. Only the packages for direct download have it.
 - The Nextcloud Desktop account lookup ([03 §9](03-auth-and-accounts.md)) reads
   one local file and contacts nothing.
 
@@ -123,8 +123,8 @@ the job.
   the strings are the Apple app's, adapted: "Aloha Social uses the camera when
   you record a video to post."
 - File access is user-selected only: the system file dialog, drag-and-drop, and
-  the paths the person types. The macOS build is sandboxed with
-  `files.user-selected.read-write`; the Flatpak ships with **no** filesystem
+  the paths the person types. The macOS build runs in the hardened runtime but
+  not in the App Sandbox; the Flatpak ships with **no** filesystem
   permission and uses the FileChooser portal.
 
 ### Credential storage, and its one honest failure
@@ -218,17 +218,29 @@ whole section rather than showing empty lists to everybody else.
 
 | Platform | Primary | Secondary |
 |---|---|---|
-| macOS | Notarised universal `.app` in a signed DMG | Homebrew Cask |
-| Windows | Signed MSIX | Signed NSIS installer, and a portable ZIP |
-| Linux | Flatpak on Flathub | AppImage, and a source build for distro packagers |
+| macOS | A disk image for Apple silicon and one for Intel, macOS 15 or later | — |
+| Windows | An installer (Inno Setup), for one person by default | A portable zip |
+| Linux | A Flatpak bundle | An AppImage, and a source build for distribution packagers |
 
-Why two per platform: the primary is what most people should use and what the
-website offers; the secondary exists because MSIX cannot be sideloaded on every
-managed Windows machine, because a portable AppImage is what a person on an
-unusual distribution actually needs, and because Homebrew is how a large share
-of macOS developers install anything.
+`.github/workflows/release.yml` builds them by hand, on a pull request that
+touches them, and on a tag `v1.2.3`. A tag also makes a **draft** release with
+all of them and `SHA256SUMS`; a person tries it and publishes it. Nothing
+publishes by itself. Flathub, a Homebrew Cask and the Microsoft Store are not
+set up.
+
+The scripts are in `app/packaging/`, and each fails rather than ship a package
+that needs something from the machine it was built on. macOS 15 is the floor
+because Homebrew's libmpv is built for the runner's system.
 
 ### Signing
+
+*As built:* a tag signs and notarises the disk images when the repository has
+the secrets `MACOS_CERTIFICATE` (a .p12 in base64), `MACOS_CERTIFICATE_PASSWORD`,
+`MACOS_SIGNING_IDENTITY`, `MACOS_NOTARY_KEY` (a .p8 in base64),
+`MACOS_NOTARY_KEY_ID` and `MACOS_NOTARY_ISSUER`, and signs the Windows app and
+installer with `WINDOWS_CERTIFICATE` (a .pfx in base64) and
+`WINDOWS_CERTIFICATE_PASSWORD`. **None of them is set, so today's packages are
+unsigned**: macOS and SmartScreen warn. What follows is the target.
 
 - **macOS**: Developer ID Application certificate, hardened runtime, `--timestamp`,
   notarised and stapled. The signing identity lives only in CI secrets and a
@@ -246,21 +258,22 @@ of macOS developers install anything.
 
 ### Updates
 
-`AlohaPlatform::UpdateService`, per [01 §7](01-architecture.md):
+The app does not update itself. The packages for direct download (disk image,
+installer, zip, AppImage) look for a newer version and say so; the person
+fetches it.
 
-- **macOS**: Sparkle 2 against an EdDSA-signed appcast. The public key is
-  compiled into the binary; the private key lives in CI.
-- **Windows**: WinSparkle against the same appcast format, with the same key
-  arrangement.
-- **Linux**: no in-app updater. Flatpak updates through Flathub; the AppImage
-  checks the release feed and tells the person a new version exists without
-  downloading it.
-- **Disabled entirely** in a Flatpak, an MSIX (the Store updates it) and a
-  Homebrew Cask (Homebrew updates it). The build carries a
-  `ALOHA_UPDATE_CHANNEL=none` flag set by the packaging, and Settings → Updates
-  is hidden rather than shown doing nothing.
-- The check is a GET to one host, no identifiers, and can be turned off. What it
-  sends is the version and the platform, and Settings → Updates says so.
+- `UpdateChecker` asks the GitHub releases API of this repository at most once
+  a day. Drafts and pre-releases do not count.
+- The request carries the app's name and version, and nothing about the person
+  or the computer. A failure is silent and tried again the next day.
+- A newer version is one toast and a line in Settings → About with a button
+  that opens the releases page. Nothing is downloaded.
+- A switch beside it turns the check off.
+- It is compiled in only with `ALOHA_UPDATE_CHECK=ON`. The default is off, so
+  the Flatpak, distributions' packages and a build of one's own contact nobody.
+
+Sparkle and WinSparkle were planned here. They would put a signing key and an
+appcast to look after behind every release; this can still be done later.
 
 ### Repository requirements
 
@@ -272,32 +285,30 @@ Unchanged in spirit from [Apple 11 §6](../../Apple/docs/11-safety-privacy-appst
   are registered at runtime per instance via `POST /api/v1/apps`, so there is no
   app-wide client id or secret to leak. This is unusual and good, and the README
   says so.
-- `CONTRIBUTING.md` covering the build requirements (Qt 6.10, CMake 3.28,
-  a C++20 compiler), the dependency policy, and the test and accessibility bar.
-- `CODE_OF_CONDUCT.md`.
+- `CONTRIBUTING.md` covering the build requirements, the dependency policy, and
+  the test and accessibility bar.
+- `CODE_OF_CONDUCT.md` — not written yet.
 - **A clean clone builds with no configuration beyond a Qt installation.** No
   API keys, no local `.cmake` the repository does not carry, no manual steps.
   Signing is the only thing CI has that a contributor does not, and an unsigned
   local build runs.
-- `ACKNOWLEDGEMENTS.md` recording every bundled asset's licence: Lucide (ISC),
-  Inter (OFL), Source Serif 4 (OFL), and the runtime dependencies' notices that
-  LGPL requires.
+- `ACKNOWLEDGEMENTS.md` with the runtime dependencies' licences. No font and no
+  icon set is bundled.
 
-### What LGPL requires of the distribution
+### What the GPL and LGPL require of the distribution
 
-Qt and libmpv are LGPL, so every artifact must:
+Qt is LGPL. libmpv and FFmpeg are LGPL in the Flatpak and GPL in the other
+packages ([01 §1](01-architecture.md)). So every package:
 
-1. **Link them dynamically.** No static Qt, no static libmpv, in any shipped
-   build. Asserted in CI by inspecting the artifact's load commands, imports and
-   `DT_NEEDED` entries.
-2. **Ship the licence texts** and a notice naming the LGPL components and their
-   versions, in `Settings → About → Licences` and in a `LICENSES/` directory
-   inside each package.
-3. **Allow relinking.** The release page publishes, for each artifact, the exact
-   Qt and libmpv build configuration used, and a script that rebuilds the
-   package against a user-supplied replacement library. This is the obligation
-   people most often skip and it is not optional.
-4. **Prefer the LGPL libmpv build** — `--enable-lgpl` against an LGPL FFmpeg.
-   The app is GPL-3.0-or-later, so a GPL libmpv would be compatible; the LGPL
-   build stays the default so the relinking promise above holds for it too
-   ([01 §1](01-architecture.md)).
+1. **Links them dynamically**, as separate files somebody can replace.
+2. **Carries the licence texts** in a `LICENSES/` or `Licences` directory, and
+   the notice in Settings → About.
+3. **Says where the source is.** `THIRD-PARTY-SOURCES.txt` names the exact
+   version of each library and where its source and build recipe are. It is
+   written from the libraries that were actually copied, except on Windows,
+   where libmpv is one pinned file. The app's own build recipe is this
+   repository at the tag, so a package can be built again with another Qt or
+   libmpv.
+
+A link to somebody else's server is only as good as that server. Keeping a copy
+of the sources beside each release would be safer and is not done.

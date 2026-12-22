@@ -6,14 +6,81 @@
   <project_license>GPL-3.0-or-later</project_license>
   <name>Aloha Social</name>
   <summary>Text, photos, video and shorts from across the fediverse</summary>
+  <summary xml:lang="de">Texte, Fotos, Videos und Shorts aus dem ganzen Fediverse</summary>
   <developer id="com.nextcloud"><name>Nextcloud</name></developer>
   <description>
     <p>Aloha Social is a client for Nextcloud Social, Mastodon and every server that speaks the Mastodon API.
        Read your feed, photos, videos and shorts; post, reply and message; and get notified on your desktop.</p>
+    <p xml:lang="de">Aloha Social ist ein Client für Nextcloud Social, Mastodon und jeden Server, der die Mastodon-API spricht.
+       Lies deinen Feed, sieh dir Fotos, Videos und Shorts an, schreibe, antworte und lass dich auf dem Desktop benachrichtigen.</p>
+    <p>What it does:</p>
+    <p xml:lang="de">Was die App kann:</p>
+    <ul>
+      <li>A timeline, a photo grid, a video channel, vertical shorts, audio and news, each with a view made for it</li>
+      <li xml:lang="de">Eine Timeline, ein Fotoraster, ein Videokanal, Shorts, Audio und Nachrichten, jeweils mit eigener Ansicht</li>
+      <li>Looks like the rest of your desktop, in light and dark</li>
+      <li xml:lang="de">Sieht aus wie der Rest deines Desktops, hell und dunkel</li>
+      <li>Focus mode, Catch up and a break reminder, for a calmer time online</li>
+      <li xml:lang="de">Fokus, Aufholen und eine Pausenerinnerung, für mehr Ruhe</li>
+      <li>No tracking and no analytics</li>
+      <li xml:lang="de">Kein Tracking und keine Statistiken</li>
+    </ul>
   </description>
   <launchable type="desktop-id">com.nextcloud.AlohaSocial.desktop</launchable>
   <url type="homepage">https://aloha.social</url>
-  <content_rating type="oars-1.1"><content_attribute id="social-chat">intense</content_attribute></content_rating>
-  <provides><binary>alohasocial</binary></provides>
-  <releases><release version="0.1.0" date="2026-12-14"/></releases>
+  <url type="bugtracker">https://github.com/AlohaSocial/Qt/issues</url>
+  <url type="vcs-browser">https://github.com/AlohaSocial/Qt</url>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Your feed</caption>
+      <caption xml:lang="de">Dein Feed</caption>
+      <image type="source" width="1600" height="1025">https://raw.githubusercontent.com/AlohaSocial/Qt/main/docs/media/feed-adwaita-light.webp</image>
+    </screenshot>
+    <screenshot>
+      <caption>Your feed in dark</caption>
+      <caption xml:lang="de">Dein Feed in Dunkel</caption>
+      <image type="source" width="1600" height="1025">https://raw.githubusercontent.com/AlohaSocial/Qt/main/docs/media/feed-adwaita-dark.webp</image>
+    </screenshot>
+    <screenshot>
+      <caption>Photos</caption>
+      <caption xml:lang="de">Fotos</caption>
+      <image type="source" width="1600" height="1025">https://raw.githubusercontent.com/AlohaSocial/Qt/main/docs/media/photos-adwaita-light.webp</image>
+    </screenshot>
+    <screenshot>
+      <caption>Videos, on KDE Plasma</caption>
+      <caption xml:lang="de">Videos, auf KDE Plasma</caption>
+      <image type="source" width="1600" height="1025">https://raw.githubusercontent.com/AlohaSocial/Qt/main/docs/media/videos-breeze-dark.webp</image>
+    </screenshot>
+    <screenshot>
+      <caption>Writing a post</caption>
+      <caption xml:lang="de">Einen Beitrag schreiben</caption>
+      <image type="source" width="1520" height="1160">https://raw.githubusercontent.com/AlohaSocial/Qt/main/docs/media/composer-adwaita-light.webp</image>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1">
+    <content_attribute id="social-chat">intense</content_attribute>
+    <content_attribute id="social-info">intense</content_attribute>
+  </content_rating>
+  <requires>
+    <display_length compare="ge">480</display_length>
+  </requires>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <provides>
+    <binary>alohasocial</binary>
+    <mediatype>x-scheme-handler/alohasocial</mediatype>
+  </provides>
+  <!-- The newest release comes first and has to be the CMake project's
+       version (tst_AlohaRelease checks it). -->
+  <releases>
+    <release version="0.1.0" date="2026-12-22">
+      <url type="details">https://github.com/AlohaSocial/Qt/releases</url>
+      <description>
+        <p>The first public release of Aloha Social for the desktop.</p>
+        <p xml:lang="de">Die erste öffentliche Version von Aloha Social für den Desktop.</p>
+      </description>
+    </release>
+  </releases>
 </component>

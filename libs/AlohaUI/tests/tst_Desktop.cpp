@@ -20,6 +20,7 @@
 #include "aloha/network/testing/MockServer.h"
 #include "aloha/platform/ActionTable.h"
 #include "aloha/platform/AutostartService.h"
+#include "aloha/platform/GlobalShortcut.h"
 #include "aloha/platform/BadgeService.h"
 #include "aloha/platform/CredentialStore.h"
 #include "aloha/platform/NotificationService.h"
@@ -55,6 +56,18 @@ public:
 
     QList<platform::DesktopNotification> posted;
     QStringList withdrawn;
+};
+
+/// The Linux kind: asked at once, answered later.
+class FakeShortcut : public platform::GlobalShortcut {
+public:
+    bool setEnabled(bool on) override { enabled = on; return true; }
+    [[nodiscard]] bool available() const override { return true; }
+    [[nodiscard]] QString keyText() const override { return key; }
+    void answer(bool granted) { Q_EMIT resolved(granted); }
+
+    bool enabled = false;
+    QString key = QStringLiteral("Ctrl+Alt+N");
 };
 
 class FakeTray : public platform::TrayService {
@@ -935,6 +948,30 @@ private slots:
         desktop.setTrayShown(true);
         QCOMPARE(desktop.startHidden(true), !desktop.closingKeepsRunning());
         QVERIFY(!desktop.startHidden(false));
+    }
+
+    void aShortcutTheDesktopRefusesLaterIsSaid()
+    {
+        startSignedIn(0);
+        FakeShortcut shortcut;
+        DesktopController::Services services;
+        services.shortcut = &shortcut;
+        DesktopController desktop(session_.get(), notifications_.get(), services);
+        desktop.setGlobalShortcut(true);
+        QVERIFY(shortcut.enabled);
+        QVERIFY(!desktop.globalShortcutRefused());
+        QSignalSpy changed(&desktop, &DesktopController::changed);
+        shortcut.answer(false);
+        QVERIFY(desktop.globalShortcutRefused());
+        QCOMPARE(changed.count(), 1);
+
+        desktop.setGlobalShortcut(false);
+        QVERIFY(!desktop.globalShortcutRefused());
+        desktop.setGlobalShortcut(true);
+        shortcut.key = QStringLiteral("Super+N");
+        shortcut.answer(true);
+        QVERIFY(!desktop.globalShortcutRefused());
+        QCOMPARE(desktop.globalShortcutKey(), QStringLiteral("Super+N"));
     }
 };
 

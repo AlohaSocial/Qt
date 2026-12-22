@@ -5,7 +5,18 @@
 #include <QDataStream>
 #include <QLocalSocket>
 
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
+
 namespace aloha::platform {
+namespace {
+
+// Rides along as the last argument, so an older copy still running reads the
+// rest as ever and ignores an option it does not know.
+const QString kActivationToken = QStringLiteral("--activation-token=");
+
+}  // namespace
 
 SingleInstance::SingleInstance(const QString& key, QObject* parent) : QObject(parent)
 {
@@ -25,6 +36,12 @@ SingleInstance::SingleInstance(const QString& key, QObject* parent) : QObject(pa
                 if (!in.commitTransaction()) {
                     return;   // the rest is still on its way
                 }
+                if (!arguments.isEmpty() && arguments.constLast().startsWith(kActivationToken)) {
+                    // Wayland: the right to come forward that the desktop gave
+                    // the launch. Qt takes it from the environment.
+                    qputenv("XDG_ACTIVATION_TOKEN",
+                            arguments.takeLast().mid(kActivationToken.size()).toUtf8());
+                }
                 Q_EMIT received(arguments);
                 socket->disconnectFromServer();
             });
@@ -40,9 +57,18 @@ bool SingleInstance::forwardToRunning(const QStringList& arguments, int timeoutM
     if (!socket.waitForConnected(timeoutMs)) {
         return false;
     }
+    QStringList handedOver = arguments;
+    if (const QString token = qEnvironmentVariable("XDG_ACTIVATION_TOKEN"); !token.isEmpty()) {
+        handedOver << kActivationToken + token;
+    }
+#ifdef Q_OS_WIN
+    // This launch may bring a window to the front, the running copy may not
+    // unless it is allowed to.
+    AllowSetForegroundWindow(ASFW_ANY);
+#endif
     QByteArray block;
     QDataStream out(&block, QIODevice::WriteOnly);
-    out << arguments;
+    out << handedOver;
     socket.write(block);
     socket.waitForBytesWritten(timeoutMs);
     socket.waitForDisconnected(timeoutMs);

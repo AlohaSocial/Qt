@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/network/ApiClient.h"
 
+#include "aloha/platform/AppIdentity.h"
+
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QNetworkAccessManager>
@@ -103,7 +105,7 @@ QNetworkRequest ApiClient::buildRequest(const QUrl& url) const
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                          QNetworkRequest::SameOriginRedirectPolicy);
     request.setRawHeader("Accept", "application/json");
-    request.setRawHeader("User-Agent", "AlohaSocial/0.1 (Qt)");
+    request.setRawHeader("User-Agent", platform::userAgent());
     if (!token_.isEmpty()) {
         request.setRawHeader("Authorization",
                              QByteArrayLiteral("Bearer ") + token_.toUtf8());

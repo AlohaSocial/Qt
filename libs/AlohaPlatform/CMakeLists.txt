@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 set(ALOHA_PLATFORM_SOURCES
     src/ActionTable.cpp
+    src/AppIdentity.cpp
     src/AutostartService.cpp
     src/BadgeService.cpp
     src/CredentialStore.cpp
@@ -12,6 +13,7 @@ set(ALOHA_PLATFORM_SOURCES
     src/GlobalShortcut.cpp
     src/SingleInstance.cpp
     src/SystemLook.cpp
+    src/ToastXml.cpp
     src/TrayService.cpp
     src/WindowChrome.cpp)
 
@@ -35,16 +37,21 @@ elseif(UNIX)
         src/Icons_theme.cpp
         src/NowPlayingService_linux.cpp
         src/GlobalShortcut_linux.cpp
+        src/PortalAutostart.cpp
+        src/PortalGlobalShortcut.cpp
+        src/PortalRequest.cpp
         src/CredentialStore_secretservice.cpp)
 elseif(WIN32)
     list(APPEND ALOHA_PLATFORM_SOURCES src/WindowChrome_win.cpp src/Icons_win.cpp
-        src/GlobalShortcut_win.cpp src/CredentialStore_win.cpp)
+        src/GlobalShortcut_win.cpp src/CredentialStore_win.cpp
+        src/NotificationService_win.cpp src/NowPlayingService_win.cpp)
 endif()
 
 aloha_library(AlohaPlatform
     SOURCES ${ALOHA_PLATFORM_SOURCES}
     HEADERS
         include/aloha/platform/ActionTable.h
+        include/aloha/platform/AppIdentity.h
         include/aloha/platform/AutostartService.h
         include/aloha/platform/BadgeService.h
         include/aloha/platform/CredentialStore.h
@@ -60,6 +67,10 @@ aloha_library(AlohaPlatform
         include/aloha/platform/WindowChrome.h
     LINK Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network)
 
+# The one version: PROJECT_VERSION, read by everything through AppIdentity.
+set_source_files_properties(src/AppIdentity.cpp PROPERTIES
+    COMPILE_DEFINITIONS "ALOHA_VERSION=\"${PROJECT_VERSION}\"")
+
 if(APPLE)
     set_source_files_properties(src/WindowChrome_mac.mm src/CredentialStore_mac.mm
         src/ShareService_mac.mm src/NotificationService_mac.mm src/BadgeService_mac.mm
@@ -74,13 +85,21 @@ elseif(UNIX)
     target_link_libraries(AlohaPlatform PRIVATE Qt6::DBus)
 elseif(WIN32)
     # ITaskbarList3 for the taskbar overlay badge; DWM for the title bar.
-    # advapi32 for Credential Manager.
-    target_link_libraries(AlohaPlatform PRIVATE ole32 shell32 uuid dwmapi advapi32)
+    # advapi32 for Credential Manager; windowsapp for WinRT (toasts and the
+    # media controls).
+    target_link_libraries(AlohaPlatform PRIVATE ole32 shell32 uuid dwmapi advapi32 windowsapp)
 endif()
 
 aloha_test(tst_AlohaSystemLook
     SOURCES tests/tst_SystemLook.cpp
     LINK AlohaPlatform)
+
+aloha_test(tst_AlohaToast
+    SOURCES tests/tst_Toast.cpp
+    LINK AlohaPlatform)
+if(TARGET tst_AlohaToast)
+    target_include_directories(tst_AlohaToast PRIVATE src)
+endif()
 
 aloha_test(tst_AlohaGlobalShortcut
     SOURCES tests/tst_GlobalShortcut.cpp
@@ -104,5 +123,20 @@ if(TARGET Qt6::DBus AND NOT WIN32)
         LINK AlohaPlatform Qt6::DBus)
     if(TARGET tst_AlohaSecretService)
         target_include_directories(tst_AlohaSecretService PRIVATE src)
+    endif()
+
+    # The same for what talks to the desktop over the session bus:
+    # notifications, the portals, the media controls.
+    set(_aloha_desktop_sources tests/tst_LinuxDesktop.cpp)
+    if(APPLE)
+        list(APPEND _aloha_desktop_sources src/NotificationService_linux.cpp
+            src/NowPlayingService_linux.cpp src/PortalAutostart.cpp
+            src/PortalGlobalShortcut.cpp src/PortalRequest.cpp)
+    endif()
+    aloha_test(tst_AlohaLinuxDesktop
+        SOURCES ${_aloha_desktop_sources}
+        LINK AlohaPlatform Qt6::DBus)
+    if(TARGET tst_AlohaLinuxDesktop)
+        target_include_directories(tst_AlohaLinuxDesktop PRIVATE src)
     endif()
 endif()
