@@ -83,6 +83,7 @@ ColumnLayout {
             required property var    attachments
             required property string authorName
             required property bool   favourited
+            readonly property var first: cell.attachments ? cell.attachments[0] : null
             /// G24 — a sensitive photo stays covered until asked for.
             property bool revealed: false
             readonly property bool covered: cell.sensitive && !root.showSensitive && !cell.revealed
@@ -93,6 +94,8 @@ ColumnLayout {
             RemoteImage {
                 anchors { fill: parent; margins: 1 }
                 source: cell.covered ? "" : cell.attachmentUrl
+                preview: cell.covered || !cell.first ? "" : cell.first.preview
+                previewSize: cell.first ? cell.first.previewSize : Qt.size(0, 0)
                 blurHash: cell.attachmentBlurHash
                 aspect: 1
                 radius: 2

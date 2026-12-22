@@ -91,6 +91,8 @@ Rectangle {
             visible: root.quote.mediaUrl.length > 0 && !root.quote.hasContentWarning
                      && (!root.quote.sensitive || root.showSensitive)
             source: visible ? root.quote.mediaUrl : ""
+            preview: visible ? root.quote.mediaPreview : ""
+            previewSize: root.quote.mediaPreviewSize || Qt.size(0, 0)
             blurHash: root.quote.mediaBlurHash
             aspect: 16 / 9
         }

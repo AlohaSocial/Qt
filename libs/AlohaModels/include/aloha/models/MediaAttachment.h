@@ -4,6 +4,8 @@
 #include "aloha/models/Enums.h"
 #include "aloha/models/Json.h"
 
+#include <QSize>
+
 namespace aloha::models {
 
 /// meta.original / meta.small. Nextcloud Social fills this only for what it
@@ -45,6 +47,13 @@ struct MediaAttachment {
 
     [[nodiscard]] bool hasDescription() const { return !description.trimmed().isEmpty(); }
     [[nodiscard]] bool isVisual() const;
+    /// The smaller picture: a photo's thumbnail, a video's still. Empty where
+    /// there is none; a server without a still names the video itself, which
+    /// is not one.
+    [[nodiscard]] QUrl still() const;
+    /// Its size in pixels, stated or worked out: Nextcloud Social fits what
+    /// it shrinks into 800 × 800 and says so only for some.
+    [[nodiscard]] QSize stillSize() const;
 
     static Decoded<MediaAttachment> fromJson(const QJsonObject&);
     [[nodiscard]] QJsonObject toJson() const;

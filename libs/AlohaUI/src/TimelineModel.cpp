@@ -21,7 +21,8 @@ QVariantList attachmentMaps(const QList<models::MediaAttachment>& attachments)
     for (const models::MediaAttachment& a : attachments) {
         QVariantMap item;
         item[QStringLiteral("url")] = a.url.toString();
-        item[QStringLiteral("preview")] = a.previewUrl ? a.previewUrl->toString() : a.url.toString();
+        item[QStringLiteral("preview")] = a.still().toString();
+        item[QStringLiteral("previewSize")] = a.stillSize();
         item[QStringLiteral("blurHash")] = a.blurhash;
         item[QStringLiteral("aspect")] = a.original.effectiveAspect().value_or(4.0 / 3.0);
         // An ALT badge only where a description exists; never a fake one.
@@ -363,12 +364,12 @@ QVariant TimelineModel::data(const QModelIndex& index, int role) const
             return QString{};
         }
         const models::MediaAttachment& a = s.attachments.front();
-        // A video's still is its preview_url; only an image is fetched at
-        // full size, and even then the scene graph is told a target size.
+        // A video's still is its preview; of an image, the picture itself.
+        // A list draws the smaller one where that is enough: AttachmentsRole.
         if (a.kind == models::AttachmentKind::Image) {
-            return a.url.toString();
+            return a.url.isEmpty() ? a.still().toString() : a.url.toString();
         }
-        return a.previewUrl ? a.previewUrl->toString() : QString{};
+        return a.still().toString();
     }
     case AttachmentBlurHashRole:
         return s.attachments.isEmpty() ? QString{} : s.attachments.front().blurhash;
@@ -475,14 +476,17 @@ QVariant TimelineModel::data(const QModelIndex& index, int role) const
             s.quote ? s.quote.get() : row.fetchedQuote.get();
         if (quoted != nullptr) {
             QString mediaUrl;
+            QString mediaPreview;
+            QSize mediaPreviewSize;
             QString mediaBlurHash;
             for (const models::MediaAttachment& a : quoted->attachments) {
                 if (!a.isVisual()) {
                     continue;
                 }
-                mediaUrl = a.kind == models::AttachmentKind::Image
-                               ? a.url.toString()
-                               : (a.previewUrl ? a.previewUrl->toString() : QString());
+                mediaPreview = a.still().toString();
+                mediaPreviewSize = a.stillSize();
+                mediaUrl = a.kind == models::AttachmentKind::Image && !a.url.isEmpty()
+                               ? a.url.toString() : mediaPreview;
                 mediaBlurHash = a.blurhash;
                 break;
             }
@@ -503,6 +507,8 @@ QVariant TimelineModel::data(const QModelIndex& index, int role) const
                 {QStringLiteral("spoilerText"), quoted->spoilerText},
                 {QStringLiteral("hasContentWarning"), quoted->hasContentWarning()},
                 {QStringLiteral("mediaUrl"), mediaUrl},
+                {QStringLiteral("mediaPreview"), mediaPreview},
+                {QStringLiteral("mediaPreviewSize"), mediaPreviewSize},
                 {QStringLiteral("mediaBlurHash"), mediaBlurHash},
                 {QStringLiteral("sensitive"), quoted->sensitive},
                 {QStringLiteral("notice"), QString()},

@@ -1338,6 +1338,8 @@ MockServer::Route MockServer::worldPage(const QString& path, const QUrlQuery& qu
                                              ? QStringLiteral("image") : kind},
                 {QStringLiteral("url"),
                  QStringLiteral("https://cloud.example/media/%1").arg(n)},
+                {QStringLiteral("preview_url"),
+                 QStringLiteral("https://cloud.example/media/%1/small").arg(n)},
                 {QStringLiteral("meta"), QJsonObject{{QStringLiteral("original"), original}}}}};
         }
         page.append(s);
