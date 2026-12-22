@@ -113,7 +113,7 @@ bool XdgAutostart::setEnabled(bool enabled, QString* error)
         return false;
     }
     QSaveFile file(filePath());
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)
+    if (!file.open(QIODevice::WriteOnly)
         || file.write(desktopEntry(executable_).toUtf8()) < 0 || !file.commit()) {
         if (error != nullptr) {
             *error = QObject::tr("Could not write %1.").arg(filePath());

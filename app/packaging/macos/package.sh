@@ -20,8 +20,14 @@ trap 'rm -rf "$stage"' EXIT
 app="$stage/Aloha Social.app"
 
 ditto "$build/bin/alohasocial.app" "$app"
-macdeployqt "$app" -qmldir="$source_dir/app/qml" -qmldir="$source_dir/app/style" \
-    -verbose=1 -no-codesign
+options=(-verbose=1)
+# Everything is signed below, once it is complete. Older versions cannot be
+# told to leave that to us.
+help=$(macdeployqt --help 2>&1 || true)   # it calls that an error
+if [[ $help == *-no-codesign* ]]; then
+    options+=(-no-codesign)
+fi
+macdeployqt "$app" -qmldir="$source_dir/app/qml" -qmldir="$source_dir/app/style" "${options[@]}"
 # Qt's own words, "Cancel" and the like. macdeployqt leaves them out.
 qm=$(qtpaths --query QT_INSTALL_TRANSLATIONS)/qtbase_de.qm
 if [ -f "$qm" ]; then

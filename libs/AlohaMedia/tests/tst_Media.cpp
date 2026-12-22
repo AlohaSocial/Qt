@@ -6,8 +6,8 @@
 // The drawing test needs an OpenGL context, which the offscreen platform has
 // not got; it is skipped there. To run it, without a window appearing:
 //   QT_QPA_PLATFORM=xcb xvfb-run -a ./tst_AlohaMedia            (Linux)
-//   QT_MAC_DISABLE_FOREGROUND_APPLICATION_TRANSFORM=1 \
-//     QT_QPA_PLATFORM=cocoa ./tst_AlohaMedia                    (macOS)
+//   env QT_MAC_DISABLE_FOREGROUND_APPLICATION_TRANSFORM=1
+//       QT_QPA_PLATFORM=cocoa ./tst_AlohaMedia                  (macOS, one line)
 
 #include "aloha/media/MpvPlayer.h"
 
