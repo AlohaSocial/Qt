@@ -60,7 +60,12 @@ void ComposerController::setClient(network::ApiClient* client)
     client_ = client;
 }
 
-void ComposerController::setAccounts(PostingAccounts* accounts) { accounts_ = accounts; }
+void ComposerController::setAccounts(PostingAccounts* accounts)
+{
+    accounts_ = accounts;
+    connect(accounts_, &PostingAccounts::changed, this, &ComposerController::accountsChanged);
+    Q_EMIT accountsChanged();
+}
 
 QVariantMap ComposerController::author() const
 {
@@ -112,6 +117,9 @@ void ComposerController::adopt(const PostingAccount& account)
         // The other server has emoji of its own.
         customEmojis_.clear();
         customEmojisLoaded_ = false;
+        teams_.clear();
+        teamsOf_.clear();
+        Q_EMIT teamsChanged();
         clearCompletions();
         Q_EMIT customEmojisChanged();
     }
@@ -425,6 +433,9 @@ QString ComposerController::blockedReason() const
     if (!signedIn_ || client_ == nullptr) {
         return tr("Sign in to post.");
     }
+    if (switching_) {
+        return tr("Looking for the post on the other server\u2026");
+    }
     if (posting_) {
         return tr("Posting\u2026");
     }
@@ -545,6 +556,9 @@ void ComposerController::reset()
         Q_EMIT modeChanged();
     }
     tidyMedia();
+    // An answer from another server is for a post that is gone.
+    ++switchRequest_;
+    switching_ = false;
     // The next post is the shown account's, whoever wrote the last one.
     if (author_.id != shown_.id) {
         adopt(shown_);

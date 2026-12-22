@@ -12,6 +12,10 @@ PostingAccounts::PostingAccounts(store::AccountRepository* accounts, QNetworkAcc
                                  QObject* parent)
     : QObject(parent), accounts_(accounts), network_(network)
 {
+    if (accounts_ != nullptr) {
+        connect(accounts_, &store::AccountRepository::accountsChanged, this,
+                &PostingAccounts::changed);
+    }
 }
 
 PostingAccount PostingAccounts::describe(const store::StoredAccount& a)

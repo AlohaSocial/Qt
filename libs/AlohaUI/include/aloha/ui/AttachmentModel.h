@@ -73,6 +73,9 @@ public:
     /// Sends the descriptions and focal points the server does not have yet.
     /// True while any is on its way; descriptionsSettled() follows.
     bool saveDescriptions();
+    /// Whether all of them could be sent to another server: that takes the
+    /// files themselves.
+    [[nodiscard]] bool canMove() const;
     /// The local files that any tray in the app still needs.
     [[nodiscard]] static QSet<QString> filesInUse();
 

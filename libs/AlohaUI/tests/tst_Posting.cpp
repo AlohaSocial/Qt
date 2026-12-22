@@ -942,6 +942,90 @@ private slots:
         QVERIFY(server_->requestsTo("POST", QStringLiteral("/api/v2/media")).first().body
                     .contains("The sun over the sea"));
     }
+
+    // ---- Posting from another account, and as a team ---------------------------
+
+    void aPostCanMoveToAnotherAccount()
+    {
+        startWithTwoAccounts();
+        QCOMPARE(composer_->accounts().size(), 2);
+        const QString id = timeline_->statusIdAt(0);
+        const QString address = QStringLiteral("https://cloud.example/@alice/7");
+        timeline_->modifyStatus(id, [&address](models::Status& s) { s.url = QUrl(address); });
+        session_->reply(id);
+        composer_->setBody(composer_->body() + QStringLiteral("From my other account"));
+        composer_->attachments()->attach(picture(), QStringLiteral("A beach"));
+        QTRY_VERIFY(!composer_->attachments()->busy());
+        composer_->saveDraft();
+        server_->clearLog();
+        composer_->postFrom(bea_);
+        QVERIFY(composer_->switchingAccount());
+        QVERIFY(!composer_->canPost());
+        QTRY_COMPARE(composer_->author().value(QStringLiteral("id")).toString(), bea_);
+        const auto lookups = server_->requestsTo("GET", QStringLiteral("/api/v2/search"));
+        QCOMPARE(lookups.size(), 1);
+        QCOMPARE(lookups.first().authorization, QByteArray("Bearer ") + kBea.toUtf8());
+        QCOMPARE(QUrlQuery(lookups.first().url).queryItemValue(QStringLiteral("resolve")), QStringLiteral("true"));
+        QTRY_VERIFY(composer_->canPost());
+        composer_->post();
+        QTRY_COMPARE(creates().size(), 1);
+        QCOMPARE(creates().first().authorization, QByteArray("Bearer ") + kBea.toUtf8());
+        // The mock's own id for that address, not the one Alice's server has.
+        QCOMPARE(server_->sentPosts().first().value(u"in_reply_to_id").toString(), QStringLiteral("907"));
+        const auto uploads = server_->requestsTo("POST", QStringLiteral("/api/v2/media"));
+        QCOMPARE(uploads.size(), 1);
+        QCOMPARE(uploads.first().authorization, QByteArray("Bearer ") + kBea.toUtf8());
+        QVERIFY(uploads.first().body.contains("A beach"));
+        // Alice's draft moved along; the next post is hers again.
+        QTRY_VERIFY(composer_->authorIsShown());
+        QCOMPARE(composer_->drafts().size(), 0);
+    }
+
+    void aPostStaysWhenTheOtherServerCannotFindWhatItAnswers()
+    {
+        startWithTwoAccounts();
+        ReplyTarget target;
+        target.statusId = QStringLiteral("7");
+        target.url = QStringLiteral("https://elsewhere.example/private/7");
+        target.handle = QStringLiteral("@bob");
+        QVERIFY(composer_->reply(target));
+        QSignalSpy said(composer_.get(), &ComposerController::accountError);
+        composer_->postFrom(bea_);
+        QTRY_COMPARE(said.count(), 1);
+        QVERIFY(said.first().first().toString().contains(QLatin1String("bea@cloud.example")));
+        QVERIFY(composer_->authorIsShown());
+        QVERIFY(composer_->replying());
+        QVERIFY(!composer_->switchingAccount());
+    }
+
+    void whatBelongsToAnAccountCannotMove()
+    {
+        startWithTwoAccounts();
+        QVERIFY(composer_->accountProblem().isEmpty());
+        composer_->attachments()->addExisting(QStringLiteral("5"), {}, {}, false, false);
+        QVERIFY(!composer_->accountProblem().isEmpty());
+        composer_->attachments()->remove(0);
+        QVERIFY(composer_->accountProblem().isEmpty());
+        openEdit({});
+        QVERIFY(!composer_->accountProblem().isEmpty());
+    }
+
+    void aTeamCanBeChosen()
+    {
+        startSignedIn();
+        server_->answerNext("GET", QStringLiteral("/api/v1.1/teams"), 200,
+                            R"({"teams":[{"id":"70","username":"garden","acct":"garden","display_name":"The Garden"}]})");
+        composer_->loadTeams();
+        QTRY_COMPARE(composer_->teams().size(), 1);
+        QCOMPARE(composer_->teams().first().toMap().value(QStringLiteral("name")).toString(),
+                 QStringLiteral("The Garden"));
+        composer_->setPostAs(QStringLiteral("garden"));
+        composer_->setBody(QStringLiteral("Tomatoes!"));
+        composer_->post();
+        QTRY_COMPARE(server_->sentPosts().size(), 1);
+        QCOMPARE(server_->sentPosts().first().value(u"post_as").toString(), QStringLiteral("garden"));
+        QTRY_VERIFY(composer_->postAs().isEmpty());
+    }
 };
 
 QTEST_MAIN(TestPosting)

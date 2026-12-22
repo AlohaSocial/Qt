@@ -347,6 +347,14 @@ Unchanged from [Apple 07 §8](../../Apple/docs/07-composer.md).
   written, uploaded or waiting stays with the account it was started for when
   another one is shown; an empty composer follows the shown account. The
   outboxes of all accounts drain side by side.
+- **Posting as.** With a second account signed in, or a team on the author's
+  Nextcloud (`/api/v1.1/teams`), the line at the top is a menu. Moving to
+  another account looks up the answered and the quoted post there
+  (`/api/v2/search?resolve=true`), sends the pictures again as that account,
+  names people with their server, and leaves out the place and the team. An
+  edit, a half-sent thread and media without a local file (a GIF, a file from
+  Nextcloud) stay where they are, and the menu says why. A team goes out as
+  `post_as`, and can't be combined with a scheduled time.
 - **Conversations.** What is written stays in the box until the server has
   taken it, per conversation; a failure says why. A Talk link goes only into
   the conversation the call was started from.

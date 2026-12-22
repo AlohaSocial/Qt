@@ -98,7 +98,8 @@ QJsonObject postPayload(const store::Draft& d)
     if (const QString policy = d.extra.value(u"replyPolicy").toString(); !policy.isEmpty()) {
         payload[u"reply_policy"] = policy;
     }
-    if (const int place = d.extra.value(u"place").toObject().value(u"id").toInt(); place > 0) {
+    if (const int place = models::readId(d.extra.value(u"place").toObject().value(u"id")).toInt();
+        place > 0) {
         payload[u"place_id"] = place;
     }
     if (const QString postAs = d.extra.value(u"postAs").toString(); !postAs.isEmpty()) {

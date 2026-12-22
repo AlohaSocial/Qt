@@ -146,6 +146,15 @@ class ComposerController : public QObject {
     Q_PROPERTY(QVariantMap author READ author NOTIFY authorChanged)
     /// False while the post belongs to another account than the one shown.
     Q_PROPERTY(bool authorIsShown READ authorIsShown NOTIFY authorChanged)
+    /// Everybody it could go out as: [{id, handle, name, avatar}].
+    Q_PROPERTY(QVariantList accounts READ accounts NOTIFY accountsChanged)
+    /// Why it has to stay with its author; empty when it can move.
+    Q_PROPERTY(QString accountProblem READ accountProblem NOTIFY bodyChanged)
+    /// The other server is being asked for the post this one answers.
+    Q_PROPERTY(bool switchingAccount READ switchingAccount NOTIFY authorChanged)
+    /// The team accounts of the author's Nextcloud they may post as:
+    /// [{handle, name, avatar}].
+    Q_PROPERTY(QVariantList teams READ teams NOTIFY teamsChanged)
 
 public:
     explicit ComposerController(network::ApiClient* client = nullptr,
@@ -161,6 +170,17 @@ public:
     /// The account was signed out: what was being written as it goes too.
     void forgetAccount(const QString& id);
     [[nodiscard]] QVariantMap author() const;
+    [[nodiscard]] QVariantList accounts() const;
+    [[nodiscard]] QString accountProblem() const;
+    [[nodiscard]] bool switchingAccount() const { return switching_; }
+    [[nodiscard]] QVariantList teams() const { return teams_; }
+    /// Moves the post to another account: what it answers or quotes is found
+    /// on that account's server first, its pictures are sent there again,
+    /// and that server's limits apply. When something can't be found from
+    /// there, the post stays where it was and accountError says so.
+    Q_INVOKABLE void postFrom(const QString& accountId);
+    /// Asks which teams the author may post as.
+    Q_INVOKABLE void loadTeams();
     [[nodiscard]] QString authorId() const { return author_.id; }
     [[nodiscard]] bool authorIsShown() const { return author_.id == shown_.id; }
 
@@ -297,7 +317,8 @@ public:
     [[nodiscard]] QString quotePolicy() const { return quotePolicy_; }
     void setQuotePolicy(const QString&);
     /// G35 — a new post quoting `statusId`; opens the composer.
-    Q_INVOKABLE void quote(const QString& statusId, const QString& authorName, const QString& excerpt);
+    Q_INVOKABLE void quote(const QString& statusId, const QString& authorName, const QString& excerpt,
+                           const QString& url = {});
     Q_INVOKABLE void clearQuote();
     [[nodiscard]] QString replyPolicy() const { return replyPolicy_; }
     void setReplyPolicy(const QString&);
@@ -379,8 +400,18 @@ Q_SIGNALS:
     void quoteChanged();
     void extrasChanged();
     void authorChanged();
+    void accountsChanged();
+    void teamsChanged();
+    void accountError(const QString& reason);
 
 private:
+    /// Goes on with moving the post once the other server's ids are known.
+    void moveTo(const PostingAccount&, const QString& replyId, const QString& quoteId);
+    bool switching_ = false;
+    int switchRequest_ = 0;
+    QVariantList teams_;
+    QString teamsOf_;
+
     void adopt(const PostingAccount&);
     /// Something in it that belongs to its author.
     [[nodiscard]] bool inUse() const;
