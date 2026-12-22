@@ -1,9 +1,37 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/ui/MediaSession.h"
 
+#include <QSettings>
+
 namespace aloha::ui {
 
-MediaSession::MediaSession(QObject* parent) : QObject(parent) {}
+namespace {
+const QString kSpeed = QStringLiteral("media/audioSpeed");
+}
+
+MediaSession::MediaSession(QObject* parent) : QObject(parent)
+{
+    // A stored value the menu could not show as chosen is normal speed.
+    const double stored = QSettings().value(kSpeed, 1.0).toDouble();
+    speed_ = speeds().contains(stored) ? stored : 1.0;
+}
+
+QVariantList MediaSession::speeds()
+{
+    // The steps podcast listeners use; Apple's list.
+    return {0.75, 1.0, 1.25, 1.5, 2.0};
+}
+
+void MediaSession::setSpeed(double speed)
+{
+    speed = speeds().contains(speed) ? speed : 1.0;
+    if (qFuzzyCompare(speed_, speed)) {
+        return;
+    }
+    speed_ = speed;
+    QSettings().setValue(kSpeed, speed);
+    Q_EMIT speedChanged();
+}
 
 void MediaSession::setService(platform::NowPlayingService* service)
 {
@@ -27,7 +55,7 @@ void MediaSession::update(const QString& title, const QString& artist, const QUr
                           double duration, double position, bool playing)
 {
     if (service_ != nullptr) {
-        service_->update({title, artist, artwork, duration, position, playing});
+        service_->update({title, artist, artwork, duration, position, playing, speed_});
     }
 }
 

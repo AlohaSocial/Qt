@@ -35,6 +35,8 @@ Popup {
         root.open()
         root.forceActiveFocus()
         root.markSeen()
+        // The one watched last is still in the player, stopped.
+        if (video.visible) video.play()
     }
     function markSeen() { if (root.current) session.stories.markSeen(root.current.id) }
     function next() {
@@ -59,7 +61,14 @@ Popup {
             root.story = root.rail[root.person].stories.length - 1
         }
     }
-    onClosed: session.stories.refresh()
+    onClosed: {
+        video.stop()
+        root.paused = false
+        session.stories.refresh()
+    }
+    onPausedChanged: if (video.visible) root.paused ? video.pause() : video.play()
+    // Settings → Reading → Start videos muted, until the button says otherwise.
+    property bool muted: settings.startMuted
 
     Timer {
         interval: 100
@@ -90,10 +99,11 @@ Popup {
             visible: root.current !== null && root.current.video
             source: root.current && root.current.video ? root.current.url : ""
             loop: false
-            muted: false
-            onReadyChanged: if (ready && visible) play()
+            muted: root.muted
+            onReadyChanged: if (ready && visible && root.opened && !root.paused) play()
             onFinished: root.next()
         }
+        PauseWhenHidden { onHidden: root.paused = true }
         // Where in the run of this person's stories.
         Row {
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.s3 }
@@ -135,6 +145,13 @@ Popup {
                 text: root.current ? qsTr("Seen by %n", "", root.current.views) : ""
                 color: "white"
                 font.pointSize: Theme.caption
+            }
+            ToolButton {
+                visible: video.visible
+                text: root.muted ? qsTr("Unmute") : qsTr("Mute")
+                contentItem: Icon { name: root.muted ? "volume-off" : "volume"; fallback: "♪"; size: 16; color: "white" }
+                Accessible.name: text
+                onClicked: root.muted = !root.muted
             }
             ToolButton {
                 visible: root.rail.length > root.person && root.rail[root.person].own

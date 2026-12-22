@@ -42,6 +42,8 @@ Item {
         event.accepted = true
     }
 
+    PauseWhenHidden { onHidden: if (root.currentPage) root.currentPage.wantsPlay = false }
+
     ListView {
         id: pager
         anchors.fill: parent

@@ -13,7 +13,7 @@ Item {
     /// {statusId, url, title, author, accountId, preview, description}
     required property var video
     signal closeRequested()
-    signal popOutRequested(string url, real position, string title)
+    signal popOutRequested(string url, real position, string title, bool muted)
 
     function remember() {
         if (player.duration > 0) {
@@ -58,11 +58,12 @@ Item {
                 loop: false
                 muted: settings.startMuted
                 Component.onCompleted: {
-                    if (settings.autoplayVideo) player.play()
                     const resume = session.watchPosition(root.video.statusId)
                     if (resume > 5) player.seek(resume)
+                    if (settings.autoplayVideo) player.play()
                 }
             }
+            PauseWhenHidden { onHidden: player.pause() }
             HoverHandler { id: videoHover }
             TapHandler { onTapped: player.togglePlay() }
             VideoControls {
@@ -72,7 +73,8 @@ Item {
                 opacity: videoHover.hovered || !player.playing ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Theme.fast } }
                 onPopOutRequested: { player.pause(); root.remember()
-                                     root.popOutRequested(root.video.url, player.position, root.video.title) }
+                                     root.popOutRequested(root.video.url, player.position, root.video.title,
+                                                          player.muted) }
             }
         }
         ScrollView {

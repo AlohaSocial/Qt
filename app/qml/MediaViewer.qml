@@ -105,13 +105,15 @@ Item {
         Loader {
             id: videoLoader
             anchors.fill: parent
-            active: root.current !== null && root.current.isVideo
+            // Closed, there is no player: it would go on sounding.
+            active: root.open && root.current !== null && root.current.isVideo
             visible: active
             sourceComponent: MpvPlayer {
                 source: root.current ? root.current.url : ""
-                muted: false
+                muted: root.prefs.startMuted
                 loop: false
             }
+            PauseWhenHidden { onHidden: if (root.video) root.video.pause() }
             onLoaded: if (root.prefs.autoplayVideo) root.video.play()
         }
         // G111 — the video's transport, over its foot.
@@ -123,7 +125,7 @@ Item {
                 player: root.video
                 canPopOut: true
                 onPopOutRequested: { const at = root.video.position; root.video.pause()
-                                     popOut.play(root.current.url, at, qsTr("Video")) }
+                                     popOut.play(root.current.url, at, qsTr("Video"), root.video.muted) }
             }
         }
         Rectangle {

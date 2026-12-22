@@ -10,6 +10,11 @@ Rectangle {
     id: root
     required property var player
     required property var track
+    /// session.media: the speed and the sleep timer.
+    required property var media
+    property int volume: 100
+    signal volumeRequested(int value)
+    signal seeked()
     signal previousRequested()
     signal nextRequested()
     signal stopRequested()
@@ -75,11 +80,11 @@ Rectangle {
                 }
                 Slider {
                     Layout.fillWidth: true
-                    Layout.minimumWidth: 120
+                    Layout.minimumWidth: 72
                     from: 0
                     to: Math.max(1, root.player.duration)
                     value: root.player.position
-                    onMoved: root.player.seek(value)
+                    onMoved: { root.player.seek(value); root.seeked() }
                     Accessible.name: qsTr("Position")
                 }
                 Text {
@@ -100,10 +105,11 @@ Rectangle {
             Layout.preferredWidth: 80
             from: 0
             to: 100
-            value: root.player.volume
-            onMoved: root.player.volume = value
+            value: root.volume
+            onMoved: root.volumeRequested(value)
             Accessible.name: qsTr("Volume")
         }
+        ListeningOptions { media: root.media }
         ToolButton {
             text: qsTr("Stop")
             contentItem: Icon { name: "close"; fallback: "✕"; size: 14; color: Theme.label }

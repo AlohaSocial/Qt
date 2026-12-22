@@ -20,16 +20,17 @@ Window {
     flags: Qt.Window | Qt.WindowStaysOnTopHint
     property string videoTitle: qsTr("Video")
 
-    function play(url, position, title) {
+    /// `muted` as it was where it came from.
+    function play(url, position, title, muted) {
         root.videoTitle = title
         player.source = url
         root.show()
         root.raise()
-        player.muted = false
-        player.play()
+        player.muted = muted
         if (position > 0) {
             player.seek(position)
         }
+        player.play()
     }
     onClosing: player.stop()
 

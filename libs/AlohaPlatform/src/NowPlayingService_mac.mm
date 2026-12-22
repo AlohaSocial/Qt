@@ -41,7 +41,8 @@ public:
         info[MPMediaItemPropertyArtist] = now.artist.toNSString();
         info[MPMediaItemPropertyPlaybackDuration] = @(now.duration);
         info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = @(now.position);
-        info[MPNowPlayingInfoPropertyPlaybackRate] = @(now.playing ? 1.0 : 0.0);
+        info[MPNowPlayingInfoPropertyDefaultPlaybackRate] = @(now.rate);
+        info[MPNowPlayingInfoPropertyPlaybackRate] = @(now.playing ? now.rate : 0.0);
         [MPNowPlayingInfoCenter defaultCenter].nowPlayingInfo = info;
         [MPNowPlayingInfoCenter defaultCenter].playbackState =
             now.playing ? MPNowPlayingPlaybackStatePlaying : MPNowPlayingPlaybackStatePaused;

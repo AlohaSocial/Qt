@@ -20,6 +20,8 @@ struct NowPlaying {
     double duration = 0;
     double position = 0;
     bool playing = false;
+    /// How fast it plays: the system counts the position on by itself.
+    double rate = 1;
 };
 
 class NowPlayingService : public QObject {

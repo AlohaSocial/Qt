@@ -6,14 +6,20 @@
 // the system's media keys back as signals the window acts on.
 
 #include "aloha/platform/NowPlayingService.h"
+#include "aloha/ui/SleepTimer.h"
 
 #include <QObject>
+#include <QVariantList>
 
 namespace aloha::ui {
 
 class MediaSession : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool systemControls READ systemControls NOTIFY serviceChanged)
+    /// How fast tracks play, this one and every later one; remembered.
+    Q_PROPERTY(double speed READ speed WRITE setSpeed NOTIFY speedChanged)
+    Q_PROPERTY(QVariantList speeds READ speeds CONSTANT)
+    Q_PROPERTY(SleepTimer* sleepTimer READ sleepTimer CONSTANT)
 
 public:
     explicit MediaSession(QObject* parent = nullptr);
@@ -22,12 +28,19 @@ public:
     void setService(platform::NowPlayingService*);
     [[nodiscard]] bool systemControls() const { return service_ != nullptr && service_->available(); }
 
+    [[nodiscard]] double speed() const { return speed_; }
+    /// One of speeds(); anything else is normal speed.
+    void setSpeed(double);
+    [[nodiscard]] static QVariantList speeds();
+    [[nodiscard]] SleepTimer* sleepTimer() { return &sleepTimer_; }
+
     Q_INVOKABLE void update(const QString& title, const QString& artist, const QUrl& artwork,
                             double duration, double position, bool playing);
     Q_INVOKABLE void clear();
 
 Q_SIGNALS:
     void serviceChanged();
+    void speedChanged();
     void playRequested();
     void pauseRequested();
     void toggleRequested();
@@ -37,6 +50,8 @@ Q_SIGNALS:
 
 private:
     platform::NowPlayingService* service_ = nullptr;
+    SleepTimer sleepTimer_;
+    double speed_ = 1;
 };
 
 }  // namespace aloha::ui
