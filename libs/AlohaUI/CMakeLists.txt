@@ -25,6 +25,7 @@ aloha_library(AlohaUI
         src/ApiCall.cpp
         src/ForYou.cpp
         src/ServerPages.cpp
+        src/VideoDetails.cpp
         src/DraftFile.cpp
         src/DraftSync.cpp
         src/NextcloudConnection.cpp
@@ -86,6 +87,7 @@ aloha_library(AlohaUI
         include/aloha/ui/ApiCall.h
         include/aloha/ui/ForYou.h
         include/aloha/ui/ServerPages.h
+        include/aloha/ui/VideoDetails.h
         include/aloha/ui/DraftFile.h
         include/aloha/ui/DraftSync.h
         include/aloha/ui/NextcloudConnection.h

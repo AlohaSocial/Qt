@@ -4,6 +4,7 @@
 #include "aloha/html/Parser.h"
 #include "aloha/network/SocialEndpoints.h"
 #include "aloha/ui/ForYou.h"
+#include "aloha/ui/VideoDetails.h"
 
 #include <QRegularExpression>
 #include <QDate>
@@ -158,6 +159,16 @@ void ServerPages::openCollection(const QString& id, const QString& title, const 
     if (available() && !id.isEmpty()) {
         Q_EMIT feedRequested(social::collectionItems(id), title, description);
     }
+}
+
+// -- Video ---------------------------------------------------------------------------------
+
+QObject* ServerPages::videoDetails(const QString& statusId)
+{
+    return call(network::Endpoint::statuses::fetch(statusId), [](const QVariant& answer) -> QVariant {
+        const auto post = models::Status::fromJson(QJsonObject::fromVariantMap(answer.toMap()));
+        return post ? video::details(*post) : QVariantMap{};
+    });
 }
 
 // -- About one post ------------------------------------------------------------------------

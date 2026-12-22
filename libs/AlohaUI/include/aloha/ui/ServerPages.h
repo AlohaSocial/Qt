@@ -84,6 +84,10 @@ public:
     Q_INVOKABLE QObject* collectionsOf(const QString& accountId);
     Q_INVOKABLE void openCollection(const QString& id, const QString& title, const QString& description);
 
+    // -- Video --------------------------------------------------------------------------
+    /// What a watch page says about a post's video; see VideoDetails.h. On any server.
+    Q_INVOKABLE QObject* videoDetails(const QString& statusId);
+
     // -- About one post -----------------------------------------------------------------
     /// The public posts made at a place: {id, name, country}.
     Q_INVOKABLE void openPlace(const QVariantMap& place);

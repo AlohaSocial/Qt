@@ -17,6 +17,7 @@
 #include "aloha/ui/EndpointFeed.h"
 #include "aloha/ui/ForYou.h"
 #include "aloha/ui/ServerPages.h"
+#include "aloha/ui/VideoDetails.h"
 #include "aloha/ui/TimelineModel.h"
 
 using namespace aloha;
@@ -247,6 +248,38 @@ private Q_SLOTS:
         const auto items = feed.first().first().value<network::Endpoint>();
         QCOMPARE(items.path, QStringLiteral("api/v1/collections/31/items"));
         QCOMPARE(items.paging, network::Endpoint::Paging::Offset);   // its order is not that of the ids
+    }
+
+    void whatAWatchPageSays()
+    {
+        const QVariantMap said = ask(pages_->videoDetails(QStringLiteral("13"))).map();
+        QCOMPARE(said.value(QStringLiteral("title")).toString(), QStringLiteral("Building a boat"));
+        QCOMPARE(said.value(QStringLiteral("chapters")).toList().at(1).toMap().value(QStringLiteral("clock")).toString(),
+                 QStringLiteral("1:02"));
+        QCOMPARE(said.value(QStringLiteral("facts")).toStringList().mid(1),
+                 (QStringList{QStringLiteral("How-To"), QStringLiteral("German"), QStringLiteral("Attribution")}));
+        QCOMPARE(said.value(QStringLiteral("support")).toString(),
+                 QStringLiteral("Buy me a &lt;b&gt;coffee&lt;/b&gt;: <a href=\"https://pay.example/me\">https://pay.example/me</a>."));
+        // A post on a server that says none of it.
+        QVERIFY(ask(pages_->videoDetails(QStringLiteral("14"))).map().value(QStringLiteral("facts")).toStringList().isEmpty());
+    }
+
+    void chaptersWrittenIntoADescription()
+    {
+        const auto titles = [](const QString& text) {
+            QStringList out;
+            for (const QVariant& c : video::chaptersIn(text)) {
+                out << c.toMap().value(QStringLiteral("clock")).toString() + u' ' + c.toMap().value(QStringLiteral("title")).toString();
+            }
+            return out;
+        };
+        QCOMPARE(titles(QStringLiteral("A film\n0:00 Intro\n1:02 - The first\n1:01 stray\n01:02:03: Later")),
+                 (QStringList{QStringLiteral("0:00 Intro"), QStringLiteral("1:02 The first"), QStringLiteral("1:02:03 Later")}));
+        QVERIFY(titles(QStringLiteral("See 1:02 for that\n2:00 only one")).isEmpty());
+        QVERIFY(!video::secondsIn(QStringLiteral("1:75")));
+        QVERIFY(!video::secondsIn(QStringLiteral("999999:00")));
+        QCOMPARE(video::secondsIn(QStringLiteral("90:05")), 5405.0);
+        QCOMPARE(video::clock(-4), QStringLiteral("0:00"));
     }
 
     // -- About one post ---------------------------------------------------------------

@@ -624,6 +624,22 @@ private Q_SLOTS:
                                         [](const auto& r) { return r.url.toString().contains(QLatin1String("offset=40")); }));
     }
 
+    void aVideosChaptersAndHowToSupportItsMaker()
+    {
+        start();
+        Q_EMIT app_->session->modeRequested(3);
+        // As Continue watching opens it: without a description.
+        window()->setProperty("watching", QVariantMap{{QStringLiteral("statusId"), QStringLiteral("13")}, {QStringLiteral("url"), QString()},
+                                                      {QStringLiteral("title"), QStringLiteral("video 13")}, {QStringLiteral("author"), QStringLiteral("Alice")},
+                                                      {QStringLiteral("accountId"), QStringLiteral("1")}, {QStringLiteral("preview"), QString()}});
+        QTRY_VERIFY(shows(window(), QStringLiteral("Building a boat")));
+        QVERIFY(shows(window(), QStringLiteral("How-To · German · Attribution")));
+        QVERIFY(shows(window(), QStringLiteral("Support the author")));
+        QVERIFY(shows(window(), QStringLiteral("Status number 13")));
+        press(window(), QStringLiteral("The keel"));
+        picture(window(), QStringLiteral("watch"));
+    }
+
     void theSwitchesOnTheServer()
     {
         start();

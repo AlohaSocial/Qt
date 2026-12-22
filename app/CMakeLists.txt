@@ -120,6 +120,7 @@ set(ALOHA_QML
     StarterPacks.qml
     StarterPacksWindow.qml
     TagPeopleWindow.qml
+    WatchDetails.qml
     TrayPopover.qml
     BreakReminderSetting.qml
     SignInView.qml
