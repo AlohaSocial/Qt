@@ -185,6 +185,7 @@ QJsonObject& MockServer::socialState()
     if (social_.isEmpty()) {
         social_ = QJsonObject{
             {QStringLiteral("ai_content"), QJsonObject{{QStringLiteral("hide"), false}}},
+            {QStringLiteral("counts"), QJsonObject{{QStringLiteral("hide"), false}}},
             {QStringLiteral("files_comments"), QJsonObject{{QStringLiteral("enabled"), true}}},
             {QStringLiteral("direct_messages"), QJsonObject{{QStringLiteral("from"), QStringLiteral("all")}}},
             {QStringLiteral("notification_delivery"),
@@ -374,9 +375,10 @@ std::optional<MockServer::Route> MockServer::socialRoute(const QString& rawPath,
     }
 
     // ---- The account's own switches ---------------------------------------------------
-    if (path == QLatin1String("/api/v1/social/ai_content") || path == QLatin1String("/api/v1/social/files_comments")) {
+    if (path == QLatin1String("/api/v1/social/ai_content") || path == QLatin1String("/api/v1/social/counts")
+        || path == QLatin1String("/api/v1/social/files_comments")) {
         const QString name = path.section(u'/', -1);
-        const QString key = name == QLatin1String("ai_content") ? QStringLiteral("hide") : QStringLiteral("enabled");
+        const QString key = name == QLatin1String("files_comments") ? QStringLiteral("enabled") : QStringLiteral("hide");
         if (method == "PATCH") {
             if (!body.value(key).isBool()) {
                 return Route{422, error("a boolean is required")};

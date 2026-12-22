@@ -841,7 +841,6 @@ private:
     intelligence::ServerTranslationService* translation_ = nullptr;
     design::DesignTokens* tokens_ = nullptr;
     SettingsController* settings_ = nullptr;
-    bool syncingCounts_ = false;
     qint64 rolePermissions_ = 0;
     void refreshRole();
     void pullCountsPreference();

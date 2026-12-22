@@ -45,6 +45,9 @@ DesktopController::DesktopController(SessionController* session,
     pausedUntil_ = settings.value(kPausedUntil).toDateTime();
     globalShortcut_ = settings.value(QStringLiteral("desktop/globalShortcut"), false).toBool();
     focusMode_ = settings.value(QStringLiteral("focus/on"), false).toBool();
+    if (focusMode_ && session_ != nullptr) {
+        session_->settings()->setFocus(true);
+    }
     if (services_.shortcut != nullptr) {
         connect(services_.shortcut, &platform::GlobalShortcut::activated, this, [this] {
             if (globalShortcut_) {
@@ -383,17 +386,10 @@ void DesktopController::setFocusMode(bool on)
     focusMode_ = on;
     QSettings settings;
     settings.setValue(QStringLiteral("focus/on"), on);
-    // The numbers and boosts come back as they were before Focus.
-    if (SettingsController* prefs = session_ != nullptr ? session_->settings() : nullptr) {
-        if (on) {
-            settings.setValue(QStringLiteral("focus/counts"), prefs->showCounts());
-            settings.setValue(QStringLiteral("focus/boosts"), prefs->showBoosts());
-            prefs->setShowCounts(false);
-            prefs->setShowBoosts(false);
-        } else {
-            prefs->setShowCounts(settings.value(QStringLiteral("focus/counts"), true).toBool());
-            prefs->setShowBoosts(settings.value(QStringLiteral("focus/boosts"), true).toBool());
-        }
+    // Laid over the person's choices, never written into them: "Show the
+    // numbers" is kept on their server and followed by their other apps.
+    if (session_ != nullptr) {
+        session_->settings()->setFocus(on);
     }
     rebuildMenus();
     Q_EMIT changed();

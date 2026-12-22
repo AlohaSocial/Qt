@@ -113,12 +113,16 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
     // G81 [NC] — "Show the numbers" is the person's on a Nextcloud server,
     // in every app: written there when changed here.
     connect(settings_, &SettingsController::showCountsEdited, this, [this](bool show) {
-        if (syncingCounts_ || !signedIn() || !capabilities_.isNextcloudSocial()) {
+        if (!signedIn() || !capabilities_.isNextcloudSocial()) {
             return;
         }
-        // An ApiCall deletes itself once it has answered.
-        new ApiCall(client_, QStringLiteral("PATCH"), QStringLiteral("/api/v1/social/counts"),
-                    QVariantMap{{QStringLiteral("hide"), !show}}, this);
+        auto* call = new ApiCall(client_, QStringLiteral("PATCH"), QStringLiteral("/api/v1/social/counts"),
+                                 QVariantMap{{QStringLiteral("hide"), !show}}, this);
+        connect(call, &ApiCall::finished, this, [this](bool ok, const QVariant&, const QString& error) {
+            if (!ok) {
+                Q_EMIT toast(error);
+            }
+        });
     });
 
     if (notifications_ != nullptr) {
@@ -2642,9 +2646,7 @@ void SessionController::pullCountsPreference()
         }
         const QVariantMap answer = data.toMap();
         if (ok && answer.contains(QStringLiteral("hide"))) {
-            syncingCounts_ = true;
-            settings_->setShowCounts(!answer.value(QStringLiteral("hide")).toBool());
-            syncingCounts_ = false;
+            settings_->adoptShowCounts(!answer.value(QStringLiteral("hide")).toBool());
         }
     });
 }
