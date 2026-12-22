@@ -226,7 +226,7 @@ Menu {
     MenuItem {
         id: deliveryItem
         text: qsTr("Where it went…")
-        onTriggered: ApplicationWindow.window.nextcloudSheets.openDelivery(root.statusId)
+        onTriggered: root.app.pages.open("delivery", { status: root.statusId })
     }
     Menu {
         id: replyPolicyMenu

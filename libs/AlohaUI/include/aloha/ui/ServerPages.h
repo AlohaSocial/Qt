@@ -91,11 +91,14 @@ public:
     Q_INVOKABLE QObject* exportStatistics(int days, const QUrl& file);
     /// The reports, newest year first, each with the posts it names in place
     /// of their ids: [{year, archetype, months, posts, followers, hashtags,
-    /// best: [{kind, status}]}].
+    /// best: [{kind, status, excerpt}]}].
     Q_INVOKABLE QObject* annualReports();
     Q_INVOKABLE void markAnnualReportRead(int year);
     Q_INVOKABLE QObject* onThisDay();
     Q_INVOKABLE QObject* recap();
+
+    /// The beginning of what a post says, without its markup.
+    Q_INVOKABLE static QString excerpt(const QVariantMap& status);
 
     // Shapes, on their own for the tests.
     [[nodiscard]] static QVariant shapeHeld(const QVariant& answer);

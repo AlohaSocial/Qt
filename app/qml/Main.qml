@@ -846,9 +846,6 @@ ApplicationWindow {
     /// G20 — the video open on the watch page, or null.
     property var watching: null
     PopOutPlayer { id: popOut }
-    // Batch 11 — the Nextcloud Social sheets; menus reach them through the window.
-    NextcloudExtras { id: ncExtras }
-    readonly property alias nextcloudSheets: ncExtras
     property var audioTrack: null
     property var audioQueue: []
     property int audioIndex: -1
@@ -1259,8 +1256,8 @@ ApplicationWindow {
             visible: window.medium && !window.sidebarHidden
             onSearchRequested: sidebar.currentMode = sidebar.searchMode
             onSettingsRequested: settingsWindow.open()
-            onStatisticsRequested: ncExtras.openStatistics()
-            onYearRequested: ncExtras.openYear()
+            onStatisticsRequested: window.app.pages.open("statistics")
+            onYearRequested: window.app.pages.open("year")
             onFollowRequestsRequested: window.showActivities()
             onSignOutRequested: signOutConfirm.open()
         }
@@ -1691,11 +1688,8 @@ ApplicationWindow {
             // G18 — what you posted on this day, and the week in review.
 
             LookingBack {
-
                 Layout.fillWidth: true
-
                 visible: sidebar.currentMode === 0 && wanted
-
             }
 
             // G26 — a pinned feed, in place of My Feed while it is chosen.

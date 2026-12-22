@@ -13,12 +13,14 @@ Item {
 
     property var made: ({})
     readonly property var kinds: ({
-        "bluesky": blueskyPage
+        "bluesky": blueskyPage, "statistics": statisticsPage, "year": yearPage, "delivery": deliveryPage
     })
 
     /// What Ctrl+K offers: [{page, title}].
     readonly property var entries: !session.pages.available ? [] : [
-        { page: "bluesky", title: qsTr("Bluesky") }
+        { page: "bluesky", title: qsTr("Bluesky") },
+        { page: "statistics", title: qsTr("Statistics") },
+        { page: "year", title: qsTr("Your year") }
     ]
 
     function open(page, about) {
@@ -42,4 +44,7 @@ Item {
     }
 
     Component { id: blueskyPage; BlueskyWindow { onOpenProfile: (id) => root.showProfile(id) } }
+    Component { id: statisticsPage; StatisticsWindow { onOpenPost: (id) => root.showPost(id) } }
+    Component { id: yearPage; YearWindow { onOpenPost: (id) => root.showPost(id) } }
+    Component { id: deliveryPage; DeliveryWindow {} }
 }

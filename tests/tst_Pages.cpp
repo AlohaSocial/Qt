@@ -361,6 +361,58 @@ private Q_SLOTS:
         QTRY_VERIFY(titled(QStringLiteral("Settings")) != nullptr);
     }
 
+    void statisticsNameWhatTheyCount()
+    {
+        start();
+        QQuickWindow* w = open(QStringLiteral("statistics"), QStringLiteral("Statistics"));
+        QTRY_VERIFY(find(w, QStringLiteral("Posts with no reply")) != nullptr);
+        for (const char* part : {"Posts by month", "Who could see them", "#photography", "Longest streak",
+                                 "The harbour at six in the morning", "@bob@other.example", "Servers delivered to"}) {
+            QVERIFY2(shows(w, QString::fromLatin1(part)), part);
+        }
+        w->setHeight(2300);
+        picture(w, QStringLiteral("statistics"));
+        press(w, QStringLiteral("All time"));
+        QTRY_VERIFY(server_->requestsTo("GET", QStringLiteral("/api/v1/statistics")).last()
+                        .url.query().contains(QStringLiteral("days=0")));
+    }
+
+    void theYearIsReadCardByCard()
+    {
+        start();
+        QQuickWindow* w = open(QStringLiteral("year"), QStringLiteral("Your year"));
+        QTRY_VERIFY(find(w, QStringLiteral("2026")) != nullptr);
+        QTRY_VERIFY(!server_->requestsTo("POST", QStringLiteral("/api/v1/annual_reports/2026/read")).isEmpty());
+        const QStringList cards{QStringLiteral("posts written"), QStringLiteral("Month by month"),
+                                QStringLiteral("What you wrote about"), QStringLiteral("The best one"),
+                                QStringLiteral("That was 2026.")};
+        for (const QString& card : cards) {
+            press(w, QStringLiteral("Next"));
+            QTRY_VERIFY2(shows(w, card), qPrintable(card));
+            picture(w, QStringLiteral("year-%1").arg(cards.indexOf(card)));
+        }
+        QVERIFY(!find(w, QStringLiteral("Next"), true)->isEnabled());
+    }
+
+    void whereAPostWent()
+    {
+        start();
+        QQuickWindow* w = open(QStringLiteral("delivery"), QStringLiteral("Delivery"),
+                               {{QStringLiteral("status"), QStringLiteral("5")}});
+        QTRY_VERIFY(shows(w, QStringLiteral("slow.example")));
+        QVERIFY(shows(w, QStringLiteral("Failing")));
+        picture(w, QStringLiteral("delivery"));
+    }
+
+    void theWeekIsSaidInWordsWhenAskedFor()
+    {
+        server_->setSocial(QStringLiteral("recap"), QJsonObject{{QStringLiteral("enabled"), true},
+                           {QStringLiteral("this_week"), 4}, {QStringLiteral("last_week"), 7}});
+        start();
+        QTRY_VERIFY(shows(window(), QStringLiteral("4 post(s) this week. Down from 7 post(s) last week.")));
+        picture(window(), QStringLiteral("looking-back"));
+    }
+
     void theSwitchesOnTheServer()
     {
         start();

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/ui/ServerPages.h"
 
+#include "aloha/html/Parser.h"
 #include "aloha/network/SocialEndpoints.h"
 
 #include <QDate>
@@ -189,6 +190,11 @@ QObject* ServerPages::exportStatistics(int days, const QUrl& file)
     return download(social::exportStatistics(days), file);
 }
 
+QString ServerPages::excerpt(const QVariantMap& status)
+{
+    return html::Parser::plainText(status.value(QStringLiteral("content")).toString()).simplified().left(240);
+}
+
 QVariant ServerPages::shapeAnnualReports(const QVariant& answer)
 {
     const QVariantMap map = answer.toMap();
@@ -212,12 +218,13 @@ QVariant ServerPages::shapeAnnualReports(const QVariant& answer)
         QVariantList best;
         QStringList seen;
         const QVariantMap top = data.value(QStringLiteral("top_statuses")).toMap();
-        for (const char* kind : {"by_favourites", "by_reblogs", "by_replies"}) {
+        for (const char* kind : {"by_reblogs", "by_replies", "by_favourites"}) {
             const QString id = top.value(QLatin1String(kind)).toString();
             if (statuses.contains(id) && !seen.contains(id)) {
                 seen.append(id);
                 best.append(QVariantMap{{QStringLiteral("kind"), QLatin1String(kind)},
-                                        {QStringLiteral("status"), statuses.value(id)}});
+                                        {QStringLiteral("status"), statuses.value(id)},
+                                        {QStringLiteral("excerpt"), excerpt(statuses.value(id).toMap())}});
             }
         }
         out.append(QVariantMap{

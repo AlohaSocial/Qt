@@ -379,7 +379,8 @@ private Q_SLOTS:
         QCOMPARE(year.value(QStringLiteral("followers")).toInt(), 78);
         const QVariantList best = year.value(QStringLiteral("best")).toList();
         QCOMPARE(best.size(), 1);   // the same post twice is one post
-        QCOMPARE(best.first().toMap().value(QStringLiteral("kind")).toString(), QStringLiteral("by_favourites"));
+        QCOMPARE(best.first().toMap().value(QStringLiteral("kind")).toString(), QStringLiteral("by_reblogs"));
+        QCOMPARE(best.first().toMap().value(QStringLiteral("excerpt")).toString(), QStringLiteral("The best one"));
         pages_->markAnnualReportRead(2026);
         QTRY_VERIFY(!server_->requestsTo("POST", QStringLiteral("/api/v1/annual_reports/2026/read")).isEmpty());
     }
