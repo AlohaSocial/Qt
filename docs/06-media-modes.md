@@ -96,12 +96,14 @@ contract:**
 and the correct response is to play `url`. A ladder that fails mid-stream falls
 back to `url` at the current position.
 
-Enforcing "never the origin host" is not left to the source ladder alone.
-libmpv is configured with a URL allowlist at the network layer — mpv's
-`--stream-lavf-o` HTTP options and a custom protocol hook restricting requests
-to the account's instance host — and a test asserts no socket opens to any other
-host while a federated PeerTube video plays
-([13 Phase 5](13-implementation-plan.md)).
+*As built.* The player opens only what the account's server gives as an
+attachment's `url`, never its `remote_url`. On Nextcloud Social those are the
+server's own proxy routes. Another server may name another host there (its media
+storage, or for a PeerTube video the origin), and the app follows it as every
+other client does: hosts are not compared. What libmpv is held to is the kind
+of address: `http` and `https`, for the file itself and for everything a
+playlist names, so none of them reaches a file on this computer, and
+certificates are checked.
 
 mpv configuration, set once per handle and not user-tunable:
 

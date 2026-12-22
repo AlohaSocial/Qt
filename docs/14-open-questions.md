@@ -19,7 +19,7 @@ want to know they were chosen rather than defaulted into.
 | 7 | **Qt plus a short justified dependency list** | Qt only (which would have forced Qt Multimedia), and a pragmatic curated set. |
 | 8 | **WebSocket streaming primary, polling underneath** | Porting the polling engine unchanged; streaming only. |
 | 9 | **Tray, native notifications, system media, sharing in/out** — all four | Any subset. |
-| 10 | **Native packaging per platform with a built-in updater** | Store-only updates; Flatpak-first; CI artifacts and decide later. |
+| 10 | **Native packaging per platform**, with a notice about newer versions instead of the built-in updater planned first | Store-only updates; Flatpak-first; CI artifacts and decide later. |
 | 11 | **Independent of Nextcloud Desktop, but reads its account list** | Fully independent; sharing infrastructure with it; a plugin/companion model. |
 
 ## 2. Deferred past 1.0
@@ -180,11 +180,10 @@ Written now, so that the answer can be compared against the guess.
    target audience. [08](08-notifications-sync.md) is written so that this is a
    disappointment rather than a defect.
 
-5. **libmpv on Windows.** The LGPL build requirement
-   ([01 §1](01-architecture.md)) rules out the most commonly distributed Windows
-   binaries, which are GPL. Producing and maintaining an LGPL libmpv and LGPL
-   FFmpeg build for Windows may turn out to be more ongoing work than the rest
-   of the packaging combined.
+5. **libmpv in the packages.** Settled by the app being GPL: the usual GPL
+   builds may be shipped ([01 §1](01-architecture.md)). What remains is keeping
+   them current: the Windows one is pinned in `fetch-libmpv.ps1`, and a security
+   fix in FFmpeg needs a new pin and a new release.
 
 ## 8. Implementation status
 

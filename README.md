@@ -158,14 +158,18 @@ Handy for trying things: `alohasocial --compose "Hello"`, `alohasocial --open <l
 `alohasocial alohasocial://tag/photography`, `alohasocial --help`, and `ALOHA_LOOK=adwaita|breeze|fluent|mac`
 or `ALOHA_LANG=de` to see another look or language.
 
+Want to change something? [CONTRIBUTING.md](CONTRIBUTING.md) is one page.
+
 ## Status
 
 **Pre-release.** The app is developed and tested on macOS, against a mock server written
 from the same specification as the servers it talks to, and every look is checked
-screen by screen. It has not yet been packaged or run on real Windows and Linux
-machines. There the sign-in goes to Windows Credential Manager and the Secret Service
-(GNOME Keyring, KDE Wallet, KeePassXC); the Windows store has not been compiled yet,
-and the Secret Service one is tested only against a stand-in service.
+screen by screen. Every change is built and tested on Linux, Windows and macOS, but
+nobody has used it on a real Windows or Linux desktop yet. There the sign-in goes to
+Windows Credential Manager and the Secret Service (GNOME Keyring, KDE Wallet,
+KeePassXC); the Secret Service one is tested only against a stand-in service.
+There are no downloads yet. The packages (disk image, Windows installer and zip,
+Flatpak, AppImage) are built by CI and are not signed.
 [docs/14](docs/14-open-questions.md) lists what live servers and real desktops still
 have to settle.
 
@@ -187,8 +191,8 @@ and [docs/05](docs/05-core-ui.md).
 
 ## Licence
 
-[GPL-3.0-or-later](LICENSE). Qt and libmpv are LGPL and dynamically linked; the
-notices are in [`LICENSES/`](LICENSES/) and in Settings → About. See
+[GPL-3.0-or-later](LICENSE). Qt (LGPL) and libmpv (LGPL or GPL, depending on the
+package) are dynamically linked; the notices are in [`LICENSES/`](LICENSES/) and in Settings → About. See
 [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md).
 
 There are no secrets in this repository: the app registers itself with each server

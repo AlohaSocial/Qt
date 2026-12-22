@@ -56,14 +56,19 @@ Minimum Windows 11 22H2.
   during uploads, and a jump list (New Post, the account list).
 - **System Media Transport Controls** for Audio mode, so the media keys and the
   volume flyout work.
-- **File associations and "Open with"** from the MSIX manifest, or the registry
-  for the NSIS build.
+- **`alohasocial://` links**, registered by the installer. File associations
+  are not.
+
+*As built:* toasts (`NotificationService_win.cpp`) and the media controls
+(`NowPlayingService_win.cpp`) are plain C++/WinRT, compiled in CI. The jump
+list and the upload progress are not written.
+
 - **Single instance** via a named mutex; a second launch forwards its
   command-line to the first over a local socket and exits.
 
 ## 3. Linux
 
-Minimum glibc 2.35 / Flatpak runtime 24.08. X11 and Wayland, with Wayland the
+The Flatpak runs on any distribution, the AppImage from glibc 2.39. X11 and Wayland, with Wayland the
 default where the session offers it.
 
 - **In-window menu bar**, exported over DBusMenu (`com.canonical.dbusmenu`)
@@ -79,7 +84,7 @@ default where the session offers it.
   where available. GNOME without an extension has no tray at all: the app
   detects the absence, tells the person once in Settings → Desktop, and hides
   the tray settings rather than offering a control that does nothing.
-- **MPRIS 2** (`org.mpris.MediaPlayer2.AlohaSocial`) for Audio mode — the full
+- **MPRIS 2** (`org.mpris.MediaPlayer2.alohasocial`) for Audio mode — the full
   `Player` interface including `Metadata`, `PlaybackStatus`, seek and the
   transport methods, so every desktop's media applet and every media-key daemon
   works without a special case.
@@ -172,9 +177,8 @@ opens as usual there. Windows writes `"…\alohasocial.exe" --background` under
 `HKCU\…\CurrentVersion\Run\AlohaSocial`; Linux writes
 `~/.config/autostart/com.nextcloud.AlohaSocial.desktop` with the same argument
 (the AppImage's path when run from one). `--background` starts with no window
-when the tray icon is shown. The Flatpak's Background portal is not written
-(the setting is shown disabled with the reason). Only the macOS path is
-compiled, and nothing was registered on the developer's Mac: the tests check
+when the tray icon is shown. In a Flatpak the Background portal is asked
+instead, and the setting shows its answer. Nothing was registered on the developer's Mac: the tests check
 the file and the registry value in a temporary directory.
 
 ## 6. System media integration

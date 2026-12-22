@@ -35,9 +35,9 @@ one-tap sign-in targets. See [03 §9](03-auth-and-accounts.md).
 
 | Platform | Minimum | Role |
 |---|---|---|
-| macOS | 14.0 (Sonoma), universal binary | Full feature set. Native menu bar, multi-window. |
+| macOS | 15.0 (Sequoia), one disk image for Apple silicon and one for Intel | Full feature set. Native menu bar, multi-window. |
 | Windows | 11 (22H2) | Full feature set. |
-| Linux | glibc 2.35+ / Flatpak runtime 24.08 | Full feature set. X11 and Wayland. |
+| Linux | the Flatpak anywhere; the AppImage from glibc 2.39 (Ubuntu 24.04, Debian 13, Fedora 40) | Full feature set. X11 and Wayland. |
 
 Toolchain: **Qt 6** (6.8 or newer, LGPLv3, dynamically linked), **C++23**,
 **CMake 3.28+**, Ninja. Compilers: Apple Clang 15+, MSVC 19.38+, GCC 13+ /
