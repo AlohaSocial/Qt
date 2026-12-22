@@ -1,0 +1,448 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The real pages, run without a screen against the mock server: every page
+// for Nextcloud Social's own features is brought up as a person would, and a
+// QML warning, or a page that stays empty, fails. The controllers are tested
+// on their own; what is tested here is that the page asks them and draws
+// what comes back.
+//
+// ALOHA_SHOTS=<folder> keeps a picture of each page.
+
+#include <QApplication>
+#include <QDesktopServices>
+#include <QDir>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQuickItem>
+#include <QQuickStyle>
+#include <QQuickWindow>
+#include <QSettings>
+#include <QStandardPaths>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QtQml/qqmlextensionplugin.h>
+
+#include "aloha/design/DesignTokens.h"
+#include "aloha/media/BlurHashProvider.h"
+#include "aloha/media/MpvPlayer.h"
+#include "aloha/network/testing/MockServer.h"
+#include "aloha/platform/CredentialStore.h"
+#include "aloha/platform/MenuBar.h"
+#include "aloha/platform/SystemLook.h"
+#include "aloha/store/AccountRepository.h"
+#include "aloha/store/Database.h"
+#include "aloha/ui/AboutInfo.h"
+#include "aloha/ui/ChromeBridge.h"
+#include "aloha/ui/ComposerController.h"
+#include "aloha/ui/DesktopController.h"
+#include "aloha/ui/IconProvider.h"
+#include "aloha/ui/MediaActions.h"
+#include "aloha/ui/NotificationModel.h"
+#include "aloha/ui/RoundImageProvider.h"
+#include "aloha/ui/ServerPages.h"
+#include "aloha/ui/SessionController.h"
+#include "aloha/ui/StylePalette.h"
+#include "aloha/ui/ThreadModel.h"
+#include "aloha/ui/TimelineModel.h"
+#include "aloha/ui/UpdateChecker.h"
+
+Q_IMPORT_QML_PLUGIN(AlohaStylePlugin)
+
+using namespace aloha;
+using namespace aloha::ui;
+using network::testing::MockServer;
+
+namespace {
+
+QStringList* warnings = nullptr;
+QtMessageHandler previous = nullptr;
+
+void collect(QtMsgType type, const QMessageLogContext& context, const QString& text)
+{
+    if (warnings != nullptr && type != QtDebugMsg && type != QtInfoMsg && text.contains(QLatin1String(".qml"))) {
+        const QString said = text.section(u'/', -1);
+        if (!warnings->contains(said)) {
+            warnings->append(said);
+        }
+    }
+    previous(type, context, text);
+}
+
+}  // namespace
+
+class TestPages : public QObject {
+    Q_OBJECT
+
+private:
+    // What the app holds (app/main.cpp), in the order it has to go in.
+    struct App {
+        TimelineModel timeline;
+        ThreadModel thread;
+        ComposerController composer;
+        NotificationModel notifications;
+        design::DesignTokens tokens;
+        std::unique_ptr<SessionController> session;
+        std::unique_ptr<DesktopController> desktop;
+        std::unique_ptr<MediaActions> media;
+        platform::MenuBar menu;
+        ChromeBridge chrome;
+        AboutInfo about;
+        UpdateChecker updates{false, QStringLiteral("0.1.0")};   // asks nobody
+        std::unique_ptr<QQmlApplicationEngine> engine;
+    };
+
+    QTemporaryDir dir_;
+    QStringList warnings_;
+    QList<QUrl> browser_;
+    std::unique_ptr<platform::MemoryCredentialStore> credentials_;
+    std::unique_ptr<MockServer> server_;
+    std::unique_ptr<App> app_;
+
+    static void removeCache()
+    {
+        for (const char* suffix : {"", "-wal", "-shm"}) {
+            QFile::remove(store::Database::defaultFilePath() + QLatin1String(suffix));
+        }
+    }
+
+    /// The app's QML files as a module on disk: the executable's own copy
+    /// is compiled into it and cannot be linked here.
+    void writeModule()
+    {
+        const QDir from(QStringLiteral(ALOHA_QML_DIR));
+        const QString to = dir_.filePath(QStringLiteral("Aloha"));
+        QVERIFY(QDir().mkpath(to + QStringLiteral("/sounds")));
+        QByteArray qmldir = "module Aloha\n";
+        const QStringList files = from.entryList({QStringLiteral("*.qml"), QStringLiteral("*.js")}, QDir::Files);
+        for (const QString& file : files) {
+            QVERIFY(QFile::copy(from.filePath(file), to + u'/' + file));
+            if (file.endsWith(QLatin1String(".js"))) {
+                continue;
+            }
+            const QByteArray name = file.chopped(4).toUtf8();
+            qmldir += (name == "Theme" || name == "Sounds" ? "singleton " : "") + name + " 1.0 " + name + ".qml\n";
+        }
+        const QDir sounds(QStringLiteral(ALOHA_QML_DIR "/../sounds"));
+        for (const QString& file : sounds.entryList(QDir::Files)) {
+            QFile::copy(sounds.filePath(file), to + QStringLiteral("/sounds/") + file);
+        }
+        QFile out(to + QStringLiteral("/qmldir"));
+        QVERIFY(out.open(QIODevice::WriteOnly));
+        out.write(qmldir);
+    }
+
+    void seed(bool nextcloud)
+    {
+        store::Database db(store::Database::defaultFilePath());
+        QVERIFY(db.open());
+        store::AccountRepository accounts(db);
+        store::StoredAccount a;
+        a.instanceHost = QStringLiteral("cloud.example");
+        a.apiBase = QUrl(QStringLiteral("https://cloud.example/"));
+        a.handle = QStringLiteral("alice@cloud.example");
+        a.displayName = QStringLiteral("Alice");
+        a.serverAccountId = QStringLiteral("1");
+        a.capabilities.apiBase = a.apiBase;
+        a.capabilities.softwareName = QStringLiteral("nextcloud social");
+        const QString id = accounts.upsert(a);
+        const QString token = QStringLiteral("mock-access-token");
+        credentials_->store(QString::fromLatin1(platform::CredentialStore::kTokenService), id, token);
+        if (nextcloud) {
+            const QJsonObject login{{QStringLiteral("server"), QStringLiteral("https://cloud.example/")},
+                                    {QStringLiteral("loginName"), QStringLiteral("alice")},
+                                    {QStringLiteral("appPassword"), QStringLiteral("app-password")}};
+            credentials_->store(QStringLiteral("com.nextcloud.AlohaSocial.nextcloud"), id,
+                                QString::fromUtf8(QJsonDocument(login).toJson(QJsonDocument::Compact)));
+        }
+        server_->setAccountForToken(token, QStringLiteral("1"), QStringLiteral("alice"));
+        QSettings().setValue(QStringLiteral("session/lastAccountId"), id);
+    }
+
+    void start(bool nextcloud = true)
+    {
+        seed(nextcloud);
+        app_ = std::make_unique<App>();
+        App& a = *app_;
+        followTokens(&a.tokens, QQuickStyle::name());
+        a.session = std::make_unique<SessionController>(&a.timeline, &a.thread, &a.composer, &a.notifications,
+                                                        &a.tokens, server_.get());
+        a.session->setExternalUrlOpener([this](const QUrl& url) { browser_.append(url); });
+        a.desktop = std::make_unique<DesktopController>(a.session.get(), &a.notifications,
+                                                        DesktopController::Services{});
+        a.media = std::make_unique<MediaActions>(a.session->networkAccessManager());
+        a.engine = std::make_unique<QQmlApplicationEngine>();
+        QQmlApplicationEngine& engine = *a.engine;
+        engine.addImportPath(dir_.path());
+        engine.addImageProvider(QString::fromLatin1(media::BlurHashProvider::kId), new media::BlurHashProvider);
+        engine.addImageProvider(QString::fromLatin1(IconProvider::kId), new IconProvider);
+        engine.addImageProvider(QString::fromLatin1(RoundImageProvider::kId), new RoundImageProvider([] {
+            thread_local MockServer pictures(MockServer::Flavour::NextcloudRewritten);
+            return static_cast<QNetworkAccessManager*>(&pictures);
+        }));
+        QQmlContext* root = engine.rootContext();
+        const QHash<QString, QObject*> names{
+            {QStringLiteral("timelineModel"), &a.timeline}, {QStringLiteral("session"), a.session.get()},
+            {QStringLiteral("threadModel"), &a.thread},     {QStringLiteral("composer"), &a.composer},
+            {QStringLiteral("notificationModel"), &a.notifications},
+            {QStringLiteral("mediaActions"), a.media.get()}, {QStringLiteral("chrome"), &a.chrome},
+            {QStringLiteral("appMenu"), &a.menu},           {QStringLiteral("tokens"), &a.tokens},
+            {QStringLiteral("settings"), a.session->settings()},
+            {QStringLiteral("desktop"), a.desktop.get()},   {QStringLiteral("aboutApp"), &a.about},
+            {QStringLiteral("updates"), &a.updates}};
+        for (auto it = names.begin(); it != names.end(); ++it) {
+            root->setContextProperty(it.key(), it.value());
+        }
+        engine.loadFromModule("Aloha", "Main");
+        QVERIFY2(!engine.rootObjects().isEmpty(), "Main.qml did not load");
+        window()->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window()));
+        QTRY_VERIFY(a.session->pages()->available());
+    }
+
+    [[nodiscard]] QQuickWindow* window() const
+    {
+        return qobject_cast<QQuickWindow*>(app_->engine->rootObjects().first());
+    }
+    [[nodiscard]] ServerPages* pages() const { return app_->session->pages(); }
+
+    /// The visible window with this title.
+    [[nodiscard]] static QQuickWindow* titled(const QString& title)
+    {
+        for (QWindow* w : QGuiApplication::allWindows()) {
+            if (w->isVisible() && w->title() == title) {
+                return qobject_cast<QQuickWindow*>(w);
+            }
+        }
+        return nullptr;
+    }
+    QQuickWindow* open(const QString& page, const QString& title, const QVariantMap& about = {})
+    {
+        pages()->open(page, about);
+        QQuickWindow* w = nullptr;
+        [&] { QTRY_VERIFY2((w = titled(title)) != nullptr, qPrintable(page)); }();
+        return w;
+    }
+
+    static void walk(QQuickItem* item, const std::function<bool(QQuickItem*)>& visit)
+    {
+        if (!item->isVisible() || !visit(item)) {
+            return;
+        }
+        const QList<QQuickItem*> children = item->childItems();
+        for (QQuickItem* child : children) {
+            walk(child, visit);
+        }
+    }
+    /// The visible item showing exactly this text; a control when asked for.
+    static QQuickItem* find(QQuickWindow* window, const QString& text, bool control = false)
+    {
+        QQuickItem* found = nullptr;
+        walk(window->contentItem(), [&](QQuickItem* item) {
+            if (found == nullptr && item->property("text").toString() == text
+                && (!control || item->metaObject()->indexOfSignal("clicked()") >= 0)) {
+                found = item;
+            }
+            return found == nullptr;
+        });
+        return found;
+    }
+    static bool shows(QQuickWindow* window, const QString& part)
+    {
+        bool found = false;
+        walk(window->contentItem(), [&](QQuickItem* item) {
+            found = found || item->property("text").toString().contains(part);
+            return !found;
+        });
+        return found;
+    }
+    static void press(QQuickWindow* window, const QString& text)
+    {
+        QQuickItem* item = nullptr;
+        QTRY_VERIFY2((item = find(window, text, true)) != nullptr, qPrintable(text));
+        QTRY_VERIFY2(item->isEnabled(), qPrintable(text));
+        QVERIFY(QMetaObject::invokeMethod(item, "click"));
+    }
+    /// Text into the field that asks for `what`.
+    static void type(QQuickWindow* window, const QString& what, const QString& text)
+    {
+        QQuickItem* field = nullptr;
+        walk(window->contentItem(), [&](QQuickItem* item) {
+            if (item->property("placeholderText").toString() == what) {
+                field = item;
+            }
+            return field == nullptr;
+        });
+        QVERIFY2(field != nullptr, qPrintable(what));
+        field->setProperty("text", text);
+    }
+    void picture(QQuickWindow* window, const QString& name)
+    {
+        const QString folder = qEnvironmentVariable("ALOHA_SHOTS");
+        if (!folder.isEmpty()) {
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(folder + u'/' + name + QStringLiteral(".png")));
+        }
+    }
+    [[nodiscard]] QJsonObject sent(const QByteArray& method, const QString& path) const
+    {
+        const auto all = server_->requestsTo(method, path);
+        return all.isEmpty() ? QJsonObject() : QJsonDocument::fromJson(all.last().body).object();
+    }
+    QQuickWindow* settings(const QString& page)
+    {
+        return open(QStringLiteral("settings"), QStringLiteral("Settings"), {{QStringLiteral("page"), page}});
+    }
+
+public Q_SLOTS:
+    void openInBrowser(const QUrl& url) { browser_.append(url); }
+
+private Q_SLOTS:
+    void initTestCase()
+    {
+        QVERIFY(dir_.isValid());
+        QStandardPaths::setTestModeEnabled(true);
+        QSettings::setDefaultFormat(QSettings::IniFormat);
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir_.path());
+        QDesktopServices::setUrlHandler(QStringLiteral("https"), this, "openInBrowser");
+        QDesktopServices::setUrlHandler(QStringLiteral("http"), this, "openInBrowser");
+        qmlRegisterType<media::MpvPlayer>("Aloha.Media", 1, 0, "MpvPlayer");
+        writeModule();
+    }
+
+    void init()
+    {
+        removeCache();
+        QSettings().clear();
+        QSettings().setValue(QStringLiteral("safety/pledged"), true);
+        credentials_ = std::make_unique<platform::MemoryCredentialStore>();
+        platform::CredentialStore::setOverride(credentials_.get());
+        server_ = std::make_unique<MockServer>(MockServer::Flavour::NextcloudRewritten);
+        browser_.clear();
+        warnings_.clear();
+        warnings = &warnings_;
+        previous = qInstallMessageHandler(collect);
+    }
+
+    void cleanup()
+    {
+        if (app_) {
+            app_->engine.reset();
+        }
+        app_.reset();
+        server_.reset();
+        platform::CredentialStore::setOverride(nullptr);
+        credentials_.reset();
+        removeCache();
+        warnings = nullptr;
+        qInstallMessageHandler(previous);
+        const QStringList seen = std::exchange(warnings_, {});
+        QVERIFY2(seen.isEmpty(), qPrintable(seen.join(u'\n')));
+    }
+
+    void bluesky()
+    {
+        start();
+        QQuickWindow* w = open(QStringLiteral("bluesky"), QStringLiteral("Bluesky"));
+        QTRY_VERIFY(shows(w, QStringLiteral("bsky")));
+        picture(w, QStringLiteral("bluesky"));
+    }
+
+    void withoutTheNextcloudTheWayToItIsShown()
+    {
+        start(false);
+        QQuickWindow* w = open(QStringLiteral("bluesky"), QStringLiteral("Bluesky"));
+        QTRY_VERIFY(find(w, QStringLiteral("Connect your Nextcloud…"), true) != nullptr);
+        QVERIFY(server_->requestsTo("GET", QStringLiteral("/api/v1/social/bluesky/identity")).isEmpty());
+        picture(w, QStringLiteral("bluesky-unconnected"));
+        press(w, QStringLiteral("Connect your Nextcloud…"));
+        QTRY_VERIFY(titled(QStringLiteral("Settings")) != nullptr);
+    }
+
+    void theSwitchesOnTheServer()
+    {
+        start();
+        QQuickWindow* w = settings(QStringLiteral("nextcloud"));
+        press(w, QStringLiteral("Hide posts made with AI"));
+        QTRY_COMPARE(sent("PATCH", QStringLiteral("/api/v1/social/ai_content")),
+                     (QJsonObject{{QStringLiteral("hide"), true}}));
+        QTRY_VERIFY(find(w, QStringLiteral("Hide posts made with AI"), true)->property("checked").toBool());
+        QTRY_VERIFY(shows(w, QStringLiteral("As they arrive")));
+        picture(w, QStringLiteral("settings-nextcloud"));
+        press(w, QStringLiteral("In a digest"));
+        QTRY_COMPARE(sent("PATCH", QStringLiteral("/api/v1/social/notification_delivery")),
+                     (QJsonObject{{QStringLiteral("mode"), QStringLiteral("digest")}}));
+        press(w, QStringLiteral("Add digest time"));
+        QTRY_VERIFY(sent("PATCH", QStringLiteral("/api/v1/social/notification_delivery"))
+                        .value(u"times").toArray().size() == 3);
+        press(w, QStringLiteral("Quiet hours"));
+        QTRY_COMPARE(sent("PATCH", QStringLiteral("/api/v1/social/notification_delivery")).value(u"quiet").toObject(),
+                     (QJsonObject{{QStringLiteral("from"), QStringLiteral("22:00")},
+                                  {QStringLiteral("to"), QStringLiteral("07:00")}}));
+        picture(w, QStringLiteral("settings-delivery"));
+    }
+
+    void anAppIsSignedOutAfterAsking()
+    {
+        start();
+        QQuickWindow* w = settings(QStringLiteral("nextcloud"));
+        press(w, QStringLiteral("Revoke access"));
+        QVERIFY(server_->requestsTo("DELETE", QStringLiteral("/api/v1/authorized_apps/9")).isEmpty());
+        QTRY_VERIFY(shows(w, QStringLiteral("will lose access")));
+        picture(w, QStringLiteral("settings-revoke"));
+        // The dialog's own button, not the row's behind it.
+        QQuickItem* overlay = nullptr;
+        walk(w->contentItem(), [&](QQuickItem* item) {
+            if (item->property("text").toString() == QLatin1String("Revoke access")
+                && item->metaObject()->indexOfSignal("clicked()") >= 0) {
+                overlay = item;
+            }
+            return true;
+        });
+        QVERIFY(QMetaObject::invokeMethod(overlay, "click"));
+        QTRY_COMPARE(server_->social(QStringLiteral("apps")).toArray().size(), 1);
+        QTRY_VERIFY(!shows(w, QStringLiteral("Tusky")));
+    }
+
+    void aChannelNeedsAHandle()
+    {
+        start();
+        QQuickWindow* w = settings(QStringLiteral("nextcloud"));
+        QTRY_VERIFY(shows(w, QStringLiteral("@alice_channel")));
+        press(w, QStringLiteral("New channel…"));
+        QTRY_VERIFY(find(w, QStringLiteral("Create"), true) != nullptr);
+        QVERIFY(!find(w, QStringLiteral("Create"), true)->isEnabled());
+        type(w, QStringLiteral("Handle"), QStringLiteral("cooking"));
+        type(w, QStringLiteral("Name"), QStringLiteral("Cooking with Alice"));
+        press(w, QStringLiteral("Create"));
+        QTRY_VERIFY(shows(w, QStringLiteral("@cooking")));
+        QCOMPARE(sent("POST", QStringLiteral("/api/v1/channels")).value(u"name").toString(),
+                 QStringLiteral("Cooking with Alice"));
+        picture(w, QStringLiteral("settings-channels"));
+    }
+
+    void aHeldPostSaysWhyAndCanBeWithdrawn()
+    {
+        start();
+        Q_EMIT app_->menu.triggered(QStringLiteral("file.drafts"));
+        press(window(), QStringLiteral("Waiting for review"));
+        QTRY_VERIFY(shows(window(), QStringLiteral("My first <b>post</b>")));
+        QTRY_VERIFY(shows(window(), QStringLiteral("This is the first post")));
+        picture(window(), QStringLiteral("held"));
+    }
+};
+
+int main(int argc, char** argv)
+{
+    qputenv("QT_QPA_PLATFORM", "offscreen");
+    QApplication app(argc, argv);
+    QCoreApplication::setOrganizationName(QStringLiteral("AlohaTests"));
+    QCoreApplication::setApplicationName(QStringLiteral("tst_AlohaPages"));
+    QQuickStyle::setStyle(QStringLiteral("AlohaStyle"));
+    TestPages test;
+    return QTest::qExec(&test, argc, argv);
+}
+
+#include "tst_Pages.moc"

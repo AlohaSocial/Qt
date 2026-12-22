@@ -38,3 +38,20 @@ if(TARGET tst_AlohaRelease)
         ALOHA_PROJECT_VERSION="${PROJECT_VERSION}"
         ALOHA_METAINFO="${CMAKE_SOURCE_DIR}/app/packaging/linux/com.nextcloud.AlohaSocial.metainfo.xml")
 endif()
+
+# The pages themselves, without a screen, against the mock server.
+aloha_test(tst_AlohaPages
+    SOURCES tst_Pages.cpp
+    LINK AlohaUI AlohaPlatform AlohaStore AlohaNetwork AlohaMedia AlohaDesign alohastyleplugin
+         Qt6::Quick Qt6::QuickControls2 Qt6::Widgets)
+
+if(TARGET tst_AlohaPages)
+    qt_add_resources(tst_AlohaPages "pages_icons" PREFIX "/icons"
+        BASE ${CMAKE_SOURCE_DIR}/app/packaging/icons
+        FILES ${CMAKE_SOURCE_DIR}/app/packaging/icons/window-256.png)
+    # Read from the source tree, so a page is edited and run again.
+    target_compile_definitions(tst_AlohaPages PRIVATE
+        ALOHA_QML_DIR="${CMAKE_SOURCE_DIR}/app/qml")
+    set_tests_properties(tst_AlohaPages PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()

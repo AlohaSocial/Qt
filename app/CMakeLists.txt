@@ -140,6 +140,13 @@ set(ALOHA_QML
     MediaEditor.qml
     PinnedFeedsEditor.qml
     BlueskyWindow.qml
+    ServerPageWindow.qml
+    ServerPagesHost.qml
+    ServerSection.qml
+    ServerSwitch.qml
+    NextcloudNeeded.qml
+    PageHeading.qml
+    PasswordDialog.qml
     ModerationWindow.qml
     ActAsPopup.qml
     DiscoverPane.qml
