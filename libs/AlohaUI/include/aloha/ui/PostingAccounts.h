@@ -59,6 +59,8 @@ public:
 Q_SIGNALS:
     /// A server refused this account's sign-in.
     void authenticationFailed(const QString& id);
+    /// Somebody signed in or out, or their name or picture changed.
+    void changed();
 
 private:
     struct Entry {

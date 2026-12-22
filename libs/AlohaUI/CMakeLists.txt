@@ -7,6 +7,7 @@ aloha_library(AlohaUI
         src/IconProvider.cpp
         src/ComposerFlows.cpp
         src/PostJob.cpp
+        src/ComposerAccounts.cpp
         src/PrivateMedia.cpp
         src/PostingAccounts.cpp
         src/FiltersController.cpp

@@ -339,6 +339,9 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
                 [this](const QString&) {
                     if (composer_->authorIsShown()) {
                         fetch(true);
+                    } else {
+                        Q_EMIT toast(tr("Posted as %1").arg(
+                            u'@' + composer_->author().value(QStringLiteral("handle")).toString()));
                     }
                 });
         // G45 — an edit replaces the post wherever it is shown; a redraft's
@@ -2389,7 +2392,10 @@ void SessionController::quoteStatus(const QString& statusId)
     if (const auto status = findStatus(statusId)) {
         const models::Status& shown = status->displayed();
         composer_->quote(shown.id, shown.account.bestName(),
-                         html::Parser::plainText(shown.content));
+                         shown.hasContentWarning()
+                             ? tr("Content warning: %1").arg(shown.spoilerText)
+                             : html::Parser::plainText(shown.content),
+                         shown.url ? shown.url->toString() : shown.uri);
     }
 }
 

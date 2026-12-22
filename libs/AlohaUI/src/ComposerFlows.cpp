@@ -773,7 +773,7 @@ void ComposerController::redraft(const QString& statusId)
 // -- Quotes --------------------------------------------------------------------
 
 void ComposerController::quote(const QString& statusId, const QString& authorName,
-                               const QString& excerpt)
+                               const QString& excerpt, const QString& url)
 {
     if (statusId.isEmpty()) {
         return;
@@ -783,7 +783,8 @@ void ComposerController::quote(const QString& statusId, const QString& authorNam
     }
     quoting_ = QVariantMap{{QStringLiteral("statusId"), statusId},
                            {QStringLiteral("authorName"), authorName},
-                           {QStringLiteral("excerpt"), excerpt.left(280)}};
+                           {QStringLiteral("excerpt"), excerpt.left(280)},
+                           {QStringLiteral("url"), url}};
     renewKey();
     Q_EMIT quoteChanged();
     Q_EMIT bodyChanged();

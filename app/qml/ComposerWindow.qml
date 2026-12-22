@@ -21,7 +21,7 @@ ApplicationWindow {
     color: Theme.background
     flags: Qt.Dialog
 
-    function open() { visible = true; raise(); requestActivate(); editor.forceActiveFocus()
+    function open() { composer.loadTeams(); visible = true; raise(); requestActivate(); editor.forceActiveFocus()
                       // Writing goes on after the names of a reply, or the text of an edit.
                       editor.cursorPosition = editor.length }
 
@@ -96,14 +96,9 @@ ApplicationWindow {
         spacing: Theme.s3
 
         // What is being written stays with its account when another is shown.
-        Text {
-            Layout.fillWidth: true
-            visible: !composer.authorIsShown
-            text: qsTr("Posting as %1").arg("@" + composer.author.handle)
-            textFormat: Text.PlainText
-            color: Theme.secondaryLabel
-            font.pointSize: Theme.caption
-            elide: Text.ElideRight
+        ComposerAuthor {
+            Layout.maximumWidth: parent.width
+            onFailed: (reason) => attachmentProblem.text = reason
         }
 
         // Reply context, collapsible — 07 §1.

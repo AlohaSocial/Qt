@@ -144,6 +144,7 @@ set(ALOHA_QML
     StoriesRail.qml
     StoryPlayer.qml
     NextcloudSettings.qml
+    ComposerAuthor.qml
     ComposerNextcloud.qml
     NextcloudExtras.qml
     LookingBack.qml)

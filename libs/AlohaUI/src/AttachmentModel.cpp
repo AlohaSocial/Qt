@@ -429,6 +429,13 @@ void AttachmentModel::settleDescriptions()
     }
 }
 
+bool AttachmentModel::canMove() const
+{
+    return std::all_of(rows_.cbegin(), rows_.cend(), [](const Row& row) {
+        return row.localFile.isLocalFile() && QFileInfo::exists(row.localFile.toLocalFile());
+    });
+}
+
 QSet<QString> AttachmentModel::filesInUse()
 {
     QSet<QString> out;
