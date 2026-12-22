@@ -810,10 +810,18 @@ int main(int argc, char** argv)
     qputenv("QT_QPA_PLATFORM", "offscreen");
     QApplication app(argc, argv);
     QCoreApplication::setOrganizationName(QStringLiteral("AlohaTests"));
-    QCoreApplication::setApplicationName(QStringLiteral("tst_AlohaPages"));
+    // A folder of its own: two runs at once would empty each other's cache.
+    QCoreApplication::setApplicationName(QStringLiteral("tst_AlohaPages-%1").arg(QCoreApplication::applicationPid()));
     QQuickStyle::setStyle(QStringLiteral("AlohaStyle"));
     TestPages test;
-    return QTest::qExec(&test, argc, argv);
+    const int failed = QTest::qExec(&test, argc, argv);
+    for (const auto place : {QStandardPaths::AppDataLocation, QStandardPaths::CacheLocation}) {
+        const QString dir = QStandardPaths::writableLocation(place);
+        if (dir.contains(QCoreApplication::applicationName())) {
+            QDir(dir).removeRecursively();
+        }
+    }
+    return failed;
 }
 
 #include "tst_Pages.moc"

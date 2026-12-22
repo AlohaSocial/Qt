@@ -55,3 +55,28 @@ if(TARGET tst_AlohaPages)
     set_tests_properties(tst_AlohaPages PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
+
+# 05 — the main window, from the QML of the source tree, on an offscreen
+# screen. Once per look that this machine can draw: GNOME's (header bars and
+# a main menu) and KDE's (a menu bar), both the app's own style.
+aloha_test(tst_AlohaWindow
+    SOURCES window/tst_Window.cpp window/WindowFixture.h
+    LINK AlohaUI AlohaPlatform AlohaStore AlohaNetwork AlohaMedia AlohaDesign
+         Qt6::Quick Qt6::QuickControls2 Qt6::Widgets)
+if(TARGET tst_AlohaWindow)
+    target_compile_definitions(tst_AlohaWindow PRIVATE ALOHA_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+    set_tests_properties(tst_AlohaWindow PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;ALOHA_LOOK=adwaita")
+    add_test(NAME tst_AlohaWindowBreeze COMMAND tst_AlohaWindow)
+    set_tests_properties(tst_AlohaWindowBreeze PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;ALOHA_LOOK=breeze")
+endif()
+
+# 05 §5 — no text from elsewhere is drawn as markup. A reading of the QML,
+# so it needs no window; skipped where there is no Python.
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(ALOHA_BUILD_TESTS AND Python3_Interpreter_FOUND)
+    add_test(NAME check_text_format
+        COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tools/check-text-format.py --self-test
+                ${CMAKE_SOURCE_DIR}/app/qml ${CMAKE_SOURCE_DIR}/app/style)
+endif()
