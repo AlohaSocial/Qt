@@ -271,7 +271,14 @@ Behaviour, following [Apple 08 §5](../../Apple/docs/08-notifications-sync.md):
   of buttons; Linux: `Notify`'s actions, with a text field where the daemon
   advertises `inline-reply`; not yet on Windows (`NotificationService.h` says
   what a toast has to do).
-- Not built: the digest,
+- **Delivery** (`NotificationDelivery`), per account: as they arrive; likes,
+  boosts and follows as one notification an hour; or everything but mentions
+  in a digest at up to four hours of the day. What waits is not settled, so it
+  survives a restart while it is on the first page and is dropped once read
+  elsewhere; with a digest the 12-hour limit is 48. A digest hour the computer
+  slept through is made up for, one inside quiet hours comes when they end.
+  This is the app's own; what the server mails or pushes is its setting.
+- Not built:
   Android's "Get notifications from", the account's handle as a subtitle
   (only the showing account polls, so other accounts are not counted), following the system's Do Not Disturb, withdrawing
   a notification once read, and a filtered Activities list still decides only

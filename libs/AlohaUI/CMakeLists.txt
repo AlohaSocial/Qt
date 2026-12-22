@@ -54,6 +54,7 @@ aloha_library(AlohaUI
         src/AnnouncementsModel.cpp
         src/DesktopNotifier.cpp
         src/NotificationResponder.cpp
+        src/NotificationDelivery.cpp
         src/DesktopController.cpp
         src/BreakReminderPreference.cpp
         src/AccountsModel.cpp
@@ -110,6 +111,7 @@ aloha_library(AlohaUI
         include/aloha/ui/AnnouncementsModel.h
         include/aloha/ui/DesktopNotifier.h
         include/aloha/ui/NotificationResponder.h
+        include/aloha/ui/NotificationDelivery.h
         include/aloha/ui/DesktopController.h
         include/aloha/ui/BreakReminderPreference.h
         include/aloha/ui/AccountsModel.h

@@ -176,7 +176,19 @@ NotifierDecision DesktopNotifier::decide(const NotifierInput& in)
     if (!in.markerKnown) {
         return out;
     }
+    using When = NotificationDelivery::When;
+    const bool digestDue = NotificationDelivery::digestDue(in.delivery, in.now);
+    const bool bundleDue = NotificationDelivery::bundleDue(in.delivery, in.now);
+    const auto wait = [&out](const models::Notification& n, const QDateTime& due) {
+        ++out.held;
+        out.waiting.append(n);
+        if (due.isValid() && (!out.nextDue.isValid() || due < out.nextDue)) {
+            out.nextDue = due;
+        }
+    };
     QList<models::Notification> fresh;
+    QList<WaitingActivity> digest;
+    QList<WaitingActivity> bundle;
     for (const models::Notification& n : in.page) {
         const auto raised = in.raised.constFind(n.id);
         if (raised != in.raised.cend() && *raised >= n.groupCount) {
@@ -189,7 +201,7 @@ NotifierDecision DesktopNotifier::decide(const NotifierInput& in)
         const bool backlog = created.isValid() && in.accountAddedAt.isValid()
                           && created < in.accountAddedAt;
         const bool stale = created.isValid() && in.now.isValid()
-                        && created.secsTo(in.now) > kStaleHours * 3600;
+                        && created.secsTo(in.now) > (in.delivery.digest ? kStaleDigestHours : kStaleHours) * 3600;
         const bool switchedOff = !in.enabled || !in.kinds.contains(kindOf(n));
         const bool onScreen = in.activitiesOnScreen
                            || (n.status && !in.threadOnScreen.isEmpty()
@@ -201,10 +213,49 @@ NotifierDecision DesktopNotifier::decide(const NotifierInput& in)
         }
         if (in.quiet || in.paused) {
             ++out.held;
+            out.waiting.append(n);
             continue;
         }
-        fresh.append(n);
+        const int news = n.groupCount - in.raised.value(n.id, 0);
+        switch (NotificationDelivery::whenFor(in.delivery, n)) {
+        case When::Now:
+            fresh.append(n);
+            break;
+        case When::Digest:
+            if (digestDue) {
+                digest.append({n, news});
+            } else {
+                wait(n, NotificationDelivery::nextDigest(in.delivery, in.now));
+            }
+            break;
+        case When::Bundle:
+            if (bundleDue) {
+                bundle.append({n, news});
+            } else {
+                wait(n, in.delivery.lastBundle.addSecs(NotificationDelivery::kBundleSeconds));
+            }
+            break;
+        }
     }
+    const auto deliver = [&](const QList<WaitingActivity>& together, const QString& prefix) {
+        if (together.size() == 1) {
+            // One is said as itself; it is still no reason for a sound.
+            auto single = present(together.first().notification, in.subtitle, in.filters,
+                                  in.showCounts);
+            single.urgent = false;
+            out.post.append(single);
+        } else if (!together.isEmpty()) {
+            out.post.append(NotificationDelivery::summary(together, prefix, in.subtitle,
+                                                          in.showCounts));
+        }
+        for (const WaitingActivity& w : together) {
+            out.settled.append(w.notification);
+        }
+    };
+    deliver(digest, QStringLiteral("digest"));
+    deliver(bundle, QStringLiteral("bundle"));
+    out.digestDelivered = in.delivery.digest && digestDue && !in.quiet && !in.paused;
+    out.bundleDelivered = !bundle.isEmpty();
     if (fresh.isEmpty()) {
         return out;
     }

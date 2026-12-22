@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/ui/SettingsController.h"
 
+#include "aloha/ui/NotificationDelivery.h"
 #include "aloha/ui/SyncScheduler.h"
+
 #include <QJsonArray>
 #include <QJsonDocument>
 
@@ -183,6 +185,22 @@ void SettingsController::load()
                              .value(scopedKey(QStringLiteral("account/notificationKinds")),
                                     notificationKindKeys())
                              .toStringList();
+    notificationDigest_ =
+        settings.value(scopedKey(QStringLiteral("account/notificationDigest")), false).toBool();
+    hourlyBundles_ =
+        settings.value(scopedKey(QStringLiteral("account/hourlyBundles")), false).toBool();
+    digestHours_.clear();
+    for (const QString& hour :
+         settings.value(scopedKey(QStringLiteral("account/digestHours"))).toStringList()) {
+        bool ok = false;
+        const int h = hour.toInt(&ok);
+        if (ok && h >= 0 && h <= 23 && digestHours_.size() < NotificationDelivery::kMaxDigestHours) {
+            digestHours_.append(h);
+        }
+    }
+    if (digestHours_.isEmpty()) {
+        digestHours_ = {8};
+    }
     // Quiet hours are the person's, not the account's: Android's choice, and
     // a night is a night whichever account is signed in.
     quietHours_ = settings.value(QStringLiteral("notifications/quietHours"), false).toBool();
@@ -787,6 +805,62 @@ void SettingsController::setNotificationKindEnabled(const QString& key, bool ena
     }
     store(QStringLiteral("account/notificationKinds"), notificationKinds_);
     Q_EMIT notificationsChanged();
+}
+
+void SettingsController::setNotificationDigest(bool value)
+{
+    if (notificationDigest_ == value) {
+        return;
+    }
+    notificationDigest_ = value;
+    store(QStringLiteral("account/notificationDigest"), value);
+    Q_EMIT notificationsChanged();
+}
+
+void SettingsController::setHourlyBundles(bool value)
+{
+    if (hourlyBundles_ == value) {
+        return;
+    }
+    hourlyBundles_ = value;
+    store(QStringLiteral("account/hourlyBundles"), value);
+    Q_EMIT notificationsChanged();
+}
+
+void SettingsController::storeDigestHours()
+{
+    QStringList hours;
+    for (const int hour : std::as_const(digestHours_)) {
+        hours.append(QString::number(hour));
+    }
+    store(QStringLiteral("account/digestHours"), hours);
+    Q_EMIT notificationsChanged();
+}
+
+void SettingsController::setDigestHour(int index, int hour)
+{
+    hour = std::clamp(hour, 0, 23);
+    if (index < 0 || index >= digestHours_.size() || digestHours_.at(index) == hour) {
+        return;
+    }
+    digestHours_[index] = hour;
+    storeDigestHours();
+}
+
+void SettingsController::addDigestHour()
+{
+    if (digestHours_.size() < NotificationDelivery::kMaxDigestHours) {
+        digestHours_.append(std::min(23, digestHours_.last() + 2));
+        storeDigestHours();
+    }
+}
+
+void SettingsController::removeLastDigestHour()
+{
+    if (digestHours_.size() > 1) {
+        digestHours_.removeLast();
+        storeDigestHours();
+    }
 }
 
 void SettingsController::setQuietHours(bool value)

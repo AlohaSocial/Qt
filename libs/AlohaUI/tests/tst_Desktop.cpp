@@ -778,6 +778,160 @@ private slots:
         QVERIFY(session_->openThreadId().isEmpty());
     }
 
+    // ---- The digest and the hourly bundle --------------------------------
+
+    void digestHoursAreLocalAndWrapTheDay()
+    {
+        DeliveryPlan plan;
+        plan.digest = true;
+        plan.digestHours = {18, 8};
+        const QDate day(2026, 12, 22);
+        const auto at = [](const QDate& d, int h, int m = 0) {
+            return QDateTime(d, QTime(h, m)).toUTC();
+        };
+        QCOMPARE(NotificationDelivery::nextDigest(plan, at(day, 7)), at(day, 8));
+        QCOMPARE(NotificationDelivery::nextDigest(plan, at(day, 8)), at(day, 18));
+        QCOMPARE(NotificationDelivery::nextDigest(plan, at(day, 19)), at(day.addDays(1), 8));
+        // Never delivered: not due, whatever the hour.
+        QVERIFY(!NotificationDelivery::digestDue(plan, at(day, 9)));
+        plan.lastDigest = at(day, 7, 30);
+        QVERIFY(!NotificationDelivery::digestDue(plan, at(day, 7, 59)));
+        QVERIFY(NotificationDelivery::digestDue(plan, at(day, 8)));
+        plan.lastDigest = at(day, 8);
+        QVERIFY(!NotificationDelivery::digestDue(plan, at(day, 17)));
+        // The computer slept over it.
+        plan.lastDigest = at(day.addDays(-1), 18);
+        QVERIFY(NotificationDelivery::digestDue(plan, at(day, 11)));
+    }
+
+    void aDigestHoldsAllButMentionsAndSaysItInOne()
+    {
+        using K = models::NotificationKind;
+        const QDateTime now(QDate(2026, 12, 22), QTime(7, 0));
+        QList<models::Notification> page{note(QStringLiteral("14"), K::Reblog),
+                                         note(QStringLiteral("13"), K::Mention),
+                                         note(QStringLiteral("12"), K::Favourite),
+                                         note(QStringLiteral("11"), K::Follow, 1, false)};
+        for (auto& n : page) {
+            n.createdAt = now.addSecs(-20 * 3600);   // older than 12 hours, and on time
+        }
+        page[2].groupCount = 5;
+        NotifierInput in = baseInput(page);
+        in.now = now;
+        in.accountAddedAt = now.addDays(-30);
+        in.delivery.digest = true;
+        in.delivery.lastDigest = now.addDays(-1).addSecs(3600);
+        NotifierDecision d = DesktopNotifier::decide(in);
+        QCOMPARE(keys(d.post), QStringList{QStringLiteral("13")});
+        QCOMPARE(ids(d.settled), QStringList{QStringLiteral("13")});
+        QCOMPARE(d.held, 3);
+        QCOMPARE(d.waiting.size(), 3);
+        QCOMPARE(d.nextDue, now.addSecs(3600));
+        QVERIFY(!d.digestDelivered);
+
+        // Eight o'clock. Three of the five likes had been raised before.
+        in.now = now.addSecs(3600);
+        in.page = d.waiting;
+        in.raised.insert(QStringLiteral("12"), 3);
+        d = DesktopNotifier::decide(in);
+        QVERIFY(d.digestDelivered);
+        QCOMPARE(d.post.size(), 1);
+        QCOMPARE(d.post.first().title, QStringLiteral("4 notifications"));
+        // The singular is the English catalogue's, which is not loaded here.
+        QCOMPARE(d.post.first().body, QStringLiteral("2 likes · 1 boosts · 1 follows"));
+        QCOMPARE(d.post.first().target, QStringLiteral("activities"));
+        QVERIFY(!d.post.first().urgent);
+        QCOMPARE(d.settled.size(), 3);
+        in.showCounts = false;
+        QCOMPARE(DesktopNotifier::decide(in).post.first().body,
+                 QStringLiteral("Likes · Boosts · Follows"));
+
+        // Quiet hours go first: the digest waits for them to end.
+        in.quiet = true;
+        d = DesktopNotifier::decide(in);
+        QVERIFY(d.post.isEmpty());
+        QVERIFY(!d.digestDelivered);
+        QCOMPARE(d.waiting.size(), 3);
+    }
+
+    void applauseIsBundledByTheHour()
+    {
+        using K = models::NotificationKind;
+        NotifierInput in = baseInput({note(QStringLiteral("14"), K::Reblog),
+                                      note(QStringLiteral("13"), K::FollowRequest),
+                                      note(QStringLiteral("12"), K::Favourite)});
+        in.delivery.hourly = true;
+        in.delivery.lastBundle = in.now.addSecs(-1800);
+        NotifierDecision d = DesktopNotifier::decide(in);
+        QCOMPARE(keys(d.post), QStringList{QStringLiteral("13")});
+        QCOMPARE(d.waiting.size(), 2);
+        QCOMPARE(d.nextDue, in.now.addSecs(1800));
+
+        in.delivery.lastBundle = in.now.addSecs(-3600);
+        in.page = d.waiting;
+        d = DesktopNotifier::decide(in);
+        QVERIFY(d.bundleDelivered);
+        QCOMPARE(d.post.size(), 1);
+        QCOMPARE(d.post.first().body, QStringLiteral("1 likes · 1 boosts"));
+
+        // One alone is said as itself.
+        in.page = {note(QStringLiteral("15"), K::Favourite)};
+        QCOMPARE(DesktopNotifier::decide(in).post.first().key, QStringLiteral("15"));
+        QCOMPARE(DesktopNotifier::decide(in).post.first().body, QStringLiteral("Hello from post 15"));
+    }
+
+    void theDigestComesAtItsHourAndSurvivesARestart()
+    {
+        QDateTime now(QDate::currentDate().addDays(1), QTime(6, 0));
+        server_->setMarker(QStringLiteral("notifications"), QStringLiteral("0"));
+        for (int i = 1; i <= 3; ++i) {
+            server_->setNotificationKind(i, QStringLiteral("favourite"));
+        }
+        server_->setNotificationTime(now.addSecs(-600));
+        server_->setTimeline({1});
+        seedAccount();
+        start();
+        QTRY_VERIFY(session_->signedIn());
+        desktop_->setClock([&now] { return now; });
+        session_->settings()->setNotificationDigest(true);
+        server_->setNotificationCount(3);
+        session_->refreshNotifications();
+        QTRY_COMPARE(notifications_->rowCount(), 3);
+        QTRY_VERIFY(session_->notificationsMarkerKnown());
+        QTest::qWait(50);
+        QVERIFY(system_->posted.isEmpty());
+
+        stop();
+        start();
+        desktop_->setClock([&now] { return now; });
+        now = now.addSecs(2 * 3600 + 60);
+        QTRY_VERIFY(session_->notificationsMarkerKnown());
+        QTRY_COMPARE(notifications_->rowCount(), 3);
+        session_->refreshNotifications();
+        QTRY_COMPARE(system_->posted.size(), 1);
+        QCOMPARE(system_->posted.first().title, QStringLiteral("3 notifications"));
+        session_->refreshNotifications();
+        QTest::qWait(50);
+        QCOMPARE(system_->posted.size(), 1);
+    }
+
+    void digestHoursAreOneToFour()
+    {
+        start();
+        SettingsController* s = session_->settings();
+        QCOMPARE(s->digestHours(), QList<int>{8});
+        s->removeLastDigestHour();
+        QCOMPARE(s->digestHours().size(), 1);
+        for (int i = 0; i < 6; ++i) {
+            s->addDigestHour();
+        }
+        QCOMPARE(s->digestHours(), (QList<int>{8, 10, 12, 14}));
+        s->setDigestHour(1, 20);
+        stop();
+        start();
+        QCOMPARE(session_->settings()->digestHours(), (QList<int>{8, 20, 12, 14}));
+    }
+
     // ---- The buttons on a notification -----------------------------------
 
     void theButtonsFitTheNotification()
