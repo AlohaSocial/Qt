@@ -27,11 +27,8 @@ ColumnLayout {
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
-        onContentYChanged: {
-            if (count > 0 && indexAt(contentX, contentY + height) >= count - 10) {
-                root.feed.loadOlder()
-            }
-        }
+        FeedPaging { view: list; feed: root.feed }
+        footer: FeedFooter { view: list; feed: root.feed }
 
         delegate: StatusRow {
             onOpenRequested: (id) => root.openStatus(id)

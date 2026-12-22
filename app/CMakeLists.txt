@@ -64,6 +64,8 @@ set(ALOHA_QML
     AudioMode.qml
     ModeToolbar.qml
     FeedEmptyState.qml
+    FeedFooter.qml
+    FeedPaging.qml
     Theme.qml
     Sidebar.qml
     StatusRow.qml

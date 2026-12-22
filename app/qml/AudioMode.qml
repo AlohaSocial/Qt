@@ -39,6 +39,8 @@ ColumnLayout {
         clip: true
         model: root.feed.model
         reuseItems: true
+        FeedPaging { view: list; feed: root.feed }
+        footer: FeedFooter { view: list; feed: root.feed }
         ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
         delegate: Item {

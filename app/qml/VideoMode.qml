@@ -79,6 +79,8 @@ ColumnLayout {
         reuseItems: true
         cellWidth: Math.max(320, width / Math.max(1, Math.floor(width / 380)))
         cellHeight: cellWidth * 9 / 16 + 74
+        FeedPaging { view: grid; feed: root.feed }
+        footer: FeedFooter { view: grid; feed: root.feed }
         ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
         delegate: Item {

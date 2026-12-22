@@ -68,6 +68,8 @@ ColumnLayout {
         // Adaptive, minimum 180 px cell — 06 §5.
         cellWidth: Math.max(180, width / Math.max(1, Math.floor(width / 220)))
         cellHeight: cellWidth
+        FeedPaging { view: grid; feed: root.feed }
+        footer: FeedFooter { view: grid; feed: root.feed }
         ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
         delegate: Item {
@@ -159,9 +161,14 @@ ColumnLayout {
 
     // The single-column large-image feed people expect from a photo app.
     ListView {
+        id: feedList
         Layout.fillWidth: true
         Layout.fillHeight: true
         visible: !root.gridLayout
+        FeedPaging { view: feedList; feed: root.feed }
+        footer: FeedFooter { view: feedList; feed: root.feed }
+        FeedEmptyState { anchors.centerIn: parent; feed: root.feed
+                         visible: feedList.count === 0 }
         clip: true
         model: root.feed.model
         reuseItems: true
