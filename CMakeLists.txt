@@ -32,6 +32,11 @@ find_package(Qt6 6.8 REQUIRED COMPONENTS
     Core Gui Network OpenGL Sql Qml Quick QuickControls2 Svg WebSockets Widgets
     LinguistTools)
 
+if(ALOHA_WITH_MPV)
+    # Here and not in AlohaMedia: the app target has to see it too.
+    find_package(Mpv REQUIRED)
+endif()
+
 if(ALOHA_BUILD_TESTS)
     find_package(Qt6 REQUIRED COMPONENTS Test)
     enable_testing()

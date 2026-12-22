@@ -12,8 +12,12 @@
 #include <mpv/render_gl.h>
 
 #include <clocale>
+#include <mutex>
 
 #include <QLoggingCategory>
+#ifdef Q_OS_UNIX
+#include <dlfcn.h>
+#endif
 
 Q_LOGGING_CATEGORY(lcMpv, "aloha.media.mpv")
 
@@ -34,21 +38,58 @@ void setOption(mpv_handle* mpv, const char* name, const char* value)
     mpv_set_option_string(mpv, name, value);
 }
 
+/// What FFmpeg may open on behalf of a stream: the network protocols an HLS
+/// ladder uses, and files only where the player was told to play one.
+void setProtocols(mpv_handle* mpv, bool localFiles)
+{
+    const QByteArray protocols = QByteArrayLiteral("http,https,httpproxy,tcp,tls,crypto,data")
+                               + (localFiles ? QByteArrayLiteral(",file") : QByteArray());
+    // %n% quotes the next n bytes: the list has commas of its own.
+    const QByteArray option = "protocol_whitelist=%" + QByteArray::number(protocols.size())
+                            + '%' + protocols;
+    for (const char* name : {"demuxer-lavf-o", "stream-lavf-o"}) {
+        const int rc = mpv_set_option_string(mpv, name, option.constData());
+        if (rc < 0) {
+            qCWarning(lcMpv) << "could not set" << name << mpv_error_string(rc);
+        }
+    }
+}
+
 }  // namespace
 
 // ---------------------------------------------------------------------------
 // The renderer lives on the scene-graph render thread; the item lives on the
-// GUI thread. Nothing is shared between them but the mpv handle, which libmpv
-// documents as safe to use from both.
+// GUI thread, and either can go first. They share the mpv handle, which
+// libmpv documents as safe to use from both, and the bridge.
 // ---------------------------------------------------------------------------
+
+struct MpvPlayer::Bridge {
+    std::mutex mutex;
+    MpvPlayer* item = nullptr;
+
+    /// Runs `call` on the item's own thread, if there still is an item.
+    template <typename Call>
+    void post(Call call)
+    {
+        const std::lock_guard lock(mutex);
+        if (item != nullptr) {
+            QMetaObject::invokeMethod(item, [target = item, call] { call(target); },
+                                      Qt::QueuedConnection);
+        }
+    }
+};
 
 class MpvRenderer final : public QQuickFramebufferObject::Renderer {
 public:
-    explicit MpvRenderer(MpvPlayer* owner) : owner_(owner) {}
+    MpvRenderer(std::shared_ptr<mpv_handle> handle, std::shared_ptr<MpvPlayer::Bridge> bridge)
+        : handle_(std::move(handle)), bridge_(std::move(bridge)) {}
 
     ~MpvRenderer() override
     {
+        // Before handle_ is let go, which may end the player: libmpv aborts
+        // when a handle is destroyed under a render context.
         if (renderContext_ != nullptr) {
+            mpv_render_context_set_update_callback(renderContext_, nullptr, nullptr);
             mpv_render_context_free(renderContext_);
         }
     }
@@ -104,8 +145,8 @@ private:
     {
         QOpenGLContext* gl = QOpenGLContext::currentContext();
         qCInfo(lcMpv) << "render init: GL context" << (gl != nullptr)
-                      << "mpv handle" << (owner_->handle() != nullptr);
-        if (gl == nullptr || owner_->handle() == nullptr) {
+                      << "mpv handle" << (handle_ != nullptr);
+        if (gl == nullptr || handle_ == nullptr) {
             qCWarning(lcMpv) << "no current GL context; is the RHI backend OpenGL?";
             return;
         }
@@ -121,7 +162,7 @@ private:
             {MPV_RENDER_PARAM_OPENGL_INIT_PARAMS, &glInit},
             {MPV_RENDER_PARAM_INVALID, nullptr},
         };
-        const int rc = mpv_render_context_create(&renderContext_, owner_->handle(),
+        const int rc = mpv_render_context_create(&renderContext_, handle_.get(),
                                                  params);
         if (rc < 0) {
             qCWarning(lcMpv) << "mpv_render_context_create failed:"
@@ -130,35 +171,91 @@ private:
             return;
         }
         qCInfo(lcMpv) << "render context created";
-        QMetaObject::invokeMethod(owner_, [owner = owner_] {
-            owner->onRenderContextReady();
-        }, Qt::QueuedConnection);
+        bridge_->post([](MpvPlayer* item) { item->onRenderContextReady(); });
         // A frame is ready: ask the item to redraw, from whatever thread
         // libmpv calls on.
         mpv_render_context_set_update_callback(
             renderContext_,
             [](void* ctx) {
-                auto* player = static_cast<MpvPlayer*>(ctx);
-                QMetaObject::invokeMethod(player, &QQuickItem::update,
-                                          Qt::QueuedConnection);
+                static_cast<MpvPlayer::Bridge*>(ctx)->post(
+                    [](MpvPlayer* item) { item->update(); });
             },
-            owner_);
+            bridge_.get());
     }
 
-    MpvPlayer* owner_ = nullptr;
+    std::shared_ptr<mpv_handle> handle_;
+    std::shared_ptr<MpvPlayer::Bridge> bridge_;
     mpv_render_context* renderContext_ = nullptr;
     int frames_ = 0;
 };
 
 // ---------------------------------------------------------------------------
 
-bool MpvPlayer::isAvailable()
+QList<MediaLibrary> MpvPlayer::libraries()
 {
-    return true;   // the build linked libmpv; ALOHA_WITH_MPV=OFF omits this TU
+    std::setlocale(LC_NUMERIC, "C");
+    mpv_handle* mpv = mpv_create();
+    if (mpv == nullptr) {
+        return {};
+    }
+    for (const char* name : {"config", "load-scripts", "terminal"}) {
+        setOption(mpv, name, "no");
+    }
+    setOption(mpv, "vo", "null");
+    setOption(mpv, "ao", "null");
+    QString version;
+    QString configuration;
+    QString ffmpeg;
+    if (mpv_initialize(mpv) >= 0) {
+        const auto read = [mpv](const char* name) {
+            char* text = mpv_get_property_string(mpv, name);
+            const QString value = QString::fromUtf8(text);
+            mpv_free(text);
+            return value;
+        };
+        version = read("mpv-version");
+        configuration = read("mpv-configuration");
+        ffmpeg = read("ffmpeg-version");
+    }
+    mpv_terminate_destroy(mpv);
+
+    if (version.startsWith(QLatin1String("mpv "))) {
+        version.remove(0, 4);
+    }
+    // mpv is GPL unless it was configured without its GPL parts, and says
+    // how it was configured since 0.36.
+    QList<MediaLibrary> out;
+    out.append({QStringLiteral("libmpv"), version,
+                configuration.contains(QLatin1String("gpl=false"))
+                    ? QStringLiteral("LGPL-2.1-or-later") : QStringLiteral("GPL-2.0-or-later")});
+    // FFmpeg states its own, where its library can be asked: "LGPL version
+    // 2.1 or later", "GPL version 3 or later" and the like. Where it cannot
+    // (inside libmpv on Windows), it is what libmpv is.
+    QString licence = out.constFirst().licence;
+#ifdef Q_OS_UNIX
+    using Licence = const char* (*)();
+    if (const auto ask = reinterpret_cast<Licence>(dlsym(RTLD_DEFAULT, "avutil_license"))) {
+        const QString text = QString::fromLatin1(ask());
+        const bool lesser = text.startsWith(QLatin1String("LGPL"));
+        const bool three = text.contains(QLatin1String("version 3"));
+        licence = lesser ? (three ? QStringLiteral("LGPL-3.0-or-later") : QStringLiteral("LGPL-2.1-or-later"))
+                         : (three ? QStringLiteral("GPL-3.0-or-later") : QStringLiteral("GPL-2.0-or-later"));
+    }
+#endif
+    out.append({QStringLiteral("FFmpeg"), ffmpeg, licence});
+    return out;
 }
 
-MpvPlayer::MpvPlayer(QQuickItem* parent) : QQuickFramebufferObject(parent)
+bool MpvPlayer::isAvailable()
 {
+    return true;   // ALOHA_WITH_MPV=OFF builds MpvPlayerStub.cpp instead
+}
+
+MpvPlayer::MpvPlayer(QQuickItem* parent)
+    : QQuickFramebufferObject(parent), bridge_(std::make_shared<Bridge>())
+{
+    bridge_->item = this;
+
     // libmpv requires the C numeric locale; Qt may have set another, and a
     // comma decimal separator makes mpv misparse every option it is given.
     std::setlocale(LC_NUMERIC, "C");
@@ -180,6 +277,9 @@ MpvPlayer::MpvPlayer(QQuickItem* parent) : QQuickFramebufferObject(parent)
               qEnvironmentVariableIsSet("ALOHA_MPV_HWDEC")
                   ? qgetenv("ALOHA_MPV_HWDEC").constData()
                   : "auto-safe");
+    if (qEnvironmentVariableIsSet("ALOHA_MPV_AO")) {
+        setOption(mpv_, "ao", qgetenv("ALOHA_MPV_AO").constData());   // tests: "null"
+    }
     setOption(mpv_, "keep-open", "yes");
     setOption(mpv_, "osc", "no");
     setOption(mpv_, "osd-level", "0");
@@ -190,6 +290,12 @@ MpvPlayer::MpvPlayer(QQuickItem* parent) : QQuickFramebufferObject(parent)
     setOption(mpv_, "terminal", "no");
     setOption(mpv_, "audio-display", "no");
     setOption(mpv_, "mute", "yes");
+    // 11 §3 — certificates are checked here as everywhere else in the app.
+    // libmpv's own default only since 0.41.
+    setOption(mpv_, "tls-verify", "yes");
+    // A playlist from a server may name anything. FFmpeg is held to the
+    // network here, so none of them reaches a file on this computer.
+    setProtocols(mpv_, localFiles_);
 
     if (mpv_initialize(mpv_) < 0) {
         mpv_destroy(mpv_);
@@ -197,6 +303,7 @@ MpvPlayer::MpvPlayer(QQuickItem* parent) : QQuickFramebufferObject(parent)
         Q_EMIT errorOccurred(tr("Could not start the video engine."));
         return;
     }
+    handle_ = std::shared_ptr<mpv_handle>(mpv_, [](mpv_handle* h) { mpv_terminate_destroy(h); });
 
     observe("time-pos", MPV_FORMAT_DOUBLE);
     observe("duration", MPV_FORMAT_DOUBLE);
@@ -217,15 +324,21 @@ MpvPlayer::MpvPlayer(QQuickItem* parent) : QQuickFramebufferObject(parent)
 
 MpvPlayer::~MpvPlayer()
 {
+    {
+        const std::lock_guard lock(bridge_->mutex);
+        bridge_->item = nullptr;
+    }
     if (mpv_ != nullptr) {
         mpv_set_wakeup_callback(mpv_, nullptr, nullptr);
-        mpv_terminate_destroy(mpv_);
+        // The renderer may hold the handle a moment longer; the sound must
+        // not go on until then.
+        stop();
     }
 }
 
 QQuickFramebufferObject::Renderer* MpvPlayer::createRenderer() const
 {
-    return new MpvRenderer(const_cast<MpvPlayer*>(this));
+    return new MpvRenderer(handle_, bridge_);
 }
 
 void MpvPlayer::observe(const char* property, int format)
@@ -233,24 +346,16 @@ void MpvPlayer::observe(const char* property, int format)
     mpv_observe_property(mpv_, 0, property, static_cast<mpv_format>(format));
 }
 
-void MpvPlayer::setAllowedHost(const QString& host)
+void MpvPlayer::setLocalFiles(bool on)
 {
-    allowedHost_ = host;
-    if (mpv_ == nullptr) {
+    if (localFiles_ == on) {
         return;
     }
-    // 06 §3 / 11 §3 — never point the player at the origin host. Nextcloud's
-    // CSP forbids it and it would announce every viewer to a server they did
-    // not choose. The allowlist is belt and braces beside the source ladder.
-    if (host.isEmpty()) {
-        setOption(mpv_, "stream-lavf-o", "");
-        return;
+    localFiles_ = on;
+    if (mpv_ != nullptr) {
+        setProtocols(mpv_, on);
     }
-    const QByteArray value =
-        QStringLiteral("protocol_whitelist=file,http,https,tcp,tls,crypto,hls,"
-                       "applehttp")
-            .toUtf8();
-    setOption(mpv_, "stream-lavf-o", value.constData());
+    Q_EMIT localFilesChanged();
 }
 
 void MpvPlayer::setSource(const QUrl& url)
@@ -261,12 +366,24 @@ void MpvPlayer::setSource(const QUrl& url)
     source_ = url;
     Q_EMIT sourceChanged();
 
-    if (mpv_ == nullptr || url.isEmpty()) {
+    if (mpv_ == nullptr) {
+        return;
+    }
+    if (url.isEmpty()) {
+        // Nothing to show any more: what was playing must not go on unseen.
+        pendingSource_.clear();
+        stop();
         return;
     }
     ready_ = false;
     Q_EMIT readyChanged();
 
+    if (!mayPlay(url, localFiles_)) {
+        pendingSource_.clear();
+        stop();
+        refuse(tr("This address cannot be played."));
+        return;
+    }
     pendingSource_ = url;
     if (renderReady_ || audioOnly_) {
         loadPending();

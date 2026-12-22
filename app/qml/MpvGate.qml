@@ -12,6 +12,7 @@ Item {
     MpvPlayer {
         id: player
         anchors.fill: parent
+        localFiles: true
         source: root.videoSource
         loop: true
         muted: true

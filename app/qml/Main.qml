@@ -842,6 +842,7 @@ ApplicationWindow {
         visible: false
         width: 0
         height: 0
+        onErrorOccurred: message => toast.show(message)
         onFinished: window.stepAudio(1)
         onPlayingChanged: window.reportNowPlaying()
         onDurationChanged: window.reportNowPlaying()
