@@ -257,6 +257,87 @@ Endpoint dismissImport(const QString& id)
     return route(Method::Delete, QStringLiteral("api/v1/migration/imports/") + segment(id));
 }
 
+// -- Moving --------------------------------------------------------------------------------
+
+Endpoint inspectOldAccount(const QString& handle)
+{
+    Endpoint e = withBody(route(Method::Post, QStringLiteral("api/v1/migration/move-in/inspect")),
+                          {{QStringLiteral("handle"), handle}});
+    e.timeoutMs = kCountingTimeoutMs;   // it asks the other server
+    return e;
+}
+
+Endpoint moveIn(const QString& handle, bool follows, bool posts, bool fetchMedia)
+{
+    const auto flag = [](bool on) { return on ? QStringLiteral("1") : QStringLiteral("0"); };
+    Endpoint e = withBody(route(Method::Post, QStringLiteral("api/v1/migration/move-in")),
+                          {{QStringLiteral("handle"), handle},
+                           {QStringLiteral("follows"), flag(follows)},
+                           {QStringLiteral("posts"), flag(posts)},
+                           {QStringLiteral("fetch_media"), flag(fetchMedia)}});
+    e.timeoutMs = kCountingTimeoutMs;
+    return e;
+}
+
+Endpoint finishMoveIn(const QString& handle)
+{
+    Endpoint e = withBody(route(Method::Post, QStringLiteral("api/v1/migration/move-in/finish")),
+                          {{QStringLiteral("handle"), handle}});
+    e.timeoutMs = kCountingTimeoutMs;
+    return e;
+}
+
+Endpoint finishMoveInStatus() { return route(Method::Get, QStringLiteral("api/v1/migration/move-in/finish")); }
+
+Endpoint moveStatus() { return login(Method::Get, QStringLiteral("api/v1/migration/move")); }
+
+Endpoint moveAway(const QString& target, const QString& confirm, const QString& bluesky, const QString& password)
+{
+    Endpoint e = withBody(login(Method::Post, QStringLiteral("api/v1/migration/move")),
+                          {{QStringLiteral("target"), target},
+                           {QStringLiteral("confirm"), confirm},
+                           {QStringLiteral("bluesky"), bluesky}});
+    e.password = password;
+    e.timeoutMs = kCountingTimeoutMs;
+    return e;
+}
+
+Endpoint undoMove(const QString& password)
+{
+    Endpoint e = login(Method::Delete, QStringLiteral("api/v1/migration/move"));
+    e.password = password;
+    return e;
+}
+
+Endpoint aliases() { return login(Method::Get, QStringLiteral("api/v1/migration/aliases")); }
+
+Endpoint addAlias(const QString& alias)
+{
+    return withBody(login(Method::Post, QStringLiteral("api/v1/migration/aliases")), {{QStringLiteral("alias"), alias}});
+}
+
+Endpoint removeAlias(const QString& alias)
+{
+    Endpoint e = login(Method::Delete, QStringLiteral("api/v1/migration/aliases"));
+    e.withQuery(QStringLiteral("alias"), alias);
+    return e;
+}
+
+Endpoint peopleInArchive(const QByteArray& content, const QString& name)
+{
+    return withFile(login(Method::Post, QStringLiteral("api/v1/migration/people")), content, name);
+}
+
+Endpoint findPeople(const QStringList& handles)
+{
+    Endpoint e = withBody(login(Method::Post, QStringLiteral("api/v1/migration/people/find")),
+                          {{QStringLiteral("handles"), QJsonArray::fromStringList(handles)}});
+    e.timeoutMs = kCountingTimeoutMs;   // each is a question to another server
+    return e;
+}
+
+Endpoint announcement() { return login(Method::Get, QStringLiteral("api/v1/migration/announcement")); }
+
 // -- About one post --------------------------------------------------------------------
 
 Endpoint placeTimeline(const QString& placeId)

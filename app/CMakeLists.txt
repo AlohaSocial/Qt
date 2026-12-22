@@ -113,6 +113,10 @@ set(ALOHA_QML
     InterestsWindow.qml
     MemoriesWindow.qml
     MovingWindow.qml
+    MovingHere.qml
+    MovingAway.qml
+    AccountAliases.qml
+    PeopleElsewhere.qml
     BringThingsHere.qml
     PersonLine.qml
     PostExtras.qml

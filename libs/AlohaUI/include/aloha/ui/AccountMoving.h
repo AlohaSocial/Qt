@@ -1,20 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-// Bringing things into the account from elsewhere. `session.pages.moving`;
+// Bringing things into the account from elsewhere, moving here from another
+// account and away to one. `session.pages.moving`;
 // the routes are MigrationController's.
 // Every call answers with an ApiCall, as those of ServerPages do.
 
 #include "aloha/network/Endpoint.h"
+#include "aloha/ui/ApiCall.h"
 
 #include <QObject>
 #include <QStringList>
 #include <QUrl>
 #include <QVariantList>
 
+#include <functional>
+
 namespace aloha::ui {
 
-class ApiCall;
 class ServerPages;
 
 class AccountMoving : public QObject {
@@ -38,12 +41,48 @@ public:
     Q_INVOKABLE QObject* imports();
     Q_INVOKABLE QObject* dismissImport(const QString& id);
 
+    // -- Moving here -------------------------------------------------------------------
+    /// {acct, name, avatar, url, following, posts, finishable}
+    Q_INVOKABLE QObject* inspect(const QString& handle);
+    Q_INVOKABLE QObject* moveHere(const QString& handle, bool follows, bool posts, bool fetchMedia);
+    /// Answers with the address the old server is told to move at.
+    Q_INVOKABLE QObject* finishMoveHere(const QString& handle);
+    Q_INVOKABLE QObject* finishStatus();
+
+    // -- Aliases, and moving away. The Nextcloud login. --------------------------------
+    Q_INVOKABLE QObject* aliases();
+    Q_INVOKABLE QObject* addAlias(const QString& alias);
+    Q_INVOKABLE QObject* removeAlias(const QString& alias);
+    /// {movedTo, movedAt, mayMove, mayMoveAt}, the times as dates.
+    Q_INVOKABLE QObject* moveStatus();
+    Q_INVOKABLE QObject* moveAway(const QString& target, const QString& confirm, const QString& bluesky,
+                                  const QString& password);
+    Q_INVOKABLE QObject* undoMove(const QString& password);
+    /// This account's whole handle as its server writes it, "alice@cloud.example".
+    Q_INVOKABLE QObject* ownHandle();
+    /// Whether what was typed is that handle; case and a leading @ don't matter.
+    Q_INVOKABLE static bool isHandle(const QString& typed, const QString& handle);
+
+    // -- People from an Instagram archive. The Nextcloud login. ------------------------
+    /// The names in it to try, each {handle}.
+    Q_INVOKABLE QObject* peopleIn(const QUrl& file);
+    /// Looks up to 25 of them up: {checked, found: [{handle, name, url, avatar}]}.
+    Q_INVOKABLE QObject* findPeople(const QStringList& handles);
+    /// Follows them, as an import that the list of imports shows.
+    Q_INVOKABLE QObject* follow(const QStringList& handles);
+
     /// Why the server refused, in the person's language where its code is
     /// known, otherwise its own sentence.
     [[nodiscard]] Q_INVOKABLE static QString reason(const QString& code, const QString& sentence);
 
 private:
+    [[nodiscard]] static QVariant shapeMoveStatus(const QVariant& answer);
     [[nodiscard]] QVariant shapeImports(const QVariant& answer) const;
+
+    /// A call with a file in it, read on another thread.
+    ApiCall* sent(const QUrl& file, qint64 limit,
+                  std::function<network::Endpoint(const QByteArray&, const QString&)> request,
+                  ApiCall::Shape shape = {});
 
     ServerPages* pages_;
 };

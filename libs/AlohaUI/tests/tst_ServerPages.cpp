@@ -349,6 +349,78 @@ private Q_SLOTS:
         QCOMPARE(ask(pages_->moving()->bringVideo(QStringLiteral("tube"), true)).code, QStringLiteral("video-address-invalid"));
     }
 
+    // -- Moving ------------------------------------------------------------------------
+
+    void movingHereFromAnOldAccount()
+    {
+        AccountMoving* moving = pages_->moving();
+        QCOMPARE(ask(moving->inspect(QStringLiteral("nobody"))).code, QStringLiteral("account-address-invalid"));
+        const QVariantMap old = ask(moving->inspect(QStringLiteral(" alice@old.example "))).map();
+        QCOMPARE(lastBody().value(u"handle").toString(), QStringLiteral("alice@old.example"));
+        QCOMPARE(old.value(QStringLiteral("acct")).toString(), QStringLiteral("alice@old.example"));
+        QCOMPARE(ask(moving->moveHere(QStringLiteral("alice@old.example"), false, true, true)).status, 202);
+        QCOMPARE(lastBody(), (QJsonObject{{QStringLiteral("handle"), QStringLiteral("alice@old.example")}, {QStringLiteral("follows"), QStringLiteral("0")},
+                                          {QStringLiteral("posts"), QStringLiteral("1")}, {QStringLiteral("fetch_media"), QStringLiteral("1")}}));
+        QCOMPARE(lastAuth(), kBearer);
+        QCOMPARE(ask(moving->finishStatus()).map().value(QStringLiteral("status")).toString(), QStringLiteral("none"));
+        QVERIFY(ask(moving->finishMoveHere(QStringLiteral("alice@old.example"))).data.toString().startsWith(QLatin1String("https://old.example/oauth/")));
+        QCOMPARE(ask(moving->finishStatus()).map().value(QStringLiteral("status")).toString(), QStringLiteral("pending"));
+    }
+
+    void aliasesTakeTheNextcloudLogin()
+    {
+        AccountMoving* moving = pages_->moving();
+        QVERIFY(ask(moving->aliases()).needsNextcloud);
+        connectNextcloud();
+        QCOMPARE(ask(moving->addAlias(QStringLiteral("alice@old.example"))).list(), QVariantList{QStringLiteral("https://old.example/@alice")});
+        QCOMPARE(lastAuth(), kAppPassword);
+        QVERIFY(ask(moving->removeAlias(QStringLiteral("https://old.example/@alice"))).list().isEmpty());
+    }
+
+    void movingAwayWantsTheHandleAndThePassword()
+    {
+        AccountMoving* moving = pages_->moving();
+        connectNextcloud();
+        QCOMPARE(ask(moving->ownHandle()).data.toString(), QStringLiteral("alice@cloud.example"));
+        QVERIFY(AccountMoving::isHandle(QStringLiteral(" @Alice@Cloud.example "), QStringLiteral("alice@cloud.example")));
+        QVERIFY(!AccountMoving::isHandle(QStringLiteral("alice"), QStringLiteral("alice@cloud.example")));
+        QVERIFY(!AccountMoving::isHandle({}, {}));
+        QVERIFY(ask(moving->moveStatus()).map().value(QStringLiteral("mayMove")).toBool());
+
+        const QString target = QStringLiteral("alice@new.example");
+        const QString own = QStringLiteral("alice@cloud.example");
+        const QString password = QStringLiteral("nextcloud-password");
+        QVERIFY(!ask(moving->moveAway(target, own, QStringLiteral("keep"), QStringLiteral("wrong"))).ok);
+        QCOMPARE(ask(moving->moveAway(target, QStringLiteral("alice"), QStringLiteral("keep"), password)).code, QStringLiteral("confirm-handle"));
+        QCOMPARE(ask(moving->moveAway(QStringLiteral("alice@noalias.example"), own, QStringLiteral("keep"), password)).code, QStringLiteral("alias-missing"));
+        QSignalSpy changed(pages_.get(), &ServerPages::ownProfileChanged);
+        const Answer moved = ask(moving->moveAway(target, own, QStringLiteral("keep"), password));
+        QCOMPARE(moved.map().value(QStringLiteral("movedTo")).toString(), QStringLiteral("https://new.example/@alice"));
+        QCOMPARE(lastBody(), (QJsonObject{{QStringLiteral("target"), target}, {QStringLiteral("confirm"), own}, {QStringLiteral("bluesky"), QStringLiteral("keep")}}));
+        QCOMPARE(changed.count(), 1);
+        QVERIFY(ask(moving->undoMove(password)).map().value(QStringLiteral("movedTo")).toString().isEmpty());
+        // Once only: what follows goes out with the app password again.
+        ask(moving->moveStatus());
+        QCOMPARE(lastAuth(), kAppPassword);
+    }
+
+    void peopleOfAnArchiveAreLookedUpAndFollowed()
+    {
+        QTemporaryFile archive;
+        QVERIFY(archive.open());
+        archive.write("PK");
+        archive.flush();
+        AccountMoving* moving = pages_->moving();
+        const QUrl file = QUrl::fromLocalFile(archive.fileName());
+        QVERIFY(ask(moving->peopleIn(file)).needsNextcloud);
+        connectNextcloud();
+        const QStringList handles = ask(moving->peopleIn(file)).data.toStringList();
+        QCOMPARE(handles.size(), 30);
+        QCOMPARE(ask(moving->findPeople(handles)).map().value(QStringLiteral("checked")).toInt(), 25);
+        QVERIFY(ask(moving->follow({QStringLiteral("person0@threads.net"), QStringLiteral("a\"b,c")})).ok);
+        QVERIFY(server_->requests().last().body.contains("\r\n\r\nAccount address\nperson0@threads.net\n\r\n"));
+    }
+
     // -- About one post ---------------------------------------------------------------
 
     void whoIsInAPictureIsTheWholeListEachTime()

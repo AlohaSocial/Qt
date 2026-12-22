@@ -85,6 +85,34 @@ namespace aloha::network::social {
 [[nodiscard]] Endpoint imports();                                         // :437
 [[nodiscard]] Endpoint dismissImport(const QString& id);                  // :449
 
+// -- Moving. MigrationController.php. ----------------------------------------------
+/// {account: {id, acct, name, url, avatar, following: {total, readable},
+/// posts: {total, readable}, finishable}}
+[[nodiscard]] Endpoint inspectOldAccount(const QString& handle);         // :236
+/// Names the old account as an alias and queues the rest: 202 {import}.
+[[nodiscard]] Endpoint moveIn(const QString& handle, bool follows, bool posts, bool fetchMedia);  // :260
+/// {authorize_url}: where the person tells the old server to move.
+[[nodiscard]] Endpoint finishMoveIn(const QString& handle);              // :296
+/// {status: none|pending|done|failed, acct, at, code, error}
+[[nodiscard]] Endpoint finishMoveInStatus();                             // :316
+/// {moved_to, moved_at, can_move_at}, in seconds. Nextcloud login.
+[[nodiscard]] Endpoint moveStatus();                                     // :349
+/// Tells every follower's server. bluesky: "deactivate" or "keep". Takes the
+/// Nextcloud login and the password confirmed.
+[[nodiscard]] Endpoint moveAway(const QString& target, const QString& confirm, const QString& bluesky,
+                                const QString& password);                // :376
+[[nodiscard]] Endpoint undoMove(const QString& password);                // :410, likewise
+/// {aliases: [address]}, as do the two after it. Nextcloud login.
+[[nodiscard]] Endpoint aliases();                                        // :763
+[[nodiscard]] Endpoint addAlias(const QString& alias);                   // :770
+[[nodiscard]] Endpoint removeAlias(const QString& alias);                // :779
+/// {handles: [handle]}: names to try, from an Instagram archive. Nextcloud login.
+[[nodiscard]] Endpoint peopleInArchive(const QByteArray& content, const QString& name);  // :475
+/// Up to 25 of them: {checked, found: [{handle, name, url, avatar}]}.
+[[nodiscard]] Endpoint findPeople(const QStringList& handles);           // :493
+/// {handle, url, text}: this account's own full handle. Nextcloud login.
+[[nodiscard]] Endpoint announcement();                                   // :512
+
 // -- About one post -----------------------------------------------------------------
 /// Pages by `max_id`, without a Link header.
 [[nodiscard]] Endpoint placeTimeline(const QString& placeId);            // PlaceController :84

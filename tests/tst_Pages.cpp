@@ -663,6 +663,46 @@ private Q_SLOTS:
         QTRY_VERIFY(shows(w, QStringLiteral("The video is among your posts now.")));
     }
 
+    void movingHereAndAwayAgain()
+    {
+        start();
+        QQuickWindow* w = open(QStringLiteral("moving"), QStringLiteral("Moving your account"));
+        type(w, QStringLiteral("old@server.example"), QStringLiteral("alice@old.example"));
+        press(w, QStringLiteral("Look it up"));
+        QTRY_VERIFY(shows(w, QStringLiteral("Alice of old")));
+        QVERIFY(shows(w, QStringLiteral("Follow who it follows (12) · hidden there; use its export file")));
+        picture(w, QStringLiteral("moving-here"));
+        press(w, QStringLiteral("Move here from @alice@old.example"));
+        press(w, QStringLiteral("Tell @alice@old.example to move its followers…"));
+        QTRY_VERIFY(shows(w, QStringLiteral("Waiting for @alice@old.example to confirm the move.")));
+        QCOMPARE(browser_.last().host(), QStringLiteral("old.example"));
+        QTRY_VERIFY(shows(w, QStringLiteral("@alice@old.example has moved its followers here.")));
+
+        // Away: not before the own handle is typed, a question, the password.
+        QTRY_VERIFY(shows(w, QStringLiteral("Move away…")));
+        QVERIFY(!find(w, QStringLiteral("Move away…"), true)->isEnabled());
+        type(w, QStringLiteral("new@server.example"), QStringLiteral("alice@noalias.example"));
+        type(w, QStringLiteral("Type alice@cloud.example to confirm"), QStringLiteral("@alice"));
+        QVERIFY(!find(w, QStringLiteral("Move away…"), true)->isEnabled());
+        type(w, QStringLiteral("Type alice@cloud.example to confirm"), QStringLiteral("@alice@cloud.example"));
+        press(w, QStringLiteral("Move away…"));
+        press(w, QStringLiteral("Move my followers"));
+        QTRY_VERIFY(find(w, QStringLiteral("Confirm"), true) != nullptr);
+        QVERIFY(server_->requestsTo("POST", QStringLiteral("/api/v1/migration/move")).isEmpty());
+        type(w, QStringLiteral("Nextcloud password"), QStringLiteral("nextcloud-password"));
+        press(w, QStringLiteral("Confirm"));
+        QTRY_VERIFY(shows(w, QStringLiteral("The new account doesn't name this one yet.")));
+        picture(w, QStringLiteral("moving-away"));
+        press(w, QStringLiteral("Cancel"));
+        type(w, QStringLiteral("new@server.example"), QStringLiteral("alice@new.example"));
+        press(w, QStringLiteral("Move away…"));
+        press(w, QStringLiteral("Move my followers"));
+        QTRY_VERIFY(find(w, QStringLiteral("Confirm"), true) != nullptr);
+        type(w, QStringLiteral("Nextcloud password"), QStringLiteral("nextcloud-password"));
+        press(w, QStringLiteral("Confirm"));
+        QTRY_VERIFY(shows(w, QStringLiteral("This account has moved to https://new.example/@alice.")));
+    }
+
     void theSwitchesOnTheServer()
     {
         start();

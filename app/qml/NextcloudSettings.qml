@@ -170,13 +170,12 @@ ColumnLayout {
     YourData { visible: root.social }
     Button {
         visible: root.social
-        text: qsTr("Bring things here…")
+        text: qsTr("Moving your account…")
         flat: true
         onClicked: session.pages.open("moving")
     }
     SettingsHint {
         visible: root.social
-        text: qsTr("Moving to or from another server, and deleting the account, are done on "
-                   + "the web, where your server can ask who you are.")
+        text: qsTr("Deleting the account is done on the web, where your server can ask who you are.")
     }
 }
