@@ -624,18 +624,22 @@ Item {
                 }
 
                 // 05 §11 — three designed states, not a spinner.
-                footer: Text {
+                footer: Item {
                     width: list.width
-                    height: list.count === 0 ? implicitHeight + Theme.s6 * 2 : 0
-                    visible: list.count === 0
-                    topPadding: Theme.s6
-                    horizontalAlignment: Text.AlignHCenter
-                    text: root.profile.loading ? qsTr("Loading…")
-                        : root.profile.error.length > 0 ? root.profile.error
-                        : qsTr("Nothing here yet")
-                    color: Theme.tertiaryLabel
-                    font.pointSize: Theme.footnote
-                    wrapMode: Text.Wrap
+                    // Under posts too, where it says why there are no more.
+                    visible: list.count === 0 || root.profile.error.length > 0
+                    height: visible ? footerText.implicitHeight + Theme.s6 * 3 : 0
+                    Text {
+                        id: footerText
+                        anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: Theme.s6 }
+                        horizontalAlignment: Text.AlignHCenter
+                        text: root.profile.loading ? qsTr("Loading…")
+                            : root.profile.error.length > 0 ? root.profile.error
+                            : qsTr("Nothing here yet")
+                        color: Theme.tertiaryLabel
+                        font.pointSize: Theme.footnote
+                        wrapMode: Text.Wrap
+                    }
                 }
             }
         }

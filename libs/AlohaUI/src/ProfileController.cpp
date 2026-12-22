@@ -294,11 +294,14 @@ void ProfileController::fetchAccount(const QString& accountId)
 {
     const int generation = generation_;
     client_->send(network::Endpoint::accounts::fetch(accountId))
-        .then(this, [this, generation](const network::Result<network::Response>& r) {
+        .then(this, [this, generation, accountId](const network::Result<network::Response>& r) {
             if (generation != generation_) {
                 return;
             }
             if (!r) {
+                if (r.error().kind == network::ApiError::Kind::Transport) {
+                    showCached(accountId);
+                }
                 setLoading(false, failure(r.error()));
                 return;
             }
@@ -313,6 +316,27 @@ void ProfileController::fetchAccount(const QString& accountId)
             fetchExtras();
             fetchStatuses(true);
         });
+}
+
+void ProfileController::showCached(const QString& accountId)
+{
+    // 01 §6 — without a network, the person as their last post here has
+    // them, over the posts seen on an earlier visit.
+    if (repo_ == nullptr || cacheAccountId_.isEmpty()) {
+        return;
+    }
+    if (account_.id != accountId) {
+        const QString visited = QStringLiteral("account:%1:%2").arg(accountId).arg(int(Posts));
+        for (const models::Status& s : repo_->statuses(cacheAccountId_, visited, kPageSize)) {
+            if (s.account.id == accountId) {
+                applyAccount(s.account, {});
+                break;
+            }
+        }
+    }
+    if (account_.id == accountId && timeline_.rowCount() == 0) {
+        timeline_.setStatuses(repo_->statuses(cacheAccountId_, cacheKey(), 200));
+    }
 }
 
 void ProfileController::applyAccount(const models::Account& account, const QJsonObject& raw)
@@ -460,6 +484,9 @@ QString ProfileController::cacheKey() const
     if (tab_ == Posts && !tagFilter_.isEmpty()) {
         key += QStringLiteral(":#") + tagFilter_;
     }
+    if (tab_ == Posts && !showBoosts_) {
+        key += QStringLiteral(":own");
+    }
     if (tab_ == Saved) {
         key += u':' + savedKind_;
     }
@@ -564,6 +591,9 @@ void ProfileController::fetchStatuses(bool atHead)
         }
         fetching_ = false;
         if (!r) {
+            if (r.error().kind == network::ApiError::Kind::Transport) {
+                showCached(account_.id);
+            }
             setLoading(false, failure(r.error()));
             return;
         }

@@ -517,6 +517,29 @@ private slots:
         QVERIFY(session_->storeNotice().isEmpty());
     }
 
+    void aVisitedProfileShowsOffline()
+    {
+        startOnTimeline(5);
+        ProfileController* profile = session_->profile();
+        session_->openProfile(QStringLiteral("1"));
+        QTRY_VERIFY(profile->timeline()->rowCount() > 0);
+        QTRY_VERIFY(!profile->loading());
+        const int posts = profile->timeline()->rowCount();
+        server_->setOffline(true);
+        restart();
+        session_->openProfile(QStringLiteral("1"));
+        profile = session_->profile();
+        QTRY_VERIFY(!profile->error().isEmpty());
+        QCOMPARE(profile->displayName(), QStringLiteral("alice"));
+        QVERIFY(profile->timeline()->rowCount() > 0);
+        QVERIFY(profile->timeline()->rowCount() <= posts);
+        // Somebody never visited is not made up.
+        session_->openProfile(QStringLiteral("44"));
+        QTRY_VERIFY(!profile->loading());
+        QCOMPARE(profile->timeline()->rowCount(), 0);
+        QVERIFY(profile->displayName().isEmpty());
+    }
+
     // ---- The media modes. ------------------------------------------------
 
     void aModeShowsItsCacheOffline()
