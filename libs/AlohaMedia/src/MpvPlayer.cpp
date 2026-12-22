@@ -308,6 +308,13 @@ MpvPlayer::MpvPlayer(QQuickItem* parent)
     setOption(mpv_, "terminal", "no");
     setOption(mpv_, "audio-display", "no");
     setOption(mpv_, "mute", "yes");
+    // libmpv up to 0.41 leaves part of the table of a scaler's weights as it
+    // finds it in memory when the number of weights is not a multiple of
+    // four. Now and then that is a NaN, and the picture stays black. Its
+    // defaults (lanczos: six; hermite: any) are such scalers; these are not.
+    setOption(mpv_, "scale", "catmull_rom");
+    setOption(mpv_, "cscale", "catmull_rom");
+    setOption(mpv_, "dscale", "bilinear");
     // 11 §3 — certificates are checked here as everywhere else in the app.
     // libmpv's own default only since 0.41.
     setOption(mpv_, "tls-verify", "yes");

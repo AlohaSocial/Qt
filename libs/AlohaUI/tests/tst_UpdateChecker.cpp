@@ -124,8 +124,10 @@ private Q_SLOTS:
         QCOMPARE(names, (QStringList{QStringLiteral("accept"), QStringLiteral("accept-encoding"),
                                      QStringLiteral("accept-language"), QStringLiteral("connection"),
                                      QStringLiteral("host"), QStringLiteral("user-agent")}));
-        QVERIFY(server.requests.constFirst().contains("\r\nUser-Agent: " + platform::userAgent() + "\r\n"));
-        QVERIFY(server.requests.constFirst().contains("\r\nAccept-Language: en\r\n"));
+        // Qt spells the names of headers differently from version to version.
+        const QByteArray asked = server.requests.constFirst().toLower();
+        QVERIFY(asked.contains("\r\nuser-agent: " + platform::userAgent().toLower() + "\r\n"));
+        QVERIFY(asked.contains("\r\naccept-language: en\r\n"));
         QVERIFY(server.requests.constFirst().startsWith("GET /latest HTTP/1.1\r\n"));
     }
 

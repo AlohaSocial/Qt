@@ -279,8 +279,12 @@ private Q_SLOTS:
             return target->toImage().pixelColor(32, 32);
         };
         QColor seen;
-        QTRY_VERIFY_WITH_TIMEOUT((seen = frame()).red() > 200 && seen.green() < 60 && seen.blue() < 60,
-                                 10000);
+        const auto red = [&] {
+            seen = frame();
+            return seen.red() > 200 && seen.green() < 60 && seen.blue() < 60;
+        };
+        QVERIFY2(QTest::qWaitFor(red, 10000),
+                 qPrintable(QStringLiteral("the video should be red, seen: ") + seen.name()));
         QCOMPARE(player->videoWidth(), 64);
 
         if (itemFirst) {
