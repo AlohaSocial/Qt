@@ -444,6 +444,28 @@ private slots:
         QTRY_COMPARE(notifications_->rowCount(), 240);
     }
 
+    void conversationsMoveInsteadOfStartingOver()
+    {
+        server_->setConversations({1, 2, 3});
+        startOnTimeline(5);
+        ConversationsModel* list = session_->conversations();
+        QTRY_COMPARE(list->rowCount(), 3);
+        QTRY_VERIFY(!list->loading());
+        QSignalSpy resets(list, &QAbstractItemModel::modelReset);
+        QSignalSpy moves(list, &QAbstractItemModel::rowsMoved);
+        server_->setConversations({3, 4, 1}, {3, 4});
+        list->refresh();
+        QTRY_COMPARE(list->unreadCount(), 2);
+        QStringList order;
+        for (int i = 0; i < list->rowCount(); ++i) {
+            order.append(list->data(list->index(i), ConversationsModel::IdRole).toString());
+        }
+        QCOMPARE(order, (QStringList{QStringLiteral("3"), QStringLiteral("4"),
+                                     QStringLiteral("1")}));
+        QCOMPARE(resets.count(), 0);
+        QCOMPARE(moves.count(), 1);
+    }
+
     // ---- Answers nobody waits for. ---------------------------------------
 
     void lateAnswersAreNotTheNextAccounts()

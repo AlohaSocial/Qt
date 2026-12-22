@@ -2,6 +2,8 @@
 #include "aloha/ui/AvatarIdentity.h"
 #include "aloha/ui/NotificationModel.h"
 
+#include "aloha/ui/MinuteClock.h"
+
 #include <QSet>
 
 namespace aloha::ui {
@@ -133,7 +135,14 @@ QString tintFor(models::NotificationKind kind)
 
 }  // namespace
 
-NotificationModel::NotificationModel(QObject* parent) : QAbstractListModel(parent) {}
+NotificationModel::NotificationModel(QObject* parent) : QAbstractListModel(parent)
+{
+    connect(MinuteClock::instance(), &MinuteClock::minute, this, [this] {
+        if (!rows_.isEmpty()) {
+            Q_EMIT dataChanged(index(0), index(rowCount() - 1), {TimeAgoRole});
+        }
+    });
+}
 
 int NotificationModel::rowCount(const QModelIndex& parent) const
 {

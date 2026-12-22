@@ -57,6 +57,8 @@ public:
     /// The handles to pre-fill a reply with, so replying to a group
     /// conversation does not silently drop half the participants.
     Q_INVOKABLE [[nodiscard]] QString replyHandlesAt(int row) const;
+    /// The request under way will not be answered (the computer slept).
+    void giveUp() { ++generation_; loading_ = false; }
     void clear();
 
 Q_SIGNALS:
@@ -77,6 +79,8 @@ private:
     void setState(bool loading, const QString& error);
 
     network::ApiClient* client_ = nullptr;
+    void adopt(QList<Row> fresh);
+
     QList<Row> rows_;
     QString error_;
     bool loading_ = false;

@@ -1,15 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/ui/ConversationsModel.h"
 
+#include "aloha/ui/ReplyGuard.h"
+
 #include "aloha/ui/AvatarIdentity.h"
+#include "aloha/ui/MinuteClock.h"
 
 #include <QJsonArray>
+#include <QSet>
 
 namespace aloha::ui {
 
 QString relativeTime(const QDateTime&, const QDateTime&);   // TimelineModel.cpp
 
-ConversationsModel::ConversationsModel(QObject* parent) : QAbstractListModel(parent) {}
+ConversationsModel::ConversationsModel(QObject* parent) : QAbstractListModel(parent)
+{
+    connect(MinuteClock::instance(), &MinuteClock::minute, this, [this] {
+        if (!rows_.isEmpty()) {
+            Q_EMIT dataChanged(index(0), index(rowCount() - 1), {TimeAgoRole});
+        }
+    });
+}
 
 void ConversationsModel::setClient(network::ApiClient* client)
 {
@@ -158,12 +169,48 @@ void ConversationsModel::refresh()
             parsed.append(std::move(row));
         }
 
-        beginResetModel();
-        rows_ = std::move(parsed);
-        endResetModel();
+        adopt(std::move(parsed));
         setState(false, {});
         Q_EMIT countChanged();
     });
+}
+
+void ConversationsModel::adopt(QList<Row> fresh)
+{
+    // In place: a poll must not throw the list back to its top, or take the
+    // focus from the row somebody is on.
+    QSet<QString> staying;
+    for (const Row& row : std::as_const(fresh)) {
+        staying.insert(row.id);
+    }
+    for (qsizetype i = rows_.size() - 1; i >= 0; --i) {
+        if (!staying.contains(rows_.at(i).id)) {
+            beginRemoveRows({}, static_cast<int>(i), static_cast<int>(i));
+            rows_.removeAt(i);
+            endRemoveRows();
+        }
+    }
+    for (qsizetype to = 0; to < fresh.size(); ++to) {
+        qsizetype from = to;
+        while (from < rows_.size() && rows_.at(from).id != fresh.at(to).id) {
+            ++from;
+        }
+        const int row = static_cast<int>(to);
+        if (from == rows_.size()) {
+            beginInsertRows({}, row, row);
+            rows_.insert(to, std::move(fresh[to]));
+            endInsertRows();
+            continue;
+        }
+        if (from != to) {
+            // A new message brings its conversation up.
+            beginMoveRows({}, static_cast<int>(from), static_cast<int>(from), {}, row);
+            rows_.move(from, to);
+            endMoveRows();
+        }
+        rows_[to] = std::move(fresh[to]);
+        Q_EMIT dataChanged(index(row), index(row));
+    }
 }
 
 void ConversationsModel::markAllRead()
@@ -179,7 +226,7 @@ void ConversationsModel::markAllRead()
     }
     Q_EMIT countChanged();
     client_->send(network::Endpoint::timelines::markAllConversationsRead())
-        .then(this, [](const network::Result<network::Response>&) {});
+        .then(this, whileCurrent(generation_, [](const network::Result<network::Response>&) {}));
 }
 
 void ConversationsModel::markRead(int row)
@@ -197,13 +244,13 @@ void ConversationsModel::markRead(int row)
     // the next refresh, which is the right outcome — but it is still worth
     // saying, rather than dropping the future on the floor.
     client_->send(network::Endpoint::timelines::markConversationRead(id))
-        .then(this, [this](const network::Result<network::Response>& r) {
+        .then(this, whileCurrent(generation_, [this](const network::Result<network::Response>& r) {
             if (!r) {
                 setState(false, r.error().serverMessage.isEmpty()
                                     ? r.error().toString()
                                     : r.error().serverMessage);
             }
-        });
+        }));
 }
 
 void ConversationsModel::remove(int row)
@@ -218,13 +265,13 @@ void ConversationsModel::remove(int row)
     Q_EMIT countChanged();
 
     client_->send(network::Endpoint::timelines::removeConversation(id))
-        .then(this, [this](const network::Result<network::Response>& r) {
+        .then(this, whileCurrent(generation_, [this](const network::Result<network::Response>& r) {
             if (!r) {
                 // Put it back by re-reading rather than by guessing what was
                 // there: the list may have moved underneath.
                 refresh();
             }
-        });
+        }));
 }
 
 QString ConversationsModel::lastStatusIdAt(int row) const

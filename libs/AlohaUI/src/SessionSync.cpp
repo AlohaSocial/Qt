@@ -241,6 +241,7 @@ void SessionController::resumeSync()
     notificationsLoading_ = false;
     ++notificationsListGeneration_;
     homeContinuous_ = false;
+    conversations_.giveUp();
     Q_EMIT timelineStateChanged();
     Q_EMIT notificationsStateChanged();
     streaming_->restart();
