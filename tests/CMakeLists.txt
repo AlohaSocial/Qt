@@ -64,6 +64,9 @@ aloha_test(tst_AlohaWindow
     LINK AlohaUI AlohaPlatform AlohaStore AlohaNetwork AlohaMedia AlohaDesign
          Qt6::Quick Qt6::QuickControls2 Qt6::Widgets)
 if(TARGET tst_AlohaWindow)
+    if(Qt6_VERSION VERSION_LESS 6.10)
+        target_link_libraries(tst_AlohaWindow PRIVATE Qt6::GuiPrivate)
+    endif()
     target_compile_definitions(tst_AlohaWindow PRIVATE ALOHA_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     set_tests_properties(tst_AlohaWindow PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;ALOHA_LOOK=adwaita")

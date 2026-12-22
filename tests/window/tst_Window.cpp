@@ -3,6 +3,12 @@
 // menu, the keyboard, a screen reader, and what other people write in it.
 #include "WindowFixture.h"
 
+#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
+#include <private/qguiapplication_p.h>
+#include <qpa/qplatformaccessibility.h>
+#include <qpa/qplatformintegration.h>
+#endif
+
 using namespace aloha;
 using aloha::testing::FakePlayer;
 using aloha::testing::QmlModules;
@@ -158,7 +164,13 @@ int main(int argc, char* argv[])
         {QLibraryInfo::path(QLibraryInfo::QmlImportsPath), modules.importPath()});
     QQuickStyle::setStyle(look.quickStyle);
     qmlRegisterType<FakePlayer>("Aloha.Media", 1, 0, "MpvPlayer");
-    // A screen reader is listening.
+    // A screen reader is listening. Older versions of Qt tell only the controls
+    // there are by now, unless the platform says so itself.
+#if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
+    if (QPlatformAccessibility* platform = QGuiApplicationPrivate::platformIntegration()->accessibility()) {
+        platform->setActive(true);
+    }
+#endif
     QAccessible::setActive(true);
     WindowTest test(modules, look);
     const int failed = QTest::qExec(&test, argc, argv);
