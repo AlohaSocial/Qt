@@ -84,6 +84,9 @@ public:
     Q_INVOKABLE void toggleRule(const QString& ruleId);
     Q_INVOKABLE void submitReport();
     Q_INVOKABLE void cancelReport();
+    /// Everything here is the account's that is leaving, answers on their way
+    /// included.
+    void leaveAccount();
 
     Q_INVOKABLE void loadBlocked();
     Q_INVOKABLE void loadMuted();
@@ -107,6 +110,7 @@ private:
     AccountListModel muted_;
     QVariantList serverRules_;
     QStringList blockedDomains_;
+    int generation_ = 0;
     QStringList ruleIds_;
     QStringList statusIds_;
     QString reportAccountId_;

@@ -624,6 +624,48 @@ private slots:
         QCOMPARE(shown.count(), 3);
     }
 
+    void aClickAnswersForTheAccountItCameFor()
+    {
+        seedAccount();
+        const QString alice = accountId_;
+        {
+            store::Database db(store::Database::defaultFilePath());
+            QVERIFY(db.open());
+            store::AccountRepository accounts(db);
+            store::StoredAccount bob = *accounts.byId(alice);
+            bob.id.clear();
+            bob.handle = QStringLiteral("bob@cloud.example");
+            bob.serverAccountId = QStringLiteral("2");
+            accountId_ = accounts.upsert(bob);
+            credentials_->store(
+                QString::fromLatin1(platform::CredentialStore::kTokenService), accountId_,
+                QStringLiteral("token-bob"));
+        }
+        server_->setAccountForToken(QStringLiteral("token-bob"), QStringLiteral("2"),
+                                    QStringLiteral("bob"));
+        server_->setTimeline({1, 2, 3});
+        server_->setNotificationCount(1);
+        start();
+        QTRY_VERIFY(session_->notificationsMarkerKnown());
+        QTRY_COMPARE(notifications_->rowCount(), 1);
+        QTRY_VERIFY(!system_->posted.isEmpty());
+        const QString address = system_->posted.last().target;
+        QCOMPARE(DesktopNotifier::accountAndTarget(address).first, alice);
+
+        session_->switchAccount(accountId_);
+        QCOMPARE(session_->accountKey(), accountId_);
+        system_->click(address);
+        QCOMPARE(session_->accountKey(), alice);
+        QCOMPARE(session_->openThreadId(), QStringLiteral("1"));
+
+        // Signed out since: the window comes up, and nobody else's post.
+        session_->switchAccount(accountId_);
+        session_->removeAccount(alice);
+        system_->click(address);
+        QCOMPARE(session_->accountKey(), accountId_);
+        QVERIFY(session_->openThreadId().isEmpty());
+    }
+
     void switchingOffAKindIsRememberedPerAccount()
     {
         startSignedIn(1);

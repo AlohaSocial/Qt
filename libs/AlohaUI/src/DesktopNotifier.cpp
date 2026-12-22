@@ -55,6 +55,20 @@ bool DesktopNotifier::inQuietHours(int fromHour, int toHour, const QTime& now)
                              : hour >= fromHour || hour < toHour;
 }
 
+QString DesktopNotifier::forAccount(const QString& accountId, const QString& target)
+{
+    return QStringLiteral("account:%1|%2").arg(accountId, target);
+}
+
+std::pair<QString, QString> DesktopNotifier::accountAndTarget(const QString& target)
+{
+    const qsizetype bar = target.indexOf(u'|');
+    if (bar < 0 || !target.startsWith(QLatin1String("account:"))) {
+        return {QString(), target};
+    }
+    return {target.sliced(8, bar - 8), target.sliced(bar + 1)};
+}
+
 QString DesktopNotifier::targetOf(const models::Notification& n)
 {
     // A request is answered at the top of Activities, where the web app

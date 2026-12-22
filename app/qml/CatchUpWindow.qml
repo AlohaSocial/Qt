@@ -27,6 +27,11 @@ ApplicationWindow {
     function rebuild() { root.summary = session.catchUp(root.sort, root.person, root.kind) }
     Component.onCompleted: rebuild()
     onClosing: Qt.callLater(root.destroy)
+    // It is about the account that was showing.
+    Connections {
+        target: session
+        function onLeavingAccount() { root.close() }
+    }
     Shortcut { sequences: [StandardKey.Close]; onActivated: root.close() }
 
     component Chip: Rectangle {

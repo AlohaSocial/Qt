@@ -115,6 +115,13 @@ public:
     /// is account 1, so a reply to them is in_reply_to_account_id 1 from
     /// another author).
     void setTimelineKind(int post, const QString& kind) { timelineKinds_.insert(post, kind); }
+    /// The direct-message threads, by number, the latest first; the ones in
+    /// `unread` are.
+    void setConversations(const QList<int>& latestFirst, const QList<int>& unread = {})
+    {
+        conversations_ = latestFirst;
+        unreadConversations_ = unread;
+    }
     /// A post the server no longer has: gone from its timeline.
     void removeFromTimeline(int post) { timeline_.removeAll(post); }
     /// Requests whose path contains `part` get no answer at all until it is
@@ -299,6 +306,8 @@ private:
     mutable QJsonObject policy_;
     mutable QJsonArray filteredRequests_;
     bool directMessages_ = false;
+    QList<int> conversations_;
+    QList<int> unreadConversations_;
     int storyPeople_ = 0;
     mutable QJsonArray lists_;
     mutable QMap<QString, QStringList> listMembers_;

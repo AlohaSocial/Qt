@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/ui/AccountListModel.h"
 
+#include "aloha/ui/ReplyGuard.h"
+
 #include <algorithm>
 
 #include "aloha/ui/AvatarIdentity.h"
@@ -284,7 +286,7 @@ void AccountListModel::resolveRelationships(int fromRow)
     // One call for the page. A relationship request per row is the classic
     // way a follower list of 200 turns into 200 requests.
     client_->send(network::Endpoint::accounts::relationships(ids))
-        .then(this, [this](const network::Result<network::Response>& r) {
+        .then(this, whileCurrent(generation_, [this](const network::Result<network::Response>& r) {
             if (!r) {
                 return;   // the list is still usable without follow state
             }
@@ -298,7 +300,7 @@ void AccountListModel::resolveRelationships(int fromRow)
                 rows_[row].relationshipKnown = true;
                 touch(row);
             }
-        });
+        }));
 }
 
 // ---- Actions. 05 §6 — optimistic, reconciled. -----------------------------
@@ -329,7 +331,7 @@ void AccountListModel::toggleFollow(int row)
         wasFollowing ? network::Endpoint::accounts::unfollow(id)
                      : network::Endpoint::accounts::follow(id, true, false);
     client_->send(endpoint).then(
-        this, [this, id, before](const network::Result<network::Response>& r) {
+        this, whileCurrent(generation_, [this, id, before](const network::Result<network::Response>& r) {
             const int current = indexOfAccount(id);
             if (current < 0) {
                 return;
@@ -349,7 +351,7 @@ void AccountListModel::toggleFollow(int row)
                 rows_[current].relationshipKnown = true;
                 touch(current);
             }
-        });
+        }));
 }
 
 void AccountListModel::toggleBlock(int row)
@@ -371,7 +373,7 @@ void AccountListModel::toggleBlock(int row)
     touch(row);
 
     client_->send(network::Endpoint::accounts::block(id, nowOn))
-        .then(this, [this, id, before](const network::Result<network::Response>& r) {
+        .then(this, whileCurrent(generation_, [this, id, before](const network::Result<network::Response>& r) {
             const int current = indexOfAccount(id);
             if (current < 0) {
                 return;
@@ -388,7 +390,7 @@ void AccountListModel::toggleBlock(int row)
                 rows_[current].relationship = *relationship;
                 touch(current);
             }
-        });
+        }));
 }
 
 void AccountListModel::toggleMute(int row)
@@ -406,7 +408,7 @@ void AccountListModel::toggleMute(int row)
         nowOn ? network::Endpoint::accounts::mute(id, true, 0)
               : network::Endpoint::accounts::unmute(id);
     client_->send(endpoint).then(
-        this, [this, id, before](const network::Result<network::Response>& r) {
+        this, whileCurrent(generation_, [this, id, before](const network::Result<network::Response>& r) {
             const int current = indexOfAccount(id);
             if (current < 0) {
                 return;
@@ -423,7 +425,7 @@ void AccountListModel::toggleMute(int row)
                 rows_[current].relationship = *relationship;
                 touch(current);
             }
-        });
+        }));
 }
 
 }  // namespace aloha::ui

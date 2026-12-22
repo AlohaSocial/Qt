@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/ui/AnnouncementsModel.h"
 
+#include "aloha/ui/ReplyGuard.h"
+
 #include "aloha/html/Parser.h"
 #include "aloha/network/Endpoint.h"
 #include "aloha/ui/TimelineModel.h"
@@ -152,7 +154,7 @@ void AnnouncementsModel::dismiss(const QString& id)
     a->read = true;
     rebuild();
     client_->send(network::Endpoint::announcements::dismiss(id))
-        .then(this, [this, id](const network::Result<network::Response>& r) {
+        .then(this, whileCurrent(generation_, [this, id](const network::Result<network::Response>& r) {
             if (r) {
                 return;
             }
@@ -161,7 +163,7 @@ void AnnouncementsModel::dismiss(const QString& id)
                 rebuild();
             }
             Q_EMIT failed(tr("The announcement couldn't be marked as read."));
-        });
+        }));
 }
 
 void AnnouncementsModel::toggleReaction(const QString& id, const QString& emoji)
@@ -203,13 +205,13 @@ void AnnouncementsModel::toggleReaction(const QString& id, const QString& emoji)
     const network::Endpoint endpoint =
         adding ? network::Endpoint::announcements::addReaction(id, emoji)
                : network::Endpoint::announcements::removeReaction(id, emoji);
-    client_->send(endpoint).then(this, [this, apply, adding](
+    client_->send(endpoint).then(this, whileCurrent(generation_, [this, apply, adding](
                                            const network::Result<network::Response>& r) {
         if (!r) {
             apply(!adding);
             Q_EMIT failed(tr("The reaction couldn't be saved."));
         }
-    });
+    }));
 }
 
 QStringList AnnouncementsModel::defaultReactions()

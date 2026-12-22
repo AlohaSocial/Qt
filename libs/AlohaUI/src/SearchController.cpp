@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/ui/SearchController.h"
 
+#include "aloha/ui/ReplyGuard.h"
+
 #include <QSettings>
 
 #include "aloha/ui/TimelineModel.h"
@@ -84,20 +86,42 @@ void SearchController::setClient(network::ApiClient* client)
     client_ = client;
     accounts_.setClient(client);
     suggestions_.setClient(client);
-    // A different server has different trends and a different idea of who to
-    // suggest, so nothing carries over.
-    discoveryLoaded_ = false;
-    clear();
+    directory_.setClient(client);
+    setAccount(accountId_, signedIn_);
 }
 
-void SearchController::setSignedIn(bool value)
+void SearchController::setAccount(const QString& accountId, bool signedIn)
 {
-    if (signedIn_ == value) {
-        return;
+    ++generation_;
+    accountId_ = accountId;
+    signedIn_ = signedIn;
+    // A different server has different trends and a different idea of who to
+    // suggest, and what one account was looking for is not the next one's.
+    debounce_.stop();
+    if (!query_.isEmpty()) {
+        query_.clear();
+        Q_EMIT queryChanged();
     }
-    signedIn_ = value;
     discoveryLoaded_ = false;
-    Q_EMIT stateChanged();
+    discoveryAvailable_ = false;
+    trendingTags_.clear();
+    trendingStatuses_.setStatuses({});
+    trendingLinks_.clear();
+    suggestions_.clear();
+    directory_.clear();
+    directoryOffset_ = 0;
+    clear();
+    // Until now these were one list for everybody at this computer.
+    QSettings().remove(QStringLiteral("search/recent"));
+    Q_EMIT discoveryChanged();
+    Q_EMIT recentsChanged();
+}
+
+QString SearchController::recentsKey() const
+{
+    // Under the account's own settings, so it goes with the account.
+    return QStringLiteral("accounts/%1/recentSearches")
+        .arg(accountId_.isEmpty() ? QStringLiteral("local-public") : accountId_);
 }
 
 bool SearchController::hasResults() const
@@ -179,7 +203,7 @@ void SearchController::runSearch(bool resolve, int offset)
     const QString type = scope_ == QLatin1String("all") ? QString() : scope_;
     const int limit = scope_ == QLatin1String("all") ? kResultLimit : 20;
     client_->send(network::Endpoint::misc::search(trimmed, type, doResolve, limit, offset))
-        .then(this, [this, trimmed, offset, limit](const network::Result<network::Response>& r) {
+        .then(this, whileCurrent(generation_, [this, trimmed, offset, limit](const network::Result<network::Response>& r) {
             if (lastRun_ != trimmed) {
                 return;   // a newer search has already been issued
             }
@@ -216,7 +240,7 @@ void SearchController::runSearch(bool resolve, int offset)
                 }
             }
             setState(false, {});
-        });
+        }));
 }
 
 void SearchController::setScope(const QString& scope)
@@ -251,7 +275,7 @@ void SearchController::lookUpElsewhere()
 
 QStringList SearchController::recentSearches() const
 {
-    return QSettings().value(QStringLiteral("search/recent")).toStringList();
+    return QSettings().value(recentsKey()).toStringList();
 }
 
 void SearchController::remember(const QString& query)
@@ -262,13 +286,13 @@ void SearchController::remember(const QString& query)
     while (recents.size() > 10) {
         recents.removeLast();
     }
-    QSettings().setValue(QStringLiteral("search/recent"), recents);
+    QSettings().setValue(recentsKey(), recents);
     Q_EMIT recentsChanged();
 }
 
 void SearchController::clearRecentSearches()
 {
-    QSettings().remove(QStringLiteral("search/recent"));
+    QSettings().remove(recentsKey());
     Q_EMIT recentsChanged();
 }
 
@@ -280,7 +304,6 @@ void SearchController::loadDirectory(const QString& order, bool local)
     directoryOrder_ = order == QLatin1String("new") ? QStringLiteral("new") : QStringLiteral("active");
     directoryLocal_ = local;
     directoryOffset_ = 0;
-    directory_.setClient(client_);
     directory_.load(network::Endpoint::discovery::directory(directoryOrder_, local, 0));
 }
 
@@ -292,11 +315,11 @@ void SearchController::loadMoreDirectory()
     directoryOffset_ = directory_.rowCount();
     client_->send(network::Endpoint::discovery::directory(directoryOrder_, directoryLocal_,
                                                           directoryOffset_))
-        .then(this, [this](const network::Result<network::Response>& r) {
+        .then(this, whileCurrent(generation_, [this](const network::Result<network::Response>& r) {
             if (r) {
                 directory_.appendAccounts(models::lossyArray<models::Account>(r->array()));
             }
-        });
+        }));
 }
 
 void SearchController::dismissSuggestion(int row)
@@ -307,7 +330,7 @@ void SearchController::dismissSuggestion(int row)
     }
     suggestions_.takeAccount(id);
     client_->send(network::Endpoint::discovery::dismissSuggestion(id))
-        .then(this, [](const network::Result<network::Response>&) {});
+        .then(this, whileCurrent(generation_, [](const network::Result<network::Response>&) {}));
 }
 
 void SearchController::loadDiscovery()
@@ -321,8 +344,9 @@ void SearchController::loadDiscovery()
     // required, and a server that 404s both leaves the pane showing its
     // empty state rather than an error.
     client_->send(network::Endpoint::discovery::trendingTags())
-        .then(this, [this](const network::Result<network::Response>& r) {
+        .then(this, whileCurrent(generation_, [this](const network::Result<network::Response>& r) {
             if (!r) {
+                discoveryLoaded_ = false;   // asked again on the next visit
                 return;
             }
             auto tags = models::lossyArray<models::Tag>(r->array());
@@ -331,18 +355,18 @@ void SearchController::loadDiscovery()
                 Q_EMIT stateChanged();
             }
             trendingTags_.setTags(std::move(tags));
-        });
+        }));
 
     // G73 — what is being shared, and which links.
     client_->send(network::Endpoint::discovery::trendingStatuses())
-        .then(this, [this](const network::Result<network::Response>& r) {
+        .then(this, whileCurrent(generation_, [this](const network::Result<network::Response>& r) {
             if (r) {
                 trendingStatuses_.setStatuses(models::lossyArray<models::Status>(r->array()));
                 Q_EMIT discoveryChanged();
             }
-        });
+        }));
     client_->send(network::Endpoint::discovery::trendingLinks())
-        .then(this, [this](const network::Result<network::Response>& r) {
+        .then(this, whileCurrent(generation_, [this](const network::Result<network::Response>& r) {
             if (!r) {
                 return;
             }
@@ -357,11 +381,11 @@ void SearchController::loadDiscovery()
             }
             trendingLinks_ = links;
             Q_EMIT discoveryChanged();
-        });
+        }));
 
     if (signedIn_) {
         client_->send(network::Endpoint::discovery::suggestions(20))
-            .then(this, [this](const network::Result<network::Response>& r) {
+            .then(this, whileCurrent(generation_, [this](const network::Result<network::Response>& r) {
                 if (!r) {
                     return;
                 }
@@ -383,7 +407,7 @@ void SearchController::loadDiscovery()
                     Q_EMIT stateChanged();
                 }
                 suggestions_.setAccounts(std::move(accounts));
-            });
+            }));
     }
 }
 

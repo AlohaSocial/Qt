@@ -442,8 +442,7 @@ void SessionController::rewireForAccount()
     profile_.close();
     profileEditor_.close();
     timelineError_.clear();
-    search_.setSignedIn(signedIn());
-    search_.clear();
+    search_.setAccount(accountId_, signedIn());
     saved_.close();
     pinned_.close();
     conversations_.clear();
@@ -698,7 +697,7 @@ void SessionController::leaveAccount()
     }
     quotesRequested_.clear();
     ++linkLookup_;
-    moderation_.cancelReport();
+    moderation_.leaveAccount();
     translation_->clearCache();
 }
 
@@ -888,8 +887,7 @@ void SessionController::showNoAccount()
     followRequests_.clear();
     profile_.close();
     profileEditor_.close();
-    search_.clear();
-    search_.setSignedIn(false);
+    search_.setAccount(accountId_, false);
     breakReminder_->setSignedIn(false);
     breakReminderPreference_->setAccount(accountId_, nullptr);
     passPostingAccount();
@@ -1091,7 +1089,7 @@ void SessionController::expireSession()
     // The account, its row and its cache stay; only what would act as it
     // stops, until the person signs in again.
     breakReminder_->setSignedIn(false);
-    search_.setSignedIn(false);
+    search_.setAccount(accountId_, false);
     passPostingAccount();
     configureFeeds();
     setState(State::Connected, tr("Your sign-in has expired"));

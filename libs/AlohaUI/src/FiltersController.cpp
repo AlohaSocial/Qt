@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/ui/FiltersController.h"
 
+#include "aloha/ui/ReplyGuard.h"
+
 #include "aloha/network/Endpoint.h"
 
 #include <QJsonArray>
@@ -123,13 +125,13 @@ void FiltersController::save(const QVariantMap& filter)
 
     const auto endpoint = id.isEmpty() ? network::Endpoint::misc::createFilter(payload)
                                        : network::Endpoint::misc::updateFilter(id, payload);
-    client_->send(endpoint).then(this, [this](const network::Result<network::Response>& r) {
+    client_->send(endpoint).then(this, whileCurrent(generation_, [this](const network::Result<network::Response>& r) {
         if (!r) {
             Q_EMIT message(tr("Couldn't save the filter: %1").arg(
                 r.error().serverMessage.isEmpty() ? r.error().toString() : r.error().serverMessage));
         }
         refresh();
-    });
+    }));
 }
 
 void FiltersController::remove(const QString& id)
@@ -138,7 +140,7 @@ void FiltersController::remove(const QString& id)
         return;
     }
     client_->send(network::Endpoint::misc::removeFilter(id))
-        .then(this, [this](const network::Result<network::Response>&) { refresh(); });
+        .then(this, whileCurrent(generation_, [this](const network::Result<network::Response>&) { refresh(); }));
 }
 
 void FiltersController::filterPost(const QString& filterId, const QString& statusId,
@@ -149,10 +151,10 @@ void FiltersController::filterPost(const QString& filterId, const QString& statu
     }
     const auto add = [this, statusId](const QString& id) {
         client_->send(network::Endpoint::misc::addFilterStatus(id, statusId))
-            .then(this, [this](const network::Result<network::Response>& r) {
+            .then(this, whileCurrent(generation_, [this](const network::Result<network::Response>& r) {
                 Q_EMIT message(r ? tr("The post is filtered") : tr("Couldn't filter the post"));
                 refresh();
-            });
+            }));
     };
     if (!filterId.isEmpty()) {
         add(filterId);
@@ -165,13 +167,13 @@ void FiltersController::filterPost(const QString& filterId, const QString& statu
                                                QStringLiteral("thread"), QStringLiteral("account"),
                                                QStringLiteral("notifications")}}};
     client_->send(network::Endpoint::misc::createFilter(payload))
-        .then(this, [this, add](const network::Result<network::Response>& r) {
+        .then(this, whileCurrent(generation_, [this, add](const network::Result<network::Response>& r) {
             if (!r) {
                 Q_EMIT message(tr("Couldn't create the filter"));
                 return;
             }
             add(r->object().value(u"id").toString());
-        });
+        }));
 }
 
 }  // namespace aloha::ui

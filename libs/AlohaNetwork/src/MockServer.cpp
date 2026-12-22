@@ -1062,6 +1062,40 @@ MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& q
         return announcementsRoute(path, op);
     }
 
+    // DiscoveryController — people to follow, wrapped with where they are
+    // from, and the directory, bare.
+    const bool suggestions = path == QLatin1String("/api/v2/suggestions");
+    if (suggestions || path == QLatin1String("/api/v1/directory")) {
+        QJsonArray out;
+        for (const int n : {31, 32}) {
+            const QString name = QStringLiteral("person%1").arg(n);
+            const QJsonObject person = account(QString::number(n), name,
+                                               name + QStringLiteral("@other.example"));
+            if (suggestions) {
+                out.append(QJsonObject{{QStringLiteral("source"), QStringLiteral("global")},
+                                       {QStringLiteral("account"), person}});
+            } else {
+                out.append(person);
+            }
+        }
+        return {200, toJson(out)};
+    }
+
+    if (path == QLatin1String("/api/v1/conversations") && !conversations_.isEmpty()) {
+        QJsonArray out;
+        for (const int n : std::as_const(conversations_)) {
+            const QString name = QStringLiteral("person%1").arg(n);
+            out.append(QJsonObject{
+                {QStringLiteral("id"), QString::number(n)},
+                {QStringLiteral("unread"), unreadConversations_.contains(n)},
+                {QStringLiteral("accounts"),
+                 QJsonArray{account(QString::number(n), name,
+                                    name + QStringLiteral("@other.example"))}},
+                {QStringLiteral("last_status"), status(n, true, false)}});
+        }
+        return {200, toJson(out)};
+    }
+
     // ---- Timelines --------------------------------------------------------
     if (!timeline_.isEmpty()
         && (path == QLatin1String("/api/v1/timelines/home")

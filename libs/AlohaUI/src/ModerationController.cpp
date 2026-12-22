@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/ui/ModerationController.h"
 
+#include "aloha/ui/ReplyGuard.h"
+
 #include <QJsonArray>
 #include <QJsonObject>
 
@@ -113,6 +115,18 @@ void ModerationController::cancelReport()
     Q_EMIT reportChanged();
 }
 
+void ModerationController::leaveAccount()
+{
+    ++generation_;
+    cancelReport();
+    blocked_.clear();
+    muted_.clear();
+    if (!blockedDomains_.isEmpty()) {
+        blockedDomains_.clear();
+        Q_EMIT domainsChanged();
+    }
+}
+
 void ModerationController::submitReport()
 {
     if (client_ == nullptr || reportAccountId_.isEmpty() || sending_) {
@@ -124,7 +138,7 @@ void ModerationController::submitReport()
     client_->send(network::Endpoint::moderation::report(
                       reportAccountId_, statusIds_, comment_, forward_, category_,
                       ruleIds_))
-        .then(this, [this](const network::Result<network::Response>& r) {
+        .then(this, whileCurrent(generation_, [this](const network::Result<network::Response>& r) {
             sending_ = false;
             if (!r) {
                 // The sheet stays open with everything intact: a report is
@@ -143,15 +157,15 @@ void ModerationController::submitReport()
             if ((block || mute) && client_ != nullptr && !account.isEmpty()) {
                 const auto endpoint = block ? network::Endpoint::accounts::block(account, true)
                                             : network::Endpoint::accounts::mute(account, true, 0);
-                client_->send(endpoint).then(this, [this, block, account](
+                client_->send(endpoint).then(this, whileCurrent(generation_, [this, block, account](
                                                        const network::Result<network::Response>& done) {
                     if (done) {
                         Q_EMIT accountModerated(block ? QStringLiteral("block") : QStringLiteral("mute"),
                                                 account);
                     }
-                });
+                }));
             }
-        });
+        }));
 }
 
 void ModerationController::loadBlocked()
@@ -174,7 +188,7 @@ void ModerationController::loadBlockedDomains()
         return;
     }
     client_->send(network::Endpoint::moderation::domainBlocks())
-        .then(this, [this](const network::Result<network::Response>& r) {
+        .then(this, whileCurrent(generation_, [this](const network::Result<network::Response>& r) {
             if (!r) {
                 return;   // absent on a server without the route
             }
@@ -188,7 +202,7 @@ void ModerationController::loadBlockedDomains()
             domains.sort(Qt::CaseInsensitive);
             blockedDomains_ = domains;
             Q_EMIT domainsChanged();
-        });
+        }));
 }
 
 void ModerationController::blockDomain(const QString& domain)
@@ -198,7 +212,7 @@ void ModerationController::blockDomain(const QString& domain)
         return;
     }
     client_->send(network::Endpoint::moderation::blockDomain(trimmed))
-        .then(this, [this, trimmed](const network::Result<network::Response>& r) {
+        .then(this, whileCurrent(generation_, [this, trimmed](const network::Result<network::Response>& r) {
             if (!r) {
                 Q_EMIT failed(r.error().serverMessage.isEmpty()
                                   ? r.error().toString()
@@ -210,7 +224,7 @@ void ModerationController::blockDomain(const QString& domain)
                 blockedDomains_.sort(Qt::CaseInsensitive);
                 Q_EMIT domainsChanged();
             }
-        });
+        }));
 }
 
 void ModerationController::unblockDomain(const QString& domain)
@@ -219,7 +233,7 @@ void ModerationController::unblockDomain(const QString& domain)
         return;
     }
     client_->send(network::Endpoint::moderation::unblockDomain(domain))
-        .then(this, [this, domain](const network::Result<network::Response>& r) {
+        .then(this, whileCurrent(generation_, [this, domain](const network::Result<network::Response>& r) {
             if (!r) {
                 Q_EMIT failed(r.error().serverMessage.isEmpty()
                                   ? r.error().toString()
@@ -230,7 +244,7 @@ void ModerationController::unblockDomain(const QString& domain)
             // and nothing here pretends it did.
             blockedDomains_.removeAll(domain);
             Q_EMIT domainsChanged();
-        });
+        }));
 }
 
 }  // namespace aloha::ui

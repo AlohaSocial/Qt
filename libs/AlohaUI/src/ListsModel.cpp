@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/ui/ListsModel.h"
 
+#include "aloha/ui/ReplyGuard.h"
+
 #include <QJsonArray>
 #include <QJsonObject>
 
@@ -115,7 +117,7 @@ void ListsModel::create(const QString& title)
         return;
     }
     client_->send(network::Endpoint::lists::create(trimmed, QStringLiteral("list"), false))
-        .then(this, [this](const network::Result<network::Response>& r) {
+        .then(this, whileCurrent(generation_, [this](const network::Result<network::Response>& r) {
             if (!r) {
                 Q_EMIT failed(r.error().serverMessage.isEmpty() ? r.error().toString()
                                                                 : r.error().serverMessage);
@@ -124,7 +126,7 @@ void ListsModel::create(const QString& title)
             // Re-read rather than appending the response: the server assigns
             // the id and may normalise the title.
             refresh();
-        });
+        }));
 }
 
 void ListsModel::rename(int row, const QString& title)
@@ -136,14 +138,14 @@ void ListsModel::rename(int row, const QString& title)
     const Row& entry = rows_.at(row);
     client_->send(network::Endpoint::lists::update(entry.id, trimmed,
                                                    entry.repliesPolicy, entry.exclusive))
-        .then(this, [this](const network::Result<network::Response>& r) {
+        .then(this, whileCurrent(generation_, [this](const network::Result<network::Response>& r) {
             if (!r) {
                 Q_EMIT failed(r.error().serverMessage.isEmpty() ? r.error().toString()
                                                                 : r.error().serverMessage);
                 return;
             }
             refresh();
-        });
+        }));
 }
 
 void ListsModel::update(int row, const QString& title, const QString& repliesPolicy,
@@ -155,13 +157,13 @@ void ListsModel::update(int row, const QString& title, const QString& repliesPol
     }
     client_->send(network::Endpoint::lists::update(rows_.at(row).id, trimmed, repliesPolicy,
                                                    exclusive))
-        .then(this, [this](const network::Result<network::Response>& r) {
+        .then(this, whileCurrent(generation_, [this](const network::Result<network::Response>& r) {
             if (!r) {
                 Q_EMIT failed(r.error().serverMessage.isEmpty() ? r.error().toString()
                                                                 : r.error().serverMessage);
             }
             refresh();
-        });
+        }));
 }
 
 void ListsModel::loadMembers(const QString& listId)
@@ -188,7 +190,7 @@ void ListsModel::setMember(const QString& listId, const QString& accountId, bool
     }
     const auto endpoint = member ? network::Endpoint::lists::addAccounts(listId, {accountId})
                                  : network::Endpoint::lists::removeAccounts(listId, {accountId});
-    client_->send(endpoint).then(this, [this, listId, member](const network::Result<network::Response>& r) {
+    client_->send(endpoint).then(this, whileCurrent(generation_, [this, listId, member](const network::Result<network::Response>& r) {
         if (!r) {
             // Mastodon lists only people the reader follows.
             Q_EMIT failed(r.error().serverMessage.isEmpty() ? r.error().toString()
@@ -202,7 +204,7 @@ void ListsModel::setMember(const QString& listId, const QString& accountId, bool
         if (listId == membersOf_) {
             members_.reload();
         }
-    });
+    }));
 }
 
 void ListsModel::searchFollowing(const QString& query)
@@ -213,7 +215,7 @@ void ListsModel::searchFollowing(const QString& query)
         return;
     }
     client_->send(network::Endpoint::accounts::searchFollowing(query.trimmed(), 8))
-        .then(this, [this](const network::Result<network::Response>& r) {
+        .then(this, whileCurrent(generation_, [this](const network::Result<network::Response>& r) {
             memberSearch_.clear();
             if (r) {
                 for (const QJsonValue& v : r->array()) {
@@ -228,7 +230,7 @@ void ListsModel::searchFollowing(const QString& query)
                 }
             }
             Q_EMIT memberSearchChanged();
-        });
+        }));
 }
 
 void ListsModel::loadMembership(const QString& accountId)
@@ -242,7 +244,7 @@ void ListsModel::loadMembership(const QString& accountId)
         refresh();
     }
     client_->send(network::Endpoint::accounts::lists(accountId))
-        .then(this, [this](const network::Result<network::Response>& r) {
+        .then(this, whileCurrent(generation_, [this](const network::Result<network::Response>& r) {
             membership_.clear();
             if (r) {
                 for (const QJsonValue& v : r->array()) {
@@ -250,7 +252,7 @@ void ListsModel::loadMembership(const QString& accountId)
                 }
             }
             Q_EMIT membershipChanged();
-        });
+        }));
 }
 
 void ListsModel::remove(int row)
@@ -265,13 +267,13 @@ void ListsModel::remove(int row)
     Q_EMIT countChanged();
 
     client_->send(network::Endpoint::lists::remove(id))
-        .then(this, [this](const network::Result<network::Response>& r) {
+        .then(this, whileCurrent(generation_, [this](const network::Result<network::Response>& r) {
             if (!r) {
                 Q_EMIT failed(r.error().serverMessage.isEmpty() ? r.error().toString()
                                                                 : r.error().serverMessage);
                 refresh();
             }
-        });
+        }));
 }
 
 QString ListsModel::listIdAt(int row) const

@@ -26,6 +26,8 @@
 #include <QSet>
 #include <QTime>
 
+#include <utility>
+
 namespace aloha::ui {
 
 struct NotifierInput {
@@ -77,6 +79,11 @@ public:
                                                                const QString& subtitle);
     /// Where a click goes: "status:<id>", "profile:<id>" or "activities".
     [[nodiscard]] static QString targetOf(const models::Notification&);
+    /// The same with the account it came for: a click may come hours later,
+    /// when another account is showing, whose ids mean other posts.
+    [[nodiscard]] static QString forAccount(const QString& accountId, const QString& target);
+    /// The two parts again; no account for a target without one.
+    [[nodiscard]] static std::pair<QString, QString> accountAndTarget(const QString& target);
     /// The summary that stands for several.
     [[nodiscard]] static platform::DesktopNotification summary(
         const QList<models::Notification>&, const QString& subtitle);
