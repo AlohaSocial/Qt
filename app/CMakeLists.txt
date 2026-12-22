@@ -152,6 +152,8 @@ set(ALOHA_QML
     StoriesRail.qml
     StoryComposer.qml
     StoryPlayer.qml
+    StoryAnswerBar.qml
+    StoryAnswersDialog.qml
     NextcloudSettings.qml
     ComposerAuthor.qml
     ComposerNextcloud.qml

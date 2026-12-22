@@ -336,6 +336,13 @@ Where `capabilities.stories`. Unchanged from
   parameter rather than in the path** — `PixelfedController` serves no
   `/api/v1/stories/{id}/…` shape at all, so a path-style call 404s however
   reasonable it looks.
+- **As built:** under somebody else's story are the Apple app's eight emoji and
+  a "Reply…" field (`StoryAnswerBar.qml`, `StoryAnswers`); under one's own,
+  "Seen by" and "Reactions" open the list. The number of viewers follows "Show
+  the numbers". The story waits while somebody writes, reads a list or is asked
+  about ending it. The server takes five answers from one account to a story,
+  a reaction of 20 characters and a reply of 500, and only from followers;
+  the app says which of these it was.
 - Posting: one image or video from the composer's Story affordance —
   `media_id` required, `caption` ≤ 500 characters, `duration` clamped to 3–30
   seconds, max 40 live at once.

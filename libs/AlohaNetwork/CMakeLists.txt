@@ -13,6 +13,7 @@ aloha_library(AlohaNetwork
         src/StreamingClient.cpp
         src/MockServer.cpp
         src/MockServerPosting.cpp
+        src/MockStories.cpp
         src/ServerProbe.cpp
         src/OAuthFlow.cpp
     HEADERS

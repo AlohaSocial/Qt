@@ -1260,6 +1260,36 @@ Endpoint Endpoint::stories::markSeen(const QString& id)
     return post(QStringLiteral("api/v1/stories/%1/seen").arg(id));
 }
 
+Endpoint Endpoint::stories::react(const QString& id, const QString& emoji)
+{
+    Endpoint e = post(QStringLiteral("api/v1.2/stories/react"));
+    QUrlQuery form;
+    form.addQueryItem(QStringLiteral("sid"), id);
+    form.addQueryItem(QStringLiteral("reaction"), emoji.left(kMaxReaction));
+    e.withFormBody(form);
+    return e;
+}
+
+Endpoint Endpoint::stories::reply(const QString& id, const QString& text)
+{
+    Endpoint e = post(QStringLiteral("api/v1.2/stories/comment"));
+    QUrlQuery form;
+    form.addQueryItem(QStringLiteral("sid"), id);
+    form.addQueryItem(QStringLiteral("caption"), text.left(kMaxReply));
+    e.withFormBody(form);
+    return e;
+}
+
+Endpoint Endpoint::stories::viewers(const QString& id)
+{
+    return get(QStringLiteral("api/v1.2/stories/viewers")).withQuery(QStringLiteral("sid"), id);
+}
+
+Endpoint Endpoint::stories::answers(const QString& id)
+{
+    return get(QStringLiteral("api/v1.2/stories/reactions")).withQuery(QStringLiteral("sid"), id);
+}
+
 // ---- Filters, follow requests, preferences --------------------------------
 
 Endpoint Endpoint::misc::createFilter(const QJsonObject& payload)

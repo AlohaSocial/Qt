@@ -138,6 +138,11 @@ public:
     void setDirectMessages(bool on) { directMessages_ = on; }
     /// G19 — the carousel holds stories from this many people.
     void setStoryPeople(int count) { storyPeople_ = count; }
+    /// The number the carousel gives the s-th story of the p-th person; the
+    /// first person is the reader.
+    [[nodiscard]] static QString storyId(int p, int s) { return QString::number(p * 10 + s); }
+    /// What was said to a story so far, as /stories/reactions lists it.
+    [[nodiscard]] QJsonArray storyAnswers(const QString& id) const { return storyAnswers_.value(id); }
     /// Mastodon 4.4's configuration.timelines_access.live_feeds.
     void setLiveFeedsAccess(const QString& local, const QString& remote)
     {
@@ -332,6 +337,10 @@ private:
     [[nodiscard]] Route markersRoute(Operation, const QByteArray& body) const;
     [[nodiscard]] Route announcementsRoute(const QString& path, Operation) const;
     [[nodiscard]] Route followRequestsRoute(const QString& path, Operation) const;
+    /// Pixelfed's v1.2 story routes, as PixelfedController has them.
+    [[nodiscard]] std::optional<Route> storiesRoute(QString path, const QUrlQuery& query,
+                                                    const QByteArray& method, const QByteArray& body,
+                                                    const QByteArray& authorization);
     /// The break-reminder route and the preferences document. Not const:
     /// a PATCH changes what the next read answers.
     [[nodiscard]] std::optional<Route> wellbeingRoute(QString path, const QByteArray& method,
@@ -375,6 +384,7 @@ private:
     mutable QStringList followRequests_;
     bool failFollowRequests_ = false;
     QHash<QByteArray, std::pair<QString, QString>> tokenAccounts_;
+    QHash<QString, QJsonArray> storyAnswers_;
     /// Who the request being answered is from: id and username.
     std::pair<QString, QString> caller_{QStringLiteral("1"), QStringLiteral("alice")};
     mutable QJsonObject profile_;

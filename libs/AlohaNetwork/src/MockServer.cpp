@@ -851,7 +851,7 @@ MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& q
                 QJsonObject a = account(QString::number(p), QStringLiteral("friend%1").arg(p),
                                         QStringLiteral("friend%1@cloud.example").arg(p));
                 stories.append(QJsonObject{
-                    {QStringLiteral("id"), QStringLiteral("st%1-%2").arg(p).arg(s)},
+                    {QStringLiteral("id"), storyId(p, s)},
                     {QStringLiteral("account"), a},
                     {QStringLiteral("url"), QStringLiteral("https://cloud.example/stories/%1-%2.jpg").arg(p).arg(s)},
                     {QStringLiteral("type"), QStringLiteral("photo")},
@@ -2065,6 +2065,11 @@ QNetworkReply* MockServer::createRequest(Operation op, const QNetworkRequest& re
                                             logged.body)) {
         return new MockReply(op, request, accounts->status, accounts->body, accounts->link,
                              accounts->contentType, this);
+    }
+    if (const auto stories = storiesRoute(url.path(), QUrlQuery(url), logged.method, logged.body,
+                                          logged.authorization)) {
+        return new MockReply(op, request, stories->status, stories->body, stories->link,
+                             stories->contentType, this);
     }
     if (const auto wellbeing = wellbeingRoute(url.path(), logged.method, logged.body)) {
         return new MockReply(op, request, wellbeing->status, wellbeing->body,

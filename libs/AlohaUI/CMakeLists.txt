@@ -19,6 +19,7 @@ aloha_library(AlohaUI
         src/ChatController.cpp
         src/MediaSession.cpp
         src/SleepTimer.cpp
+        src/StoryAnswers.cpp
         src/StoriesController.cpp
         src/GettingStartedController.cpp
         src/ApiCall.cpp
@@ -75,6 +76,7 @@ aloha_library(AlohaUI
         include/aloha/ui/ChatController.h
         include/aloha/ui/MediaSession.h
         include/aloha/ui/SleepTimer.h
+        include/aloha/ui/StoryAnswers.h
         include/aloha/ui/StoriesController.h
         include/aloha/ui/GettingStartedController.h
         include/aloha/ui/ApiCall.h
@@ -192,6 +194,14 @@ aloha_test(tst_AlohaGettingStarted
     LINK AlohaUI AlohaPlatform AlohaStore AlohaNetwork)
 if(TARGET tst_AlohaGettingStarted)
     set_tests_properties(tst_AlohaGettingStarted PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()
+
+aloha_test(tst_AlohaStoryAnswers
+    SOURCES tests/tst_StoryAnswers.cpp
+    LINK AlohaUI AlohaNetwork)
+if(TARGET tst_AlohaStoryAnswers)
+    set_tests_properties(tst_AlohaStoryAnswers PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
 

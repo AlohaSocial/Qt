@@ -24,6 +24,9 @@ Popup {
     property int story: 0
     property real elapsed: 0
     property bool paused: false
+    /// Paused, or somebody is writing, reading who watched, or being asked.
+    readonly property bool waiting: root.paused || bar.busy || people.opened || endIt.opened
+    readonly property bool own: root.rail.length > root.person && root.rail[root.person].own
     readonly property var current: root.rail.length > root.person
                                    ? root.rail[root.person].stories[root.story] : null
 
@@ -66,14 +69,15 @@ Popup {
         root.paused = false
         session.stories.refresh()
     }
-    onPausedChanged: if (video.visible) root.paused ? video.pause() : video.play()
+    onWaitingChanged: if (root.opened && video.visible) root.waiting ? video.pause() : video.play()
+    onCurrentChanged: bar.clear()
     // Settings → Reading → Start videos muted, until the button says otherwise.
     property bool muted: settings.startMuted
 
     Timer {
         interval: 100
         repeat: true
-        running: root.opened && !root.paused && root.current !== null && !root.current.video
+        running: root.opened && !root.waiting && root.current !== null && !root.current.video
         onTriggered: {
             root.elapsed += 0.1
             if (root.elapsed >= root.current.duration) root.next()
@@ -82,6 +86,7 @@ Popup {
 
     background: Rectangle { color: "black" }
     contentItem: Item {
+        id: stage
         focus: true
         Keys.onLeftPressed: root.previous()
         Keys.onRightPressed: root.next()
@@ -100,7 +105,7 @@ Popup {
             source: root.current && root.current.video ? root.current.url : ""
             loop: false
             muted: root.muted
-            onReadyChanged: if (ready && visible && root.opened && !root.paused) play()
+            onReadyChanged: if (ready && visible && root.opened && !root.waiting) play()
             onFinished: root.next()
         }
         PauseWhenHidden { onHidden: root.paused = true }
@@ -135,16 +140,11 @@ Popup {
                       topMargin: Theme.s5; leftMargin: Theme.s3; rightMargin: Theme.s3 }
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: root.rail.length > root.person ? root.rail[root.person].name : ""
                 color: "white"
                 font.bold: true
                 font.pointSize: Theme.footnote
-            }
-            Text {
-                visible: Theme.showCounts && root.current !== null && root.current.views >= 0
-                text: root.current ? qsTr("Seen by %n", "", root.current.views) : ""
-                color: "white"
-                font.pointSize: Theme.caption
             }
             ToolButton {
                 visible: video.visible
@@ -154,11 +154,11 @@ Popup {
                 onClicked: root.muted = !root.muted
             }
             ToolButton {
-                visible: root.rail.length > root.person && root.rail[root.person].own
+                visible: root.own
                 text: qsTr("End now")
                 contentItem: Icon { name: "trash"; fallback: "✕"; size: 16; color: "white" }
                 Accessible.name: qsTr("End this story now")
-                onClicked: { session.stories.remove(root.current.id); root.close() }
+                onClicked: endIt.open()
             }
             ToolButton {
                 text: qsTr("Close")
@@ -168,8 +168,9 @@ Popup {
             }
         }
         Text {
-            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.s5 }
+            anchors { left: parent.left; right: parent.right; bottom: bar.top; margins: Theme.s4 }
             visible: text.length > 0
+            textFormat: Text.PlainText
             text: root.current ? root.current.caption : ""
             color: "white"
             style: Text.Outline
@@ -178,8 +179,77 @@ Popup {
             wrapMode: Text.Wrap
             font.pointSize: Theme.body
         }
+        StoryAnswerBar {
+            id: bar
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.s4 }
+            answers: session.stories.answers
+            storyId: root.current ? root.current.id : ""
+            own: root.own
+            views: root.current ? root.current.views : -1
+            onViewersRequested: people.show(root.current.id, false)
+            onReactionsRequested: people.show(root.current.id, true)
+            onWritingEnded: stage.forceActiveFocus()
+        }
+        // "Reply sent", for a moment.
+        Rectangle {
+            id: word
+            anchors.centerIn: parent
+            visible: opacity > 0
+            opacity: 0
+            width: wordText.implicitWidth + 2 * Theme.s4
+            height: wordText.implicitHeight + 2 * Theme.s2
+            radius: height / 2
+            color: Qt.rgba(0, 0, 0, 0.65)
+            Behavior on opacity { NumberAnimation { duration: Theme.fast } }
+            Text {
+                id: wordText
+                anchors.centerIn: parent
+                textFormat: Text.PlainText
+                color: "white"
+                font.pointSize: Theme.footnote
+                Accessible.role: Accessible.AlertMessage
+                Accessible.name: text
+            }
+            Timer { id: wordTime; interval: 1800; onTriggered: word.opacity = 0 }
+            Connections {
+                target: session.stories.answers
+                function onNotice(text: string) {
+                    wordText.text = text
+                    word.opacity = 1
+                    wordTime.restart()
+                }
+            }
+        }
+        StoryAnswersDialog {
+            id: people
+            answers: session.stories.answers
+            onPersonRequested: (id) => { people.close(); root.close(); session.openProfile(id) }
+        }
+        Dialog {
+            id: endIt
+            parent: Overlay.overlay
+            anchors.centerIn: parent
+            modal: true
+            width: 320
+            title: qsTr("End this story?")
+            standardButtons: Dialog.Yes | Dialog.Cancel
+            Component.onCompleted: endIt.standardButton(Dialog.Yes).text = qsTr("End now")
+            contentItem: Text {
+                text: qsTr("It goes away for everybody, now rather than tomorrow.")
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: Theme.label
+                font.pointSize: Theme.footnote
+            }
+            onAccepted: { session.stories.remove(root.current.id); root.close() }
+        }
         TapHandler {
-            onTapped: (point) => point.position.x < width / 3 ? root.previous() : root.next()
+            onTapped: (point) => {
+                // Between two buttons is not "next".
+                if (point.position.y >= bar.y) return
+                if (bar.busy) { stage.forceActiveFocus(); return }
+                point.position.x < width / 3 ? root.previous() : root.next()
+            }
             onLongPressed: root.paused = true
             onPressedChanged: if (!pressed) root.paused = false
         }
