@@ -132,7 +132,7 @@ void OAuthFlow::registerClient(const QUrl& apiBase, const QString& host)
     client_->send(Endpoint::oauth::registerApp(
                       QString::fromLatin1(kClientName), uris,
                       scopes_, QString::fromLatin1(kWebsite)))
-        .then(this, [this, &credentials, host = cacheKey](const Result<Response>& r) {
+        .then(this, [this, &credentials, cacheKey](const Result<Response>& r) {
             if (!r) {
                 // 03 §4 — a 422 is the signal to retry with a single URI, for
                 // a server that rejects the newline-separated list.
@@ -141,7 +141,7 @@ void OAuthFlow::registerClient(const QUrl& apiBase, const QString& host)
                                       QString::fromLatin1(kClientName),
                                       {redirectUri_}, scopes_,
                                       QString::fromLatin1(kWebsite)))
-                        .then(this, [this, &credentials, host](const Result<Response>& retry) {
+                        .then(this, [this, &credentials, cacheKey](const Result<Response>& retry) {
                             if (!retry) {
                                 running_ = false;
                                 Q_EMIT failed(tr("That server refused to register "
@@ -153,7 +153,7 @@ void OAuthFlow::registerClient(const QUrl& apiBase, const QString& host)
                             registration_.redirectUri = redirectUri_;
                             credentials.store(
                                 QString::fromLatin1(platform::CredentialStore::kClientService),
-                                host,
+                                cacheKey,
                                 QString::fromUtf8(QJsonDocument(registration_.toJson())
                                                       .toJson(QJsonDocument::Compact)));
                             authorise();
@@ -173,7 +173,7 @@ void OAuthFlow::registerClient(const QUrl& apiBase, const QString& host)
                 return;
             }
             credentials.store(
-                QString::fromLatin1(platform::CredentialStore::kClientService), host,
+                QString::fromLatin1(platform::CredentialStore::kClientService), cacheKey,
                 QString::fromUtf8(
                     QJsonDocument(registration_.toJson()).toJson(QJsonDocument::Compact)));
             authorise();

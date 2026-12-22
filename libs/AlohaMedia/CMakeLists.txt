@@ -21,6 +21,11 @@ if(ALOHA_WITH_MPV)
     target_compile_definitions(AlohaMedia PUBLIC ALOHA_WITH_MPV=1)
     # dlsym, to ask FFmpeg for its licence.
     target_link_libraries(AlohaMedia PRIVATE ${CMAKE_DL_LIBS})
+    if(MSVC)
+        # The app starts without the library, see MpvPlayer::isAvailable().
+        target_link_libraries(AlohaMedia PUBLIC delayimp)
+        target_link_options(AlohaMedia PUBLIC /DELAYLOAD:libmpv-2.dll)
+    endif()
 endif()
 
 aloha_test(tst_AlohaMedia

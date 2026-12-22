@@ -19,6 +19,9 @@
 #ifdef Q_OS_UNIX
 #include <dlfcn.h>
 #endif
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+#endif
 
 Q_LOGGING_CATEGORY(lcMpv, "aloha.media.mpv")
 
@@ -194,6 +197,9 @@ private:
 
 QList<MediaLibrary> MpvPlayer::libraries()
 {
+    if (!isAvailable()) {
+        return {};
+    }
     std::setlocale(LC_NUMERIC, "C");
     mpv_handle* mpv = mpv_create();
     if (mpv == nullptr) {
@@ -249,13 +255,24 @@ QList<MediaLibrary> MpvPlayer::libraries()
 
 bool MpvPlayer::isAvailable()
 {
-    return true;   // ALOHA_WITH_MPV=OFF builds MpvPlayerStub.cpp instead
+    // ALOHA_WITH_MPV=OFF builds MpvPlayerStub.cpp instead.
+#ifdef Q_OS_WIN
+    // Linked with /DELAYLOAD: the library needs vulkan-1.dll, which comes with
+    // the graphics driver, and a computer without one still gets the app.
+    static const bool loaded = LoadLibraryW(L"libmpv-2.dll") != nullptr;
+    return loaded;
+#else
+    return true;
+#endif
 }
 
 MpvPlayer::MpvPlayer(QQuickItem* parent)
     : QQuickFramebufferObject(parent), bridge_(std::make_shared<Bridge>())
 {
     bridge_->item = this;
+    if (!isAvailable()) {
+        return;   // setSource() says so, once there is something to play
+    }
 
     // libmpv requires the C numeric locale; Qt may have set another, and a
     // comma decimal separator makes mpv misparse every option it is given.
@@ -382,6 +399,9 @@ void MpvPlayer::setSource(const QUrl& url)
     Q_EMIT sourceChanged();
 
     if (mpv_ == nullptr) {
+        if (!url.isEmpty() && !isAvailable()) {
+            refuse(tr("Video is not available on this computer."));
+        }
         return;
     }
     if (url.isEmpty()) {

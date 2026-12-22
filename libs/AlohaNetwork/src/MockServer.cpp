@@ -1461,9 +1461,9 @@ MockServer::Route MockServer::statusRoute(const QString& path, Operation op,
         // Post 7 has a small tree: 5 above it; 701 and 703 answer it, 702
         // answers 701. Post 70 has one reply with ten answers of its own,
         // a branch long enough to fold.
-        const auto reply = [numericIds](int id, int to, const QString& who) {
-            QJsonObject r = status(id, numericIds, false);
-            r[u"id"] = QString::number(id);
+        const auto reply = [numericIds](int number, int to, const QString& who) {
+            QJsonObject r = status(number, numericIds, false);
+            r[u"id"] = QString::number(number);
             r[u"in_reply_to_id"] = QString::number(to);
             r[u"account"] = account(who == QLatin1String("bob") ? QStringLiteral("2")
                                                                 : QStringLiteral("3"),
