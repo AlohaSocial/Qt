@@ -243,6 +243,8 @@ QJsonObject& MockServer::socialState()
              QJsonObject{{QStringLiteral("learning"), true}, {QStringLiteral("paused"), false}, {QStringLiteral("languages"), QJsonArray{}},
                          {QStringLiteral("noticeAcknowledged"), true}, {QStringLiteral("tags"), true}}},
             {QStringLiteral("less"), QJsonArray{}},
+            {QStringLiteral("allowed"), QJsonArray{person(QStringLiteral("61"), QStringLiteral("Erin"), QStringLiteral("erin@other.example")),
+                                                   person(QStringLiteral("62"), QStringLiteral("Dana"), QStringLiteral("dana"))}},
             {QStringLiteral("large_account"), false},
             {QStringLiteral("bluesky_off"), false},
         };
@@ -571,6 +573,21 @@ std::optional<MockServer::Route> MockServer::socialRoute(const QString& rawPath,
             state[u"notification_delivery"] = delivery;
         }
         return Route{200, json(delivery)};
+    }
+
+    if (path == QLatin1String("/api/v1/social/notifications/allowed") && get) {
+        return Route{200, json(state.value(u"allowed").toArray())};
+    }
+    if (path.startsWith(QLatin1String("/api/v1/social/notifications/allowed/")) && method == "DELETE") {
+        QJsonArray kept;
+        const QJsonArray before = state.value(u"allowed").toArray();
+        for (const QJsonValue& a : before) {
+            if (a.toObject().value(u"id").toString() != path.section(u'/', -1)) {
+                kept.append(a);
+            }
+        }
+        state[u"allowed"] = kept;
+        return Route{200, QByteArrayLiteral("[]")};   // also for one who was not allowed
     }
 
     // ---- Apps with access ----------------------------------------------------------------

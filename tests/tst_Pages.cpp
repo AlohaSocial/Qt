@@ -537,6 +537,18 @@ private Q_SLOTS:
                      (QJsonObject{{QStringLiteral("quote_approval_policy"), QStringLiteral("public")}}));
     }
 
+    void whoIsAlwaysLetThrough()
+    {
+        start();
+        QQuickWindow* w = settings(QStringLiteral("safety"));
+        QTRY_VERIFY(shows(w, QStringLiteral("@erin@other.example")));
+        w->setHeight(1300);
+        picture(w, QStringLiteral("settings-allowed"));
+        press(w, QStringLiteral("Filter again"));
+        QTRY_VERIFY(!shows(w, QStringLiteral("@erin@other.example")));
+        QVERIFY(shows(w, QStringLiteral("@dana")));
+    }
+
     void theSwitchesOnTheServer()
     {
         start();

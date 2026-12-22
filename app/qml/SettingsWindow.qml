@@ -1181,6 +1181,9 @@ Window {
                         text: qsTr("Filtered notifications wait under Activities. On Nextcloud "
                                    + "Social, Ignore works as Filter.")
                     }
+                    AllowedSenders {
+                        visible: session.pages.available && session.notificationPolicy.available
+                    }
                 }
             }
 

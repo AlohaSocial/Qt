@@ -106,10 +106,12 @@ set(ALOHA_QML
     PauseWhenHidden.qml
     NotificationEventDialog.qml
     FollowRequestsSection.qml
+    AllowedSenders.qml
     ForYouBanner.qml
     ForYouUndo.qml
     InterestsWindow.qml
     MemoriesWindow.qml
+    PersonLine.qml
     PostExtras.qml
     PostLine.qml
     TagPeopleWindow.qml

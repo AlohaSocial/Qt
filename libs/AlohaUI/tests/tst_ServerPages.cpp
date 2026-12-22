@@ -242,6 +242,16 @@ private Q_SLOTS:
         QCOMPARE(amended.count(), 1);
     }
 
+    void aSenderAlwaysLetThroughIsFilteredAgain()
+    {
+        QCOMPARE(ask(pages_->allowedSenders()).list().size(), 2);
+        QVERIFY(ask(pages_->stopAllowing(QStringLiteral("61"))).ok);
+        QCOMPARE(server_->requests().last().method, QByteArray("DELETE"));
+        const QVariantList left = ask(pages_->allowedSenders()).list();
+        QCOMPARE(left.size(), 1);
+        QCOMPARE(left.first().toMap().value(QStringLiteral("id")).toString(), QStringLiteral("62"));
+    }
+
     // -- Who is asking ---------------------------------------------------------------
 
     void withoutTheNextcloudLoginNothingIsSentAndItSaysWhatToDo()

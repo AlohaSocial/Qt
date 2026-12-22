@@ -75,6 +75,9 @@ namespace aloha::network::social {
 [[nodiscard]] Endpoint setDirectMessages(const QString& from);           // DirectMessageSettingsController :61
 [[nodiscard]] Endpoint notificationDelivery();                           // NotificationController :373
 [[nodiscard]] Endpoint setNotificationDelivery(const QVariantMap& changes);  // NotificationController :391
+/// Whom the notification policy always lets through: [Account].
+[[nodiscard]] Endpoint allowedSenders();                                 // NotificationController :505
+[[nodiscard]] Endpoint stopAllowing(const QString& accountId);           // NotificationController :528
 
 // -- Apps with access. Listing takes the token; revoking another app takes
 //    the Nextcloud login. AuthorizedAppsController.php ---------------------------

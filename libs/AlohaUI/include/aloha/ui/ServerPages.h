@@ -96,6 +96,10 @@ public:
     Q_INVOKABLE QObject* notificationDelivery();
     Q_INVOKABLE QObject* setNotificationDelivery(const QVariantMap& changes);
 
+    /// Whom the notification policy always lets through.
+    Q_INVOKABLE QObject* allowedSenders();
+    Q_INVOKABLE QObject* stopAllowing(const QString& accountId);
+
     // -- Apps, channels --------------------------------------------------------------------
     Q_INVOKABLE QObject* authorizedApps();
     Q_INVOKABLE QObject* revokeApp(const QString& id);

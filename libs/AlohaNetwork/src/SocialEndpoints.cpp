@@ -232,6 +232,13 @@ Endpoint setNotificationDelivery(const QVariantMap& changes)
                     QJsonObject::fromVariantMap(changes));
 }
 
+Endpoint allowedSenders() { return route(Method::Get, QStringLiteral("api/v1/social/notifications/allowed")); }
+
+Endpoint stopAllowing(const QString& accountId)
+{
+    return route(Method::Delete, QStringLiteral("api/v1/social/notifications/allowed/") + segment(accountId));
+}
+
 // -- Apps, channels -----------------------------------------------------------------------
 
 Endpoint authorizedApps() { return route(Method::Get, QStringLiteral("api/v1/authorized_apps")); }

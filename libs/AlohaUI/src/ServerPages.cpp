@@ -219,6 +219,9 @@ QObject* ServerPages::setNotificationDelivery(const QVariantMap& changes)
     return call(social::setNotificationDelivery(changes));
 }
 
+QObject* ServerPages::allowedSenders() { return call(social::allowedSenders()); }
+QObject* ServerPages::stopAllowing(const QString& accountId) { return call(social::stopAllowing(accountId)); }
+
 // -- Apps, channels -------------------------------------------------------------------------
 
 QObject* ServerPages::authorizedApps() { return call(social::authorizedApps()); }
