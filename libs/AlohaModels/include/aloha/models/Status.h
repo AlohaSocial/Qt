@@ -6,6 +6,8 @@
 #include "aloha/models/Filter.h"
 #include "aloha/models/MediaAttachment.h"
 
+#include <QJsonObject>
+
 #include <memory>
 
 namespace aloha::models {
@@ -163,6 +165,13 @@ struct Status {
     /// G44 — an event the post announces (Nextcloud Social's `event`, from
     /// ActivityPub Event objects: Mobilizon, Gancio, Friendica).
     std::optional<StatusEvent> event;
+
+    /// What only Nextcloud Social says of a post, as it sent it: `place`,
+    /// `tagged_people`, `interest` (why For you shows it), `quote_approval`,
+    /// `reply_policy`, `hidden_by_author`, `can_hide` and `video`. Only the
+    /// keys that hold something; empty elsewhere. The pages that use them
+    /// read them from here (TimelineModel's `social`).
+    QJsonObject social;
 
     /// 06 §3: a federated PeerTube video carries this and the server serves no
     /// route to write one — DislikeService is wired to no controller. Shown as

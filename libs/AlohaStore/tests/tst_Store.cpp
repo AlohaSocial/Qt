@@ -539,6 +539,8 @@ private slots:
         m.acct = QStringLiteral("bob@b.example");
         m.username = QStringLiteral("bob");
         inner.mentions = {m};
+        inner.social = QJsonObject{{QStringLiteral("place"),
+            QJsonObject{{QStringLiteral("id"), QStringLiteral("12")}, {QStringLiteral("name"), QStringLiteral("Lisbon")}}}};
         CustomEmoji e;
         e.shortcode = QStringLiteral("blobcat");
         e.url = QUrl(QStringLiteral("https://e.example/blobcat.png"));
@@ -581,6 +583,7 @@ private slots:
         QVERIFY(shown.poll.has_value());
         QCOMPARE(shown.poll->options.size(), 2);
         QCOMPARE(shown.poll->options.at(0).votesCount.value_or(-1), 3);
+        QCOMPARE(shown.social, inner.social);
     }
 
     void whatAPostDrawsSurvivesTheCache()

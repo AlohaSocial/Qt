@@ -118,6 +118,20 @@ private slots:
         QCOMPARE(*again->event->end, *s->event->end);
     }
 
+    void whatOnlyNextcloudSocialSaysIsKeptWhereItSaysSomething()
+    {
+        const auto s = Status::fromJson(obj(
+            R"({"id":"5","account":{"id":"1","username":"alice","acct":"alice"},
+                "place":{"id":"12","name":"Lisbon","country":"Portugal"},"tagged_people":[],
+                "interest":null,"reply_policy":"followers","hidden_by_author":false,"can_hide":true,
+                "local":true,"view_count":4})"));
+        QVERIFY(s.has_value());
+        QCOMPARE(s->social.keys(), (QStringList{QStringLiteral("can_hide"), QStringLiteral("place"), QStringLiteral("reply_policy")}));
+        QCOMPARE(s->social.value(u"place").toObject().value(u"name").toString(), QStringLiteral("Lisbon"));
+        const auto again = Status::fromJson(s->toJson());
+        QCOMPARE(again->social, s->social);
+    }
+
     void anEventWithoutAStartIsNoEvent()
     {
         const auto s = Status::fromJson(obj(
