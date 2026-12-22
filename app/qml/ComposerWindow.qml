@@ -107,13 +107,17 @@ ApplicationWindow {
                 anchors { fill: parent; margins: Theme.s2 }
                 spacing: 2
                 Text {
-                    text: qsTr("Replying to %1").arg(composer.replyToHandle)
+                    text: composer.replyToHandle.length > 0
+                          ? qsTr("Replying to %1").arg(composer.replyToHandle)
+                          : qsTr("Continuing your thread")
+                    textFormat: Text.PlainText
                     color: Theme.secondaryLabel
                     font.pointSize: Theme.caption
                 }
                 Text {
                     Layout.fillWidth: true
                     text: composer.replyToExcerpt
+                    textFormat: Text.PlainText
                     color: Theme.tertiaryLabel
                     font.pointSize: Theme.caption
                     elide: Text.ElideRight
@@ -218,7 +222,8 @@ ApplicationWindow {
                 spacing: Theme.s2
                 Text {
                     Layout.alignment: Qt.AlignTop
-                    text: (part.index + 2) + "/" + (composer.threadParts.length + 1)
+                    text: (composer.threadPosted + part.index + 2) + "/"
+                          + (composer.threadPosted + composer.threadParts.length + 1)
                     color: Theme.tertiaryLabel
                     font.pointSize: Theme.caption
                 }
@@ -243,7 +248,8 @@ ApplicationWindow {
         }
         CheckBox {
             visible: composer.threadParts.length > 0
-            text: qsTr("Number the parts (1/%1)").arg(composer.threadParts.length + 1)
+            text: qsTr("Number the parts (1/%1)")
+                  .arg(composer.threadPosted + composer.threadParts.length + 1)
             checked: composer.numberThread
             onToggled: composer.numberThread = checked
         }
@@ -1034,6 +1040,8 @@ ApplicationWindow {
         target: composer
         function onOpenRequested() { win.open() }
         function onPosted(id) { win.visible = false }
+        function onHeld(message) { win.visible = false }
+        function onQueued() { win.visible = false }
         function onScheduledPostCreated(id, when) { win.visible = false }
         function onAttachmentRejected(reason) { attachmentProblem.text = reason }
         function onBodyChanged() {

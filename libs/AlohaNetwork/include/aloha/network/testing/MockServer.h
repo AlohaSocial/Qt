@@ -81,6 +81,18 @@ public:
     /// POST /api/v1/statuses answers 422, as a server refusing a post does.
     void setFailPosting(bool fail) { failPosting_ = fail; }
 
+    // ---- Posting. --------------------------------------------------------
+    /// The next `times` requests with this method whose path ends with
+    /// `suffix` get this answer instead of the usual one. Status 0 is a
+    /// connection that fails.
+    void answerNext(const QByteArray& method, const QString& suffix, int status,
+                    const QByteArray& body = "{}", int times = 1)
+    {
+        prepared_.append({method, suffix, status, body, times});
+    }
+    /// The posts sent, in order: the bodies of POST /api/v1/statuses.
+    [[nodiscard]] QList<QJsonObject> sentPosts() const;
+
     /// Number of statuses a timeline page returns. Used to exercise the
     /// short-page and gap rules.
     void setPageSize(int n) { pageSize_ = n; }
@@ -239,6 +251,20 @@ private:
             : status(httpStatus), body(std::move(payload)),
               link(std::move(linkHeader)), contentType(std::move(type)) {}
     };
+
+    struct Prepared {
+        QByteArray method;
+        QString suffix;
+        int status = 200;
+        QByteArray body;
+        int times = 1;
+    };
+    QList<Prepared> prepared_;
+    [[nodiscard]] std::optional<Route> preparedRoute(const QByteArray& method, const QString& path);
+    /// Uploads: POST /api/v2/media, GET and PUT /api/v1/media/{id}, and the
+    /// Nextcloud file route, which takes the Nextcloud login only.
+    [[nodiscard]] std::optional<Route> mediaRoute(const QString& path, const LoggedRequest&) const;
+    mutable int uploaded_ = 0;
 
     [[nodiscard]] Route resolve(const QString& path, const QUrlQuery&,
                                 Operation, const QByteArray& body = {}) const;

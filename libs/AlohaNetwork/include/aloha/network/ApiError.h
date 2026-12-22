@@ -31,6 +31,9 @@ struct ApiError {
     QString serverMessage;
     std::optional<QString> errorDescription;
     std::optional<std::chrono::seconds> retryAfter;
+    /// Nextcloud Social — the post was taken, and waits for a moderator. It
+    /// must not be sent again.
+    bool heldForReview = false;
 
     [[nodiscard]] static ApiError transport(QString detail);
     [[nodiscard]] static ApiError http(int status, QString serverMessage = {});

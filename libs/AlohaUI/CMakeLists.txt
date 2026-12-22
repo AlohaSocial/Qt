@@ -6,6 +6,7 @@ aloha_library(AlohaUI
         src/SessionController.cpp
         src/IconProvider.cpp
         src/ComposerFlows.cpp
+        src/PostJob.cpp
         src/FiltersController.cpp
         src/NotificationPolicyController.cpp
         src/ChatController.cpp
@@ -73,6 +74,7 @@ aloha_library(AlohaUI
         include/aloha/ui/ChromeBridge.h
         include/aloha/ui/ThreadModel.h
         include/aloha/ui/ComposerController.h
+        include/aloha/ui/PostJob.h
         include/aloha/ui/AttachmentModel.h
         include/aloha/ui/AvatarIdentity.h
         include/aloha/ui/AccountListModel.h
@@ -183,3 +185,10 @@ aloha_test(tst_AlohaRoundImage
 aloha_test(tst_AlohaUpdateChecker
     SOURCES tests/tst_UpdateChecker.cpp
     LINK AlohaUI)
+aloha_test(tst_AlohaPosting
+    SOURCES tests/tst_Posting.cpp
+    LINK AlohaUI)
+if(TARGET tst_AlohaPosting)
+    set_tests_properties(tst_AlohaPosting PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()

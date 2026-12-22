@@ -9,7 +9,10 @@
 #include "aloha/models/ComposerText.h"
 #include "aloha/models/Status.h"
 #include "aloha/ui/AttachmentModel.h"
+#include "aloha/ui/PostJob.h"
 
+#include <QHash>
+#include <QSet>
 #include <QTimer>
 #include <QVariantList>
 
@@ -88,6 +91,8 @@ class ComposerController : public QObject {
     /// G49 — the thread's further parts, after the body.
     Q_PROPERTY(QStringList threadParts READ threadParts NOTIFY threadChanged)
     Q_PROPERTY(bool numberThread READ numberThread WRITE setNumberThread NOTIFY threadChanged)
+    /// Parts of this thread already posted, when the rest is being written on.
+    Q_PROPERTY(int threadPosted READ threadPosted NOTIFY threadChanged)
     /// G46 — [{kind: "account"|"hashtag"|"emoji", insert, label, detail, image}]
     Q_PROPERTY(QVariantList completions READ completions NOTIFY completionsChanged)
     Q_PROPERTY(QString completionToken READ completionToken NOTIFY completionsChanged)
@@ -191,6 +196,7 @@ public:
     [[nodiscard]] QVariantList drafts() const;
     [[nodiscard]] int outboxCount() const;
     [[nodiscard]] QStringList threadParts() const { return threadParts_; }
+    [[nodiscard]] int threadPosted() const { return threadPosted_; }
     [[nodiscard]] bool numberThread() const { return numberThread_; }
     void setNumberThread(bool);
     [[nodiscard]] QVariantList completions() const { return completions_; }
@@ -243,13 +249,13 @@ public:
     Q_INVOKABLE void quote(const QString& statusId, const QString& authorName, const QString& excerpt);
     Q_INVOKABLE void clearQuote();
     [[nodiscard]] QString replyPolicy() const { return replyPolicy_; }
-    void setReplyPolicy(const QString& v) { replyPolicy_ = v; Q_EMIT extrasChanged(); }
+    void setReplyPolicy(const QString&);
     [[nodiscard]] bool aiGenerated() const { return aiGenerated_; }
-    void setAiGenerated(bool v) { aiGenerated_ = v; Q_EMIT extrasChanged(); }
+    void setAiGenerated(bool);
     [[nodiscard]] QVariantMap place() const { return place_; }
-    void setPlace(const QVariantMap& v) { place_ = v; Q_EMIT extrasChanged(); }
+    void setPlace(const QVariantMap&);
     [[nodiscard]] QString postAs() const { return postAs_; }
-    void setPostAs(const QString& v) { postAs_ = v; Q_EMIT extrasChanged(); }
+    void setPostAs(const QString&);
     /// G56 — a GIF from the server's pack, by its slug, as an attachment.
     Q_INVOKABLE void attachGif(const QString& slug, const QString& title);
 
@@ -298,6 +304,9 @@ Q_SIGNALS:
     /// G47 — the post could not reach the server and waits in the outbox.
     void queued();
     void outboxSent(int count);
+    /// The server keeps the post until a moderator has looked at it: it is
+    /// neither shown nor to be sent again.
+    void held(const QString& message);
     /// The composer should open (an edit, a redraft, a draft reopened).
     void openRequested();
     void notice(const QString& message);
@@ -344,13 +353,22 @@ private:
     static constexpr int kMinScheduleSeconds = 5 * 60;
 
     // -- Batch 6 -------------------------------------------------------------
-    void postPart(int index, const QString& inReplyTo, const QStringList& parts,
-                  const QJsonObject& base, const QString& firstId);
-    void queueCurrent();
+    void sendEdit();
+    /// Where a new post's job ends.
+    void settlePost(PostJob*, PostJob::Outcome, bool wasScheduled, const QDateTime& when);
+    void sendNextWaiting(const QString& accountId);
     void fill(const store::Draft&);
+    /// The content changed: what is sent next is another post than any sent
+    /// before, so it gets a key of its own.
+    void renewKey();
+    void extraTouched();
+    /// True, and says so, while the outbox is sending that very draft.
+    [[nodiscard]] bool refuseWhileSending(const QString& draftId);
+    [[nodiscard]] QJsonObject pollPayload() const;
+    /// The text of one part as it will be sent, for counting.
+    [[nodiscard]] QString sentText(int part) const;
     [[nodiscard]] store::Draft toDraft() const;
     void scheduleAutosave();
-    [[nodiscard]] static bool isOffline(int kind);
 
     store::DraftRepository* draftStore_ = nullptr;
     QString draftAccount_;
@@ -358,6 +376,8 @@ private:
     QString editingId_;
     QStringList threadParts_;
     bool numberThread_ = true;
+    /// How many parts of this thread are on the server already.
+    int threadPosted_ = 0;
     QVariantList completions_;
     QString completionToken_;
     int completionGeneration_ = 0;
@@ -367,7 +387,14 @@ private:
     QString pendingEmojiToken_;
     QVariantList scheduled_;
     bool scheduledLoading_ = false;
-    bool sendingOutbox_ = false;
+    struct OutboxRun {
+        int sent = 0;
+        /// Each waiting post is tried once per run.
+        QSet<QString> tried;
+        QString sending;
+    };
+    /// One run per account, so one account's trouble holds up nobody else's.
+    QHash<QString, OutboxRun> outboxRuns_;
     QTimer autosave_;
     QString defaultVisibility_ = QStringLiteral("public");
     QVariantMap quoting_;

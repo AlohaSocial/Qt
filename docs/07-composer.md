@@ -327,7 +327,10 @@ Unchanged from [Apple 07 §8](../../Apple/docs/07-composer.md).
   is never a draft. A post that cannot reach the server (a transport error)
   is queued with its idempotency key and sent when the session is online
   again or the account is signed in; a refused one becomes an ordinary
-  draft. File → Drafts…, and the own profile's **Drafts** tab (G57).
+  draft. The composer and the outbox send through one class, `PostJob`, from
+  the stored draft: it carries every choice (quote, policies, place, team, AI
+  mark), and after each part of a thread it is saved as what is left. A post
+  the server holds for review (`held_for_review`) is not sent again. File → Drafts…, and the own profile's **Drafts** tab (G57).
 - **Scheduled posts (G48).** A month grid and hour/minute picker beside the
   presets; File → Scheduled Posts… lists them with Change time, Post now
   (the scheduled one is cancelled first) and Cancel.
@@ -354,7 +357,8 @@ Unchanged from [Apple 07 §8](../../Apple/docs/07-composer.md).
 ## As built — Batches 10–13
 
 - **Quotes and who may quote (G35)**, **stories (G55)** and **Nextcloud's
-  fields (G56: reply policy, made with AI, place, GIFs, Attach from your
+  fields (G56: reply policy, made with AI — the hashtag `#AIgenerated`, which
+  is what the server reads — place, GIFs, Attach from your
   Nextcloud)** — Batches 10 and 11.
 - **Pictures (G50).** "Edit picture" in the attachment tray: the eight
   adjustments (Original, Mono, Noir, Warm, Cool, Vivid, Faded, Sepia —
