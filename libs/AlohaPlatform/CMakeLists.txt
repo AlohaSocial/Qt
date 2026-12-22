@@ -13,6 +13,7 @@ set(ALOHA_PLATFORM_SOURCES
     src/GlobalShortcut.cpp
     src/SingleInstance.cpp
     src/SystemLook.cpp
+    src/ToastXml.cpp
     src/TrayService.cpp
     src/WindowChrome.cpp)
 
@@ -42,7 +43,8 @@ elseif(UNIX)
         src/CredentialStore_secretservice.cpp)
 elseif(WIN32)
     list(APPEND ALOHA_PLATFORM_SOURCES src/WindowChrome_win.cpp src/Icons_win.cpp
-        src/GlobalShortcut_win.cpp src/CredentialStore_win.cpp)
+        src/GlobalShortcut_win.cpp src/CredentialStore_win.cpp
+        src/NotificationService_win.cpp src/NowPlayingService_win.cpp)
 endif()
 
 aloha_library(AlohaPlatform
@@ -83,13 +85,21 @@ elseif(UNIX)
     target_link_libraries(AlohaPlatform PRIVATE Qt6::DBus)
 elseif(WIN32)
     # ITaskbarList3 for the taskbar overlay badge; DWM for the title bar.
-    # advapi32 for Credential Manager.
-    target_link_libraries(AlohaPlatform PRIVATE ole32 shell32 uuid dwmapi advapi32)
+    # advapi32 for Credential Manager; windowsapp for WinRT (toasts and the
+    # media controls).
+    target_link_libraries(AlohaPlatform PRIVATE ole32 shell32 uuid dwmapi advapi32 windowsapp)
 endif()
 
 aloha_test(tst_AlohaSystemLook
     SOURCES tests/tst_SystemLook.cpp
     LINK AlohaPlatform)
+
+aloha_test(tst_AlohaToast
+    SOURCES tests/tst_Toast.cpp
+    LINK AlohaPlatform)
+if(TARGET tst_AlohaToast)
+    target_include_directories(tst_AlohaToast PRIVATE src)
+endif()
 
 aloha_test(tst_AlohaGlobalShortcut
     SOURCES tests/tst_GlobalShortcut.cpp

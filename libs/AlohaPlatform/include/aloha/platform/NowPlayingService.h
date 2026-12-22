@@ -2,10 +2,8 @@
 #pragma once
 
 // 09 §6, G112 — what is playing, told to the system (the macOS Now Playing
-// widget and media keys, MPRIS on Linux), and the system's play / pause /
-// next / previous coming back. Windows' SystemMediaTransportControls need
-// WinRT and are not written: the null service there, as everywhere a
-// platform has none.
+// widget and media keys, MPRIS on Linux, the System Media Transport Controls
+// on Windows), and the system's play / pause / next / previous coming back.
 
 #include <QObject>
 #include <QString>
