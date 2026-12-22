@@ -55,6 +55,8 @@ ToolButton {
             }
         }
         Component.onCompleted: {
+            // Elsewhere the menu bar has the items, and their shortcuts.
+            if (!Theme.primaryMenu) return
             for (const name of root.actions.menus) {
                 const submenu = submenuComponent.createObject(menu, { title: root.actions.menuTitle(name) }) as Menu
                 for (const item of root.actions.entries(name)) {

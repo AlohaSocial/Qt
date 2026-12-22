@@ -71,7 +71,8 @@ ApplicationWindow {
     menuBar: MenuBar {
         id: inWindowMenu
         // GNOME has no menu bar: the main menu button carries it (05 §2).
-        visible: !window.actions.native && !window.look.primaryMenu
+        readonly property bool shown: !window.actions.native && !window.look.primaryMenu
+        visible: inWindowMenu.shown
 
         Component { id: inWindowMenuComponent; Menu {} }
         Component { id: inWindowSeparatorComponent; MenuSeparator {} }
@@ -86,7 +87,9 @@ ApplicationWindow {
         }
 
         Component.onCompleted: {
-            if (window.actions.native) {
+            // Only the one that shows: the shortcuts are its Actions' and
+            // have one owner.
+            if (!inWindowMenu.shown) {
                 return
             }
             for (const name of window.actions.menus) {

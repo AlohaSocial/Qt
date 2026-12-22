@@ -589,6 +589,25 @@ private slots:
         QTRY_VERIFY(!app_->server.requestsTo("POST", QStringLiteral("/favourite")).isEmpty());
     }
 
+    /// The bar in the window and GNOME's main menu are built from one table;
+    /// with both holding a shortcut, Qt finds it ambiguous and does nothing.
+    void aMenuShortcutHasOneOwner()
+    {
+        start();
+        QSignalSpy asked(&app_->menu, &platform::MenuBar::triggered);
+        for (const auto& [keys, id] : {std::pair{QKeyCombination(Qt::CTRL, Qt::Key_2), QStringLiteral("view.photos")},
+                                       std::pair{QKeyCombination(Qt::CTRL, Qt::Key_1), QStringLiteral("view.home")},
+                                       std::pair{QKeyCombination(Qt::CTRL, Qt::Key_F), QStringLiteral("edit.find")},
+                                       std::pair{QKeyCombination(Qt::CTRL, Qt::Key_K), QStringLiteral("help.palette")}}) {
+            asked.clear();
+            QTest::keyClick(app_->window, keys.key(), keys.keyboardModifiers());
+            QTest::qWait(50);
+            QVERIFY2(asked.size() == 1, qPrintable(id + QStringLiteral(": ") + QString::number(asked.size())));
+            QCOMPARE(asked.first().first().toString(), id);
+        }
+        QTRY_VERIFY(app_->eval(QStringLiteral("palette.opened")).toBool());
+    }
+
     void theSettingsSectionsAreAList()
     {
         start();
