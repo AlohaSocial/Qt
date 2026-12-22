@@ -15,6 +15,8 @@ ColumnLayout {
     id: root
     spacing: 0
     signal openStatus(string id)
+    /// A warning, lost follows, a report or the year in review.
+    signal openEvent(string kind, var event)
     readonly property var app: session
     readonly property var notes: notificationModel
 
@@ -214,6 +216,9 @@ ColumnLayout {
             onOpenProfile: (id) => root.app.openProfile(id)
             onOpenGroup: (key) => root.app.openGroupAccounts(key)
             onMuteToggled: (id) => root.app.toggleMuteConversation(id)
+            onOpenEvent: (kind, event) => root.openEvent(kind, event)
+            onRequestAnswered: (id, accept) => accept ? root.app.acceptFollowRequest(id)
+                                                      : root.app.rejectFollowRequest(id)
         }
 
         // 05 §11 — designed, not a spinner.

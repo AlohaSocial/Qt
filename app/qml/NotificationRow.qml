@@ -29,6 +29,10 @@ Item {
     required property bool   muted
     required property string groupKey
     required property int    others
+    required property string kind
+    required property string authorName
+    required property string answer
+    required property var    event
 
     /// The popover's row: smaller, no divider, no menu.
     property bool compact: false
@@ -37,6 +41,9 @@ Item {
     signal openProfile(string id)
     signal openGroup(string key)
     signal muteToggled(string statusId)
+    /// The ones about no post: "year", "warning", "severed", "report".
+    signal openEvent(string kind, var event)
+    signal requestAnswered(string accountId, bool accept)
 
     readonly property int dividerHeight:
         entry.caughtUpAbove && !entry.compact ? caughtUp.implicitHeight : 0
@@ -50,6 +57,8 @@ Item {
             entry.openStatus(entry.statusId)
         } else if (entry.opens === "profile") {
             entry.openProfile(entry.accountId)
+        } else if (entry.opens.length > 0) {
+            entry.openEvent(entry.opens, entry.event)
         }
     }
 
@@ -110,6 +119,8 @@ Item {
 
         Text {
             Layout.alignment: Qt.AlignTop
+            Layout.preferredWidth: 16
+            horizontalAlignment: Text.AlignHCenter
             visible: !entry.compact
             text: entry.glyph
             font.pointSize: Theme.footnote
@@ -179,10 +190,42 @@ Item {
                 maximumLineCount: 2
                 wrapMode: Text.Wrap
             }
+            // A request is answered where it is read. Text buttons, not
+            // filled ones: it is one activity among many.
+            RowLayout {
+                visible: entry.kind === "follow_request"
+                spacing: Theme.s1
+                Text {
+                    visible: entry.answer === "accepted" || entry.answer === "declined"
+                    text: entry.answer === "accepted" ? "✓ " + qsTr("Accepted") : "✕ " + qsTr("Declined")
+                    textFormat: Text.PlainText
+                    color: Theme.secondaryLabel
+                    font.pointSize: Theme.caption
+                }
+                component AnswerButton: ToolButton {
+                    visible: entry.answer === "" || entry.answer === "sending"
+                    enabled: entry.answer === ""
+                    font.pointSize: Theme.caption
+                    font.weight: Font.DemiBold
+                }
+                AnswerButton {
+                    text: qsTr("Accept")
+                    Layout.leftMargin: -leftPadding
+                    palette.buttonText: Theme.accent
+                    Accessible.name: qsTr("Accept %1").arg(entry.authorName)
+                    onClicked: entry.requestAnswered(entry.accountId, true)
+                }
+                AnswerButton {
+                    text: qsTr("Decline")
+                    palette.buttonText: Theme.secondaryLabel
+                    Accessible.name: qsTr("Decline %1").arg(entry.authorName)
+                    onClicked: entry.requestAnswered(entry.accountId, false)
+                }
+            }
             // G67 — Android's "Show all 4 others": everyone in the group.
             Text {
                 visible: entry.groupKey.length > 0 && entry.others > 0 && !entry.compact
-                text: qsTr("Show all %n others", "", entry.others)
+                text: Theme.showCounts ? qsTr("Show all %n others", "", entry.others) : qsTr("Show everyone")
                 color: groupHover.hovered ? Theme.label : Theme.secondaryLabel
                 font.underline: groupHover.hovered
                 font.pointSize: Theme.caption

@@ -102,6 +102,8 @@ set(ALOHA_QML
     AnnouncementsCard.qml
     NewsMode.qml
     NotificationRow.qml
+    NotificationDeliverySettings.qml
+    NotificationEventDialog.qml
     FollowRequestsSection.qml
     TrayPopover.qml
     BreakReminderSetting.qml

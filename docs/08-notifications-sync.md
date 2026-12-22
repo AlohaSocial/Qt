@@ -241,17 +241,44 @@ Behaviour, following [Apple 08 §5](../../Apple/docs/08-notifications-sync.md):
   screen** (Activities, or the post's thread, in the focused window) are
   settled silently. Quiet hours and **Pause notifications for an hour** hold
   instead: what is still unread when they end is raised then. The badge counts
-  throughout. Filtered notifications and the policy act on the server, which
-  leaves them out of the page.
+  throughout. The policy acts on the server, which leaves what it holds back
+  out of the page.
+- **Keyword filters** (`FilterEvaluator`, shared with the timelines; the
+  synced filters and the server's `filtered` verdict): a post one hides has no
+  row in Activities or the tray and raises nothing; one a filter warns about
+  reads "Filtered: <its name>".
 - More than four at once become one: "6 new activities", opening Activities.
 - Title: the row's summary. Body: the post's text (its content warning, when
   it has one), at most 200 characters; for a follow, the handle. Urgent
   (sound, active interruption, urgency 1): mentions, follow requests,
   moderation warnings; everything else quiet. Thread: the post's id.
 - A click opens the post (it paints at once from Activities), the person for
-  a follow, or Activities for a follow request and for the summary. The target
-  names the account it was raised for; a click after a switch goes there first.
-- Not built: Reply / Like / Boost actions on the notification, the digest,
+  a follow, the year in review, the moderators' window for a report, or
+  Activities for a follow request, a warning, lost follows and the summary.
+  In Activities a warning and lost follows open a sheet that explains them
+  (`NotificationEventDialog`), and a request is answered in its row. Mastodon
+  sends their details (`moderation_warning`, `event`, `report`,
+  `annual_report`); Nextcloud Social names the kind only.
+  The target names the account it was raised for; a click after a switch goes
+  there first.
+- **Buttons** (`NotificationResponder`): Reply, Like, Boost and Mark as read on
+  a mention (no Boost where only its people can read the post), Mark as read
+  on everything else. They work without opening a window, and as the account
+  the notification came for, with a client of its own. A reply names the
+  people in the post, is never more public than it and keeps its content
+  warning; with nothing typed it opens the thread. One that cannot be sent is
+  kept in Drafts and handed back in a notification. macOS: a category per set
+  of buttons; Linux: `Notify`'s actions, with a text field where the daemon
+  advertises `inline-reply`; not yet on Windows (`NotificationService.h` says
+  what a toast has to do).
+- **Delivery** (`NotificationDelivery`), per account: as they arrive; likes,
+  boosts and follows as one notification an hour; or everything but mentions
+  in a digest at up to four hours of the day. What waits is not settled, so it
+  survives a restart while it is on the first page and is dropped once read
+  elsewhere; with a digest the 12-hour limit is 48. A digest hour the computer
+  slept through is made up for, one inside quiet hours comes when they end.
+  This is the app's own; what the server mails or pushes is its setting.
+- Not built:
   Android's "Get notifications from", the account's handle as a subtitle
   (only the showing account polls, so other accounts are not counted), following the system's Do Not Disturb, withdrawing
   a notification once read, and a filtered Activities list still decides only

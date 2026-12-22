@@ -736,6 +736,16 @@ Window {
 
                     SettingsSeparator {}
 
+                    // As they arrive, or together. 08 §8.
+                    NotificationDeliverySettings {
+                        Layout.fillWidth: true
+                        prefs: root.prefs
+                        hours: root.hours
+                        enabled: showNotifications.checked
+                    }
+
+                    SettingsSeparator {}
+
                     CheckBox {
                         id: quiet
                         Layout.fillWidth: true

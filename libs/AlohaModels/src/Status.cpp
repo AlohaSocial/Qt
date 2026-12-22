@@ -187,6 +187,11 @@ Decoded<Status> Status::fromJson(const QJsonObject& o)
     s.createdAt = readDateTime(o[u"created_at"]);
     s.editedAt  = readDateTime(o[u"edited_at"]);
     s.content     = readString(o[u"content"]);
+    for (const QJsonValue& v : readArray(o[u"filtered"])) {
+        if (auto f = FilterV2::fromJson(readObject(v[u"filter"]))) {
+            s.filtered.append(std::move(f.value()));
+        }
+    }
     s.spoilerText = readString(o[u"spoiler_text"]);
 
     s.visibilityRaw = readString(o[u"visibility"]);

@@ -23,8 +23,17 @@ const QString kService = QStringLiteral("org.freedesktop.Notifications");
 const QString kPath = QStringLiteral("/org/freedesktop/Notifications");
 const QString kInterface = QStringLiteral("org.freedesktop.Notifications");
 
+const QString kInlineReply = QStringLiteral("inline-reply");
+
 class FreedesktopNotificationService : public NotificationService {
     Q_OBJECT
+
+    /// What is needed when it is clicked or answered.
+    struct Shown {
+        QString target;
+        QString payload;
+        QString replyAction;
+    };
 
 public:
     FreedesktopNotificationService()
@@ -45,6 +54,10 @@ public:
                      SLOT(onActivationToken(uint,QString)));
         bus_.connect(kService, kPath, kInterface, QStringLiteral("NotificationClosed"), this,
                      SLOT(onClosed(uint,uint)));
+        // KDE's and others' inline reply: the words come in a signal of
+        // their own.
+        bus_.connect(kService, kPath, kInterface, QStringLiteral("NotificationReplied"), this,
+                     SLOT(onReplied(uint,QString)));
     }
 
     [[nodiscard]] bool available() const override { return reachable_; }
@@ -67,6 +80,21 @@ public:
         if (!n.threadId.isEmpty()) {
             hints.insert(QStringLiteral("x-aloha-thread"), n.threadId);
         }
+        Shown shown{n.target, n.payload, {}};
+        if (!actions.isEmpty()) {
+            for (const NotificationAction& a : n.actions) {
+                if (a.textInput && capabilities_.contains(kInlineReply)) {
+                    // The daemon knows the field by this name, and no other.
+                    actions << kInlineReply << a.title;
+                    hints.insert(QStringLiteral("x-kde-reply-placeholder-text"), a.placeholder);
+                    hints.insert(QStringLiteral("x-kde-reply-submit-button-text"), a.sendTitle);
+                    shown.replyAction = a.id;
+                } else {
+                    // Without a field, Reply opens the thread to write in.
+                    actions << a.id << a.title;
+                }
+            }
+        }
         QString body = n.subtitle.isEmpty() ? n.body : n.subtitle + QLatin1Char('\n') + n.body;
         if (capabilities_.contains(QLatin1String("body-markup"))) {
             body = body.toHtmlEscaped();   // the subtitle is a handle, someone's text too
@@ -77,13 +105,12 @@ public:
             n.title, body, actions, hints, -1);
         auto* watcher = new QDBusPendingCallWatcher(call, this);
         const QString key = n.key;
-        const QString target = n.target;
         connect(watcher, &QDBusPendingCallWatcher::finished, this,
-                [this, key, target](QDBusPendingCallWatcher* w) {
+                [this, key, shown](QDBusPendingCallWatcher* w) {
                     const QDBusPendingReply<uint> reply = *w;
                     if (reply.isValid()) {
                         ids_.insert(key, reply.value());
-                        targets_.insert(reply.value(), target);
+                        shown_.insert(reply.value(), shown);
                     }
                     w->deleteLater();
                 });
@@ -93,7 +120,7 @@ public:
     {
         const uint id = ids_.take(key);
         if (id != 0) {
-            targets_.remove(id);
+            shown_.remove(id);
             daemon_.asyncCall(QStringLiteral("CloseNotification"), id);
         }
     }
@@ -101,10 +128,27 @@ public:
 private Q_SLOTS:
     void onActionInvoked(uint id, const QString& action)
     {
-        Q_UNUSED(action)
-        const QString target = targets_.value(id);
-        if (!target.isEmpty()) {
-            Q_EMIT activated(target);
+        const auto it = shown_.constFind(id);
+        if (it == shown_.cend()) {
+            return;   // another app's: the signal goes to everybody
+        }
+        const Shown shown = *it;
+        if (action == QLatin1String("default")) {
+            if (!shown.target.isEmpty()) {
+                Q_EMIT activated(shown.target);
+            }
+            return;
+        }
+        Q_EMIT actionTriggered(action == kInlineReply ? shown.replyAction : action,
+                               shown.payload, QString());
+    }
+
+    void onReplied(uint id, const QString& text)
+    {
+        const auto it = shown_.constFind(id);
+        if (it != shown_.cend() && !it->replyAction.isEmpty()) {
+            const Shown shown = *it;
+            Q_EMIT actionTriggered(shown.replyAction, shown.payload, text);
         }
     }
 
@@ -112,7 +156,7 @@ private Q_SLOTS:
     {
         // Wayland lets a window come forward only with a token from the
         // click; Qt takes it from here when the window is activated.
-        if (targets_.contains(id) && !token.isEmpty()) {
+        if (shown_.contains(id) && !token.isEmpty()) {
             qputenv("XDG_ACTIVATION_TOKEN", token.toUtf8());
         }
     }
@@ -120,7 +164,7 @@ private Q_SLOTS:
     void onClosed(uint id, uint reason)
     {
         Q_UNUSED(reason)
-        targets_.remove(id);
+        shown_.remove(id);
         for (auto it = ids_.begin(); it != ids_.end(); ++it) {
             if (it.value() == id) {
                 ids_.erase(it);
@@ -135,7 +179,7 @@ private:
     QStringList capabilities_;
     bool reachable_ = false;
     QHash<QString, uint> ids_;
-    QHash<uint, QString> targets_;
+    QHash<uint, Shown> shown_;
 };
 
 }  // namespace

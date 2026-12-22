@@ -3,6 +3,39 @@
 
 namespace aloha::models {
 
+namespace {
+
+/// The same four objects in both versions of the API.
+void readDetails(const QJsonObject& o, Notification& n)
+{
+    if (const QJsonValue v = o[u"moderation_warning"]; v.isObject()) {
+        const QJsonObject w = v.toObject();
+        n.warning = AccountWarning{readId(w[u"id"]), readString(w[u"action"]), readString(w[u"text"]),
+                                   readString(readObject(w[u"appeal"])[u"state"])};
+    }
+    if (const QJsonValue v = o[u"event"]; v.isObject()) {
+        const QJsonObject e = v.toObject();
+        SeveranceEvent event{readString(e[u"type"]), readString(e[u"target_name"]),
+                             readInt(e[u"followers_count"]), readInt(e[u"following_count"])};
+        if (event.followersLost == 0 && event.followingLost == 0) {
+            // Mastodon 4.3's betas sent one total.
+            event.followingLost = readInt(e[u"relationships_count"]);
+        }
+        n.severance = event;
+    }
+    if (const QJsonValue v = o[u"report"]; v.isObject()) {
+        const QJsonObject r = v.toObject();
+        ReportNotice report{readId(r[u"id"]), readString(r[u"comment"]), {}};
+        if (const auto target = Account::fromJson(readObject(r[u"target_account"]))) {
+            report.targetName = target->bestName();
+        }
+        n.report = report;
+    }
+    n.year = readInt(readObject(o[u"annual_report"])[u"year"]);
+}
+
+}  // namespace
+
 bool Notification::groupable() const
 {
     // 05 §7 — mentions never group; polls, edits and moderation decisions
@@ -46,6 +79,7 @@ Decoded<Notification> Notification::fromJson(const QJsonObject& o)
             n.status = std::move(s.value());
         }
     }
+    readDetails(o, n);
     return n;
 }
 
@@ -84,6 +118,7 @@ Decoded<Notification> Notification::fromGroupedJson(
             n.status = *it;
         }
     }
+    readDetails(group, n);
     return n;
 }
 

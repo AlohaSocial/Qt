@@ -370,6 +370,15 @@ public:
     [[nodiscard]] QDateTime accountAddedAt() const { return account_.addedAt; }
     /// The cache, or null where no store could be opened.
     [[nodiscard]] store::TimelineRepository* repository() const { return repo_.get(); }
+    [[nodiscard]] store::AccountRepository* accountRepository() const { return accounts_.get(); }
+    [[nodiscard]] store::DraftRepository* draftRepository() const { return drafts_.get(); }
+    /// What a button on a desktop notification did, shown here too when it
+    /// was this account's: the post, the answer, the activities read.
+    void adoptStatusOf(const QString& accountId, const models::Status& fresh);
+    void noteReplySent(const QString& accountId, const QString& parentId);
+    void noteNotificationsRead(const QString& accountId, const QString& newestId);
+    /// Whether that account has read up to there already, or further.
+    [[nodiscard]] bool readNotificationsUpTo(const QString& accountId, const QString& id) const;
     /// The post whose thread is open, or empty.
     [[nodiscard]] QString openThreadId() const;
 
@@ -459,6 +468,9 @@ public:
     Q_INVOKABLE void showCollections() { Q_EMIT collectionsRequested(); }
     Q_INVOKABLE void showBluesky() { Q_EMIT blueskyRequested(); }
     [[nodiscard]] bool canModerate() const { return signedIn() && (rolePermissions_ & (0x1 | 0x10 | 0x400)) != 0; }
+    /// Where a moderator's warning is appealed: Mastodon's page for it on the
+    /// account's own server. Empty elsewhere, which has none.
+    Q_INVOKABLE [[nodiscard]] QString appealUrl(const QString& warningId) const;
     Q_INVOKABLE void showModeration() { Q_EMIT moderationRequested(); }
     /// G94 — signs in again asking for admin:read and admin:write as well.
     Q_INVOKABLE void allowModeration();

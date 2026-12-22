@@ -26,12 +26,14 @@
 #include "aloha/platform/NotificationService.h"
 #include "aloha/platform/TrayService.h"
 #include "aloha/store/AccountRepository.h"
+#include "aloha/store/DraftRepository.h"
 #include "aloha/store/Database.h"
 #include "aloha/ui/AccountListModel.h"
 #include "aloha/ui/ComposerController.h"
 #include "aloha/ui/DesktopController.h"
 #include "aloha/ui/DesktopNotifier.h"
 #include "aloha/ui/NotificationModel.h"
+#include "aloha/ui/NotificationResponder.h"
 #include "aloha/ui/SessionController.h"
 #include "aloha/ui/SettingsController.h"
 #include "aloha/ui/ThreadModel.h"
@@ -53,9 +55,19 @@ public:
     void post(const platform::DesktopNotification& n) override { posted.append(n); }
     void withdraw(const QString& key) override { withdrawn.append(key); }
     void click(const QString& target) { Q_EMIT activated(target); }
+    void press(const platform::DesktopNotification& n, const char* action,
+               const QString& text = {})
+    {
+        Q_EMIT actionTriggered(QString::fromLatin1(action), n.payload, text);
+    }
+    void prepare(const QList<QList<platform::NotificationAction>>& sets) override
+    {
+        prepared = sets;
+    }
 
     QList<platform::DesktopNotification> posted;
     QStringList withdrawn;
+    QList<QList<platform::NotificationAction>> prepared;
 };
 
 /// The Linux kind: asked at once, answered later.
@@ -483,6 +495,106 @@ private slots:
         QCOMPARE(notificationSummary(n), QStringLiteral("bob did something"));
     }
 
+    void eventsWithoutAPostAreNamedAndLeadSomewhere()
+    {
+        using K = models::NotificationKind;
+        auto event = [](K kind) { return note(QStringLiteral("12"), kind, 1, false); };
+        QCOMPARE(notificationSummary(event(K::FollowRequest)), QStringLiteral("bob requested to follow you"));
+
+        models::Notification warned = event(K::ModerationWarning);
+        QCOMPARE(notificationSummary(warned), QStringLiteral("You received a moderation warning"));
+        QVERIFY(notificationDetail(warned).isEmpty());   // Nextcloud Social says no more
+        QCOMPARE(DesktopNotifier::present(warned, {}).body, QString());   // not one's own handle
+        warned.warning = models::AccountWarning{QStringLiteral("3"), QStringLiteral("silence"),
+                                                QStringLiteral("Please stop"), {}};
+        QCOMPARE(notificationDetail(warned), QStringLiteral("Your account has been limited."));
+        QCOMPARE(notificationOpens(warned), QStringLiteral("warning"));
+        QCOMPARE(DesktopNotifier::present(warned, {}).target, QStringLiteral("activities"));
+
+        models::Notification severed = event(K::SeveredRelationships);
+        severed.severance = models::SeveranceEvent{QStringLiteral("domain_block"),
+                                                   QStringLiteral("gone.example"), 2, 5};
+        QCOMPARE(notificationSummary(severed), QStringLiteral("Some of your follow relationships were severed"));
+        QCOMPARE(DesktopNotifier::present(severed, {}).body,
+                 QStringLiteral("A moderator blocked gone.example. Followers removed: 2. Follows removed: 5."));
+        QCOMPARE(notificationOpens(severed), QStringLiteral("severed"));
+
+        models::Notification report = event(K::AdminReport);
+        QCOMPARE(notificationSummary(report), QStringLiteral("bob filed a report"));
+        report.report = models::ReportNotice{QStringLiteral("5"), QStringLiteral("Spam"), QStringLiteral("Mallory")};
+        QCOMPARE(notificationSummary(report), QStringLiteral("bob reported Mallory"));
+        QCOMPARE(notificationDetail(report), QStringLiteral("Spam"));
+        QCOMPARE(DesktopNotifier::targetOf(report), QStringLiteral("report"));
+
+        models::Notification year = event(K::Unknown);
+        year.kindRaw = QStringLiteral("annual_report");
+        year.year = 2026;
+        QCOMPARE(notificationSummary(year), QStringLiteral("Your 2026 in review is ready"));
+        QCOMPARE(DesktopNotifier::targetOf(year), QStringLiteral("year"));
+    }
+
+    void aGroupsSizeIsLeftOutWithoutTheNumbers()
+    {
+        models::Notification group = note(QStringLiteral("12"), models::NotificationKind::Favourite);
+        group.groupCount = 5;
+        QCOMPARE(notificationSummary(group), QStringLiteral("bob and 4 others liked your post"));
+        QCOMPARE(notificationSummary(group, false), QStringLiteral("bob and others liked your post"));
+    }
+
+    // ---- G78: filters, in Activities and on the desktop ------------------
+
+    static models::FilterV2 filterFor(const QString& word, models::FilterAction action)
+    {
+        models::FilterV2 f;
+        f.id = word;
+        f.title = QStringLiteral("About ") + word;
+        f.action = action;
+        f.contexts = {models::FilterContext::Notifications};
+        f.keywords = {{QStringLiteral("1"), word, false}};
+        return f;
+    }
+
+    void aFilteredPostIsNotReadOutByActivities()
+    {
+        NotificationModel model;
+        model.setNotifications({note(QStringLiteral("12"), models::NotificationKind::Mention),
+                                note(QStringLiteral("11"), models::NotificationKind::Favourite),
+                                note(QStringLiteral("10"), models::NotificationKind::Follow, 1, false)});
+        const auto excerpt = [&model](int row) {
+            return model.data(model.index(row), NotificationModel::StatusExcerptRole).toString();
+        };
+        model.setFilters({filterFor(QStringLiteral("post 12"), models::FilterAction::Hide),
+                          filterFor(QStringLiteral("post 11"), models::FilterAction::Warn)});
+        QCOMPARE(model.rowCount(), 2);
+        QCOMPARE(excerpt(0), QStringLiteral("Filtered: About post 11"));
+        // A filter for the timelines alone says nothing here.
+        models::FilterV2 elsewhere = filterFor(QStringLiteral("post"), models::FilterAction::Hide);
+        elsewhere.contexts = {models::FilterContext::HomeTimeline};
+        model.setFilters({elsewhere});
+        QCOMPARE(model.rowCount(), 3);
+        QCOMPARE(excerpt(0), QStringLiteral("Hello from post 12"));
+        // Nor does a content warning give away what it covers.
+        models::Notification covered = note(QStringLiteral("13"), models::NotificationKind::Mention);
+        covered.status->spoilerText = QStringLiteral("Food");
+        model.mergeNewest({covered});
+        QCOMPARE(excerpt(0), QStringLiteral("Food"));
+    }
+
+    void aFilteredPostIsNotReadOutByABanner()
+    {
+        NotifierInput in = baseInput({note(QStringLiteral("13"), models::NotificationKind::Mention),
+                                      note(QStringLiteral("12"), models::NotificationKind::Mention),
+                                      note(QStringLiteral("11"), models::NotificationKind::Mention)});
+        in.filters = {filterFor(QStringLiteral("post 13"), models::FilterAction::Hide),
+                      filterFor(QStringLiteral("post 12"), models::FilterAction::Warn)};
+        // One this app has not read yet: the server's verdict comes with the post.
+        in.page.last().status->filtered = {filterFor(QStringLiteral("x"), models::FilterAction::Hide)};
+        const NotifierDecision d = DesktopNotifier::decide(in);
+        QCOMPARE(keys(d.post), QStringList{QStringLiteral("12")});
+        QCOMPARE(d.post.first().body, QStringLiteral("Filtered: About post 12"));
+        QCOMPARE(d.settled.size(), 3);   // never raised later either
+    }
+
     // ---- G67: the rows ---------------------------------------------------
 
     void aPollAddsRowsWithoutResettingTheList()
@@ -666,6 +778,337 @@ private slots:
         QVERIFY(session_->openThreadId().isEmpty());
     }
 
+    // ---- The digest and the hourly bundle --------------------------------
+
+    void digestHoursAreLocalAndWrapTheDay()
+    {
+        DeliveryPlan plan;
+        plan.digest = true;
+        plan.digestHours = {18, 8};
+        const QDate day(2026, 12, 22);
+        const auto at = [](const QDate& d, int h, int m = 0) {
+            return QDateTime(d, QTime(h, m)).toUTC();
+        };
+        QCOMPARE(NotificationDelivery::nextDigest(plan, at(day, 7)), at(day, 8));
+        QCOMPARE(NotificationDelivery::nextDigest(plan, at(day, 8)), at(day, 18));
+        QCOMPARE(NotificationDelivery::nextDigest(plan, at(day, 19)), at(day.addDays(1), 8));
+        // Never delivered: not due, whatever the hour.
+        QVERIFY(!NotificationDelivery::digestDue(plan, at(day, 9)));
+        plan.lastDigest = at(day, 7, 30);
+        QVERIFY(!NotificationDelivery::digestDue(plan, at(day, 7, 59)));
+        QVERIFY(NotificationDelivery::digestDue(plan, at(day, 8)));
+        plan.lastDigest = at(day, 8);
+        QVERIFY(!NotificationDelivery::digestDue(plan, at(day, 17)));
+        // The computer slept over it.
+        plan.lastDigest = at(day.addDays(-1), 18);
+        QVERIFY(NotificationDelivery::digestDue(plan, at(day, 11)));
+    }
+
+    void aDigestHoldsAllButMentionsAndSaysItInOne()
+    {
+        using K = models::NotificationKind;
+        const QDateTime now(QDate(2026, 12, 22), QTime(7, 0));
+        QList<models::Notification> page{note(QStringLiteral("14"), K::Reblog),
+                                         note(QStringLiteral("13"), K::Mention),
+                                         note(QStringLiteral("12"), K::Favourite),
+                                         note(QStringLiteral("11"), K::Follow, 1, false)};
+        for (auto& n : page) {
+            n.createdAt = now.addSecs(-20 * 3600);   // older than 12 hours, and on time
+        }
+        page[2].groupCount = 5;
+        NotifierInput in = baseInput(page);
+        in.now = now;
+        in.accountAddedAt = now.addDays(-30);
+        in.delivery.digest = true;
+        in.delivery.lastDigest = now.addDays(-1).addSecs(3600);
+        NotifierDecision d = DesktopNotifier::decide(in);
+        QCOMPARE(keys(d.post), QStringList{QStringLiteral("13")});
+        QCOMPARE(ids(d.settled), QStringList{QStringLiteral("13")});
+        QCOMPARE(d.held, 3);
+        QCOMPARE(d.waiting.size(), 3);
+        QCOMPARE(d.nextDue, now.addSecs(3600));
+        QVERIFY(!d.digestDelivered);
+
+        // Eight o'clock. Three of the five likes had been raised before.
+        in.now = now.addSecs(3600);
+        in.page = d.waiting;
+        in.raised.insert(QStringLiteral("12"), 3);
+        d = DesktopNotifier::decide(in);
+        QVERIFY(d.digestDelivered);
+        QCOMPARE(d.post.size(), 1);
+        QCOMPARE(d.post.first().title, QStringLiteral("4 notifications"));
+        // The singular is the English catalogue's, which is not loaded here.
+        QCOMPARE(d.post.first().body, QStringLiteral("2 likes · 1 boosts · 1 follows"));
+        QCOMPARE(d.post.first().target, QStringLiteral("activities"));
+        QVERIFY(!d.post.first().urgent);
+        QCOMPARE(d.settled.size(), 3);
+        in.showCounts = false;
+        QCOMPARE(DesktopNotifier::decide(in).post.first().body,
+                 QStringLiteral("Likes · Boosts · Follows"));
+
+        // Quiet hours go first: the digest waits for them to end.
+        in.quiet = true;
+        d = DesktopNotifier::decide(in);
+        QVERIFY(d.post.isEmpty());
+        QVERIFY(!d.digestDelivered);
+        QCOMPARE(d.waiting.size(), 3);
+    }
+
+    void applauseIsBundledByTheHour()
+    {
+        using K = models::NotificationKind;
+        NotifierInput in = baseInput({note(QStringLiteral("14"), K::Reblog),
+                                      note(QStringLiteral("13"), K::FollowRequest),
+                                      note(QStringLiteral("12"), K::Favourite)});
+        in.delivery.hourly = true;
+        in.delivery.lastBundle = in.now.addSecs(-1800);
+        NotifierDecision d = DesktopNotifier::decide(in);
+        QCOMPARE(keys(d.post), QStringList{QStringLiteral("13")});
+        QCOMPARE(d.waiting.size(), 2);
+        QCOMPARE(d.nextDue, in.now.addSecs(1800));
+
+        in.delivery.lastBundle = in.now.addSecs(-3600);
+        in.page = d.waiting;
+        d = DesktopNotifier::decide(in);
+        QVERIFY(d.bundleDelivered);
+        QCOMPARE(d.post.size(), 1);
+        QCOMPARE(d.post.first().body, QStringLiteral("1 likes · 1 boosts"));
+
+        // One alone is said as itself.
+        in.page = {note(QStringLiteral("15"), K::Favourite)};
+        QCOMPARE(DesktopNotifier::decide(in).post.first().key, QStringLiteral("15"));
+        QCOMPARE(DesktopNotifier::decide(in).post.first().body, QStringLiteral("Hello from post 15"));
+    }
+
+    void theDigestComesAtItsHourAndSurvivesARestart()
+    {
+        QDateTime now(QDate::currentDate().addDays(1), QTime(6, 0));
+        server_->setMarker(QStringLiteral("notifications"), QStringLiteral("0"));
+        for (int i = 1; i <= 3; ++i) {
+            server_->setNotificationKind(i, QStringLiteral("favourite"));
+        }
+        server_->setNotificationTime(now.addSecs(-600));
+        server_->setTimeline({1});
+        seedAccount();
+        start();
+        QTRY_VERIFY(session_->signedIn());
+        desktop_->setClock([&now] { return now; });
+        session_->settings()->setNotificationDigest(true);
+        server_->setNotificationCount(3);
+        session_->refreshNotifications();
+        QTRY_COMPARE(notifications_->rowCount(), 3);
+        QTRY_VERIFY(session_->notificationsMarkerKnown());
+        QTest::qWait(50);
+        QVERIFY(system_->posted.isEmpty());
+
+        stop();
+        start();
+        desktop_->setClock([&now] { return now; });
+        now = now.addSecs(2 * 3600 + 60);
+        QTRY_VERIFY(session_->notificationsMarkerKnown());
+        QTRY_COMPARE(notifications_->rowCount(), 3);
+        session_->refreshNotifications();
+        QTRY_COMPARE(system_->posted.size(), 1);
+        QCOMPARE(system_->posted.first().title, QStringLiteral("3 notifications"));
+        session_->refreshNotifications();
+        QTest::qWait(50);
+        QCOMPARE(system_->posted.size(), 1);
+    }
+
+    void digestHoursAreOneToFour()
+    {
+        start();
+        SettingsController* s = session_->settings();
+        QCOMPARE(s->digestHours(), QList<int>{8});
+        s->removeLastDigestHour();
+        QCOMPARE(s->digestHours().size(), 1);
+        for (int i = 0; i < 6; ++i) {
+            s->addDigestHour();
+        }
+        QCOMPARE(s->digestHours(), (QList<int>{8, 10, 12, 14}));
+        s->setDigestHour(1, 20);
+        stop();
+        start();
+        QCOMPARE(session_->settings()->digestHours(), (QList<int>{8, 20, 12, 14}));
+    }
+
+    // ---- The buttons on a notification -----------------------------------
+
+    void theButtonsFitTheNotification()
+    {
+        const auto named = [](const platform::DesktopNotification& n) {
+            QStringList out;
+            for (const auto& a : n.actions) {
+                out.append(a.id);
+            }
+            return out;
+        };
+        models::Notification mention = note(QStringLiteral("12"), models::NotificationKind::Mention);
+        mention.status->visibilityRaw = QStringLiteral("public");
+        QCOMPARE(named(DesktopNotifier::present(mention, {})),
+                 (QStringList{QStringLiteral("reply"), QStringLiteral("favourite"),
+                              QStringLiteral("boost"), QStringLiteral("read")}));
+        QVERIFY(DesktopNotifier::present(mention, {}).actions.first().textInput);
+        // A post only its people can read cannot be boosted.
+        for (const char* closed : {"private", "direct"}) {
+            mention.status->visibilityRaw = QString::fromLatin1(closed);
+            QCOMPARE(named(DesktopNotifier::present(mention, {})),
+                     (QStringList{QStringLiteral("reply"), QStringLiteral("favourite"),
+                                  QStringLiteral("read")}));
+        }
+        const auto like = note(QStringLiteral("13"), models::NotificationKind::Favourite);
+        QCOMPARE(named(DesktopNotifier::present(like, {})), QStringList{QStringLiteral("read")});
+        const auto summary = DesktopNotifier::summary({mention, like}, {});
+        QCOMPARE(named(summary), QStringList{QStringLiteral("read")});
+        QCOMPARE(NotificationSubject::fromPayload(summary.payload).newestId, QStringLiteral("13"));
+
+        // Every set there is was announced to the system.
+        start();
+        for (const auto& n : {DesktopNotifier::present(mention, {}), summary}) {
+            QVERIFY(system_->prepared.contains(n.actions));
+        }
+    }
+
+    void aReplyKeepsToItsPost()
+    {
+        models::Status s = *note(QStringLiteral("12"), models::NotificationKind::Mention).status;
+        s.account = person(QStringLiteral("2"), QStringLiteral("bob"));
+        s.visibilityRaw = QStringLiteral("private");
+        s.spoilerText = QStringLiteral("Food");
+        s.sensitive = true;
+        models::Mention me;
+        me.id = QStringLiteral("1");
+        me.acct = QStringLiteral("alice");
+        models::Mention carol;
+        carol.id = QStringLiteral("3");
+        carol.acct = QStringLiteral("carol@c.example");
+        s.mentions = {me, carol};
+        QJsonObject p = NotificationResponder::replyPayload(QStringLiteral("  Yes! "), s,
+                                                            QStringLiteral("1"),
+                                                            QStringLiteral("public"));
+        QCOMPARE(p.value(u"status").toString(),
+                 QStringLiteral("@bob@other.example @carol@c.example Yes!"));
+        QCOMPARE(p.value(u"visibility").toString(), QStringLiteral("private"));
+        QCOMPARE(p.value(u"spoiler_text").toString(), QStringLiteral("Food"));
+        QCOMPARE(p.value(u"sensitive").toBool(), true);
+        QCOMPARE(p.value(u"in_reply_to_id").toString(), s.id);
+        // The account's own choice, where that is the more private one; and
+        // nobody twice.
+        s.visibilityRaw = QStringLiteral("public");
+        p = NotificationResponder::replyPayload(QStringLiteral("@Bob@other.example yes"), s,
+                                                QStringLiteral("1"), QStringLiteral("unlisted"));
+        QCOMPARE(p.value(u"visibility").toString(), QStringLiteral("unlisted"));
+        QCOMPARE(p.value(u"status").toString(),
+                 QStringLiteral("@carol@c.example @Bob@other.example yes"));
+    }
+
+    void theButtonsWorkWithoutAWindow()
+    {
+        server_->setMarker(QStringLiteral("notifications"), QStringLiteral("1"));
+        startSignedIn(2);   // 2 is a mention
+        QTRY_COMPARE(system_->posted.size(), 1);
+        const platform::DesktopNotification n = system_->posted.first();
+        const NotificationSubject subject = NotificationSubject::fromPayload(n.payload);
+        QCOMPARE(subject.accountId, accountId_);
+        QCOMPARE(subject.target, n.target);
+        QSignalSpy shown(desktop_.get(), &DesktopController::showWindowRequested);
+        server_->clearLog();
+
+        system_->press(n, "favourite");
+        QTRY_COMPARE(server_->requestsTo("POST", QStringLiteral("/%1/favourite").arg(subject.statusId)).size(), 1);
+        system_->press(n, "boost");
+        QTRY_COMPARE(server_->requestsTo("POST", QStringLiteral("/%1/reblog").arg(subject.statusId)).size(), 1);
+
+        system_->press(n, "reply", QStringLiteral("Thank you"));
+        QTRY_COMPARE(server_->requestsTo("POST", QStringLiteral("/api/v1/statuses")).size(), 1);
+        const auto sent = server_->requestsTo("POST", QStringLiteral("/api/v1/statuses")).first();
+        const QJsonObject body = QJsonDocument::fromJson(sent.body).object();
+        QVERIFY(body.value(u"status").toString().endsWith(QStringLiteral("Thank you")));
+        QCOMPARE(body.value(u"in_reply_to_id").toString(), subject.statusId);
+        QVERIFY(!sent.idempotencyKey.isEmpty());
+
+        system_->press(n, "read");
+        QTRY_COMPARE(server_->marker(QStringLiteral("notifications")), QStringLiteral("2"));
+        QTRY_COMPARE(session_->notificationsMarker(), QStringLiteral("2"));
+        // Pressed again, or on an older one: the marker never goes back.
+        server_->clearLog();
+        system_->press(n, "read");
+        QTest::qWait(50);
+        QVERIFY(server_->requestsTo("POST", QStringLiteral("/api/v1/markers")).isEmpty());
+        QCOMPARE(shown.count(), 0);
+        QCOMPARE(system_->posted.size(), 1);
+
+        // Nowhere to type: the thread opens instead.
+        system_->press(n, "reply");
+        QCOMPARE(shown.count(), 1);
+        QCOMPARE(thread_->focusedStatusId(), subject.statusId);
+    }
+
+    void aButtonActsAsTheAccountItsNotificationCameFor()
+    {
+        server_->setMarker(QStringLiteral("notifications"), QStringLiteral("1"));
+        startSignedIn(2);
+        QTRY_COMPARE(system_->posted.size(), 1);
+        platform::DesktopNotification n = system_->posted.first();
+        // The same notification, had it come for somebody else on this
+        // computer.
+        QString other;
+        {
+            store::StoredAccount b;
+            b.instanceHost = kHost;
+            b.apiBase = QUrl(QStringLiteral("https://cloud.example/"));
+            b.handle = QStringLiteral("bea@cloud.example");
+            b.serverAccountId = QStringLiteral("7");
+            b.capabilities.apiBase = b.apiBase;
+            other = session_->accountRepository()->upsert(b);
+        }
+        credentials_->store(QString::fromLatin1(platform::CredentialStore::kTokenService), other,
+                            QStringLiteral("bea-token"));
+        server_->setAccountForToken(QStringLiteral("bea-token"), QStringLiteral("7"),
+                                    QStringLiteral("bea"));
+        NotificationSubject subject = NotificationSubject::fromPayload(n.payload);
+        subject.accountId = other;
+        n.payload = subject.toPayload();
+        server_->clearLog();
+        system_->press(n, "favourite");
+        system_->press(n, "reply", QStringLiteral("Hi"));
+        QTRY_COMPARE(server_->requestsTo("POST", QStringLiteral("/api/v1/statuses")).size(), 1);
+        for (const QString& path : {QStringLiteral("/favourite"), QStringLiteral("/api/v1/statuses")}) {
+            QCOMPARE(server_->requestsTo("POST", path).first().authorization,
+                     QByteArray("Bearer bea-token"));
+        }
+        QCOMPARE(session_->accountKey(), accountId_);
+
+        // Signed out since: nothing is sent as whoever is left.
+        subject.accountId = QStringLiteral("gone");
+        n.payload = subject.toPayload();
+        server_->clearLog();
+        system_->press(n, "favourite");
+        QTest::qWait(50);
+        QVERIFY(server_->requestLog().isEmpty());
+    }
+
+    void anUnsentReplyIsHandedBackAndKept()
+    {
+        server_->setMarker(QStringLiteral("notifications"), QStringLiteral("1"));
+        startSignedIn(2);
+        QTRY_COMPARE(system_->posted.size(), 1);
+        const platform::DesktopNotification n = system_->posted.first();
+        server_->setFailPosting(true);
+        system_->press(n, "reply", QStringLiteral("Do not lose me"));
+        QTRY_COMPARE(system_->posted.size(), 2);
+        QCOMPARE(system_->posted.back().title, QStringLiteral("Your reply wasn't sent"));
+        QVERIFY(system_->posted.back().body.contains(QStringLiteral("Do not lose me")));
+        QCOMPARE(system_->posted.back().target, n.target);
+        const auto drafts = session_->draftRepository()->drafts(accountId_);
+        QCOMPARE(drafts.size(), 1);
+        QVERIFY(drafts.first().body.endsWith(QStringLiteral("Do not lose me")));
+        QCOMPARE(drafts.first().inReplyToId,
+                 NotificationSubject::fromPayload(n.payload).statusId);
+        QVERIFY(!drafts.first().queuedForSend);
+        QVERIFY(!drafts.first().idempotencyKey.isEmpty());
+    }
+
     void switchingOffAKindIsRememberedPerAccount()
     {
         startSignedIn(1);
@@ -835,6 +1278,25 @@ private slots:
         QTRY_COMPARE(session_->followRequestCount(), 1);   // back, and said
         QTRY_COMPARE(toasts.back().front().toString(),
                      QStringLiteral("Failed to accept the follow request"));
+    }
+
+    void aFollowRequestIsAnsweredInItsRow()
+    {
+        // Not in the list at the top any more: the row still works.
+        server_->setFollowRequests(0);
+        server_->setNotificationKind(1, QStringLiteral("follow_request"));
+        startSignedIn(1);
+        QTRY_COMPARE(notifications_->rowCount(), 1);
+        const auto answer = [this] {
+            return notifications_->data(notifications_->index(0), NotificationModel::AnswerRole).toString();
+        };
+        server_->setFailFollowRequests(true);
+        session_->rejectFollowRequest(QStringLiteral("2"));
+        QCOMPARE(answer(), QStringLiteral("sending"));
+        QTRY_COMPARE(answer(), QString());
+        server_->setFailFollowRequests(false);
+        session_->acceptFollowRequest(QStringLiteral("2"));
+        QTRY_COMPARE(answer(), QStringLiteral("accepted"));
     }
 
     void aNewRequestInActivitiesReadsTheListAgain()

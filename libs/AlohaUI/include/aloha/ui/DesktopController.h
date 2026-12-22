@@ -16,6 +16,7 @@
 // tests hand in fakes, so nothing here ever reaches the person's system.
 
 #include "aloha/models/Notification.h"
+#include "aloha/ui/NotificationDelivery.h"
 
 #include <QDateTime>
 #include <QHash>
@@ -31,11 +32,14 @@ class AutostartService;
 class BadgeService;
 class NotificationService;
 class TrayService;
+struct DesktopNotification;
 }  // namespace aloha::platform
 
 namespace aloha::ui {
 
 class NotificationModel;
+struct NotifierDecision;
+class NotificationResponder;
 class SessionController;
 
 class DesktopController : public QObject {
@@ -144,6 +148,8 @@ Q_SIGNALS:
     void changed();
     void showWindowRequested();
     void activitiesRequested();
+    /// The year in review ("year") or the moderators' desk ("report").
+    void eventRequested(const QString& kind);
     void composeRequested();
     void popoverRequested();
     void quitRequested();
@@ -152,6 +158,14 @@ Q_SIGNALS:
 
 private:
     void evaluate(const QList<models::Notification>& page);
+    /// The buttons on a notification: what they do, and what comes of it.
+    void wireActions();
+    /// The digest and the hourly bundle: what waits, and since when.
+    [[nodiscard]] DeliveryPlan deliveryPlan() const;
+    void loadDelivery();
+    void deliveryChanged();
+    void noteDelivered(const NotifierDecision&, const QDateTime& now);
+    void postFor(const QString& accountId, platform::DesktopNotification n);
     void accountChanged();
     void updateBadge();
     void rebuildMenus();
@@ -161,11 +175,15 @@ private:
     SessionController* session_ = nullptr;
     NotificationModel* notes_ = nullptr;
     Services services_;
+    NotificationResponder* responder_ = nullptr;
     std::function<bool()> appActive_;
     std::function<QDateTime()> clock_;
     QString accountKey_;
     QHash<QString, int> raised_;
     QList<models::Notification> lastPage_;
+    QList<models::Notification> waiting_;
+    DeliveryPlan delivery_;
+    QTimer deliveryTimer_;
     bool trayShown_ = false;
     bool closeToTray_ = true;
     QDateTime pausedUntil_;

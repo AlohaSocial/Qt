@@ -114,6 +114,13 @@ class SettingsController : public QObject {
     /// [{key, name, enabled}] in the order Settings shows them.
     Q_PROPERTY(QVariantList notificationKinds READ notificationKinds
                    NOTIFY notificationsChanged)
+    /// The rest waits for these hours of the day; mentions never wait.
+    Q_PROPERTY(bool notificationDigest READ notificationDigest WRITE setNotificationDigest
+                   NOTIFY notificationsChanged)
+    Q_PROPERTY(QList<int> digestHours READ digestHours NOTIFY notificationsChanged)
+    /// Likes, boosts and follows at most one notification an hour.
+    Q_PROPERTY(bool hourlyBundles READ hourlyBundles WRITE setHourlyBundles
+                   NOTIFY notificationsChanged)
     Q_PROPERTY(bool quietHours READ quietHours WRITE setQuietHours
                    NOTIFY notificationsChanged)
     /// Whole hours, 0–23, local time. The window may wrap midnight.
@@ -187,6 +194,8 @@ public:
     void setAutoplayVideo(bool);
     [[nodiscard]] bool confirmBeforeBoosting() const { return confirmBoost_; }
     [[nodiscard]] QString defaultVisibility() const { return defaultVisibility_; }
+    /// The same for an account that is not the one shown.
+    [[nodiscard]] static QString storedDefaultVisibility(const QString& accountId);
     void setDefaultVisibility(const QString&);
     [[nodiscard]] QString defaultLanguage() const { return defaultLanguage_; }
     void setDefaultLanguage(const QString&);
@@ -238,6 +247,15 @@ public:
     [[nodiscard]] QStringList enabledNotificationKinds() const { return notificationKinds_; }
     Q_INVOKABLE void setNotificationKindEnabled(const QString& key, bool enabled);
     [[nodiscard]] static QStringList notificationKindKeys();
+    [[nodiscard]] bool notificationDigest() const { return notificationDigest_; }
+    void setNotificationDigest(bool);
+    [[nodiscard]] QList<int> digestHours() const { return digestHours_; }
+    Q_INVOKABLE void setDigestHour(int index, int hour);
+    /// Up to four, never fewer than one.
+    Q_INVOKABLE void addDigestHour();
+    Q_INVOKABLE void removeLastDigestHour();
+    [[nodiscard]] bool hourlyBundles() const { return hourlyBundles_; }
+    void setHourlyBundles(bool);
     [[nodiscard]] bool quietHours() const { return quietHours_; }
     void setQuietHours(bool);
     [[nodiscard]] int quietFrom() const { return quietFrom_; }
@@ -278,6 +296,7 @@ private:
     void load();
     void applyColourScheme();
     void store(const QString& key, const QVariant& value) const;
+    void storeDigestHours();
     [[nodiscard]] QString scopedKey(const QString& key) const;
 
     design::DesignTokens* tokens_ = nullptr;
@@ -319,6 +338,9 @@ private:
     bool confirmBoost_ = false;
     bool desktopNotifications_ = true;
     QStringList notificationKinds_;
+    bool notificationDigest_ = false;
+    QList<int> digestHours_{8};
+    bool hourlyBundles_ = false;
     bool quietHours_ = false;
     int quietFrom_ = 22;
     int quietTo_ = 7;

@@ -273,6 +273,7 @@ ApplicationWindow {
         target: window.presence
         function onShowWindowRequested() { window.bringForward() }
         function onActivitiesRequested() { window.showActivities() }
+        function onEventRequested(kind) { window.openNotificationEvent(kind, ({})) }
         function onComposeRequested() { if (window.app.signedIn) composerWindow.open() }
         function onPopoverRequested() { trayPopover.toggle() }
         function onQuitRequested() { Qt.quit() }
@@ -290,6 +291,7 @@ ApplicationWindow {
         notes: window.notes
         onOpenStatus: (id) => { window.bringForward(); window.app.openThread(id) }
         onOpenProfile: (id) => { window.bringForward(); window.app.openProfile(id) }
+        onOpenEvent: (kind, event) => { window.bringForward(); window.openNotificationEvent(kind, event) }
         onShowActivities: { window.bringForward(); window.showActivities() }
         onShowMessages: {
             window.bringForward()
@@ -427,6 +429,19 @@ ApplicationWindow {
         // Closed without finishing: the browser's page, if out, is not waited
         // for any longer.
         onClosed: if (window.app.signInFlow.phase !== 0) window.app.signInFlow.cancel()
+    }
+
+    // An activity about no post: the sheet, the year, or the moderators' desk.
+    NotificationEventDialog {
+        id: notificationEvent
+        app: window.app
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+    }
+    function openNotificationEvent(kind, event) {
+        if (kind === "year") ncExtras.openYear()
+        else if (kind === "report") window.app.showModeration()
+        else notificationEvent.show(kind, event)
     }
 
     // A new account's first steps. Moving in lives with the Nextcloud settings.
@@ -1529,6 +1544,7 @@ ApplicationWindow {
                 visible: active
                 sourceComponent: NotificationPane {
                     onOpenStatus: (id) => window.app.openThread(id)
+                    onOpenEvent: (kind, event) => window.openNotificationEvent(kind, event)
                 }
             }
             // G15 — opening Activities reads them. In the focused window only
@@ -1947,6 +1963,7 @@ ApplicationWindow {
                 onLoaded: window.app.refreshNotifications()
                 sourceComponent: NotificationPane {
                     onOpenStatus: (id) => window.app.openThread(id)
+                    onOpenEvent: (kind, event) => window.openNotificationEvent(kind, event)
                 }
             }
         }

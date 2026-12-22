@@ -21,6 +21,7 @@ Window {
 
     signal openStatus(string id)
     signal openProfile(string id)
+    signal openEvent(string kind, var event)
     signal showActivities()
     signal showMessages()
     signal compose()
@@ -119,6 +120,9 @@ Window {
                     compact: true
                     onOpenStatus: (id) => { root.hide(); root.openStatus(id) }
                     onOpenProfile: (id) => { root.hide(); root.openProfile(id) }
+                    onOpenEvent: (kind, event) => { root.hide(); root.openEvent(kind, event) }
+                    onRequestAnswered: (id, accept) => accept ? root.app.acceptFollowRequest(id)
+                                                              : root.app.rejectFollowRequest(id)
                 }
             }
 

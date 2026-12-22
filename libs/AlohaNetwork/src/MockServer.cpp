@@ -1409,11 +1409,13 @@ MockServer::Route MockServer::notificationsPage(bool grouped, const QUrlQuery& q
         }
         return n % 2 == 0 ? QStringLiteral("mention") : QStringLiteral("favourite");
     };
-    // A follow and a request are about a person, not a post.
+    // A follow and a request are about a person, not a post; a warning,
+    // lost follows, a report and the year are about neither.
     const auto hasStatus = [&typeOf](int n) {
         const QString kind = typeOf(n);
         return kind != QLatin1String("follow") && kind != QLatin1String("follow_request")
-            && kind != QLatin1String("admin.sign_up");
+            && !kind.startsWith(QLatin1String("admin.")) && kind != QLatin1String("moderation_warning")
+            && kind != QLatin1String("severed_relationships") && kind != QLatin1String("annual_report");
     };
 
     QList<int> picked;

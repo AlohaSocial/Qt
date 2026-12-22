@@ -2,6 +2,7 @@
 #include "aloha/ui/AvatarIdentity.h"
 #include "aloha/ui/MinuteClock.h"
 #include "aloha/ui/TimelineModel.h"
+#include "aloha/ui/FilterEvaluator.h"
 
 #include "aloha/models/ContentClassifier.h"
 
@@ -595,32 +596,9 @@ void TimelineModel::setFilterContext(models::FilterContext context)
 
 void TimelineModel::applyFilters(Row& row) const
 {
-    row.filterAction.clear();
-    row.filterTitle.clear();
-    if (filters_.isEmpty() || row.status.id.isEmpty()) {
-        return;
-    }
-    const models::Status& s = row.status.displayed();
-    const QString text = html::Parser::plainText(s.content) + u' ' + s.spoilerText;
-    const QDateTime now = QDateTime::currentDateTimeUtc();
-    for (const models::FilterV2& f : filters_) {
-        const bool hit = f.statusIds.contains(s.id) || f.statusIds.contains(row.status.id)
-                      || f.matches(text);
-        if (f.isExpired(now) || !f.appliesIn(filterContext_) || !hit) {
-            continue;
-        }
-        // Hide outranks warn: a post hidden by one filter is not shown
-        // folded by another.
-        if (f.action == models::FilterAction::Hide) {
-            row.filterAction = QStringLiteral("hide");
-            row.filterTitle = f.title;
-            return;
-        }
-        if (row.filterAction.isEmpty()) {
-            row.filterAction = QStringLiteral("warn");
-            row.filterTitle = f.title;
-        }
-    }
+    const FilterVerdict verdict = filterVerdict(filters_, filterContext_, row.status);
+    row.filterAction = verdict.action;
+    row.filterTitle = verdict.title;
 }
 
 void TimelineModel::rebuild(Row& row) const

@@ -9,6 +9,7 @@
 #include "aloha/store/TimelineRepository.h"
 #include "aloha/ui/DesktopNotifier.h"
 #include "aloha/ui/NotificationModel.h"
+#include "aloha/ui/NotificationResponder.h"
 #include "aloha/ui/SessionController.h"
 #include "aloha/ui/SettingsController.h"
 
@@ -69,6 +70,11 @@ DesktopController::DesktopController(SessionController* session,
     });
     schedulePauseEnd();
 
+    deliveryTimer_.setSingleShot(true);
+    connect(&deliveryTimer_, &QTimer::timeout, this, [this] { evaluate(lastPage_); });
+    connect(session_->settings(), &SettingsController::notificationsChanged, this,
+            &DesktopController::deliveryChanged);
+
     connect(session_, &SessionController::notificationsFetched, this,
             &DesktopController::evaluate);
     connect(session_, &SessionController::notificationsMarkerLoaded, this,
@@ -88,6 +94,7 @@ DesktopController::DesktopController(SessionController* session,
                 &DesktopController::activate);
         connect(services_.notifications, &platform::NotificationService::availabilityChanged,
                 this, &DesktopController::changed);
+        wireActions();
     }
     if (services_.tray != nullptr) {
         connect(services_.tray, &platform::TrayService::popoverRequested, this,
@@ -151,7 +158,10 @@ void DesktopController::accountChanged()
     }
     accountKey_ = key;
     lastPage_.clear();
+    waiting_.clear();
+    deliveryTimer_.stop();
     raised_.clear();
+    loadDelivery();
     if (!key.isEmpty() && session_->repository() != nullptr) {
         raised_ = session_->repository()->raisedNotifications(key);
     }
@@ -170,6 +180,14 @@ void DesktopController::evaluate(const QList<models::Notification>& page)
 
     NotifierInput in;
     in.page = page;
+    // What waits may have left the first page by now.
+    for (const models::Notification& n : std::as_const(waiting_)) {
+        if (std::none_of(page.cbegin(), page.cend(),
+                         [&n](const models::Notification& other) { return other.id == n.id; })) {
+            in.page.append(n);
+        }
+    }
+    in.delivery = deliveryPlan();
     in.readMarker = session_->notificationsMarker();
     in.markerKnown = session_->notificationsMarkerKnown();
     in.raised = raised_;
@@ -177,6 +195,8 @@ void DesktopController::evaluate(const QList<models::Notification>& page)
     in.now = now;
     in.enabled = settings->desktopNotifications();
     in.kinds = settings->enabledNotificationKinds();
+    in.filters = session_->filters()->list();
+    in.showCounts = settings->showCounts();
     in.quiet = settings->quietHours()
             && DesktopNotifier::inQuietHours(settings->quietFrom(), settings->quietTo(),
                                              now.toLocalTime().time());
@@ -185,6 +205,7 @@ void DesktopController::evaluate(const QList<models::Notification>& page)
     in.threadOnScreen = active ? session_->openThreadId() : QString();
 
     const NotifierDecision decision = DesktopNotifier::decide(in);
+    noteDelivered(decision, now);
     if (!decision.settled.isEmpty()) {
         QList<store::TimelineRepository::RaisedNotification> rows;
         for (const models::Notification& n : decision.settled) {
@@ -196,11 +217,123 @@ void DesktopController::evaluate(const QList<models::Notification>& page)
         }
     }
     if (services_.notifications != nullptr) {
-        for (platform::DesktopNotification n : decision.post) {
-            n.target = DesktopNotifier::forAccount(accountKey_, n.target);
-            services_.notifications->post(n);
+        for (const platform::DesktopNotification& n : decision.post) {
+            postFor(accountKey_, n);
         }
     }
+}
+
+// ---- The digest and the hourly bundle. 08 §8. ------------------------------
+
+DeliveryPlan DesktopController::deliveryPlan() const
+{
+    DeliveryPlan plan = delivery_;
+    const SettingsController* settings = session_->settings();
+    plan.digest = settings->notificationDigest();
+    plan.digestHours = settings->digestHours();
+    plan.hourly = settings->hourlyBundles();
+    return plan;
+}
+
+void DesktopController::loadDelivery()
+{
+    delivery_ = {};
+    if (accountKey_.isEmpty()) {
+        return;
+    }
+    const QSettings settings;
+    const QString scope = QStringLiteral("accounts/%1/").arg(accountKey_);
+    delivery_.lastDigest = settings.value(scope + QStringLiteral("lastDigestAt")).toDateTime();
+    delivery_.lastBundle = settings.value(scope + QStringLiteral("lastBundleAt")).toDateTime();
+    delivery_.digest = session_->settings()->notificationDigest();
+    delivery_.digestHours = session_->settings()->digestHours();
+}
+
+void DesktopController::deliveryChanged()
+{
+    const SettingsController* settings = session_->settings();
+    if (accountKey_.isEmpty() || accountKey_ != session_->accountKey()
+        || (delivery_.digest == settings->notificationDigest()
+            && delivery_.digestHours == settings->digestHours())) {
+        return;
+    }
+    // New hours count from now on: choosing 14:00 at three in the afternoon
+    // means tomorrow.
+    delivery_.digest = settings->notificationDigest();
+    delivery_.digestHours = settings->digestHours();
+    delivery_.lastDigest = clock_();
+    QSettings().setValue(QStringLiteral("accounts/%1/lastDigestAt").arg(accountKey_),
+                         delivery_.lastDigest);
+    evaluate(lastPage_);
+}
+
+void DesktopController::noteDelivered(const NotifierDecision& decision, const QDateTime& now)
+{
+    waiting_ = decision.waiting;
+    const QString scope = QStringLiteral("accounts/%1/").arg(accountKey_);
+    if (decision.digestDelivered
+        || (session_->settings()->notificationDigest() && !delivery_.lastDigest.isValid())) {
+        delivery_.lastDigest = now;
+        QSettings().setValue(scope + QStringLiteral("lastDigestAt"), now);
+    }
+    if (decision.bundleDelivered) {
+        delivery_.lastBundle = now;
+        QSettings().setValue(scope + QStringLiteral("lastBundleAt"), now);
+    }
+    deliveryTimer_.stop();
+    if (decision.nextDue.isValid()) {
+        deliveryTimer_.start(static_cast<int>(
+            std::clamp<qint64>(now.msecsTo(decision.nextDue) + 500, 500, 24 * 3600 * 1000)));
+    }
+}
+
+void DesktopController::postFor(const QString& accountId, platform::DesktopNotification n)
+{
+    // The buttons act as the account it came for, whoever is shown by then.
+    NotificationSubject subject = NotificationSubject::fromPayload(n.payload);
+    n.target = DesktopNotifier::forAccount(accountId, n.target);
+    subject.accountId = accountId;
+    subject.target = n.target;
+    n.payload = subject.toPayload();
+    services_.notifications->post(n);
+}
+
+void DesktopController::wireActions()
+{
+    responder_ = new NotificationResponder(session_->accountRepository(),
+                                           session_->draftRepository(),
+                                           session_->networkAccessManager(), this);
+    services_.notifications->prepare(NotificationResponder::actionSets());
+    connect(services_.notifications, &platform::NotificationService::actionTriggered, this,
+            [this](const QString& id, const QString& payload, const QString& text) {
+                const NotificationSubject subject = NotificationSubject::fromPayload(payload);
+                // An old notification must not move the marker back to it.
+                if (id == QLatin1String(NotificationResponder::kRead)
+                    && session_->readNotificationsUpTo(subject.accountId, subject.newestId)) {
+                    return;
+                }
+                responder_->respond(id, subject, text);
+            });
+    connect(responder_, &NotificationResponder::openRequested, this,
+            &DesktopController::activate);
+    connect(responder_, &NotificationResponder::statusChanged, session_,
+            &SessionController::adoptStatusOf);
+    connect(responder_, &NotificationResponder::replied, session_,
+            &SessionController::noteReplySent);
+    connect(responder_, &NotificationResponder::markedRead, session_,
+            &SessionController::noteNotificationsRead);
+    connect(responder_, &NotificationResponder::failed, this,
+            [this](const NotificationSubject& subject, const QString& title,
+                   const QString& body) {
+                platform::DesktopNotification n;
+                n.key = QStringLiteral("unsent-") + subject.statusId;
+                n.title = title;
+                n.body = body;
+                n.threadId = n.key;
+                n.target = subject.target;
+                n.urgent = true;
+                services_.notifications->post(n);
+            });
 }
 
 void DesktopController::activate(const QString& address)
@@ -217,6 +350,8 @@ void DesktopController::activate(const QString& address)
         session_->openThread(target.mid(7));
     } else if (target.startsWith(QLatin1String("profile:"))) {
         session_->openProfile(target.mid(8));
+    } else if (target == QLatin1String("year") || target == QLatin1String("report")) {
+        Q_EMIT eventRequested(target);
     } else if (target == QLatin1String("activities")) {
         Q_EMIT activitiesRequested();
     }

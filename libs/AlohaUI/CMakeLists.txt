@@ -14,6 +14,7 @@ aloha_library(AlohaUI
         src/PrivateMedia.cpp
         src/PostingAccounts.cpp
         src/FiltersController.cpp
+        src/FilterEvaluator.cpp
         src/NotificationPolicyController.cpp
         src/ChatController.cpp
         src/MediaSession.cpp
@@ -52,6 +53,8 @@ aloha_library(AlohaUI
         src/EditHistoryModel.cpp
         src/AnnouncementsModel.cpp
         src/DesktopNotifier.cpp
+        src/NotificationResponder.cpp
+        src/NotificationDelivery.cpp
         src/DesktopController.cpp
         src/BreakReminderPreference.cpp
         src/AccountsModel.cpp
@@ -66,6 +69,7 @@ aloha_library(AlohaUI
         include/aloha/ui/SessionController.h
         include/aloha/ui/IconProvider.h
         include/aloha/ui/FiltersController.h
+        include/aloha/ui/FilterEvaluator.h
         include/aloha/ui/NotificationPolicyController.h
         include/aloha/ui/ChatController.h
         include/aloha/ui/MediaSession.h
@@ -106,6 +110,8 @@ aloha_library(AlohaUI
         include/aloha/ui/EditHistoryModel.h
         include/aloha/ui/AnnouncementsModel.h
         include/aloha/ui/DesktopNotifier.h
+        include/aloha/ui/NotificationResponder.h
+        include/aloha/ui/NotificationDelivery.h
         include/aloha/ui/DesktopController.h
         include/aloha/ui/BreakReminderPreference.h
         include/aloha/ui/AccountsModel.h

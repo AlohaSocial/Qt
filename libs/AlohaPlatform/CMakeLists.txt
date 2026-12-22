@@ -143,4 +143,12 @@ if(TARGET Qt6::DBus AND NOT WIN32)
     if(TARGET tst_AlohaLinuxDesktop)
         target_include_directories(tst_AlohaLinuxDesktop PRIVATE src)
     endif()
+    # The same for the buttons on a notification.
+    set(_aloha_action_sources tests/tst_NotificationActions.cpp)
+    if(APPLE)
+        list(APPEND _aloha_action_sources src/NotificationService_linux.cpp)
+    endif()
+    aloha_test(tst_AlohaNotificationActions
+        SOURCES ${_aloha_action_sources}
+        LINK AlohaPlatform Qt6::DBus)
 endif()

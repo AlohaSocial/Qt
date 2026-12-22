@@ -360,6 +360,9 @@ public:
                              const QString& excerpt, const QString& parentVisibility);
     Q_INVOKABLE void post();
 
+    /// 0 for public to 3 for direct: an answer never ranks below its post.
+    [[nodiscard]] static int visibilityRank(const QString&);
+
 Q_SIGNALS:
     void bodyChanged();
     void spoilerChanged();
@@ -442,7 +445,6 @@ private:
     PostingAccount author_;
     QPointer<PostJob> job_;
     void setPosting(bool, const QString& error = {});
-    [[nodiscard]] static int visibilityRank(const QString&);
 
     network::ApiClient* client_ = nullptr;
     network::MediaUploader* uploader_ = nullptr;

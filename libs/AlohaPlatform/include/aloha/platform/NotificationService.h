@@ -14,6 +14,7 @@
 //            notification daemon answers.
 //   any      the null implementation: nothing is shown, and Settings says why.
 
+#include <QList>
 #include <QObject>
 #include <QString>
 
@@ -23,6 +24,35 @@
 namespace aloha::platform {
 
 class TrayService;
+
+/// A button on a notification: Reply, Like, Boost, Mark as read. Which ones a
+/// notification carries is decided above; a system without buttons shows none
+/// and loses nothing, because every one of them is in the app too.
+///
+/// What an implementation does with them:
+///  - one button per action, in this order, titled `title`;
+///  - for `textInput`, a field to type into, with `placeholder` in it and
+///    `sendTitle` on its button. Where the system has none, leave it out of
+///    the notification or send it back with an empty text: the app then opens
+///    the thread;
+///  - a press comes back as actionTriggered(id, payload, text), also when the
+///    press is what started the app. It must not bring the window forward,
+///    and it is not an activated().
+///
+///   macOS    UNNotificationAction, UNTextInputNotificationAction
+///   Linux    the actions of Notify; "inline-reply" where it is advertised
+///   Windows  a toast's <actions>: <input type="text"> with a reply button
+///            (hint-inputId) and buttons with activationType "background" or
+///            "foreground"; arguments carry id and payload. Not written yet.
+struct NotificationAction {
+    QString id;
+    QString title;
+    bool textInput = false;
+    QString placeholder;
+    QString sendTitle;
+
+    bool operator==(const NotificationAction&) const = default;
+};
 
 struct DesktopNotification {
     /// Identifies it to the system: posting again with the same key replaces
@@ -41,6 +71,11 @@ struct DesktopNotification {
     /// Mentions and follow requests interrupt; likes, boosts and follows do
     /// not (macOS interruption level, Linux urgency, a sound or none).
     bool urgent = false;
+    /// The buttons, most useful first. Empty: none.
+    QList<NotificationAction> actions;
+    /// What the actions need to know, as the layer above spells it. Opaque
+    /// here; handed back by actionTriggered().
+    QString payload;
 };
 
 class NotificationService : public QObject {
@@ -56,6 +91,13 @@ public:
     [[nodiscard]] virtual QString unavailableReason() const = 0;
     virtual void post(const DesktopNotification&) = 0;
     virtual void withdraw(const QString& key) = 0;
+    /// Every set of actions a notification can carry, once at start. macOS
+    /// wants them registered before one is shown, and before the press that
+    /// started the app is handed over; the others need nothing.
+    virtual void prepare(const QList<QList<NotificationAction>>& actionSets)
+    {
+        Q_UNUSED(actionSets)
+    }
 
     /// The implementation for this platform. `tray` is the fallback where
     /// the native route is missing; it may be null.
@@ -64,6 +106,9 @@ public:
 Q_SIGNALS:
     /// The person clicked a notification: its target.
     void activated(const QString& target);
+    /// The person pressed one of its buttons. `text` is what they typed, for
+    /// an action with a text field.
+    void actionTriggered(const QString& actionId, const QString& payload, const QString& text);
     void availabilityChanged();
 };
 

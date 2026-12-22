@@ -16,10 +16,15 @@
 //    count as raised and never come back.
 //  - Quiet hours and a pause hold: nothing is raised and nothing is
 //    settled, so what is still unread when they end is raised then.
+//  - A post one of the person's filters hides raises nothing; one a filter
+//    warns about shows the filter's name instead of its words.
 //  - More than a handful at once become one summary.
+//  - Kept for a digest, or for the hour's bundle, where the person chose so
+//    (NotificationDelivery); mentions never are.
 
 #include "aloha/models/Notification.h"
 #include "aloha/platform/NotificationService.h"
+#include "aloha/ui/NotificationDelivery.h"
 
 #include <QDateTime>
 #include <QHash>
@@ -52,17 +57,31 @@ struct NotifierInput {
     bool activitiesOnScreen = false;
     QString threadOnScreen;
 
+    /// The person's keyword filters, beside the server's own verdicts.
+    QList<models::FilterV2> filters;
+    /// "Show the numbers".
+    bool showCounts = true;
+
     /// The account's handle, shown when more than one is signed in.
     QString subtitle;
     int maxSeparate = 4;
+    DeliveryPlan delivery;
 };
 
 struct NotifierDecision {
     QList<platform::DesktopNotification> post;
     /// Settled now, raised or not.
     QList<models::Notification> settled;
-    /// Waiting for quiet hours or a pause to end.
+    /// Waiting for quiet hours or a pause to end, for the digest or for the
+    /// hour's bundle.
     int held = 0;
+    /// Those the plan keeps, for the next time this is asked: a digest is
+    /// longer than one page.
+    QList<models::Notification> waiting;
+    /// When the first of them is due; not set while nothing waits.
+    QDateTime nextDue;
+    bool digestDelivered = false;
+    bool bundleDelivered = false;
 };
 
 class DesktopNotifier {
@@ -75,8 +94,9 @@ public:
     /// from == to is never quiet.
     [[nodiscard]] static bool inQuietHours(int fromHour, int toHour, const QTime& now);
     /// One notification as the system shows it.
-    [[nodiscard]] static platform::DesktopNotification present(const models::Notification&,
-                                                               const QString& subtitle);
+    [[nodiscard]] static platform::DesktopNotification present(
+        const models::Notification&, const QString& subtitle,
+        const QList<models::FilterV2>& filters = {}, bool showCounts = true);
     /// Where a click goes: "status:<id>", "profile:<id>" or "activities".
     [[nodiscard]] static QString targetOf(const models::Notification&);
     /// The same with the account it came for: a click may come hours later,
@@ -86,8 +106,10 @@ public:
     [[nodiscard]] static std::pair<QString, QString> accountAndTarget(const QString& target);
     /// The summary that stands for several.
     [[nodiscard]] static platform::DesktopNotification summary(
-        const QList<models::Notification>&, const QString& subtitle);
+        const QList<models::Notification>&, const QString& subtitle, bool showCounts = true);
     static constexpr int kStaleHours = 12;
+    /// With a digest once a day, a day-old like is on time.
+    static constexpr int kStaleDigestHours = 48;
 };
 
 }  // namespace aloha::ui

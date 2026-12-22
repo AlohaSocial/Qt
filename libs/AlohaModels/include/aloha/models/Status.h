@@ -3,6 +3,7 @@
 
 #include "aloha/models/Account.h"
 #include "aloha/models/Enums.h"
+#include "aloha/models/Filter.h"
 #include "aloha/models/MediaAttachment.h"
 
 #include <memory>
@@ -167,6 +168,9 @@ struct Status {
     /// route to write one — DislikeService is wired to no controller. Shown as
     /// a count, never as a button.
     std::optional<int> dislikesCount;
+    /// The filters the server says this post matches, as it was sent. Not
+    /// cached: the next read brings today's.
+    QList<FilterV2> filtered;
 
     [[nodiscard]] bool isBoost() const { return reblog != nullptr; }
     /// The status whose content should be rendered: a boost renders its target.
