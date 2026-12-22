@@ -14,6 +14,7 @@
 #include <QFile>
 #include <QQmlEngine>
 #include "aloha/ui/ApiCall.h"
+#include "aloha/ui/ForYou.h"
 
 #include "aloha/design/DesignTokens.h"
 #include "aloha/html/Parser.h"
@@ -170,6 +171,7 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
     saved_.setClient(client_);
     pinned_.setClient(client_);
     connect(&backup_, &AccountBackup::failed, this, &SessionController::toast);
+    pages_.forYou()->setModel(model_);
     connect(&pages_, &ServerPages::message, this, &SessionController::toast);
     connect(&pages_, &ServerPages::feedRequested, this,
             [this](const network::Endpoint& endpoint, const QString& title) { saved_.show(endpoint, title); });
@@ -1654,6 +1656,7 @@ void SessionController::openThread(const QString& statusId)
         return;
     }
     openThreadId_ = statusId;
+    pages_.forYou()->opened(statusId);
     loadThread(statusId, false);
 }
 

@@ -13,9 +13,19 @@
 
 #include "aloha/network/Endpoint.h"
 
+#include <QJsonArray>
 #include <QVariantMap>
 
 namespace aloha::network::social {
+
+// -- For you. InterestsController.php ----------------------------------------------
+[[nodiscard]] Endpoint interests();                                      // :56
+[[nodiscard]] Endpoint resetInterests();                                 // :64
+/// learning, paused, languages, noticeAcknowledged: only what is named changes.
+[[nodiscard]] Endpoint setInterestSettings(const QVariantMap& changes);  // :75
+[[nodiscard]] Endpoint interestSignals(const QJsonArray& events);        // :101
+[[nodiscard]] Endpoint lessLikeThis(const QString& statusId);            // :124
+[[nodiscard]] Endpoint undoLessLikeThis(const QString& statusId);        // :136
 
 // -- Bluesky. Nextcloud login, all of it. AtprotoAccountController.php,
 //    AtprotoFeedsController.php, BlueskyFollowFromController.php ------------

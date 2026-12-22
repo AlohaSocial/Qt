@@ -15,7 +15,9 @@
 #include "aloha/network/SocialEndpoints.h"
 #include "aloha/network/testing/MockServer.h"
 #include "aloha/ui/EndpointFeed.h"
+#include "aloha/ui/ForYou.h"
 #include "aloha/ui/ServerPages.h"
+#include "aloha/ui/TimelineModel.h"
 
 using namespace aloha;
 using namespace aloha::ui;
@@ -89,6 +91,110 @@ private Q_SLOTS:
         server_.reset();
     }
 
+    // -- For you ---------------------------------------------------------------------
+
+    void theSwitchesOfForYouChangeOnlyWhatTheyName()
+    {
+        QCOMPARE(ask(pages_->interests()).map().value(QStringLiteral("interests")).toList().size(), 4);
+        QCOMPARE(lastAuth(), kBearer);
+        const Answer paused = ask(pages_->setInterestSettings({{QStringLiteral("paused"), true}}));
+        QCOMPARE(lastBody(), (QJsonObject{{QStringLiteral("paused"), true}}));
+        const QVariantMap settings = paused.map().value(QStringLiteral("settings")).toMap();
+        QVERIFY(settings.value(QStringLiteral("paused")).toBool());
+        QVERIFY(settings.value(QStringLiteral("learning")).toBool());
+        const Answer reset = ask(pages_->resetInterests());
+        QVERIFY(reset.map().value(QStringLiteral("interests")).toList().isEmpty());
+        QVERIFY(reset.map().value(QStringLiteral("thin")).toBool());
+    }
+
+    void theNoticeIsAnsweredOnce()
+    {
+        server_->setSocial(QStringLiteral("interests"), QJsonObject{{QStringLiteral("learning"), true}, {QStringLiteral("paused"), false},
+                           {QStringLiteral("languages"), QJsonArray{}}, {QStringLiteral("noticeAcknowledged"), false}});
+        ForYou* forYou = pages_->forYou();
+        forYou->refresh();
+        QTRY_VERIFY(forYou->noticeWanted());
+        // Before the reader has been told, nothing is collected.
+        forYou->opened(QStringLiteral("5"));
+        QCOMPARE(forYou->collected(), 0);
+        forYou->acknowledge(true);
+        QTRY_VERIFY(!forYou->noticeWanted());
+        QCOMPARE(lastBody(), (QJsonObject{{QStringLiteral("noticeAcknowledged"), true}}));
+        QVERIFY(!forYou->learningOff());
+        forYou->acknowledge(false);
+        QTRY_VERIFY(forYou->learningOff());
+        QCOMPARE(lastBody().value(u"learning"), QJsonValue(false));
+    }
+
+    void whatIsReadIsSentInOneGo()
+    {
+        ForYou* forYou = pages_->forYou();
+        QTRY_VERIFY(forYou->settings().value(QStringLiteral("active")).toBool());
+        TimelineModel list;
+        QList<models::Status> posts;
+        for (int n = 1; n <= 6; ++n) {
+            models::Status s;
+            s.id = QString::number(n);
+            posts.append(s);
+        }
+        list.setStatuses(posts);
+        forYou->setModel(&list);
+        forYou->onScreen(0, 0, QStringLiteral("home"));   // stood there before the first scroll
+        forYou->onScreen(1, 3, QStringLiteral("home"));
+        QCOMPARE(forYou->collected(), 0);
+        forYou->onScreen(3, 4, QStringLiteral("home"));   // 2 and 3 went by at once
+        QCOMPARE(forYou->collected(), 2);
+        QTest::qWait(ForYou::kSkipBelowMs + 50);
+        forYou->onScreen(5, 5, QStringLiteral("home"));   // the others were looked at
+        QCOMPARE(forYou->collected(), 2);
+        forYou->opened(QStringLiteral("4"));
+        const qsizetype before = server_->requests().size();
+        forYou->flush();
+        QTRY_COMPARE(server_->requests().size(), before + 1);
+        const QJsonArray events = lastBody().value(u"events").toArray();
+        QCOMPARE(events.size(), 3);
+        QCOMPARE(events.at(2).toObject(), (QJsonObject{{QStringLiteral("status_id"), QStringLiteral("4")},
+                 {QStringLiteral("kind"), QStringLiteral("open")}, {QStringLiteral("context"), QStringLiteral("detail")}}));
+        QCOMPARE(events.at(0).toObject().value(u"kind").toString(), QStringLiteral("skip"));
+        QCOMPARE(events.at(0).toObject().value(u"context").toString(), QStringLiteral("home"));
+        forYou->setModel(nullptr);
+    }
+
+    void whereLearningIsOffNothingIsCollected()
+    {
+        server_->setSocial(QStringLiteral("interests"), QJsonObject{{QStringLiteral("learning"), false}, {QStringLiteral("noticeAcknowledged"), true}});
+        ForYou* forYou = pages_->forYou();
+        forYou->refresh();
+        QTRY_VERIFY(forYou->learningOff());
+        forYou->opened(QStringLiteral("5"));
+        forYou->flush();
+        QVERIFY(server_->requestsTo("POST", QStringLiteral("/api/v1/interests/signals")).isEmpty());
+    }
+
+    void fewerLikeThisCanBeTakenBack()
+    {
+        TimelineModel list;
+        QList<models::Status> posts;
+        for (int n = 1; n <= 3; ++n) {
+            models::Status s;
+            s.id = QString::number(n);
+            posts.append(s);
+        }
+        list.setStatuses(posts);
+        ForYou* forYou = pages_->forYou();
+        forYou->setModel(&list);
+        forYou->showFewer(QStringLiteral("2"));
+        QTRY_VERIFY(forYou->canUndo());
+        QCOMPARE(list.rowCount(), 2);
+        QCOMPARE(server_->social(QStringLiteral("less")).toArray(), QJsonArray{QStringLiteral("2")});
+        forYou->undo();
+        QTRY_COMPARE(list.rowCount(), 3);
+        QCOMPARE(list.statusIdAt(1), QStringLiteral("2"));
+        QVERIFY(server_->social(QStringLiteral("less")).toArray().isEmpty());
+        QVERIFY(!forYou->canUndo());
+        forYou->setModel(nullptr);
+    }
+
     // -- Who is asking ---------------------------------------------------------------
 
     void withoutTheNextcloudLoginNothingIsSentAndItSaysWhatToDo()
@@ -100,7 +206,9 @@ private Q_SLOTS:
             QVERIFY(a.needsNextcloud);
             QVERIFY(a.error.contains(QStringLiteral("Connect your Nextcloud")));
         }
-        QCOMPARE(server_->requests().size(), 0);
+        for (const auto& r : server_->requests()) {
+            QCOMPARE(r.url.path(), QStringLiteral("/api/v1/interests"));   // asked at sign-in
+        }
     }
 
     void theMockRefusesTheTokenWhereTheServerDoes()

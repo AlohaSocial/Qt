@@ -18,11 +18,15 @@
 
 namespace aloha::ui {
 
+class ForYou;
+
 class ServerPages : public QObject {
     Q_OBJECT
     /// The account's server is a Nextcloud Social. Elsewhere none of these
     /// pages is offered.
     Q_PROPERTY(bool available READ available NOTIFY accountChanged)
+    /// What shapes the "For you" feed.
+    Q_PROPERTY(aloha::ui::ForYou* forYou READ forYou CONSTANT)
 
 public:
     explicit ServerPages(QObject* parent = nullptr);
@@ -31,10 +35,17 @@ public:
     /// their way belong to the account before and are dropped.
     void setAccount(network::ApiClient* client, const QString& accountId, const QString& username);
     [[nodiscard]] bool available() const { return client_ != nullptr; }
+    [[nodiscard]] ForYou* forYou() const { return forYou_; }
 
     /// Brings up a page by name, from a menu, the palette or another page:
     /// "statistics", "year", "week", "delivery", … (ServerPagesHost.qml).
     Q_INVOKABLE void open(const QString& page, const QVariantMap& about = {});
+
+    // -- For you -------------------------------------------------------------------
+    /// {settings, interests: [{tag, score, …}], candidates, thin, cap}
+    Q_INVOKABLE QObject* interests();
+    Q_INVOKABLE QObject* setInterestSettings(const QVariantMap& changes);
+    Q_INVOKABLE QObject* resetInterests();
 
     // -- Bluesky -------------------------------------------------------------------
     Q_INVOKABLE QObject* blueskyIdentity();
@@ -115,9 +126,10 @@ Q_SIGNALS:
     void message(const QString& text);
 
 private:
-    QObject* call(const network::Endpoint& endpoint, ApiCall::Shape shape = {});
+    friend class ForYou;
+    ApiCall* call(const network::Endpoint& endpoint, ApiCall::Shape shape = {});
     QObject* download(const network::Endpoint& endpoint, const QUrl& file);
-    static QObject* forQml(ApiCall* call);
+    static ApiCall* forQml(ApiCall* call);
 
     network::ApiClient* client_ = nullptr;
     QString accountId_;
@@ -125,6 +137,7 @@ private:
     /// The calls of the account now shown are children of this; it goes, and
     /// they with it, when another account comes.
     QObject* calls_ = nullptr;
+    ForYou* forYou_;
 };
 
 }  // namespace aloha::ui

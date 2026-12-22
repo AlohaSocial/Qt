@@ -38,6 +38,7 @@
 #include "aloha/ui/ChromeBridge.h"
 #include "aloha/ui/ComposerController.h"
 #include "aloha/ui/DesktopController.h"
+#include "aloha/ui/ForYou.h"
 #include "aloha/ui/IconProvider.h"
 #include "aloha/ui/MediaActions.h"
 #include "aloha/ui/NotificationModel.h"
@@ -392,6 +393,38 @@ private Q_SLOTS:
             picture(w, QStringLiteral("year-%1").arg(cards.indexOf(card)));
         }
         QVERIFY(!find(w, QStringLiteral("Next"), true)->isEnabled());
+    }
+
+    void forYouSaysWhyAndTakesFewer()
+    {
+        server_->setSocial(QStringLiteral("reasons"), true);
+        server_->setSocial(QStringLiteral("interests"), QJsonObject{{QStringLiteral("learning"), true}, {QStringLiteral("paused"), false},
+                           {QStringLiteral("languages"), QJsonArray{QStringLiteral("de")}}, {QStringLiteral("noticeAcknowledged"), false},
+                           {QStringLiteral("tags"), true}});
+        start();
+        app_->session->setSource(QStringLiteral("interests"));
+        QTRY_VERIFY(shows(window(), QStringLiteral("Because you read about #photography")));
+        QTRY_VERIFY(shows(window(), QStringLiteral("About For you")));
+        picture(window(), QStringLiteral("for-you"));
+        press(window(), QStringLiteral("Got it"));
+        QTRY_VERIFY(!shows(window(), QStringLiteral("About For you")));
+        pages()->forYou()->showFewer(QStringLiteral("302"));
+        QTRY_VERIFY(shows(window(), QStringLiteral("You'll see fewer posts like that.")));
+        // Asked of the list: it keeps a removed row, unseen, to use again.
+        QTRY_COMPARE(app_->timeline.indexOfStatus(QStringLiteral("302")), -1);
+        picture(window(), QStringLiteral("for-you-undo"));
+        press(window(), QStringLiteral("Undo"));
+        QTRY_COMPARE(app_->timeline.indexOfStatus(QStringLiteral("302")), 1);
+
+        QQuickWindow* w = open(QStringLiteral("interests"), QStringLiteral("For you"));
+        QTRY_VERIFY(find(w, QStringLiteral("#nextcloud"), true) != nullptr);
+        picture(w, QStringLiteral("interests"));
+        press(w, QStringLiteral("Remove"));
+        QTRY_COMPARE(sent("PUT", QStringLiteral("/api/v1/interests/settings")),
+                     (QJsonObject{{QStringLiteral("languages"), QJsonArray{}}}));
+        press(w, QStringLiteral("Learn from my reading"));
+        QTRY_VERIFY(pages()->forYou()->learningOff());
+        QTRY_VERIFY(shows(window(), QStringLiteral("Learning is off")));
     }
 
     void whereAPostWent()

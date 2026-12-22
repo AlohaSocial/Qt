@@ -49,6 +49,9 @@ Item {
     required property string language
     /// G44 — {name, when, location, status, participationUrl, …}, or {}.
     required property var event
+    /// What only Nextcloud Social says of the post: {place, tagged_people,
+    /// interest, …}, each only where it says something.
+    required property var social
     required property var    poll
     required property string translationAttribution
     required property bool   edited
@@ -261,15 +264,18 @@ Item {
             spacing: Theme.s2
             Icon {
                 name: root.contextKind === "boost" ? "boost"
-                    : root.contextKind === "reply" ? "reply" : "pin"
+                    : root.contextKind === "reply" ? "reply"
+                    : root.contextKind === "interest" ? "search" : "pin"
                 fallback: root.contextKind === "boost" ? "↻"
-                        : root.contextKind === "reply" ? "↩" : "▴"
+                        : root.contextKind === "reply" ? "↩"
+                        : root.contextKind === "interest" ? "⌕" : "▴"
                 color: root.contextKind === "boost" ? Theme.boost : Theme.tertiaryLabel
                 size: 13
             }
             Text {
                 Layout.fillWidth: true
                 text: root.contextText
+                textFormat: Text.PlainText
                 color: Theme.secondaryLabel
                 font.pointSize: Theme.caption
                 elide: Text.ElideRight
@@ -647,6 +653,7 @@ Item {
                             pinned: root.pinned
                             own: root.own
                             links: root.links
+                            social: root.social
                             hasEvent: root.event !== undefined && root.event !== null
                                       && root.event.name !== undefined
                             quotedOwnId: root.quote && root.quote.accountId !== undefined

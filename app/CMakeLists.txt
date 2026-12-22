@@ -106,6 +106,9 @@ set(ALOHA_QML
     PauseWhenHidden.qml
     NotificationEventDialog.qml
     FollowRequestsSection.qml
+    ForYouBanner.qml
+    ForYouUndo.qml
+    InterestsWindow.qml
     TrayPopover.qml
     BreakReminderSetting.qml
     SignInView.qml

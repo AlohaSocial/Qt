@@ -3,6 +3,7 @@
 
 #include "aloha/html/Parser.h"
 #include "aloha/network/SocialEndpoints.h"
+#include "aloha/ui/ForYou.h"
 
 #include <QDate>
 #include <QDir>
@@ -16,7 +17,7 @@ namespace aloha::ui {
 
 namespace social = network::social;
 
-ServerPages::ServerPages(QObject* parent) : QObject(parent), calls_(new QObject(this)) {}
+ServerPages::ServerPages(QObject* parent) : QObject(parent), calls_(new QObject(this)), forYou_(new ForYou(this)) {}
 
 void ServerPages::setAccount(network::ApiClient* client, const QString& accountId, const QString& username)
 {
@@ -34,6 +35,8 @@ void ServerPages::setAccount(network::ApiClient* client, const QString& accountI
         disconnect(c, &ApiCall::finished, nullptr, nullptr);
     }
     calls_ = new QObject(this);
+    forYou_->reset();
+    forYou_->refresh();
     Q_EMIT accountChanged();
 }
 
@@ -44,13 +47,13 @@ void ServerPages::open(const QString& page, const QVariantMap& about)
     }
 }
 
-QObject* ServerPages::forQml(ApiCall* c)
+ApiCall* ServerPages::forQml(ApiCall* c)
 {
     QQmlEngine::setObjectOwnership(c, QQmlEngine::CppOwnership);
     return c;
 }
 
-QObject* ServerPages::call(const network::Endpoint& endpoint, ApiCall::Shape shape)
+ApiCall* ServerPages::call(const network::Endpoint& endpoint, ApiCall::Shape shape)
 {
     return forQml(new ApiCall(client_, endpoint, calls_, std::move(shape)));
 }
@@ -64,6 +67,15 @@ ApiCall::Shape ServerPages::listUnder(const QString& key)
 {
     return [key](const QVariant& answer) -> QVariant { return answer.toMap().value(key).toList(); };
 }
+
+// -- For you ------------------------------------------------------------------------
+
+QObject* ServerPages::interests() { return call(social::interests()); }
+QObject* ServerPages::setInterestSettings(const QVariantMap& changes)
+{
+    return call(social::setInterestSettings(changes));
+}
+QObject* ServerPages::resetInterests() { return call(social::resetInterests()); }
 
 // -- Bluesky ------------------------------------------------------------------------
 

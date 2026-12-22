@@ -617,6 +617,12 @@ Window {
                         text: qsTr("Each feed is its own screen. Only what this server "
                                    + "can source is offered.")
                     }
+                    Button {
+                        visible: session.pages.available
+                        text: qsTr("For you settings")
+                        flat: true
+                        onClicked: session.pages.open("interests")
+                    }
 
                     SettingsSeparator {}
 

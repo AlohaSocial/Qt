@@ -46,6 +46,34 @@ QString segment(const QString& value)
 
 }  // namespace
 
+// -- For you ----------------------------------------------------------------------
+
+Endpoint interests() { return route(Method::Get, QStringLiteral("api/v1/interests")); }
+
+Endpoint resetInterests() { return route(Method::Post, QStringLiteral("api/v1/interests/reset")); }
+
+Endpoint setInterestSettings(const QVariantMap& changes)
+{
+    return withBody(route(Method::Put, QStringLiteral("api/v1/interests/settings")),
+                    QJsonObject::fromVariantMap(changes));
+}
+
+Endpoint interestSignals(const QJsonArray& events)
+{
+    return withBody(route(Method::Post, QStringLiteral("api/v1/interests/signals")),
+                    {{QStringLiteral("events"), events}});
+}
+
+Endpoint lessLikeThis(const QString& statusId)
+{
+    return route(Method::Post, QStringLiteral("api/v1/interests/less/") + segment(statusId));
+}
+
+Endpoint undoLessLikeThis(const QString& statusId)
+{
+    return route(Method::Delete, QStringLiteral("api/v1/interests/less/") + segment(statusId));
+}
+
 // -- Bluesky ----------------------------------------------------------------------
 
 Endpoint blueskyIdentity() { return login(Method::Get, QStringLiteral("api/v1/social/bluesky/identity")); }

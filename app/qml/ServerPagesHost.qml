@@ -13,12 +13,14 @@ Item {
 
     property var made: ({})
     readonly property var kinds: ({
-        "bluesky": blueskyPage, "statistics": statisticsPage, "year": yearPage, "delivery": deliveryPage
+        "bluesky": blueskyPage, "statistics": statisticsPage, "year": yearPage, "delivery": deliveryPage,
+        "interests": interestsPage
     })
 
     /// What Ctrl+K offers: [{page, title}].
     readonly property var entries: !session.pages.available ? [] : [
         { page: "bluesky", title: qsTr("Bluesky") },
+        { page: "interests", title: qsTr("For you settings") },
         { page: "statistics", title: qsTr("Statistics") },
         { page: "year", title: qsTr("Your year") }
     ]
@@ -36,6 +38,7 @@ Item {
         window.present()
     }
     function showProfile(id) { root.forwardRequested(); session.openProfile(id) }
+    function showTag(name) { root.forwardRequested(); session.openHashtag(name) }
     function showPost(id) { root.forwardRequested(); session.openThread(id) }
 
     Connections {
@@ -47,4 +50,5 @@ Item {
     Component { id: statisticsPage; StatisticsWindow { onOpenPost: (id) => root.showPost(id) } }
     Component { id: yearPage; YearWindow { onOpenPost: (id) => root.showPost(id) } }
     Component { id: deliveryPage; DeliveryWindow {} }
+    Component { id: interestsPage; InterestsWindow { onOpenTag: (name) => root.showTag(name) } }
 }

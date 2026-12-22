@@ -163,6 +163,29 @@ QJsonObject blueskyIdentityAnswer()
             {QStringLiteral("publish_blocks"), false}};
 }
 
+/// InterestService::state().
+QJsonObject interestsAnswer(const QJsonObject& kept)
+{
+    const bool learning = kept.value(u"learning").toBool();
+    const bool paused = kept.value(u"paused").toBool();
+    QJsonArray tags;
+    if (kept.value(u"tags").toBool()) {
+        int rank = 0;
+        for (const char* tag : {"photography", "nextcloud", "lisbon", "cooking"}) {
+            tags.append(QJsonObject{{QStringLiteral("tag"), QString::fromLatin1(tag)}, {QStringLiteral("rank"), ++rank},
+                                    {QStringLiteral("source"), QStringLiteral("learned")}, {QStringLiteral("pinned"), false},
+                                    {QStringLiteral("score"), 9.5 / rank}, {QStringLiteral("trend"), QStringLiteral("flat")}});
+        }
+    }
+    const QJsonObject settings{
+        {QStringLiteral("enabled"), true}, {QStringLiteral("learning"), learning}, {QStringLiteral("paused"), paused},
+        {QStringLiteral("instancePaused"), false}, {QStringLiteral("languages"), kept.value(u"languages")},
+        {QStringLiteral("noticeAcknowledged"), kept.value(u"noticeAcknowledged")},
+        {QStringLiteral("active"), learning && !paused && kept.value(u"noticeAcknowledged").toBool()}};
+    return {{QStringLiteral("settings"), settings}, {QStringLiteral("interests"), tags},
+            {QStringLiteral("candidates"), QJsonArray{}}, {QStringLiteral("thin"), tags.isEmpty()}, {QStringLiteral("cap"), 25}};
+}
+
 /// Plain Nextcloud routes: `#[NoAdminRequired]` and no `#[PublicPage]`.
 bool takesOnlyTheNextcloudLogin(const QString& path, const QByteArray& method)
 {
@@ -216,6 +239,10 @@ QJsonObject& MockServer::socialState()
              QJsonArray{QJsonObject{{QStringLiteral("uri"), QStringLiteral("at://a/feed/1")}, {QStringLiteral("name"), QStringLiteral("Science")},
                                     {QStringLiteral("description"), QStringLiteral("Posts about it")}, {QStringLiteral("avatar"), QString()}}}},
             {QStringLiteral("recap"), QJsonObject{{QStringLiteral("enabled"), false}, {QStringLiteral("this_week"), 4}, {QStringLiteral("last_week"), 7}}},
+            {QStringLiteral("interests"),
+             QJsonObject{{QStringLiteral("learning"), true}, {QStringLiteral("paused"), false}, {QStringLiteral("languages"), QJsonArray{}},
+                         {QStringLiteral("noticeAcknowledged"), true}, {QStringLiteral("tags"), true}}},
+            {QStringLiteral("less"), QJsonArray{}},
             {QStringLiteral("large_account"), false},
             {QStringLiteral("bluesky_off"), false},
         };
@@ -259,6 +286,65 @@ std::optional<MockServer::Route> MockServer::socialRoute(const QString& rawPath,
         return Route{403, QByteArrayLiteral(R"({"message":"Password confirmation is required"})")};
     }
     QJsonObject& state = socialState();
+
+    // ---- For you ----------------------------------------------------------------
+    if (path == QLatin1String("/api/v1/interests") && get) {
+        return Route{200, json(interestsAnswer(state.value(u"interests").toObject()))};
+    }
+    // Four posts with a reason each, where the test asks for them; else
+    // MockServer's long feed.
+    if (path == QLatin1String("/api/v1/timelines/interests") && get && state.contains(u"reasons")) {
+        QJsonArray page;
+        int n = 300;
+        for (const char* reason : {"interest", "followed", "popular", "related"}) {
+            QJsonObject post = aPost(++n, QStringLiteral("Something %1").arg(QLatin1String(reason)));
+            post[u"interest"] = QJsonObject{{QStringLiteral("tags"), QJsonArray{QStringLiteral("photography")}},
+                                            {QStringLiteral("reason"), QLatin1String(reason)}};
+            post[u"account"] = person(QStringLiteral("2"), QStringLiteral("bob"), QStringLiteral("bob@other.example"));
+            if (!state.value(u"less").toArray().contains(QString::number(n))) {
+                page.append(post);
+            }
+        }
+        return Route{200, json(page)};
+    }
+    if (path == QLatin1String("/api/v1/interests/reset") && isPost) {
+        QJsonObject kept = state.value(u"interests").toObject();
+        kept[u"tags"] = false;
+        state[u"interests"] = kept;
+        return Route{200, json(interestsAnswer(kept))};
+    }
+    if (path == QLatin1String("/api/v1/interests/settings") && method == "PUT") {
+        QJsonObject kept = state.value(u"interests").toObject();
+        for (const char* key : {"learning", "paused", "languages", "noticeAcknowledged"}) {
+            if (body.contains(QLatin1String(key))) {
+                kept[QLatin1String(key)] = body.value(QLatin1String(key));
+            }
+        }
+        state[u"interests"] = kept;
+        return Route{200, json(interestsAnswer(kept))};
+    }
+    if (path == QLatin1String("/api/v1/interests/signals") && isPost) {
+        if (!interestsAnswer(state.value(u"interests").toObject()).value(u"settings").toObject().value(u"active").toBool()) {
+            return Route{403, json(QJsonObject{{QStringLiteral("error"), QStringLiteral("Nothing is learned from this account's reading")},
+                                               {QStringLiteral("reason"), QStringLiteral("learning_off")}})};
+        }
+        return Route{204, {}};
+    }
+    if (path.startsWith(QLatin1String("/api/v1/interests/less/"))) {
+        QJsonArray less;
+        const QString id = path.section(u'/', -1);
+        const QJsonArray before = state.value(u"less").toArray();
+        for (const QJsonValue& v : before) {
+            if (v.toString() != id) {
+                less.append(v);
+            }
+        }
+        if (isPost) {
+            less.append(id);
+        }
+        state[u"less"] = less;
+        return Route{200, QByteArrayLiteral("[]")};
+    }
 
     // ---- Bluesky -------------------------------------------------------------
     if (path.startsWith(QLatin1String("/api/v1/social/bluesky/")) && state.value(u"bluesky_off").toBool()) {

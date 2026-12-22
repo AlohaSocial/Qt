@@ -29,6 +29,8 @@ Menu {
     required property var links
     /// The post announces an event, which can go into a calendar.
     property bool hasEvent: false
+    /// What only Nextcloud Social says of the post (TimelineModel's `social`).
+    property var social: ({})
     /// Where the share sheet points from.
     required property Item shareAnchor
 
@@ -56,6 +58,7 @@ Menu {
         const nextcloud = root.app.signedIn && root.app.isNextcloud()
         if (!nextcloud) drop.push(ncSeparator)
         if (!nextcloud || !root.hasEvent) drop.push(calendarItem)
+        if (!nextcloud || !root.social.interest) drop.push(fewerItem)
         if (!nextcloud || !root.own) drop.push(archiveItem, deliveryItem)
         if (!nextcloud || !root.own) root.removeMenu(replyPolicyMenu)
         // A separator with nothing under it before the next one goes too.
@@ -214,6 +217,12 @@ Menu {
     }
     // G40, G105 — Nextcloud Social's own, on its servers only.
     MenuSeparator { id: ncSeparator }
+    MenuItem {
+        id: fewerItem
+        // On For you only: the server says there why it shows the post.
+        text: qsTr("Show fewer like this")
+        onTriggered: root.app.pages.forYou.showFewer(root.statusId)
+    }
     MenuItem {
         id: archiveItem
         text: qsTr("Archive")
