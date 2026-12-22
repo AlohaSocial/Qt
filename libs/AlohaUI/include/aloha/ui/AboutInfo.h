@@ -18,6 +18,8 @@ class AboutInfo : public QObject {
     Q_PROPERTY(QString platform READ platform CONSTANT)
     Q_PROPERTY(QString sourceUrl READ sourceUrl CONSTANT)
     Q_PROPERTY(QString issueUrl READ issueUrl CONSTANT)
+    /// The app's own privacy policy, the address the Apple app links too.
+    Q_PROPERTY(QString privacyUrl READ privacyUrl CONSTANT)
     /// [{name, version, licence, file}]
     Q_PROPERTY(QVariantList components READ components CONSTANT)
 public:
@@ -36,6 +38,7 @@ public:
     [[nodiscard]] QString platform() const;
     [[nodiscard]] QString sourceUrl() const;
     [[nodiscard]] QString issueUrl() const;
+    [[nodiscard]] QString privacyUrl() const { return QStringLiteral("https://aloha.social/privacy"); }
     [[nodiscard]] QVariantList components() const;
     /// The text of a file in LICENSES/ (embedded at :/licenses/).
     Q_INVOKABLE [[nodiscard]] QString licenceText(const QString& file) const;
