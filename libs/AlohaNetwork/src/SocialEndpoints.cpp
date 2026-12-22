@@ -175,6 +175,12 @@ Endpoint setReplyHidden(const QString& statusId, bool hidden)
                                                                   : QStringLiteral("unhide_reply")));
 }
 
+Endpoint setInteractionPolicy(const QString& statusId, const QString& field, const QString& value)
+{
+    return withBody(route(Method::Put, QStringLiteral("api/v1/statuses/%1/interaction_policy").arg(segment(statusId))),
+                    {{field, value}});
+}
+
 // -- Held posts, calendar ------------------------------------------------------------
 
 Endpoint heldPosts() { return login(Method::Get, QStringLiteral("api/v1/review")); }

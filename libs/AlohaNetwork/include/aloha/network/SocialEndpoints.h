@@ -54,6 +54,9 @@ namespace aloha::network::social {
 [[nodiscard]] Endpoint takeMyNameOff(const QString& statusId);           // PixelfedController :343
 /// A reply in a conversation the person began, put away or shown again.
 [[nodiscard]] Endpoint setReplyHidden(const QString& statusId, bool hidden);  // StatusApiController :1029
+/// field: reply_policy (everyone, followers, following, mentioned, nobody) or
+/// quote_approval_policy (public, followers, nobody). Answers the post.
+[[nodiscard]] Endpoint setInteractionPolicy(const QString& statusId, const QString& field, const QString& value);  // StatusApiController :1130
 
 // -- Held posts. Nextcloud login. ReviewController.php --------------------------
 [[nodiscard]] Endpoint heldPosts();                                      // :46

@@ -75,6 +75,9 @@ public:
     /// Puts a reply in the person's own conversation away for everybody, or
     /// shows it again. At once here, and back if the server refuses.
     Q_INVOKABLE void setReplyHidden(const QString& statusId, bool hidden);
+    /// Who may reply to (field "reply_policy") or quote
+    /// ("quote_approval_policy") the person's own post from now on.
+    Q_INVOKABLE void setInteractionPolicy(const QString& statusId, const QString& field, const QString& value);
 
     // -- Held posts, calendar ----------------------------------------------------------
     /// The posts waiting, each with the server's own words for why.

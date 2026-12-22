@@ -466,6 +466,28 @@ std::optional<MockServer::Route> MockServer::socialRoute(const QString& rawPath,
         return Route{200, json(QJsonObject{{QStringLiteral("ancestors"), QJsonArray{}}, {QStringLiteral("descendants"), replies}})};
     }
 
+    if (method == "PUT" && path.endsWith(QLatin1String("/interaction_policy"))) {
+        const QString id = path.section(u'/', -2, -2);
+        if (id == QLatin1String("9")) {
+            return Route{404, error("Record not found")};
+        }
+        // Each policy only when sent; an unknown value is the default.
+        QJsonObject kept = state.value(u"policies").toObject();
+        for (const char* key : {"reply_policy", "quote_approval_policy"}) {
+            if (body.contains(QLatin1String(key))) {
+                kept[QLatin1String(key)] = body.value(QLatin1String(key));
+            }
+        }
+        state[u"policies"] = kept;
+        const QString quotes = kept.value(u"quote_approval_policy").toString(QStringLiteral("public"));
+        QJsonObject post = aPost(id.toInt(), QStringLiteral("Mine"));
+        post[u"reply_policy"] = kept.value(u"reply_policy").toString(QStringLiteral("everyone"));
+        post[u"quote_approval"] = QJsonObject{
+            {QStringLiteral("automatic"), quotes == QLatin1String("nobody") ? QJsonArray{} : QJsonArray{quotes}},
+            {QStringLiteral("manual"), QJsonArray{}}, {QStringLiteral("current_user"), QStringLiteral("automatic")}};
+        return Route{200, json(post)};
+    }
+
     // ---- Held posts -------------------------------------------------------------
     if (path == QLatin1String("/api/v1/review") && get) {
         const QJsonArray held = state.value(u"held").toArray();

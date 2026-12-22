@@ -15,6 +15,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QQmlApplicationEngine>
+#include <QQmlComponent>
 #include <QQmlContext>
 #include <QQuickItem>
 #include <QQuickStyle>
@@ -494,6 +495,46 @@ private Q_SLOTS:
         QTRY_VERIFY(!server_->requestsTo("POST", QStringLiteral("/api/v1/statuses/802/unhide_reply")).isEmpty());
         pages()->setReplyHidden(QStringLiteral("801"), true);
         QTRY_VERIFY(!shows(window(), QStringLiteral("Reply 801")));
+    }
+
+    /// The item of an open menu, by its words.
+    static QObject* menuItem(QObject* menu, const QString& text)
+    {
+        for (int i = 0; i < menu->property("count").toInt(); ++i) {
+            QQuickItem* item = nullptr;
+            QMetaObject::invokeMethod(menu, "itemAt", Q_RETURN_ARG(QQuickItem*, item), Q_ARG(int, i));
+            if (item != nullptr && item->property("text").toString() == text) {
+                return item;
+            }
+        }
+        return nullptr;
+    }
+
+    void whoMayReplyAndQuoteIsInTheMenuOfOnesOwnPost()
+    {
+        start();
+        QTRY_VERIFY(app_->timeline.rowCount() > 0);
+        QQmlComponent component(app_->engine.get());
+        component.setData("import QtQuick\nimport Aloha\n"
+                          "PostMenu { app: session; media: mediaActions; statusId: \"5\"; accountId: \"1\"; authorName: \"Alice\";"
+                          " statusUrl: \"\"; language: \"\"; translated: false; edited: false; muted: false; pinned: false;"
+                          " own: true; links: []; hasMedia: true; shareAnchor: Item {}"
+                          " social: ({ reply_policy: \"followers\", quote_approval: { automatic: [], manual: [] } }) }", QUrl());
+        std::unique_ptr<QObject> menu(component.create(app_->engine->rootContext()));
+        QVERIFY2(menu != nullptr, qPrintable(component.errorString()));
+        for (const char* text : {"Tag people…", "Who can reply", "Who may quote this", "Archive"}) {
+            QVERIFY2(menuItem(menu.get(), QString::fromUtf8(text)) != nullptr, text);
+        }
+        QVERIFY(menuItem(menu.get(), QStringLiteral("Show fewer like this")) == nullptr);
+        QVERIFY(menuItem(menu.get(), QStringLiteral("Hide reply")) == nullptr);
+        QObject* quotes = menuItem(menu.get(), QStringLiteral("Who may quote this"))->property("subMenu").value<QObject*>();
+        QVERIFY(quotes != nullptr);
+        QCOMPARE(menuItem(quotes, QStringLiteral("Nobody but me"))->property("checked").toBool(), true);
+        QObject* replies = menuItem(menu.get(), QStringLiteral("Who can reply"))->property("subMenu").value<QObject*>();
+        QCOMPARE(menuItem(replies, QStringLiteral("Your followers"))->property("checked").toBool(), true);
+        QVERIFY(QMetaObject::invokeMethod(menuItem(quotes, QStringLiteral("Anybody")), "triggered"));
+        QTRY_COMPARE(sent("PUT", QStringLiteral("/api/v1/statuses/5/interaction_policy")),
+                     (QJsonObject{{QStringLiteral("quote_approval_policy"), QStringLiteral("public")}}));
     }
 
     void theSwitchesOnTheServer()

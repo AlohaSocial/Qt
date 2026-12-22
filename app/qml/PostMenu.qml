@@ -66,7 +66,7 @@ Menu {
         if (!nextcloud || !root.social.can_hide) drop.push(hideReplyItem)
         if (!nextcloud || !root.social.interest) drop.push(fewerItem)
         if (!nextcloud || !root.own) drop.push(archiveItem, deliveryItem)
-        if (!nextcloud || !root.own) root.removeMenu(replyPolicyMenu)
+        if (!nextcloud || !root.own) { root.removeMenu(replyPolicyMenu); root.removeMenu(quotePolicyMenu) }
         // A separator with nothing under it before the next one goes too.
         const conversation = [translateItem, originalItem, historyItem, muteConversationItem]
         if (conversation.every((item) => drop.indexOf(item) >= 0)) {
@@ -261,22 +261,44 @@ Menu {
         text: qsTr("Where it went…")
         onTriggered: root.app.pages.open("delivery", { status: root.statusId })
     }
-    Menu {
-        id: replyPolicyMenu
-        title: qsTr("Who can reply")
+    // Who may answer and who may quote the reader's own post, from now on:
+    // neither takes back what is there already.
+    component PolicyMenu: Menu {
+        id: policyMenu
+        required property string field
+        required property string current
+        required property var choices
         Repeater {
-            model: [{ key: "everyone", label: qsTr("Anyone") },
-                    { key: "followers", label: qsTr("Your followers") },
-                    { key: "following", label: qsTr("People you follow") },
-                    { key: "mentioned", label: qsTr("Only people mentioned") },
-                    { key: "nobody", label: qsTr("No one") }]
+            model: policyMenu.choices
             delegate: MenuItem {
                 required property var modelData
                 text: modelData.label
-                onTriggered: root.app.api("PUT", "api/v1/statuses/" + root.statusId + "/interaction_policy",
-                                          { reply_policy: modelData.key })
+                checkable: true
+                checked: modelData.key === policyMenu.current
+                onTriggered: root.app.pages.setInteractionPolicy(root.statusId, policyMenu.field, modelData.key)
             }
         }
+    }
+    PolicyMenu {
+        id: replyPolicyMenu
+        title: qsTr("Who can reply")
+        field: "reply_policy"
+        current: root.social.reply_policy || "everyone"
+        choices: [{ key: "everyone", label: qsTr("Everyone") },
+                  { key: "followers", label: qsTr("Your followers") },
+                  { key: "following", label: qsTr("People you follow") },
+                  { key: "mentioned", label: qsTr("Only people you mention") },
+                  { key: "nobody", label: qsTr("Nobody") }]
+    }
+    PolicyMenu {
+        id: quotePolicyMenu
+        title: qsTr("Who may quote this")
+        field: "quote_approval_policy"
+        // The post says who is let through at once: nobody is an empty list.
+        current: !root.social.quote_approval ? "" : root.social.quote_approval.automatic[0] || "nobody"
+        choices: [{ key: "public", label: qsTr("Anybody") },
+                  { key: "followers", label: qsTr("People who follow me") },
+                  { key: "nobody", label: qsTr("Nobody but me") }]
     }
     MenuItem {
         id: calendarItem

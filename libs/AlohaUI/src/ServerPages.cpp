@@ -155,6 +155,21 @@ void ServerPages::setReplyHidden(const QString& statusId, bool hidden)
             });
 }
 
+void ServerPages::setInteractionPolicy(const QString& statusId, const QString& field, const QString& value)
+{
+    ApiCall* c = amend(call(social::setInteractionPolicy(statusId, field, value)), statusId, [](const QVariant& post) {
+        QJsonObject now;
+        for (const char* key : {"reply_policy", "quote_approval"}) {
+            now.insert(QLatin1String(key), QJsonValue::fromVariant(post.toMap().value(QLatin1String(key))));
+        }
+        return now;
+    });
+    const bool replies = field == QLatin1String("reply_policy");
+    connect(c, &ApiCall::finished, this, [this, replies](bool ok, const QVariant&, const QString& error) {
+        Q_EMIT message(!ok ? error : replies ? tr("Changed who can reply.") : tr("Changed who may quote this post."));
+    });
+}
+
 // -- Held posts, calendar ---------------------------------------------------------------
 
 QVariant ServerPages::shapeHeld(const QVariant& answer)

@@ -226,6 +226,22 @@ private Q_SLOTS:
         QVERIFY(amended.last().at(1).toJsonObject().value(u"hidden_by_author").isNull());
     }
 
+    void whoMayReplyAndQuoteChangesOneAtATime()
+    {
+        QSignalSpy amended(pages_.get(), &ServerPages::postAmended);
+        QSignalSpy said(pages_.get(), &ServerPages::message);
+        pages_->setInteractionPolicy(QStringLiteral("5"), QStringLiteral("quote_approval_policy"), QStringLiteral("nobody"));
+        QTRY_COMPARE(amended.count(), 1);
+        QCOMPARE(lastBody(), (QJsonObject{{QStringLiteral("quote_approval_policy"), QStringLiteral("nobody")}}));
+        const QJsonObject now = amended.first().at(1).toJsonObject();
+        QVERIFY(now.value(u"quote_approval").toObject().value(u"automatic").toArray().isEmpty());
+        QCOMPARE(now.value(u"reply_policy").toString(), QStringLiteral("everyone"));
+        pages_->setInteractionPolicy(QStringLiteral("9"), QStringLiteral("reply_policy"), QStringLiteral("nobody"));
+        QTRY_COMPARE(said.count(), 2);
+        QCOMPARE(said.last().first().toString(), QStringLiteral("Record not found"));
+        QCOMPARE(amended.count(), 1);
+    }
+
     // -- Who is asking ---------------------------------------------------------------
 
     void withoutTheNextcloudLoginNothingIsSentAndItSaysWhatToDo()
