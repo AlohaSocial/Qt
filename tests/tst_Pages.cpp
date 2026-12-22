@@ -480,6 +480,18 @@ private Q_SLOTS:
         QTRY_VERIFY(!shows(window(), QStringLiteral("With carol")));
     }
 
+    void aPlaceOpensThePostsMadeThere()
+    {
+        start();
+        pages()->openPlace({{QStringLiteral("id"), QStringLiteral("12")}, {QStringLiteral("name"), QStringLiteral("Lisbon")},
+                            {QStringLiteral("country"), QStringLiteral("Portugal")}});
+        QTRY_VERIFY(shows(window(), QStringLiteral("From the harbour 703")));
+        QVERIFY(shows(window(), QStringLiteral("Public posts made here.")));
+        // The title, and the place under each post.
+        QTRY_VERIFY(shows(window(), QStringLiteral("Lisbon, Portugal")));
+        picture(window(), QStringLiteral("place"));
+    }
+
     void aReplyIsPutAwayAndShownAgain()
     {
         server_->setSocial(QStringLiteral("put_away"), 802);

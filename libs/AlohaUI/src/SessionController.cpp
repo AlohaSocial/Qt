@@ -174,7 +174,9 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
     pages_.forYou()->setModel(model_);
     connect(&pages_, &ServerPages::message, this, &SessionController::toast);
     connect(&pages_, &ServerPages::feedRequested, this,
-            [this](const network::Endpoint& endpoint, const QString& title) { saved_.show(endpoint, title); });
+            [this](const network::Endpoint& endpoint, const QString& title, const QString& subtitle) {
+                saved_.show(endpoint, title, subtitle);
+            });
     connect(&pages_, &ServerPages::postAmended, this, &SessionController::amendPost);
     conversations_.setClient(client_);
     lists_.setClient(client_);

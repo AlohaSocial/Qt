@@ -484,10 +484,11 @@ Item {
                     }
                 }
 
-                // Who is in the picture, on Nextcloud Social.
+                // Where it was made and who is in the picture, on Nextcloud
+                // Social.
                 Loader {
                     Layout.fillWidth: true
-                    active: !!root.social && !!root.social.tagged_people && root.bodyShown
+                    active: !!root.social && (!!root.social.tagged_people || !!root.social.place) && root.bodyShown
                     visible: active
                     sourceComponent: PostExtras { social: root.social }
                 }

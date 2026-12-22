@@ -49,6 +49,14 @@ Flow {
     }
 
     Named {
+        visible: !!root.place && !!root.place.name
+        icon: "globe"
+        fallback: "◍"
+        text: !visible ? "" : root.place.country ? root.place.name + ", " + root.place.country : root.place.name
+        does: qsTr("Shows the public posts made here")
+        onActivated: session.pages.openPlace(root.place)
+    }
+    Named {
         id: who
         visible: root.people.length > 0
         icon: "people"

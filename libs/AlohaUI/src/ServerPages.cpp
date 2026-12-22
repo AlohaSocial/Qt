@@ -107,7 +107,7 @@ QObject* ServerPages::blueskySuggestions()
 void ServerPages::openBlueskyFeed(const QString& uri, const QString& title)
 {
     if (available()) {
-        Q_EMIT feedRequested(social::blueskyTimeline(uri), title);
+        Q_EMIT feedRequested(social::blueskyTimeline(uri), title, {});
     }
 }
 
@@ -121,6 +121,19 @@ ApiCall* ServerPages::amend(ApiCall* c, const QString& statusId, std::function<Q
         }
     });
     return c;
+}
+
+void ServerPages::openPlace(const QVariantMap& place)
+{
+    const QString id = place.value(QStringLiteral("id")).toString();
+    if (!available() || id.isEmpty()) {
+        return;
+    }
+    const QString name = place.value(QStringLiteral("name")).toString();
+    const QString country = place.value(QStringLiteral("country")).toString();
+    Q_EMIT feedRequested(social::placeTimeline(id),
+                         name.isEmpty() ? tr("Place") : country.isEmpty() ? name : name + QStringLiteral(", ") + country,
+                         tr("Public posts made here."));
 }
 
 QObject* ServerPages::tagPeople(const QString& statusId, const QStringList& accounts)

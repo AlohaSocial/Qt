@@ -424,6 +424,19 @@ std::optional<MockServer::Route> MockServer::socialRoute(const QString& rawPath,
     }
 
     // ---- About one post ---------------------------------------------------------
+    if (path.startsWith(QLatin1String("/api/v1/places/")) && path.endsWith(QLatin1String("/statuses")) && get) {
+        // Two pages, told apart by max_id: no Link header here either.
+        const int below = query.queryItemValue(QStringLiteral("max_id")).toInt();
+        const int top = below == 0 ? 703 : below - 1;
+        QJsonArray page;
+        for (int n = top; n > top - 2 && n > 700; --n) {
+            QJsonObject post = aPost(n, QStringLiteral("From the harbour %1").arg(n));
+            post[u"place"] = QJsonObject{{QStringLiteral("id"), path.section(u'/', -2, -2)}, {QStringLiteral("name"), QStringLiteral("Lisbon")},
+                                         {QStringLiteral("country"), QStringLiteral("Portugal")}, {QStringLiteral("lat"), 38.7}, {QStringLiteral("long"), -9.1}};
+            page.append(post);
+        }
+        return Route{200, json(page)};
+    }
     if (path == QLatin1String("/api/v1.1/compose/tag") && isPost) {
         QJsonArray people;
         int id = 40;

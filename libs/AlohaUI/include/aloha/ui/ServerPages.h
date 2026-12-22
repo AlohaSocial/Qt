@@ -66,6 +66,8 @@ public:
     Q_INVOKABLE void openBlueskyFeed(const QString& uri, const QString& title);
 
     // -- About one post -----------------------------------------------------------------
+    /// The public posts made at a place: {id, name, country}.
+    Q_INVOKABLE void openPlace(const QVariantMap& place);
     /// Names the people in one of the person's own pictures: the whole list,
     /// so whoever is left out is taken off. Answers with those the server
     /// found.
@@ -144,7 +146,7 @@ Q_SIGNALS:
     void accountChanged();
     void openRequested(const QString& page, const QVariantMap& about);
     /// A list of posts behind a route, for the saved-feed pane.
-    void feedRequested(const aloha::network::Endpoint& endpoint, const QString& title);
+    void feedRequested(const aloha::network::Endpoint& endpoint, const QString& title, const QString& subtitle);
     void message(const QString& text);
     /// What Nextcloud Social says of a post has changed; every list showing
     /// it follows. A null value takes the key out (Status::social).

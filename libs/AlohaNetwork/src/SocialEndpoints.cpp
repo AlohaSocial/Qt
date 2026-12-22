@@ -155,6 +155,13 @@ Endpoint blueskySuggestions() { return login(Method::Get, QStringLiteral("api/v1
 
 // -- About one post --------------------------------------------------------------------
 
+Endpoint placeTimeline(const QString& placeId)
+{
+    Endpoint e = route(Method::Get, QStringLiteral("api/v1/places/%1/statuses").arg(segment(placeId)));
+    e.paging = Endpoint::Paging::MaxId;
+    return e;
+}
+
 Endpoint tagPeople(const QString& statusId, const QStringList& accounts)
 {
     return withBody(route(Method::Post, QStringLiteral("api/v1.1/compose/tag")),

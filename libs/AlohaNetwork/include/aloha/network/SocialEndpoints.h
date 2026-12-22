@@ -49,6 +49,8 @@ namespace aloha::network::social {
 [[nodiscard]] Endpoint blueskySuggestions();                             // Feeds :149
 
 // -- About one post -----------------------------------------------------------------
+/// Pages by `max_id`, without a Link header.
+[[nodiscard]] Endpoint placeTimeline(const QString& placeId);            // PlaceController :84
 /// The whole list each time. Answers {tagged_people: [Account]}.
 [[nodiscard]] Endpoint tagPeople(const QString& statusId, const QStringList& accounts);  // PixelfedController :321
 [[nodiscard]] Endpoint takeMyNameOff(const QString& statusId);           // PixelfedController :343

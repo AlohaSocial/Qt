@@ -252,6 +252,23 @@ private Q_SLOTS:
         QCOMPARE(left.first().toMap().value(QStringLiteral("id")).toString(), QStringLiteral("62"));
     }
 
+    void aPlaceIsReadToItsLastPost()
+    {
+        EndpointFeed feed;
+        feed.setClient(client_.get());
+        connect(pages_.get(), &ServerPages::feedRequested, &feed,
+                [&feed](const network::Endpoint& e, const QString& title, const QString& subtitle) { feed.show(e, title, subtitle); });
+        pages_->openPlace({{QStringLiteral("name"), QStringLiteral("Nowhere")}});   // without an id: nothing to open
+        QVERIFY(!feed.open());
+        pages_->openPlace({{QStringLiteral("id"), QStringLiteral("12")}, {QStringLiteral("name"), QStringLiteral("Lisbon")}});
+        QTRY_COMPARE(feed.model()->rowCount(), 2);
+        QCOMPARE(feed.title(), QStringLiteral("Lisbon"));
+        feed.loadOlder();
+        QTRY_COMPARE(feed.model()->rowCount(), 3);
+        QCOMPARE(QUrlQuery(server_->requests().last().url).queryItemValue(QStringLiteral("max_id")), QStringLiteral("702"));
+        QCOMPARE(lastAuth(), kBearer);
+    }
+
     // -- Who is asking ---------------------------------------------------------------
 
     void withoutTheNextcloudLoginNothingIsSentAndItSaysWhatToDo()
