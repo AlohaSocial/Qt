@@ -84,6 +84,7 @@ struct Reaction {
     std::optional<QUrl> url;
 
     static Decoded<Reaction> fromJson(const QJsonObject&);
+    [[nodiscard]] QJsonObject toJson() const;
 };
 
 /// The app a post was written with — "via <name>" under an opened post.
@@ -137,8 +138,7 @@ struct Status {
     /// The quoted post, where the server embeds it: Mastodon 4.4's
     /// `quote: {state, quoted_status}`, or the status itself on servers that
     /// send it bare. Absent when only `quote_id` came, in which case the row
-    /// fetches it. Not cached: the cache keeps quote_of_id and the row asks
-    /// again.
+    /// fetches it. Cached as a post of its own, like a boost's target.
     std::shared_ptr<const Status> quote;
     /// `quote.state`: accepted, pending, rejected, revoked, deleted,
     /// unauthorized. Empty where the server sent no state.

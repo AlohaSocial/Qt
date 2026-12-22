@@ -464,6 +464,84 @@ private slots:
         QCOMPARE(shown.poll->options.at(0).votesCount.value_or(-1), 3);
     }
 
+    void whatAPostDrawsSurvivesTheCache()
+    {
+        Status quoted = makeStatus(1, QStringLiteral("<p>the quoted words</p>"));
+        Status s = makeStatus(2);
+        s.quote = std::make_shared<const Status>(quoted);
+        s.quoteOfId = quoted.id;
+        s.quoteState = QStringLiteral("accepted");
+        s.reactions = {Reaction{QStringLiteral("🎉"), 3, true, std::nullopt}};
+        StatusEvent event;
+        event.name = QStringLiteral("Picnic");
+        event.start = QDateTime(QDate(2027, 5, 1), QTime(12, 0), QTimeZone::UTC);
+        event.location = QStringLiteral("The park");
+        s.event = event;
+        s.application = StatusApplication{QStringLiteral("Aloha Social"),
+                                          QUrl(QStringLiteral("https://aloha.social"))};
+        s.dislikesCount = 4;
+        Poll poll;
+        poll.id = QStringLiteral("p");
+        poll.options = {PollOption{QStringLiteral("Yes"), 1}};
+        poll.votersCount = 1;
+        poll.ownVotes = {0};
+        s.poll = poll;
+        repo_->merge(kAccount, kTimeline, {s}, true, false);
+
+        Status back = repo_->statuses(kAccount, kTimeline).first();
+        QCOMPARE(back.reactions.size(), 1);
+        QCOMPARE(back.reactions.first().count, 3);
+        QVERIFY(back.reactions.first().me);
+        QVERIFY(back.event.has_value());
+        QCOMPARE(back.event->name, QStringLiteral("Picnic"));
+        QCOMPARE(back.event->start, event.start);
+        QVERIFY(back.application.has_value());
+        QCOMPARE(back.application->name, QStringLiteral("Aloha Social"));
+        QCOMPARE(back.quoteState, QStringLiteral("accepted"));
+        QVERIFY2(back.quote, "the quoted post is drawn from the cache too");
+        QCOMPARE(back.quote->content, quoted.content);
+        QCOMPARE(back.dislikesCount.value_or(0), 4);
+        QCOMPARE(back.poll->votersCount.value_or(0), 1);
+        QCOMPARE(back.poll->ownVotes, QList<int>{0});
+
+        // A list leaves out the app; the opened post had said it.
+        Status again = s;
+        again.application.reset();
+        again.reactions.clear();
+        again.quoteState = QStringLiteral("revoked");
+        again.quote.reset();
+        repo_->merge(kAccount, kTimeline, {again}, true, false);
+        back = repo_->statuses(kAccount, kTimeline).first();
+        QVERIFY(back.application.has_value());
+        QVERIFY(back.reactions.isEmpty());
+        QVERIFY2(!back.quote, "a revoked quote is not drawn from an older copy");
+    }
+
+    void aFresherCopyReplacesEverything()
+    {
+        // The author renamed themself, and the edit changed the audience,
+        // the hashtags and the mentions.
+        Status s = makeStatus(1);
+        repo_->merge(kAccount, kTimeline, {s}, true, false);
+        s.account.displayName = QStringLiteral("Alice, renamed");
+        s.visibilityRaw = QStringLiteral("unlisted");
+        s.language = QStringLiteral("de");
+        Tag tag;
+        tag.name = QStringLiteral("spring");
+        s.tags = {tag};
+        Mention m;
+        m.id = QStringLiteral("7");
+        m.acct = QStringLiteral("bob@b.example");
+        s.mentions = {m};
+        QVERIFY(repo_->updateStatus(kAccount, s));
+        const auto back = repo_->status(kAccount, s.id);
+        QCOMPARE(back->account.displayName, QStringLiteral("Alice, renamed"));
+        QCOMPARE(back->visibilityRaw, QStringLiteral("unlisted"));
+        QCOMPARE(back->language, QStringLiteral("de"));
+        QCOMPARE(back->tags.size(), 1);
+        QCOMPARE(back->mentions.size(), 1);
+    }
+
     void blockingRemovesTheAuthorsPostsAndTheirBoosts()
     {
         Status mine = makeStatus(1);

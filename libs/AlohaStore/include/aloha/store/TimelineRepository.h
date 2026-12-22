@@ -121,6 +121,10 @@ public:
                                           int limit = 200);
     [[nodiscard]] std::optional<models::Status> status(const QString& accountId,
                                                        const QString& serverId);
+    /// Several posts at once, with what they boost and quote, in a fixed
+    /// number of reads.
+    [[nodiscard]] QHash<QString, models::Status> statusesById(const QString& accountId,
+                                                              const QStringList& ids);
     [[nodiscard]] QList<models::Status> statuses(const QString& accountId,
                                                  const QString& timelineKey,
                                                  int limit = 200);
@@ -159,9 +163,6 @@ Q_SIGNALS:
 private:
     [[nodiscard]] bool writeStatus(QSqlDatabase&, const QString& accountId,
                                    const models::Status&);
-    [[nodiscard]] std::optional<models::Status> readStatus(const QString& accountId,
-                                                           const QString& serverId,
-                                                           int depth);
     [[nodiscard]] qint64 nextPosition(QSqlDatabase&, const QString& accountId,
                                       const QString& key, bool atHead);
 

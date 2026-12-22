@@ -6,6 +6,7 @@
 
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QSet>
 #include <QSqlError>
 #include <QTimeZone>
 #include <QSqlQuery>
@@ -47,9 +48,23 @@ bool TimelineRepository::writeStatus(QSqlDatabase& db, const QString& accountId,
         " reblogged, bookmarked, pinned, muted, in_reply_to_id, reblog_of_id, "
         " quote_of_id, author_json, attachments_json, tags_json, mentions_json, "
         " emojis_json, card_json, poll_json, content_kind, primary_media_aspect, "
-        " primary_media_duration, cached_at, in_reply_to_account_id) "
-        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
+        " primary_media_duration, cached_at, in_reply_to_account_id, "
+        " reactions_json, event_json, application_json, quote_state, dislikes_count) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
         "ON CONFLICT(account_id, server_id) DO UPDATE SET "
+        " uri=excluded.uri, url=excluded.url, created_at=excluded.created_at, "
+        " visibility=excluded.visibility, language=excluded.language, "
+        " in_reply_to_id=excluded.in_reply_to_id, "
+        " in_reply_to_account_id=excluded.in_reply_to_account_id, "
+        " reblog_of_id=excluded.reblog_of_id, quote_of_id=excluded.quote_of_id, "
+        " author_json=excluded.author_json, tags_json=excluded.tags_json, "
+        " content_kind=excluded.content_kind, "
+        " primary_media_aspect=excluded.primary_media_aspect, "
+        " primary_media_duration=excluded.primary_media_duration, "
+        " reactions_json=excluded.reactions_json, event_json=excluded.event_json, "
+        " quote_state=excluded.quote_state, dislikes_count=excluded.dislikes_count, "
+        // The app a post was written with comes with the opened post only.
+        " application_json=COALESCE(excluded.application_json, application_json), "
         " content=excluded.content, plain_text=excluded.plain_text, "
         " edited_at=excluded.edited_at, replies_count=excluded.replies_count, "
         " reblogs_count=excluded.reblogs_count, "
@@ -127,15 +142,36 @@ bool TimelineRepository::writeStatus(QSqlDatabase& db, const QString& accountId,
                                               : QVariant());
     q.addBindValue(QDateTime::currentSecsSinceEpoch());
     q.addBindValue(s.inReplyToAccountId ? QVariant(*s.inReplyToAccountId) : QVariant());
+    QJsonArray reactions;
+    for (const models::Reaction& r : s.reactions) {
+        reactions.append(r.toJson());
+    }
+    q.addBindValue(encodeArray(reactions));
+    q.addBindValue(s.event ? QVariant(encode(s.event->toJson())) : QVariant());
+    QVariant application;
+    if (s.application) {
+        QJsonObject app{{QStringLiteral("name"), s.application->name}};
+        if (s.application->website) {
+            app[u"website"] = s.application->website->toString();
+        }
+        application = encode(app);
+    }
+    q.addBindValue(application);
+    q.addBindValue(notNull(s.quoteState));
+    q.addBindValue(s.dislikesCount ? QVariant(*s.dislikesCount) : QVariant());
 
     if (!q.exec()) {
         qWarning("status write failed: %s", qPrintable(q.lastError().text()));
+        db_.report(q.lastError());
         return false;
     }
     // A boost carries its target, which is a status in its own right and must
-    // be stored once — 04 §3.
-    if (s.reblog) {
-        return writeStatus(db, accountId, *s.reblog);
+    // be stored once — 04 §3. So is the post a quote embeds.
+    if (s.reblog && !writeStatus(db, accountId, *s.reblog)) {
+        return false;
+    }
+    if (s.quote && s.quote->id != s.id && !writeStatus(db, accountId, *s.quote)) {
+        return false;
     }
     return true;
 }
@@ -301,22 +337,30 @@ QList<TimelineEntry> TimelineRepository::entries(const QString& accountId,
 {
     QList<TimelineEntry> out;
     const QList<TimelineRow> all = rows(accountId, timelineKey, limit);
+    QStringList ids;
+    for (const TimelineRow& row : all) {
+        if (!row.isGapMarker) {
+            ids.append(row.statusId);
+        }
+    }
+    QHash<QString, models::Status> found = statusesById(accountId, ids);
     for (qsizetype i = 0; i < all.size(); ++i) {
         const TimelineRow& row = all.at(i);
         if (row.isGapMarker) {
             // A gap at the very bottom of what is shown has nothing below it
             // to load towards yet; paging older reaches it. One between two
-            // posts is drawn.
-            if (!out.isEmpty() && i + 1 < all.size()) {
+            // posts is drawn, and only once where a deletion took all the
+            // posts between two.
+            if (!out.isEmpty() && !out.last().isGap() && i + 1 < all.size()) {
                 TimelineEntry gap;
                 gap.gapId = row.statusId;
                 out.append(gap);
             }
             continue;
         }
-        if (auto s = status(accountId, row.statusId)) {
+        if (const auto it = found.find(row.statusId); it != found.end()) {
             TimelineEntry entry;
-            entry.status = std::move(*s);
+            entry.status = std::move(*it);
             out.append(std::move(entry));
         }
     }
@@ -565,45 +609,52 @@ QList<TimelineRow> TimelineRepository::rows(const QString& accountId,
     return out;
 }
 
-std::optional<models::Status> TimelineRepository::status(const QString& accountId,
-                                                          const QString& serverId)
+namespace {
+
+// Every column writeStatus() fills is read back. A field written and never
+// read is a field the cache silently drops: a boost painted from cache used
+// to be its empty wrapper, and a poll, a link card or a mention vanished on
+// the first reload.
+constexpr auto kStatusColumns =
+    "server_id, uri, url, created_at, content, spoiler_text, "
+    "visibility, sensitive, replies_count, reblogs_count, favourites_count, "
+    "favourited, reblogged, bookmarked, author_json, attachments_json, "
+    "tags_json, edited_at, language, pinned, muted, in_reply_to_id, "
+    "in_reply_to_account_id, reblog_of_id, quote_of_id, mentions_json, "
+    "emojis_json, card_json, poll_json, reactions_json, event_json, "
+    "application_json, quote_state, dislikes_count";
+
+QJsonObject objectAt(const QSqlQuery& q, int column)
 {
-    return readStatus(accountId, serverId, 0);
+    const QString json = q.value(column).toString();
+    return json.isEmpty() ? QJsonObject{} : QJsonDocument::fromJson(json.toUtf8()).object();
 }
 
-std::optional<models::Status> TimelineRepository::readStatus(const QString& accountId,
-                                                              const QString& serverId,
-                                                              int depth)
+template <typename T>
+QList<T> listAt(const QSqlQuery& q, int column)
 {
-    QSqlDatabase db = db_.connection();
-    QSqlQuery q(db);
-    // Every column writeStatus() fills is read back. A field written and
-    // never read is a field the cache silently drops: a boost painted from
-    // cache used to be its empty wrapper, and a poll, a link card or a
-    // mention vanished on the first reload.
-    q.prepare(QStringLiteral(
-        "SELECT server_id, uri, url, created_at, content, spoiler_text, "
-        " visibility, sensitive, replies_count, reblogs_count, favourites_count, "
-        " favourited, reblogged, bookmarked, author_json, attachments_json, "
-        " tags_json, content_kind, plain_text, edited_at, language, pinned, "
-        " muted, in_reply_to_id, in_reply_to_account_id, reblog_of_id, "
-        " quote_of_id, mentions_json, emojis_json, card_json, poll_json "
-        "FROM status WHERE account_id = ? AND server_id = ?"));
-    q.addBindValue(accountId);
-    q.addBindValue(serverId);
-    q.exec();
-    if (!q.next()) {
-        return std::nullopt;
+    const QString json = q.value(column).toString();
+    if (json.size() <= 2) {
+        return {};   // "[]", or nothing
     }
-    models::Status s;
-    s.id          = q.value(0).toString();
-    s.uri         = q.value(1).toString();
-    const QString url = q.value(2).toString();
-    if (!url.isEmpty()) {
+    return models::lossyArray<T>(QJsonDocument::fromJson(json.toUtf8()).array());
+}
+
+struct StoredStatus {
+    models::Status status;
+    QString reblogOf;
+};
+
+StoredStatus readRow(const QSqlQuery& q)
+{
+    StoredStatus row;
+    models::Status& s = row.status;
+    s.id  = q.value(0).toString();
+    s.uri = q.value(1).toString();
+    if (const QString url = q.value(2).toString(); !url.isEmpty()) {
         s.url = QUrl(url);
     }
-    s.createdAt   = QDateTime::fromSecsSinceEpoch(q.value(3).toLongLong(),
-                                                  QTimeZone::UTC);
+    s.createdAt   = QDateTime::fromSecsSinceEpoch(q.value(3).toLongLong(), QTimeZone::UTC);
     s.content     = q.value(4).toString();
     s.spoilerText = q.value(5).toString();
     s.visibilityRaw = q.value(6).toString();
@@ -615,61 +666,153 @@ std::optional<models::Status> TimelineRepository::readStatus(const QString& acco
     s.favourited  = q.value(11).toBool();
     s.reblogged   = q.value(12).toBool();
     s.bookmarked  = q.value(13).toBool();
-
-    const QJsonObject author =
-        QJsonDocument::fromJson(q.value(14).toString().toUtf8()).object();
-    if (auto a = models::Account::fromJson(author)) {
+    if (auto a = models::Account::fromJson(objectAt(q, 14))) {
         s.account = std::move(a.value());
     }
-    const QJsonArray attachments =
-        QJsonDocument::fromJson(q.value(15).toString().toUtf8()).array();
-    s.attachments = models::lossyArray<models::MediaAttachment>(attachments);
-    const QJsonArray tags =
-        QJsonDocument::fromJson(q.value(16).toString().toUtf8()).array();
-    s.tags = models::lossyArray<models::Tag>(tags);
-
-    if (!q.value(19).isNull() && q.value(19).toLongLong() > 0) {
-        s.editedAt = QDateTime::fromSecsSinceEpoch(q.value(19).toLongLong(),
-                                                   QTimeZone::UTC);
+    s.attachments = listAt<models::MediaAttachment>(q, 15);
+    s.tags        = listAt<models::Tag>(q, 16);
+    if (q.value(17).toLongLong() > 0) {
+        s.editedAt = QDateTime::fromSecsSinceEpoch(q.value(17).toLongLong(), QTimeZone::UTC);
     }
-    s.language = q.value(20).toString();
-    s.pinned   = q.value(21).toBool();
-    s.muted    = q.value(22).toBool();
-    if (const QString v = q.value(23).toString(); !v.isEmpty()) {
+    s.language = q.value(18).toString();
+    s.pinned   = q.value(19).toBool();
+    s.muted    = q.value(20).toBool();
+    if (const QString v = q.value(21).toString(); !v.isEmpty()) {
         s.inReplyToId = v;
     }
-    if (const QString v = q.value(24).toString(); !v.isEmpty()) {
+    if (const QString v = q.value(22).toString(); !v.isEmpty()) {
         s.inReplyToAccountId = v;
     }
-    const QString reblogOf = q.value(25).toString();
-    if (const QString v = q.value(26).toString(); !v.isEmpty()) {
+    row.reblogOf = q.value(23).toString();
+    if (const QString v = q.value(24).toString(); !v.isEmpty()) {
         s.quoteOfId = v;
     }
-    s.mentions = models::lossyArray<models::Mention>(
-        QJsonDocument::fromJson(q.value(27).toString().toUtf8()).array());
-    s.emojis = models::lossyArray<models::CustomEmoji>(
-        QJsonDocument::fromJson(q.value(28).toString().toUtf8()).array());
-    if (const QString card = q.value(29).toString(); !card.isEmpty()) {
-        if (auto c = models::Card::fromJson(
-                QJsonDocument::fromJson(card.toUtf8()).object())) {
+    s.mentions = listAt<models::Mention>(q, 25);
+    s.emojis   = listAt<models::CustomEmoji>(q, 26);
+    if (const QJsonObject card = objectAt(q, 27); !card.isEmpty()) {
+        if (auto c = models::Card::fromJson(card)) {
             s.card = std::move(c.value());
         }
     }
-    if (const QString poll = q.value(30).toString(); !poll.isEmpty()) {
-        if (auto p = models::Poll::fromJson(
-                QJsonDocument::fromJson(poll.toUtf8()).object())) {
+    if (const QJsonObject poll = objectAt(q, 28); !poll.isEmpty()) {
+        if (auto p = models::Poll::fromJson(poll)) {
             s.poll = std::move(p.value());
         }
     }
-    // 04 §3 — a boost's target is stored once, as a status of its own, and
-    // reattached here. One level only: a boost of a boost is not a thing the
-    // server sends, and a cycle in a corrupt cache must not recurse forever.
-    if (!reblogOf.isEmpty() && reblogOf != s.id && depth == 0) {
-        if (auto inner = readStatus(accountId, reblogOf, depth + 1)) {
-            s.reblog = std::make_shared<const models::Status>(std::move(*inner));
+    s.reactions = listAt<models::Reaction>(q, 29);
+    if (const QJsonObject event = objectAt(q, 30); !event.isEmpty()) {
+        s.event = models::StatusEvent::fromJson(event);
+    }
+    if (const QJsonObject app = objectAt(q, 31); !app.isEmpty()) {
+        s.application = models::StatusApplication{app[u"name"].toString(),
+                                                  models::readUrl(app[u"website"])};
+    }
+    s.quoteState = q.value(32).toString();
+    if (!q.value(33).isNull()) {
+        s.dislikesCount = q.value(33).toInt();
+    }
+    return row;
+}
+
+/// The quoted post may be drawn: the server said so, or said nothing at all
+/// (the shape that embeds the post bare).
+bool showsQuote(const models::Status& s)
+{
+    return s.quoteState.isEmpty() || s.quoteState == QLatin1String("accepted");
+}
+
+}  // namespace
+
+std::optional<models::Status> TimelineRepository::status(const QString& accountId,
+                                                          const QString& serverId)
+{
+    auto found = statusesById(accountId, {serverId});
+    const auto it = found.find(serverId);
+    return it == found.end() ? std::nullopt : std::optional{std::move(*it)};
+}
+
+QHash<QString, models::Status> TimelineRepository::statusesById(const QString& accountId,
+                                                                const QStringList& ids)
+{
+    QSqlDatabase db = db_.connection();
+    QHash<QString, StoredStatus> rows;
+    const auto load = [&](const QSet<QString>& wanted) {
+        const QStringList missing = [&] {
+            QStringList out;
+            for (const QString& id : wanted) {
+                if (!id.isEmpty() && !rows.contains(id)) {
+                    out.append(id);
+                }
+            }
+            return out;
+        }();
+        constexpr qsizetype kChunk = 400;   // well under SQLite's limit of variables
+        for (qsizetype from = 0; from < missing.size(); from += kChunk) {
+            const QStringList chunk = missing.mid(from, kChunk);
+            QSqlQuery q(db);
+            q.setForwardOnly(true);
+            q.prepare(QStringLiteral("SELECT %1 FROM status WHERE account_id = ? "
+                                     "AND server_id IN (%2)")
+                          .arg(QLatin1String(kStatusColumns),
+                               QStringList(chunk.size(), QStringLiteral("?")).join(u',')));
+            q.addBindValue(accountId);
+            for (const QString& id : chunk) {
+                q.addBindValue(id);
+            }
+            if (!q.exec()) {
+                db_.report(q.lastError());
+                return;
+            }
+            while (q.next()) {
+                StoredStatus row = readRow(q);
+                const QString id = row.status.id;
+                rows.insert(id, std::move(row));
+            }
+        }
+    };
+
+    // The posts, then what they boost, then what either quotes: three reads
+    // however many posts there are. One level of each: a boost of a boost is
+    // not a thing the server sends, and a cycle in a damaged cache must not
+    // recurse.
+    load(QSet<QString>(ids.begin(), ids.end()));
+    QSet<QString> next;
+    for (const StoredStatus& row : std::as_const(rows)) {
+        next.insert(row.reblogOf);
+    }
+    load(next);
+    next.clear();
+    for (const StoredStatus& row : std::as_const(rows)) {
+        if (row.status.quoteOfId && showsQuote(row.status)) {
+            next.insert(*row.status.quoteOfId);
         }
     }
-    return s;
+    load(next);
+
+    const auto withQuote = [&rows](models::Status s) {
+        if (s.quoteOfId && *s.quoteOfId != s.id && showsQuote(s)) {
+            if (const auto it = rows.constFind(*s.quoteOfId); it != rows.cend()) {
+                s.quote = std::make_shared<const models::Status>(it->status);
+            }
+        }
+        return s;
+    };
+    QHash<QString, models::Status> out;
+    out.reserve(ids.size());
+    for (const QString& id : ids) {
+        const auto it = rows.constFind(id);
+        if (it == rows.cend() || out.contains(id)) {
+            continue;
+        }
+        models::Status s = withQuote(it->status);
+        if (it->reblogOf != id) {
+            if (const auto inner = rows.constFind(it->reblogOf); inner != rows.cend()) {
+                s.reblog = std::make_shared<const models::Status>(withQuote(inner->status));
+            }
+        }
+        out.insert(id, std::move(s));
+    }
+    return out;
 }
 
 int TimelineRepository::removeStatusesByAuthor(const QString& accountId,
@@ -706,12 +849,9 @@ QList<models::Status> TimelineRepository::statuses(const QString& accountId,
                                                     int limit)
 {
     QList<models::Status> out;
-    for (const TimelineRow& row : rows(accountId, timelineKey, limit)) {
-        if (row.isGapMarker) {
-            continue;
-        }
-        if (auto s = status(accountId, row.statusId)) {
-            out.append(std::move(*s));
+    for (TimelineEntry& entry : entries(accountId, timelineKey, limit)) {
+        if (!entry.isGap()) {
+            out.append(std::move(entry.status));
         }
     }
     return out;
