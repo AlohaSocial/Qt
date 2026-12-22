@@ -540,6 +540,181 @@ private slots:
         QCOMPARE(composer_->body(), QStringLiteral("On its way"));
         QTRY_COMPARE(creates().size(), 1);
     }
+
+    // ---- Attachments -----------------------------------------------------------
+
+    void aDescriptionTypedDuringTheUploadIsSent()
+    {
+        startSignedIn();
+        AttachmentModel* tray = composer_->attachments();
+        tray->attach(picture());
+        tray->setDescription(0, QStringLiteral("The beach at Hilo"));
+        QTRY_VERIFY(!tray->busy());
+        QTRY_COMPARE(server_->requestsTo("PUT", QStringLiteral("/api/v1/media/801")).size(), 1);
+        QVERIFY(server_->requestsTo("PUT", QStringLiteral("/api/v1/media/801")).first().body
+                    .contains("beach"));
+    }
+
+    void aDescriptionIsSavedBeforeThePostGoes()
+    {
+        startSignedIn();
+        AttachmentModel* tray = composer_->attachments();
+        tray->attach(picture());
+        QTRY_VERIFY(!tray->busy());
+        server_->clearLog();
+        tray->setDescription(0, QStringLiteral("Lava"));
+        composer_->post();   // before the pause in typing that sends it
+        QTRY_COMPARE(creates().size(), 1);
+        const auto all = server_->requests();
+        const auto at = [&all](const QByteArray& method, const QString& path) {
+            for (qsizetype i = 0; i < all.size(); ++i) {
+                if (all.at(i).method == method && all.at(i).url.path().endsWith(path)) {
+                    return i;
+                }
+            }
+            return qsizetype(-1);
+        };
+        QVERIFY(at("PUT", QStringLiteral("/media/801")) >= 0);
+        QVERIFY(at("PUT", QStringLiteral("/media/801")) < at("POST", kStatuses));
+    }
+
+    void aDescriptionThatIsRefusedIsSaid()
+    {
+        startSignedIn();
+        AttachmentModel* tray = composer_->attachments();
+        tray->attach(picture());
+        QTRY_VERIFY(!tray->busy());
+        server_->answerNext("PUT", QStringLiteral("/media/801"), 500, R"({"error":"Broken"})");
+        tray->setDescription(0, QStringLiteral("Lava"));
+        composer_->post();
+        QTRY_VERIFY(!composer_->posting());
+        QCOMPARE(creates().size(), 0);
+        QVERIFY(!composer_->error().isEmpty());
+        QVERIFY(!composer_->canPost());
+        tray->retry(0);
+        QTRY_VERIFY(composer_->canPost());
+        composer_->post();
+        QTRY_COMPARE(creates().size(), 1);
+    }
+
+    void aFailedAttachmentIsNeverLeftOutQuietly()
+    {
+        startSignedIn();
+        AttachmentModel* tray = composer_->attachments();
+        server_->answerNext("POST", QStringLiteral("/api/v2/media"), 422, R"({"error":"Too big"})");
+        composer_->setBody(QStringLiteral("Look:"));
+        tray->attach(picture());
+        QTRY_VERIFY(!tray->busy());
+        QVERIFY(!composer_->canPost());
+        QVERIFY(composer_->blockedReason().contains(QLatin1String("attachment")));
+        tray->retry(0);
+        QTRY_COMPARE(tray->readyMediaIds().size(), 1);
+        QVERIFY(composer_->canPost());
+    }
+
+    void aLongVideoIsWaitedFor()
+    {
+        startSignedIn();
+        session_->uploader()->setFirstPollDelay(1);
+        AttachmentModel* tray = composer_->attachments();
+        const QByteArray working = R"({"id":"801","url":null,"preview_url":null})";
+        server_->answerNext("POST", QStringLiteral("/api/v2/media"), 202, working);
+        server_->answerNext("GET", QStringLiteral("/api/v1/media/801"), 206, working, 9);
+        tray->attach(picture());
+        QTRY_COMPARE(server_->requestsTo("GET", QStringLiteral("/api/v1/media/801")).size(), 8);
+        QVERIFY(tray->busy());
+        QTRY_VERIFY(composer_->canPost());
+
+        // Cancelled, nobody asks any more; refused, it is said.
+        server_->answerNext("POST", QStringLiteral("/api/v2/media"), 202, R"({"id":"802","url":null})");
+        server_->answerNext("GET", QStringLiteral("/api/v1/media/802"), 422, R"({"error":"Not a video"})");
+        tray->attach(picture());
+        QTRY_VERIFY(!tray->busy());
+        QCOMPARE(tray->data(tray->index(1), AttachmentModel::ErrorRole).toString(),
+                 QStringLiteral("Not a video"));
+        QVERIFY(!composer_->canPost());
+        tray->remove(1);
+        QVERIFY(composer_->canPost());
+    }
+
+    void aDraftKeepsWhatWasNotUploadedYet()
+    {
+        startSignedIn();
+        composer_->setBody(QStringLiteral("With a picture"));
+        composer_->attachments()->attach(picture(), QStringLiteral("A beach"));
+        composer_->saveDraft();
+        const QString id = composer_->draftId();
+        composer_->reset();
+        QCOMPARE(composer_->attachments()->rowCount(), 0);
+        composer_->openDraft(id);
+        QCOMPARE(composer_->attachments()->rowCount(), 1);
+        QTRY_VERIFY(composer_->canPost());
+        // One the server has cleared away meanwhile is sent again.
+        composer_->saveDraft();
+        composer_->reset();
+        server_->answerNext("GET", QStringLiteral("/api/v1/media/802"), 404);
+        server_->clearLog();
+        composer_->openDraft(id);
+        QTRY_COMPARE(server_->requestsTo("POST", QStringLiteral("/api/v2/media")).size(), 1);
+        QTRY_VERIFY(composer_->canPost());
+    }
+
+    void picturesMadeHereArePrivateAndGoWithThePost()
+    {
+        startSignedIn();
+        const QString file = composer_->temporaryImageUrl().toLocalFile();
+        QImage image(4, 4, QImage::Format_RGB32);
+        image.fill(Qt::red);
+        QVERIFY(image.save(file));
+#ifndef Q_OS_WIN
+        const auto others = QFileDevice::ReadGroup | QFileDevice::ReadOther;
+        QVERIFY(!(QFile::permissions(file) & others));
+        QVERIFY(!(QFile::permissions(QFileInfo(file).absolutePath()) & others));
+#endif
+        composer_->attachments()->attach(QUrl::fromLocalFile(file));
+        QTRY_VERIFY(composer_->canPost());
+        // Kept while a draft has it.
+        composer_->saveDraft();
+        const QString id = composer_->draftId();
+        composer_->reset();
+        QVERIFY(QFile::exists(file));
+        composer_->openDraft(id);
+        QTRY_VERIFY(composer_->canPost());
+        QSignalSpy posted(composer_.get(), &ComposerController::posted);
+        composer_->post();
+        QTRY_COMPARE(posted.count(), 1);
+        QVERIFY(!QFile::exists(file));
+    }
+
+    void aFileNameCannotBreakTheUpload()
+    {
+#ifdef Q_OS_WIN
+        QSKIP("Such a name cannot exist there");
+#endif
+        startSignedIn();
+        composer_->attachments()->attach(picture(QStringLiteral("a \"b\"; ü #1.png")));
+        QTRY_VERIFY(composer_->canPost());
+        const auto uploads = server_->requestsTo("POST", QStringLiteral("/api/v2/media"));
+        QCOMPARE(uploads.size(), 1);
+        QVERIFY2(uploads.first().body.contains("filename=\"a %22b%22; ü #1.png\""),
+                 uploads.first().body.left(200).constData());
+    }
+
+    void aFileFromTheNextcloudUsesItsLogin()
+    {
+        startSignedIn();
+        AttachmentModel* tray = composer_->attachments();
+        tray->attachNextcloudFile(QStringLiteral("/Photos/beach.jpg"));
+        // Without the login nothing is asked, and it is said.
+        QTRY_VERIFY(!tray->busy());
+        QVERIFY(!composer_->canPost());
+        QCOMPARE(server_->requestsTo("POST", QStringLiteral("/media/from-file")).size(), 0);
+        session_->postingClient()->setNextcloudLogin(QStringLiteral("alice"), QStringLiteral("app-password"));
+        tray->retry(0);
+        QTRY_VERIFY(composer_->canPost());
+        QVERIFY(server_->requestsTo("POST", QStringLiteral("/media/from-file")).first()
+                    .authorization.startsWith("Basic "));
+    }
 };
 
 QTEST_MAIN(TestPosting)

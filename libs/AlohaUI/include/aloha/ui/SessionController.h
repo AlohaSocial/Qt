@@ -286,6 +286,7 @@ public:
     [[nodiscard]] QString interactionsKind() const { return interactionsKind_; }
     [[nodiscard]] QString interactionsStatusId() const { return interactionsStatusId_; }
     [[nodiscard]] network::MediaUploader* uploader() { return postingUploader_; }
+    [[nodiscard]] network::ApiClient* postingClient() { return postingClient_; }
     [[nodiscard]] QString source() const { return source_; }
     [[nodiscard]] QVariantList sourceChoices() const;
     [[nodiscard]] int newPostsCount() const { return static_cast<int>(held_.size()); }

@@ -410,11 +410,14 @@ QString ComposerController::blockedReason() const
     if (overLimit()) {
         return tr("%n character(s) over the limit.", nullptr, -remaining());
     }
+    if (const QString problem = attachments_->problem(); !problem.isEmpty()) {
+        return problem;
+    }
     // 07 §3 — a post needs *something*: text, media or a poll. A photo with
     // no caption is a complete post and must not be refused for having no
     // words in it.
     const bool hasMedia =
-        attachments_ != nullptr && !attachments_->readyMediaIds().isEmpty();
+        attachments_ != nullptr && attachments_->rowCount() > 0;
     if (body_.trimmed().isEmpty() && !hasMedia && !pollEnabled_ && quoting_.isEmpty()) {
         return tr("Write something, or attach a photo.");
     }
@@ -517,6 +520,7 @@ void ComposerController::reset()
     if (wasEditing) {
         Q_EMIT modeChanged();
     }
+    tidyMedia();
     // The next post is the shown account's, whoever wrote the last one.
     if (author_.id != shown_.id) {
         adopt(shown_);

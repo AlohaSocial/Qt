@@ -8,7 +8,7 @@ import QtQuick.Layouts
 Popup {
     id: root
     property int row: -1
-    property string localPath: ""
+    property url source
     property var previews: []
     property string filter: "original"
     property point focusPoint: Qt.point(0, 0)
@@ -21,16 +21,14 @@ Popup {
     width: Math.min(640, (parent ? parent.width : 640) - Theme.s5)
     padding: Theme.s4
 
-    function edit(row, localPath) {
+    function edit(row, file) {
         root.row = row
-        root.localPath = localPath
+        root.source = file
         root.filter = composer.attachments.filterOf(row)
         root.focusPoint = composer.attachments.focusOf(row)
         root.previews = composer.attachments.filterPreviews(row)
         root.open()
     }
-    readonly property url source: root.localPath.length === 0 ? ""
-                                  : root.localPath.startsWith("file:") ? root.localPath : "file://" + root.localPath
 
     ColumnLayout {
         width: parent.width

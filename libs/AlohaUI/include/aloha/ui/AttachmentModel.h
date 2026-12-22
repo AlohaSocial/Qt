@@ -10,6 +10,9 @@
 #include <QAbstractListModel>
 #include <QPointF>
 #include <QJsonArray>
+#include <QSet>
+#include <QTemporaryDir>
+#include <QTimer>
 #include <QUrl>
 
 namespace aloha::ui {
@@ -41,6 +44,7 @@ public:
 
     explicit AttachmentModel(network::MediaUploader* uploader,
                              QObject* parent = nullptr);
+    ~AttachmentModel() override;
 
     /// The session owns the uploader and hands it over once the account
     /// exists. The model outlives the swap because QML binds to it through a
@@ -63,8 +67,16 @@ public:
     [[nodiscard]] int missingDescriptions() const;
     /// The ids to send with the status, in tray order.
     [[nodiscard]] QStringList readyMediaIds() const;
+    /// Why a post with these cannot go: one of them failed. It is never left
+    /// out on the quiet — it is tried again or removed first.
+    [[nodiscard]] QString problem() const;
+    /// Sends the descriptions and focal points the server does not have yet.
+    /// True while any is on its way; descriptionsSettled() follows.
+    bool saveDescriptions();
+    /// The local files that any tray in the app still needs.
+    [[nodiscard]] static QSet<QString> filesInUse();
 
-    Q_INVOKABLE void attach(const QUrl& localFile);
+    Q_INVOKABLE void attach(const QUrl& localFile, const QString& description = {});
     /// 07 §6 — a file already on the Nextcloud, copied server-side.
     Q_INVOKABLE void attachNextcloudFile(const QString& path);
     Q_INVOKABLE void remove(int row);
@@ -83,12 +95,17 @@ public:
     void clear();
     /// G45/G47 — media already on the server (an edited post's, a
     /// redraft's, a draft's), shown as ready without uploading again.
+    /// `attached` — they belong to a published post, whose edit carries their
+    /// descriptions; the server refuses to change them on their own.
     void addExisting(const QString& mediaId, const QUrl& preview, const QString& description,
-                     bool isVideo);
-    /// [{id, url, description, video}] for a draft.
+                     bool isVideo, bool attached = true, const QString& focus = {});
+    /// The media of a post as the API gives them.
+    void addFromPost(const QJsonArray& mediaAttachments, bool attached);
+    /// Everything there is, for a draft: [{id, url, description, video,
+    /// focus, file, path, saved}]. What is not on the server yet has no id.
     [[nodiscard]] QJsonArray toJson() const;
     void fromJson(const QJsonArray&);
-    /// G45 — an edit's media_attributes: [{id, description}].
+    /// G45 — an edit's media_attributes: [{id, description, focus}].
     [[nodiscard]] QJsonArray mediaAttributes() const;
 
 Q_SIGNALS:
@@ -96,8 +113,13 @@ Q_SIGNALS:
     /// A refusal that happened before anything was uploaded — too many
     /// attachments, a file too large, a type the server will not take.
     void rejected(const QString& reason);
+    /// saveDescriptions() has its answers; false when one was refused, which
+    /// its row says.
+    void descriptionsSettled(bool ok);
 
 private:
+    /// What failed, so that trying again does the right thing.
+    enum class Problem { None, Upload, Processing, Description };
     struct Row {
         int     handle = 0;
         QString mediaId;
@@ -112,6 +134,13 @@ private:
         /// Already attached to a post: its description travels with the
         /// edit, not as a media update the server would refuse.
         bool    existing = false;
+        /// What the server has, and what it is being told.
+        QString savedDescription;
+        QString savedFocus;
+        QString sendingDescription;
+        QString sendingFocus;
+        bool    sending = false;
+        Problem problem = Problem::None;
         /// G50 — the file as chosen, before any filter; the filter; the focus.
         QUrl    originalFile;
         QString filter = QStringLiteral("original");
@@ -121,6 +150,22 @@ private:
     [[nodiscard]] int indexOfHandle(int handle) const;
     [[nodiscard]] int indexOfMediaId(const QString& mediaId) const;
     void touch(int row);
+    void fail(int row, Problem, const QString& reason);
+    /// Uploads the row's file (again).
+    void start(int row);
+    void append(const Row&);
+    [[nodiscard]] static bool unsaved(const Row&);
+    void saveDescription(int row);
+    void settleDescriptions();
+    void drop(const Row&);
+
+    /// Pauses in typing, before a description is sent.
+    QTimer descriptionTimer_;
+    bool awaitingDescriptions_ = false;
+    /// Inside uploader_->upload(), whose refusal has no row to go to yet.
+    bool starting_ = false;
+    QString startFailure_;
+    QTemporaryDir previews_;
 
     network::MediaUploader* uploader_ = nullptr;
     QList<Row> rows_;

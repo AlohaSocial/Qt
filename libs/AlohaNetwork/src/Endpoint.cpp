@@ -806,6 +806,8 @@ Endpoint Endpoint::misc::mediaFromNextcloudFile(const QString& path,
     // 07 §6 — the bytes are copied server-side, so a picture already on the
     // Nextcloud never travels to the machine and back.
     Endpoint e = post(QStringLiteral("api/v1/media/from-file"));
+    // The person's Files: the server takes their Nextcloud login only.
+    e.auth = Auth::NextcloudLogin;
     QUrlQuery form;
     form.addQueryItem(QStringLiteral("path"), path);
     form.addQueryItem(QStringLiteral("description"), description);

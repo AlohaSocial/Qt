@@ -34,7 +34,8 @@ Rectangle {
                 required property string error
                 required property bool isVideo
                 required property string fileName
-                required property string localPath
+                required property url localPath
+                readonly property bool isLocal: localPath.toString().length > 0
                 /// G98 — a description asked of the Nextcloud Assistant.
                 property int describing: 0
                 property bool drafted: false
@@ -117,17 +118,19 @@ Rectangle {
                         color: row.state === 3 ? Theme.destructive
                                                : Theme.secondaryLabel
                         font.pointSize: Theme.caption
-                        elide: Text.ElideMiddle
+                        textFormat: Text.PlainText
+                        elide: row.state === 3 ? Text.ElideNone : Text.ElideMiddle
+                        wrapMode: row.state === 3 ? Text.Wrap : Text.NoWrap
                     }
 
                     TextField {
                         Layout.fillWidth: true
-                        enabled: row.state !== 3
                         placeholderText: qsTr("Describe this for people who "
                                               + "can't see it")
                         text: row.description
-                        onEditingFinished:
-                            composer.attachments.setDescription(row.index, text)
+                        // As it is typed: a field left by pressing Post, or
+                        // while the file is still uploading, counts too.
+                        onTextEdited: composer.attachments.setDescription(row.index, text)
                         color: Theme.label
                         font.pointSize: Theme.caption
                         Accessible.name: qsTr("Description for %1").arg(row.fileName)
@@ -141,7 +144,7 @@ Rectangle {
                     }
                     // G50 — a filter and the focal point.
                     Text {
-                        visible: !row.isVideo && row.localPath.length > 0 && row.state !== 3
+                        visible: !row.isVideo && row.isLocal && row.state !== 3
                         text: qsTr("Edit picture")
                         color: Theme.accent
                         font.pointSize: Theme.caption
@@ -153,7 +156,7 @@ Rectangle {
                     // G98 — asked only when pressed; the text is a draft to check.
                     Text {
                         Layout.fillWidth: true
-                        visible: row.drafted || (!row.isVideo && row.localPath.length > 0
+                        visible: row.drafted || (!row.isVideo && row.isLocal
                                  && row.description.trim().length === 0
                                  && session.nextcloud.assistantCan("core:analyze-images"))
                         text: row.drafted ? qsTr("Drafted by your Nextcloud Assistant — please check it.")
@@ -166,8 +169,7 @@ Rectangle {
                         HoverHandler { cursorShape: !row.drafted && row.describing === 0 ? Qt.PointingHandCursor : Qt.ArrowCursor }
                         TapHandler {
                             enabled: !row.drafted && row.describing === 0
-                            onTapped: row.describing = session.nextcloud.describeImage(
-                                          row.localPath.startsWith("file:") ? row.localPath : "file://" + row.localPath)
+                            onTapped: row.describing = session.nextcloud.describeImage(row.localPath)
                         }
                     }
                 }
@@ -178,7 +180,9 @@ Rectangle {
                     text: "↻"
                     contentItem: Icon { name: "refresh"; fallback: "↻"; size: 16; color: Theme.label }
                     onClicked: composer.attachments.retry(row.index)
-                    Accessible.name: qsTr("Try this upload again")
+                    Accessible.name: qsTr("Try again")
+                    ToolTip.text: qsTr("Try again")
+                    ToolTip.visible: hovered
                 }
                 ToolButton {
                     Layout.alignment: Qt.AlignTop

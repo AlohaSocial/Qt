@@ -193,8 +193,10 @@ Item {
             fileMode: FileDialog.SaveFile
             defaultSuffix: "png"
             onAccepted: {
-                const target = selectedFile.toString().replace("file://", "")
-                card.grabToImage((result) => result.saveToFile(target), Qt.size(1080, 1350))
+                const target = selectedFile
+                card.grabToImage((result) => {
+                    session.toast(result.saveToFile(target) ? qsTr("Saved") : qsTr("Couldn't write the file"))
+                }, Qt.size(1080, 1350))
             }
         }
     }

@@ -431,7 +431,11 @@ private:
     static constexpr int kMinScheduleSeconds = 5 * 60;
 
     // -- Batch 6 -------------------------------------------------------------
+    void sendPost();
     void sendEdit();
+    /// Removes the pictures made here that no draft and no post being
+    /// written needs any more.
+    void tidyMedia() const;
     /// Where a new post's job ends.
     void settlePost(PostJob*, PostJob::Outcome, bool wasScheduled, const QDateTime& when);
     void sendNextWaiting(const QString& accountId);

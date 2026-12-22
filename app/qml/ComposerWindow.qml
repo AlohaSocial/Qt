@@ -928,10 +928,10 @@ ApplicationWindow {
             { name: qsTr("Night"), from: "#232526", to: "#414345", ink: "#ffffff" }]
         onAccepted: card.grabToImage((result) => {
             const url = composer.temporaryImageUrl()
-            if (result.saveToFile(url.toString().replace("file://", ""))) {
-                const row = composer.attachments.count
-                composer.attachments.attach(url)
-                composer.attachments.setDescription(row, composer.body)
+            if (result.saveToFile(url)) {
+                composer.attachments.attach(url, composer.body)
+            } else {
+                attachmentProblem.text = qsTr("The card couldn't be made.")
             }
         }, Qt.size(1080, 1080))
         ColumnLayout {

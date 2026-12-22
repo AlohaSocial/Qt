@@ -68,6 +68,16 @@ public:
     void updateDescription(const QString& mediaId, const QString& description,
                            const QString& focus = {});
 
+    /// Asks after a media the server is still working on, less and less
+    /// often but for as long as it takes, until it is done, has failed or
+    /// stopFollowing() is called. Uploads are followed by themselves.
+    void followProcessing(const QString& mediaId);
+    void stopFollowing(const QString& mediaId);
+    /// Whether the server still has a media uploaded earlier; gone() if not.
+    void check(const QString& mediaId);
+    /// Before the first question; for tests.
+    void setFirstPollDelay(int ms);
+
     void cancel(int handle);
     void cancelAll();
 
@@ -82,7 +92,11 @@ Q_SIGNALS:
     void failed(int handle, const QString& reason);
     /// A 202 that has since been polled to completion.
     void processingFinished(const QString& mediaId, const QUrl& url);
+    /// The server could not process it, or lost it on the way.
+    void processingFailed(const QString& mediaId, const QString& reason);
     void descriptionUpdated(const QString& mediaId);
+    void descriptionFailed(const QString& mediaId, const QString& reason);
+    void gone(const QString& mediaId);
 
 private:
     void pollProcessing(const QString& mediaId, int attempt);

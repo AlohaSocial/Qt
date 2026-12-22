@@ -104,6 +104,19 @@ QList<Draft> DraftRepository::outbox(const QString& accountId) const
     return query(accountId, true);
 }
 
+QStringList DraftRepository::mediaOfAll() const
+{
+    QStringList out;
+    QSqlDatabase db = db_.connection();
+    QSqlQuery q(db);
+    if (q.exec(QStringLiteral("SELECT media_json FROM draft WHERE media_json <> '[]'"))) {
+        while (q.next()) {
+            out.append(q.value(0).toString());
+        }
+    }
+    return out;
+}
+
 QStringList DraftRepository::outboxAccounts() const
 {
     QStringList out;

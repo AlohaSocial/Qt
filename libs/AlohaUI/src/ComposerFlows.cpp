@@ -6,7 +6,9 @@
 #include "aloha/ui/ComposerController.h"
 
 #include "aloha/network/Endpoint.h"
+#include "aloha/models/Json.h"
 #include "aloha/store/DraftRepository.h"
+#include "aloha/ui/PrivateMedia.h"
 
 #include <QClipboard>
 #include <QDir>
@@ -16,7 +18,6 @@
 #include <QJsonDocument>
 #include <QLocale>
 #include <QMimeData>
-#include <QStandardPaths>
 
 #include <algorithm>
 
@@ -25,11 +26,6 @@ namespace aloha::ui {
 namespace {
 
 QString newKey() { return QUuid::createUuid().toString(QUuid::WithoutBraces); }
-
-bool isVideoType(const QString& type)
-{
-    return type == QLatin1String("video") || type == QLatin1String("gifv");
-}
 
 }  // namespace
 
@@ -275,6 +271,7 @@ void ComposerController::deleteDraft(const QString& id)
     if (id == draftId_) {
         draftId_.clear();
     }
+    tidyMedia();
     Q_EMIT draftsChanged();
 }
 
@@ -359,6 +356,7 @@ void ComposerController::sendNextWaiting(const QString& accountId)
     }
     const auto endRun = [this, accountId] {
         const int sent = outboxRuns_.take(accountId).sent;
+        tidyMedia();
         if (sent > 0) {
             Q_EMIT outboxSent(sent, accountId);
         }
@@ -419,10 +417,30 @@ void ComposerController::post()
         return;
     }
     autosave_.stop();
+    if (attachments_->saveDescriptions()) {
+        // The descriptions first: once the post is up, the server takes no
+        // more of them.
+        setPosting(true);
+        connect(attachments_, &AttachmentModel::descriptionsSettled, this, [this](bool ok) {
+            if (!posting_) {
+                return;
+            }
+            setPosting(false, ok ? QString() : attachments_->problem());
+            if (ok) {
+                post();
+            }
+        }, Qt::SingleShotConnection);
+        return;
+    }
     if (!editingId_.isEmpty()) {
         sendEdit();
         return;
     }
+    sendPost();
+}
+
+void ComposerController::sendPost()
+{
     // Kept as a draft first, so nothing written is lost whatever happens.
     const store::Draft d = toDraft();
     draftId_ = d.id;
@@ -557,14 +575,7 @@ void ComposerController::beginEdit(const QString& statusId)
                     visibility_ = s.value(u"visibility").toString(visibility_);
                     language_ = s.value(u"language").toString(language_);
                     sensitive_ = s.value(u"sensitive").toBool();
-                    for (const QJsonValue& v : s.value(u"media_attachments").toArray()) {
-                        const QJsonObject m = v.toObject();
-                        attachments_->addExisting(
-                            m.value(u"id").toString(),
-                            QUrl(m.value(u"preview_url").toString(m.value(u"url").toString())),
-                            m.value(u"description").toString(),
-                            isVideoType(m.value(u"type").toString()));
-                    }
+                    attachments_->addFromPost(s.value(u"media_attachments").toArray(), true);
                     const QJsonObject poll = s.value(u"poll").toObject();
                     if (!poll.isEmpty()) {
                         pollEnabled_ = true;
@@ -610,13 +621,7 @@ void ComposerController::redraft(const QString& statusId)
             language_ = s.value(u"language").toString(language_);
             sensitive_ = s.value(u"sensitive").toBool();
             replyToId_ = s.value(u"in_reply_to_id").toString();
-            for (const QJsonValue& v : s.value(u"media_attachments").toArray()) {
-                const QJsonObject m = v.toObject();
-                attachments_->addExisting(
-                    m.value(u"id").toString(),
-                    QUrl(m.value(u"preview_url").toString(m.value(u"url").toString())),
-                    m.value(u"description").toString(), isVideoType(m.value(u"type").toString()));
-            }
+            attachments_->addFromPost(s.value(u"media_attachments").toArray(), false);
             const QJsonObject poll = s.value(u"poll").toObject();
             if (!poll.isEmpty()) {
                 pollEnabled_ = true;
@@ -730,15 +735,23 @@ void ComposerController::attachGif(const QString& slug, const QString& title)
     e.method = network::Endpoint::Method::Post;
     e.path = QStringLiteral("api/v1/media/from-gif");
     e.withJsonBody(QJsonObject{{QStringLiteral("slug"), slug}});
-    client_->send(e).then(this, [this, title](const network::Result<network::Response>& r) {
+    const QString owner = draftOwner();
+    client_->send(e).then(this, [this, title, owner](const network::Result<network::Response>& r) {
         if (!r) {
             Q_EMIT notice(tr("Couldn't add the GIF"));
             return;
         }
+        if (posting_ || draftOwner() != owner) {
+            return;
+        }
         const QJsonObject m = r->object();
-        attachments_->addExisting(m.value(u"id").toString(),
+        const int row = attachments_->rowCount();
+        attachments_->addExisting(models::readId(m.value(u"id")),
                                   QUrl(m.value(u"preview_url").toString(m.value(u"url").toString())),
-                                  m.value(u"description").toString(title), true);
+                                  m.value(u"description").toString(), true, false);
+        if (m.value(u"description").toString().isEmpty()) {
+            attachments_->setDescription(row, title);
+        }
     });
 }
 
@@ -1092,13 +1105,27 @@ void ComposerController::postScheduledNow(const QString& id)
         });
 }
 
+void ComposerController::tidyMedia() const
+{
+    if (draftStore_ == nullptr) {
+        return;
+    }
+    QSet<QString> keep = AttachmentModel::filesInUse();
+    for (const QString& json : draftStore_->mediaOfAll()) {
+        for (const QJsonValue& v : QJsonDocument::fromJson(json.toUtf8()).array()) {
+            if (const QString file = v.toObject().value(u"file").toString(); !file.isEmpty()) {
+                keep.insert(file);
+            }
+        }
+    }
+    privatemedia::sweep(keep);
+}
+
 // -- Clipboard and text cards -----------------------------------------------------
 
 QUrl ComposerController::temporaryImageUrl() const
 {
-    const QString dir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
-    return QUrl::fromLocalFile(QDir(dir).filePath(
-        QStringLiteral("aloha-%1.png").arg(QUuid::createUuid().toString(QUuid::Id128))));
+    return QUrl::fromLocalFile(privatemedia::newFile(QStringLiteral("png")));
 }
 
 bool ComposerController::pasteFromClipboard()
