@@ -311,9 +311,13 @@ void SessionController::readNotificationPages(bool grouped, const QString& filte
                 // The capability probe said v2 and the server disagrees.
                 capabilities_.groupedNotifications = false;
                 refreshNotifications();
+                return;
             }
+            setNotificationsError(r.error().serverMessage.isEmpty() ? r.error().toString()
+                                                                    : r.error().serverMessage);
             return;
         }
+        setNotificationsError({});
         const QList<models::Notification> page = decodeNotifications(*r);
         QSet<QString> known;
         for (const models::Notification& n : std::as_const(collected)) {

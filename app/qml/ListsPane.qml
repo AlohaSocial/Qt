@@ -116,11 +116,20 @@ Item {
                 }
             }
 
+            ListState {
+                id: failure
+                anchors.centerIn: parent
+                width: 260
+                visible: list.count === 0 && failed
+                loading: root.lists.loading
+                error: root.lists.error
+                onRetry: root.lists.refresh()
+            }
             Text {
                 anchors.centerIn: parent
                 width: 260
                 horizontalAlignment: Text.AlignHCenter
-                visible: list.count === 0 && !root.lists.loading
+                visible: list.count === 0 && !root.lists.loading && !failure.failed
                 // 02 §3 — a server without the routes is not broken. But
                 // "this server doesn't support lists" is a claim about a
                 // server, and there isn't one until we are signed in to it.

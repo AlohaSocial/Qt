@@ -668,6 +668,43 @@ private slots:
         }
     }
 
+    /// A list that could not be loaded says so, with a way to try again.
+    void aListThatFailedIsNotAnEmptyOne()
+    {
+        start();
+        const QString again = QStringLiteral("Try again");
+        app_->server.setOffline(true);
+        for (const auto& [open, close] : {std::pair{"showMode(sidebar.listsMode); app.lists.refresh()", ""},
+                                          std::pair{"app.saved.showBookmarks()", "app.saved.close()"},
+                                          std::pair{"app.openProfile('5')", "app.profile.close()"},
+                                          std::pair{"app.openThread('no-such-post')", "app.closeThread()"},
+                                          std::pair{"app.openThread(posts.statusIdAt(2))", "app.closeThread()"}}) {
+            app_->server.setOffline(true);
+            app_->eval(QString::fromLatin1(open));
+            QTRY_VERIFY2(app_->named(again, QAccessible::Button) != nullptr, open);
+            QTest::qWait(50);
+            if (open == QLatin1String("app.openProfile('5')")) {
+                app_->shot(QStringLiteral("profile-failed"));
+            }
+            app_->server.setOffline(false);
+            QQuickItem* button = app_->named(again, QAccessible::Button);
+            QVERIFY2(button != nullptr && WindowApp::uncovered(button), open);
+            app_->click(button);
+            if (open != QLatin1String("app.openThread('no-such-post')")) {
+                QTRY_VERIFY2(app_->named(again, QAccessible::Button) == nullptr, open);
+            }
+            app_->eval(QString::fromLatin1(close));
+        }
+
+        app_->server.setOffline(true);
+        app_->eval(QStringLiteral("collectionsWindow.open()"));
+        auto* window = qobject_cast<QQuickWindow*>(app_->object(QStringLiteral("collectionsWindow")));
+        QVERIFY(window != nullptr);
+        QTRY_VERIFY(app_->named(again, QAccessible::Button, window) != nullptr);
+        QVERIFY(app_->named(QStringLiteral("New Collection…"), QAccessible::Button, window) != nullptr);
+        window->close();
+    }
+
     /// Asked first: these cannot be taken back.
     void whatCannotBeUndoneIsAskedFirst()
     {

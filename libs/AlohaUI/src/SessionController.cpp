@@ -451,6 +451,7 @@ void SessionController::resetTimelineState()
     notificationsLoading_ = false;
     notificationsExhausted_ = false;
     notificationsFilterLoaded_.clear();
+    notificationsError_.clear();
     ++notificationsGeneration_;
     ++notificationsListGeneration_;
     notificationsSoon_.stop();
@@ -1685,6 +1686,13 @@ void SessionController::openThread(const QString& statusId)
     openThreadId_ = statusId;
     pages_.forYou()->opened(statusId);
     loadThread(statusId, false);
+}
+
+void SessionController::retryThread()
+{
+    if (!openThreadId_.isEmpty()) {
+        loadThread(openThreadId_, false);
+    }
 }
 
 void SessionController::selectPost(const QString& statusId)
@@ -3350,6 +3358,14 @@ QList<models::Notification> SessionController::decodeNotifications(
         }
     }
     return out;
+}
+
+void SessionController::setNotificationsError(const QString& error)
+{
+    if (notificationsError_ != error) {
+        notificationsError_ = error;
+        Q_EMIT notificationsStateChanged();
+    }
 }
 
 void SessionController::refreshUnreadCount()

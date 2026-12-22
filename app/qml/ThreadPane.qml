@@ -30,6 +30,9 @@ Item {
     /// opened from it opens in the same window.
     property bool inWindow: false
     signal closeRequested()
+    /// In a window: load the thread again.
+    signal retryRequested()
+    function retry() { if (root.inWindow) root.retryRequested(); else root.app.retryThread() }
     readonly property var app: session
     signal mediaRequested(var attachments, int index, string author)
 
@@ -170,27 +173,28 @@ Item {
                 onMediaRequested: (a, i, who) => root.mediaRequested(a, i, who)
                 onFoldRequested: (key) => root.thread.expandFold(key)
             }
+
+            // The post was known; what was said around it could not be read.
+            footer: ListState {
+                width: list.width
+                visible: list.count > 0 && failed
+                height: visible ? implicitHeight + Theme.s3 : 0
+                error: root.thread.error
+                onRetry: root.retry()
+            }
         }
     }
 
     // 05 §11 — every list has three non-default states and each is designed.
-    ColumnLayout {
+    ListState {
         anchors.centerIn: parent
         width: parent.width - Theme.s6
         visible: root.thread.count === 0
-        spacing: Theme.s2
-        Text {
-            Layout.fillWidth: true
-            horizontalAlignment: Text.AlignHCenter
-            textFormat: Text.PlainText
-            text: root.thread.error.length > 0 ? root.thread.error
-                  : root.thread.loading ? qsTr("Loading thread…")
-                  : qsTr("Select a post to see the thread")
-            color: root.thread.error.length > 0 ? Theme.destructive
-                                                : Theme.tertiaryLabel
-            font.pointSize: Theme.footnote
-            wrapMode: Text.Wrap
-        }
+        loading: root.thread.loading
+        error: root.thread.error
+        busy: qsTr("Loading thread…")
+        empty: qsTr("Select a post to see the thread")
+        onRetry: root.retry()
     }
 
     Popup {

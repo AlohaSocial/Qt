@@ -232,20 +232,14 @@ ColumnLayout {
         }
 
         // 05 §11 — designed, not a spinner.
-        ColumnLayout {
+        ListState {
             anchors.centerIn: parent
             width: parent.width - Theme.s6
             visible: list.count === 0 && root.app.followRequestCount === 0
-            Text {
-                Layout.fillWidth: true
-                horizontalAlignment: Text.AlignHCenter
-                textFormat: Text.PlainText
-                text: root.app.signedIn ? qsTr("Nothing here yet")
-                                       : qsTr("Sign in to see your activities")
-                color: Theme.tertiaryLabel
-                font.pointSize: Theme.footnote
-                wrapMode: Text.Wrap
-            }
+            error: root.app.notificationsError
+            empty: root.app.signedIn ? qsTr("Nothing here yet")
+                                     : qsTr("Sign in to see your activities")
+            onRetry: root.app.refreshNotifications()
         }
     }
 

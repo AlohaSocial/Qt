@@ -217,13 +217,23 @@ void ProfileController::openAccount(const QString& accountId)
     }
     open_ = true;
     resetAccount();
+    wanted_ = accountId;
     setLoading(true);
     fetchAccount(accountId);
 }
 
 void ProfileController::reload()
 {
-    if (!open_ || account_.id.isEmpty() || client_ == nullptr) {
+    if (!open_ || client_ == nullptr) {
+        return;
+    }
+    if (account_.id.isEmpty()) {
+        // It never came: ask again for whom it was opened.
+        if (wanted_.startsWith(u'@')) {
+            openHandle(wanted_);
+        } else {
+            openAccount(wanted_);
+        }
         return;
     }
     const int tab = tab_;
@@ -249,6 +259,7 @@ void ProfileController::openHandle(const QString& handle)
     Q_EMIT opened();
     open_ = true;
     resetAccount();
+    wanted_ = u'@' + query;
     setLoading(true);
     const int generation = generation_;
 

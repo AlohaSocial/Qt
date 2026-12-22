@@ -420,24 +420,15 @@ Item {
                 }
             }
 
-            ColumnLayout {
+            ListState {
                 anchors.centerIn: parent
                 width: 280
                 visible: list.count === 0
-                spacing: Theme.s2
-                Text {
-                    Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignHCenter
-                    textFormat: Text.PlainText
-                    text: root.conversations.loading ? qsTr("Loading…")
-                        : root.conversations.error.length > 0
-                          ? root.conversations.error
-                        : !session.signedIn ? qsTr("Sign in to see your direct messages.")
-                        : qsTr("No direct messages.")
-                    color: Theme.tertiaryLabel
-                    font.pointSize: Theme.footnote
-                    wrapMode: Text.Wrap
-                }
+                loading: root.conversations.loading
+                error: root.conversations.error
+                empty: !session.signedIn ? qsTr("Sign in to see your direct messages.")
+                                         : qsTr("No direct messages.")
+                onRetry: root.conversations.refresh()
             }
         }
     }

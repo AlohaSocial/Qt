@@ -9,6 +9,8 @@ Popup {
     id: root
     property string statusId: ""
     property var collections: []
+    property bool loading: false
+    property string error: ""
     modal: true
     anchors.centerIn: Overlay.overlay
     width: Math.min(380, (parent ? parent.width : 380) - Theme.s5)
@@ -18,8 +20,14 @@ Popup {
         root.statusId = id
         root.collections = []
         root.open()
+        root.load()
+    }
+    function load() {
+        root.loading = true
         const call = session.api("GET", "api/v1/collections")
-        call.finished.connect((ok, d) => {
+        call.finished.connect((ok, d, error) => {
+            root.loading = false
+            root.error = ok ? "" : error
             if (ok && d && typeof d.length === "number") root.collections = Array.from(d)
         })
     }
@@ -34,11 +42,13 @@ Popup {
         width: parent.width
         spacing: Theme.s2
         Text { text: qsTr("Add to Collection"); color: Theme.label; font.pointSize: Theme.headline; font.weight: Font.DemiBold }
-        Text {
+        ListState {
             Layout.fillWidth: true
             visible: root.collections.length === 0
-            text: qsTr("You have no collections yet.")
-            color: Theme.secondaryLabel; font.pointSize: Theme.footnote
+            loading: root.loading
+            error: root.error
+            empty: qsTr("You have no collections yet.")
+            onRetry: root.load()
         }
         Repeater {
             model: root.collections

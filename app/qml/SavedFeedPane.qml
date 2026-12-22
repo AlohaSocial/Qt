@@ -148,22 +148,14 @@ Item {
                 onMediaRequested: (a, i, who) => root.openMedia(a, i, who)
             }
 
-            ColumnLayout {
+            ListState {
                 anchors.centerIn: parent
                 width: 300
                 visible: list.count === 0
-                spacing: Theme.s2
-                Text {
-                    Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignHCenter
-                    textFormat: Text.PlainText
-                    text: root.saved.loading ? qsTr("Loading…")
-                        : root.saved.error.length > 0 ? root.saved.error
-                        : qsTr("Nothing here yet.")
-                    color: Theme.tertiaryLabel
-                    font.pointSize: Theme.footnote
-                    wrapMode: Text.Wrap
-                }
+                loading: root.saved.loading
+                error: root.saved.error
+                empty: qsTr("Nothing here yet.")
+                onRetry: root.saved.refresh()
             }
         }
     }

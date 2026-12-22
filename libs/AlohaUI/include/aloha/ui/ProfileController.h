@@ -257,6 +257,7 @@ private:
 
     models::Account account_;
     models::Relationship relationship_;
+    QString wanted_;   ///< the id or @handle it was opened for
     QString noteStyled_;
     QString initials_;
     QVariantList fields_;

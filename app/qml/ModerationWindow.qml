@@ -23,6 +23,8 @@ ApplicationWindow {
     property var accounts: []
     property bool needsPermission: false
     property bool loading: false
+    property string reportsError: ""
+    property string accountsError: ""
     property bool showResolved: false
     signal openStatus(string id)
     signal openProfile(string id)
@@ -31,16 +33,18 @@ ApplicationWindow {
     function list(d) { return d && typeof d.length === "number" && typeof d !== "string" ? Array.from(d) : [] }
     function call(method, path, body, done) {
         const c = session.api(method, path, body)
-        c.finished.connect((ok, d, error) => done(ok, d, error))
+        c.finished.connect((ok, d, error) => done(ok, d, error, c.status))
     }
     function load() {
         root.loading = true
-        call("GET", "api/v1/admin/reports?limit=100" + (root.showResolved ? "&resolved=true" : ""), null, (ok, d, error) => {
+        call("GET", "api/v1/admin/reports?limit=100" + (root.showResolved ? "&resolved=true" : ""), null, (ok, d, error, status) => {
             root.loading = false
-            root.needsPermission = !ok
+            root.needsPermission = !ok && (status === 401 || status === 403)
+            root.reportsError = ok ? "" : error
             root.reports = ok ? list(d) : []
         })
-        call("GET", "api/v1/admin/accounts?limit=100&origin=local", null, (ok, d) => {
+        call("GET", "api/v1/admin/accounts?limit=100&origin=local", null, (ok, d, error) => {
+            root.accountsError = ok ? "" : error
             root.accounts = ok ? list(d) : []
         })
     }
@@ -97,11 +101,13 @@ ApplicationWindow {
                     Item { Layout.fillWidth: true }
                     Button { text: qsTr("Refresh"); flat: true; onClicked: root.load() }
                 }
-                Text {
+                ListState {
+                    Layout.fillWidth: true
                     Layout.margins: Theme.s4
                     visible: !root.loading && root.reports.length === 0
-                    text: qsTr("No reports waiting.")
-                    color: Theme.secondaryLabel; font.pointSize: Theme.footnote
+                    error: root.reportsError
+                    empty: qsTr("No reports waiting.")
+                    onRetry: root.load()
                 }
                 ListView {
                     Layout.fillWidth: true
@@ -213,6 +219,13 @@ ApplicationWindow {
                 TextField { id: accountFilter; Layout.fillWidth: true; Layout.margins: Theme.s4
                             Accessible.name: placeholderText
                             placeholderText: qsTr("Find an account") }
+                ListState {
+                    Layout.fillWidth: true
+                    Layout.margins: Theme.s4
+                    visible: !root.loading && failed
+                    error: root.accountsError
+                    onRetry: root.load()
+                }
                 ListView {
                     Layout.fillWidth: true
                     Layout.fillHeight: true

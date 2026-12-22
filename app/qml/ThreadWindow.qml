@@ -49,6 +49,7 @@ ApplicationWindow {
             thread: root.model
             inWindow: true
             onCloseRequested: root.close()
+            onRetryRequested: session.loadThreadInto(root.model, root.statusId)
             onMediaRequested: (a, i, who) => root.mediaRequested(a, i, who)
         }
     }

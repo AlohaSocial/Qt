@@ -191,6 +191,8 @@ class SessionController : public QObject {
     Q_PROPERTY(bool timelineExhausted READ timelineExhausted NOTIFY timelineStateChanged)
     /// A My Feed page is on its way.
     Q_PROPERTY(bool timelineLoading READ timelineLoading NOTIFY timelineStateChanged)
+    /// Why Activities could not be read, "" when they were.
+    Q_PROPERTY(QString notificationsError READ notificationsError NOTIFY notificationsStateChanged)
     /// G68 — an older page of notifications is on its way; and whether
     /// there is any more to ask for.
     Q_PROPERTY(bool notificationsLoading READ notificationsLoading
@@ -334,6 +336,7 @@ public:
     [[nodiscard]] SafetyPledge* pledge() { return &pledge_; }
     [[nodiscard]] ProfileEditor* profileEditor() { return &profileEditor_; }
     [[nodiscard]] QString avatarUrl() const { return account_.avatarUrl; }
+    [[nodiscard]] QString notificationsError() const { return notificationsError_; }
     [[nodiscard]] bool hasAccount() const { return signedIn() || expired_; }
     [[nodiscard]] QString timelineError() const { return timelineError_; }
 
@@ -431,6 +434,8 @@ public:
     /// descendants. The focused status is already in hand, so the thread
     /// paints before the request returns.
     Q_INVOKABLE void openThread(const QString& statusId);
+    /// Asks again for the thread that could not be loaded.
+    Q_INVOKABLE void retryThread();
     Q_INVOKABLE void closeThread();
 
     // ---- The thread's reply field. G30. ----------------------------------
@@ -959,6 +964,8 @@ private:
     bool unreadCountAvailable_ = true;
     bool notificationsLoading_ = false;
     bool notificationsExhausted_ = false;
+    QString notificationsError_;
+    void setNotificationsError(const QString& error);
     /// The filter the notification list was last loaded with; a page for
     /// another one replaces the list rather than merging into it.
     QString notificationsFilterLoaded_;

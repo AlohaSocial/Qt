@@ -19,6 +19,7 @@ ApplicationWindow {
 
     property var collections: []
     property bool loading: false
+    property string error: ""
     signal openCollection(string id, string title)
 
     function open() { root.show(); root.raise(); root.requestActivate(); load() }
@@ -26,7 +27,11 @@ ApplicationWindow {
     function load() {
         loading = true
         const call = session.api("GET", "api/v1/collections")
-        call.finished.connect((ok, d) => { root.loading = false; if (ok) root.collections = list(d) })
+        call.finished.connect((ok, d, error) => {
+            root.loading = false
+            root.error = ok ? "" : error
+            if (ok) root.collections = list(d)
+        })
     }
     function save(id, title, description, visibility) {
         const call = session.api(id ? "PUT" : "POST", id ? "api/v1/collections/" + id : "api/v1/collections",
@@ -52,12 +57,19 @@ ApplicationWindow {
         }
         Text {
             Layout.fillWidth: true
-            visible: !root.loading && root.collections.length === 0
+            visible: !root.loading && root.collections.length === 0 && root.error.length === 0
             text: qsTr("No collections yet. A collection gathers your posts under a title — "
                        + "add one from a post's menu.")
             color: Theme.secondaryLabel
             font.pointSize: Theme.footnote
             wrapMode: Text.Wrap
+        }
+        ListState {
+            Layout.fillWidth: true
+            visible: failed
+            loading: root.loading
+            error: root.error
+            onRetry: root.load()
         }
         BusyIndicator { visible: root.loading; running: visible; Layout.alignment: Qt.AlignHCenter }
         GridView {

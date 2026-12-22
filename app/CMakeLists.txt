@@ -84,6 +84,7 @@ set(ALOHA_QML
     SettingsSeparator.qml
     ReportSheet.qml
     ConversationsPane.qml
+    ListState.qml
     ListsPane.qml
     SavedFeedPane.qml
     AttachmentTray.qml
