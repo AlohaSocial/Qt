@@ -50,7 +50,12 @@ public:
     /// Reads instance.urls.streaming_api. An absent or empty URL leaves the
     /// client Unavailable and nothing further happens — no request, no timer,
     /// no log line per minute.
-    void configure(const models::ServerCapabilities&, const QString& accessToken);
+    void configure(const models::ServerCapabilities&, const QString& accessToken,
+                   const QUrl& apiBase);
+    /// Whether the account's token may go to `streaming`: the API's own host
+    /// or one under the same domain, and never unencrypted where the API is
+    /// not. The address comes from the server's instance document.
+    [[nodiscard]] static bool mayStreamFrom(const QUrl& streaming, const QUrl& apiBase);
 
     [[nodiscard]] State state() const;
     [[nodiscard]] bool connected() const { return state() == State::Connected; }

@@ -29,6 +29,9 @@ struct SignInResult {
     /// {id, text, hint} for the report sheet.
     QVariantList rules;
     QString serverTitle;
+    /// The app registration the token was issued to: a server revokes a
+    /// token only for that one.
+    network::ClientRegistration registration;
 };
 
 class SignInController : public QObject {
@@ -123,7 +126,8 @@ public:
     Q_INVOKABLE void copyServerSnippet();
 
     /// For tests: where a finished OAuth flow would hand over.
-    void finish(const QString& token, const models::Account& me);
+    void finish(const QString& token, const models::Account& me,
+                const network::ClientRegistration& registration = {});
 
 Q_SIGNALS:
     void changed();

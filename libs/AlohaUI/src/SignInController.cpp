@@ -29,7 +29,9 @@ SignInController::SignInController(QNetworkAccessManager* network, QObject* pare
     });
     connect(oauth_, &network::OAuthFlow::succeeded, this,
             [this](const QString& token, const models::Account& me,
-                   const network::ClientRegistration&) { finish(token, me); });
+                   const network::ClientRegistration& registration) {
+                finish(token, me, registration);
+            });
 }
 
 bool SignInController::isValidAddress(const QString& typed)
@@ -179,9 +181,7 @@ void SignInController::beginAt(const QString& purpose, const QString& handle,
 void SignInController::reset()
 {
     ++attempt_;
-    if (oauth_->isRunning()) {
-        oauth_->cancel();
-    }
+    oauth_->cancel();
     apiBase_.clear();
     instance_ = {};
     capabilities_ = {};
@@ -314,9 +314,11 @@ void SignInController::authorise()
     oauth_->start(apiBase_, apiBase_.host());
 }
 
-void SignInController::finish(const QString& token, const models::Account& me)
+void SignInController::finish(const QString& token, const models::Account& me,
+                              const network::ClientRegistration& registration)
 {
     SignInResult result;
+    result.registration = registration;
     result.token = token;
     result.account = me;
     result.apiBase = apiBase_;

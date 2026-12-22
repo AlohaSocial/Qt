@@ -27,6 +27,7 @@ public:
     [[nodiscard]] std::optional<QString> retrieve(const QString& service,
                                                   const QString& key) override;
     bool remove(const QString& service, const QString& key) override;
+    [[nodiscard]] bool lastReadFailed() const override { return readFailed_; }
     [[nodiscard]] bool isSecure() const override { return true; }
     [[nodiscard]] QString describe() const override;
 
@@ -43,6 +44,7 @@ private:
                                                 bool unlockLocked) const;
 
     mutable QDBusConnection bus_;  // connect() is not const
+    mutable bool readFailed_ = false;
     int promptTimeoutMs_ = 120000;
 };
 

@@ -10,10 +10,11 @@
 namespace aloha::ui {
 
 ApiCall::ApiCall(network::ApiClient* client, const QString& method, const QString& path,
-                 const QVariant& body, QObject* parent)
+                 const QVariant& body, QObject* parent, network::Endpoint::Auth auth)
     : QObject(parent)
 {
     network::Endpoint e;
+    e.auth = auth;
     const QString verb = method.toUpper();
     e.method = verb == QLatin1String("POST")   ? network::Endpoint::Method::Post
              : verb == QLatin1String("PUT")    ? network::Endpoint::Method::Put

@@ -17,7 +17,8 @@ class ApiCall : public QObject {
     Q_OBJECT
 public:
     ApiCall(network::ApiClient* client, const QString& method, const QString& path,
-            const QVariant& body, QObject* parent);
+            const QVariant& body, QObject* parent,
+            network::Endpoint::Auth auth = network::Endpoint::Auth::Token);
 
 Q_SIGNALS:
     /// `data` is the answer's JSON (object or array) as a QVariant; for a

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/platform/CredentialStore.h"
 
+#include <QElapsedTimer>
 #include <QObject>
 
 #if defined(Q_OS_UNIX) && !defined(Q_OS_MACOS)
@@ -11,6 +12,15 @@ namespace aloha::platform {
 namespace {
 
 CredentialStore* g_override = nullptr;
+
+#if defined(Q_OS_UNIX) && !defined(Q_OS_MACOS)
+/// Stands in while no keyring answers. What it does not hold may well be in
+/// the keyring, so a miss is "could not be read", never "not there".
+class NoKeyringStore final : public MemoryCredentialStore {
+public:
+    [[nodiscard]] bool lastReadFailed() const override { return true; }
+};
+#endif
 
 }  // namespace
 
@@ -57,12 +67,17 @@ CredentialStore& CredentialStore::platformInstance()
     // The system keyring when a Secret Service provider is there; otherwise
     // (a headless session, a container, a bare window manager) the sign-in
     // is held for this session only and Settings says so.
+    // An app started at login can be up before the keyring is, so "none"
+    // is asked again, now and then, until something is kept in memory.
     static SecretServiceCredentialStore secretService;
-    static MemoryCredentialStore memory;
-    static CredentialStore* const chosen =
-        secretService.available() ? static_cast<CredentialStore*>(&secretService)
-                                  : &memory;
-    return *chosen;
+    static NoKeyringStore memory;
+    static bool found = secretService.available();
+    static QElapsedTimer asked = [] { QElapsedTimer t; t.start(); return t; }();
+    if (!found && memory.isEmpty() && asked.elapsed() > 5000) {
+        found = secretService.available();
+        asked.restart();
+    }
+    return found ? static_cast<CredentialStore&>(secretService) : memory;
 }
 #elif !defined(Q_OS_MACOS) && !defined(Q_OS_WIN)
 CredentialStore& CredentialStore::platformInstance()

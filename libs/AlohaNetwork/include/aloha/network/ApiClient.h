@@ -54,10 +54,15 @@ public:
     /// travel in an Endpoint — so it needs the bearer this client holds.
     [[nodiscard]] QString accessToken() const { return token_; }
 
+    /// The Nextcloud login of this same account, for the routes that take
+    /// nothing else (Endpoint::Auth::NextcloudLogin). Empty to forget it.
+    void setNextcloudLogin(const QString& user, const QString& appPassword);
+    [[nodiscard]] bool hasNextcloudLogin() const { return !nextcloudPassword_.isEmpty(); }
+
     /// Tests and the mock server inject their own manager. Ownership stays
     /// with the caller.
     void setNetworkAccessManager(QNetworkAccessManager*);
-    [[nodiscard]] QNetworkAccessManager* networkAccessManager() const { return nam_; }
+    [[nodiscard]] QNetworkAccessManager* networkAccessManager();
 
     /// Absolute-URL send, for following a Link header cursor — 02 §4 requires
     /// following the URL rather than rebuilding it.
@@ -82,13 +87,15 @@ Q_SIGNALS:
 private:
     [[nodiscard]] QFuture<Result<Response>> dispatch(const QNetworkRequest&,
                                                      const Endpoint*);
-    [[nodiscard]] QNetworkRequest buildRequest(const QUrl&) const;
+    [[nodiscard]] QNetworkRequest buildRequest(const QUrl&, Endpoint::Auth = Endpoint::Auth::Token) const;
     void ensureManager();
 
     QNetworkAccessManager* nam_ = nullptr;
     bool ownsManager_ = false;
     QUrl    apiBase_;
     QString token_;
+    QString nextcloudUser_;
+    QString nextcloudPassword_;
     RateLimiter limiter_;
     bool authFailureReported_ = false;
 };

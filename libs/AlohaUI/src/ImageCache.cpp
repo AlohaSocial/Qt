@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/ui/ImageCache.h"
 
+#include "aloha/network/NetworkManager.h"
+
 #include <QDir>
 #include <QDirIterator>
 #include <QNetworkAccessManager>
@@ -16,7 +18,7 @@ QString ImageCacheFactory::directory()
 
 QNetworkAccessManager* ImageCacheFactory::create(QObject* parent)
 {
-    auto* nam = new QNetworkAccessManager(parent);
+    auto* nam = network::makeNetworkManager(parent);
     // One cache per manager (the engine makes one per loader thread), over
     // one directory: QNetworkDiskCache keeps each entry in its own file.
     auto* cache = new QNetworkDiskCache(nam);

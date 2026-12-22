@@ -4,6 +4,7 @@
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTimer>
+#include <QUrlQuery>
 
 namespace aloha::network {
 namespace {
@@ -116,21 +117,26 @@ void LoopbackReceiver::handleConnection()
         if (parts.size() >= 2 && parts.front() == "GET") {
             callback = QUrl(QStringLiteral("http://127.0.0.1%1")
                                 .arg(QString::fromUtf8(parts.at(1))));
-            ok = callback.hasQuery();
+            ok = callback.path() == QLatin1String("/oauth-callback") && callback.hasQuery();
+        }
+        if (!ok) {
+            // A favicon, a port scan, a preconnect: answered and forgotten.
+            // The browser's real answer is still to come.
+            socket->write("HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
+            socket->flush();
+            socket->disconnectFromHost();
+            return;
         }
 
-        socket->write(responsePage(ok));
+        const bool refused = QUrlQuery(callback).hasQueryItem(QStringLiteral("error"));
+        socket->write(responsePage(!refused));
         socket->flush();
         socket->disconnectFromHost();
 
         // Accept exactly one request, then stop: a browser that retries, or a
         // stray local probe, must not be able to feed a second code in.
         stop();
-        if (ok) {
-            Q_EMIT redirectReceived(callback);
-        } else {
-            Q_EMIT failed(tr("The browser sent something unexpected."));
-        }
+        Q_EMIT redirectReceived(callback);
     });
 }
 

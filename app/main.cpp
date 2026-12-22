@@ -38,7 +38,6 @@ Q_IMPORT_QML_PLUGIN(AlohaStylePlugin)
 #include "aloha/platform/SystemLook.h"
 #include "aloha/ui/ChromeBridge.h"
 #include "aloha/ui/DesktopController.h"
-#include "aloha/ui/SampleData.h"
 #include "aloha/ui/ComposerController.h"
 #include "aloha/ui/MediaActions.h"
 #include "aloha/ui/NotificationModel.h"
@@ -253,7 +252,6 @@ int main(int argc, char* argv[])
     }
 
     aloha::ui::TimelineModel timelineModel;
-    timelineModel.setStatuses(aloha::ui::sampleTimeline());
 
     aloha::ui::ThreadModel threadModel;
     aloha::ui::ComposerController composer(nullptr);

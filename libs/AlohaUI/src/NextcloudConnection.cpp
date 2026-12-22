@@ -6,10 +6,12 @@
 #include <QJsonArray>
 #include <QUuid>
 
+#include "aloha/network/NetworkManager.h"
 #include "aloha/platform/CredentialStore.h"
 
 #include <QDesktopServices>
 #include <QFileInfo>
+#include <QHostAddress>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkReply>
@@ -30,6 +32,23 @@ QString encodePath(const QString& path)
         parts.append(QString::fromUtf8(QUrl::toPercentEncoding(part)));
     }
     return parts.join(u'/');
+}
+
+/// The address as a folder: "https://host/nextcloud" resolves "remote.php/…"
+/// to the host's root without the slash at its end.
+QUrl asFolder(QUrl url)
+{
+    if (!url.isEmpty() && !url.path().endsWith(u'/')) {
+        url.setPath(url.path() + u'/');
+    }
+    return url;
+}
+
+/// Only an address on the Nextcloud that was asked: the password and the
+/// poll token go there, and one of them opens in the browser.
+bool onServer(const QUrl& url, const QUrl& server)
+{
+    return url.isValid() && network::isSameOrigin(url, server);
 }
 
 }  // namespace
@@ -76,7 +95,7 @@ void NextcloudConnection::setAccount(const QString& accountId, const QUrl& sugge
         if (const auto stored = platform::CredentialStore::instance().retrieve(
                 QString::fromLatin1(kService), accountId_)) {
             const QJsonObject o = QJsonDocument::fromJson(stored->toUtf8()).object();
-            server_ = QUrl(o.value(u"server").toString());
+            server_ = asFolder(QUrl(o.value(u"server").toString()));
             user_ = o.value(u"loginName").toString();
             appPassword_ = o.value(u"appPassword").toString();
         }
@@ -112,20 +131,41 @@ void NextcloudConnection::setSyncDrafts(bool on)
 
 void NextcloudConnection::connectTo(const QString& server)
 {
-    QUrl base = server.trimmed().isEmpty() ? suggested_ : QUrl::fromUserInput(server.trimmed());
+    QString typed = server.trimmed();
+    // A bare name means https: the address is about to be given a password.
+    if (!typed.isEmpty() && !typed.contains(QLatin1String("://"))) {
+        typed.prepend(QLatin1String("https://"));
+    }
+    QUrl base = typed.isEmpty() ? suggested_ : QUrl(typed);
     if (!base.isValid() || base.host().isEmpty()) {
         error_ = tr("Enter your Nextcloud's address.");
         Q_EMIT changed();
         return;
     }
+    const QHostAddress address(base.host());
+    if (base.scheme() != QLatin1String("https")
+        && !(base.scheme() == QLatin1String("http")
+             && (address.isLoopback() || base.host() == QLatin1String("localhost")))) {
+        error_ = tr("Your Nextcloud's address has to start with https://.");
+        Q_EMIT changed();
+        return;
+    }
     base.setPath(base.path().section(QStringLiteral("/index.php"), 0, 0)
                      .section(QStringLiteral("/apps/social"), 0, 0));
+    base.setQuery(QString());
+    base.setFragment(QString());
+    base = asFolder(base);
+    polling_.stop();
     error_.clear();
     QNetworkRequest req(base.resolved(QUrl(QStringLiteral("index.php/login/v2"))));
     req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Aloha Social (desktop)"));
     QNetworkReply* reply = nam_->post(req, QByteArray());
-    connect(reply, &QNetworkReply::finished, this, [this, reply, base] {
+    const QString forAccount = accountId_;
+    connect(reply, &QNetworkReply::finished, this, [this, reply, base, forAccount] {
         reply->deleteLater();
+        if (forAccount != accountId_) {
+            return;
+        }
         const QJsonObject o = QJsonDocument::fromJson(reply->readAll()).object();
         const QJsonObject pollInfo = o.value(u"poll").toObject();
         if (reply->error() != QNetworkReply::NoError || pollInfo.isEmpty()) {
@@ -133,11 +173,21 @@ void NextcloudConnection::connectTo(const QString& server)
             Q_EMIT changed();
             return;
         }
+        const QUrl endpoint(pollInfo.value(u"endpoint").toString());
+        const QUrl login(o.value(u"login").toString());
+        if (!onServer(endpoint, base) || !onServer(login, base)) {
+            // A Nextcloud behind a proxy that does not know its own address
+            // does this too (overwriteprotocol, overwrite.cli.url).
+            error_ = tr("That Nextcloud sent an address on another server, so the sign-in was "
+                        "stopped. Its administrator may need to check its own address settings.");
+            Q_EMIT changed();
+            return;
+        }
         server_ = base;
-        pollEndpoint_ = QUrl(pollInfo.value(u"endpoint").toString());
+        pollEndpoint_ = endpoint;
         pollToken_ = pollInfo.value(u"token").toString();
         pollsLeft_ = 600;   // twenty minutes, as the flow's own token lives
-        open_(QUrl(o.value(u"login").toString()));
+        open_(login);
         polling_.start();
         Q_EMIT changed();
     });
@@ -156,14 +206,22 @@ void NextcloudConnection::poll()
     QUrlQuery form;
     form.addQueryItem(QStringLiteral("token"), pollToken_);
     QNetworkReply* reply = nam_->post(req, form.toString(QUrl::FullyEncoded).toUtf8());
-    connect(reply, &QNetworkReply::finished, this, [this, reply] {
+    const QString forAccount = accountId_;
+    connect(reply, &QNetworkReply::finished, this, [this, reply, forAccount] {
         reply->deleteLater();
+        // Switched away meanwhile, or answered twice: the password belongs
+        // to the account that asked.
+        if (forAccount != accountId_ || !polling_.isActive()) {
+            return;
+        }
         if (reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() != 200) {
             return;   // 404 until the person has said yes
         }
         const QJsonObject o = QJsonDocument::fromJson(reply->readAll()).object();
         polling_.stop();
-        server_ = QUrl(o.value(u"server").toString(server_.toString()));
+        if (const QUrl named(o.value(u"server").toString()); onServer(named, server_)) {
+            server_ = asFolder(named);
+        }
         user_ = o.value(u"loginName").toString();
         appPassword_ = o.value(u"appPassword").toString();
         store();
@@ -200,12 +258,14 @@ void NextcloudConnection::forgetAccount(const QString& accountId)
     auto& store = platform::CredentialStore::instance();
     if (const auto stored = store.retrieve(QString::fromLatin1(kService), accountId)) {
         const QJsonObject o = QJsonDocument::fromJson(stored->toUtf8()).object();
-        const QUrl server(o.value(u"server").toString());
+        const QUrl server = asFolder(QUrl(o.value(u"server").toString()));
         const QString user = o.value(u"loginName").toString();
         const QString password = o.value(u"appPassword").toString();
         if (server.isValid() && !password.isEmpty()) {
             QNetworkRequest req(server.resolved(QUrl(QStringLiteral("ocs/v2.php/core/apppassword"))));
             req.setRawHeader("OCS-APIRequest", "true");
+            req.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                             QNetworkRequest::SameOriginRedirectPolicy);
             req.setRawHeader("Authorization", "Basic " + (user + u':' + password).toUtf8().toBase64());
             QNetworkReply* reply = nam_->deleteResource(req);
             connect(reply, &QNetworkReply::finished, reply, &QObject::deleteLater);
@@ -220,6 +280,8 @@ void NextcloudConnection::disconnectFromServer()
     if (connected()) {
         QNetworkRequest req(server_.resolved(QUrl(QStringLiteral("ocs/v2.php/core/apppassword"))));
         req.setRawHeader("OCS-APIRequest", "true");
+        req.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                         QNetworkRequest::SameOriginRedirectPolicy);
         req.setRawHeader("Authorization",
                          "Basic " + (user_ + u':' + appPassword_).toUtf8().toBase64());
         QNetworkReply* reply = nam_->deleteResource(req);
@@ -243,6 +305,8 @@ QNetworkRequest NextcloudConnection::request(const QString& davPath) const
     QNetworkRequest req(server_.resolved(QUrl(davRoot() + encodePath(davPath))));
     req.setRawHeader("Authorization", "Basic " + (user_ + u':' + appPassword_).toUtf8().toBase64());
     req.setRawHeader("OCS-APIRequest", "true");
+    req.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                     QNetworkRequest::SameOriginRedirectPolicy);
     return req;
 }
 
@@ -400,6 +464,8 @@ QNetworkRequest NextcloudConnection::ocsRequest(const QString& path) const
     QNetworkRequest req(server_.resolved(QUrl(path)));
     req.setRawHeader("Authorization", "Basic " + (user_ + u':' + appPassword_).toUtf8().toBase64());
     req.setRawHeader("OCS-APIRequest", "true");
+    req.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                     QNetworkRequest::SameOriginRedirectPolicy);
     req.setRawHeader("Accept", "application/json");
     req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
     return req;
@@ -589,6 +655,8 @@ void NextcloudConnection::createTalkRoom(const QString& name)
     QNetworkRequest req(server_.resolved(QUrl(QStringLiteral("ocs/v2.php/apps/spreed/api/v4/room"))));
     req.setRawHeader("Authorization", "Basic " + (user_ + u':' + appPassword_).toUtf8().toBase64());
     req.setRawHeader("OCS-APIRequest", "true");
+    req.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                     QNetworkRequest::SameOriginRedirectPolicy);
     req.setRawHeader("Accept", "application/json");
     req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
     // roomType 3: public, so the people in the conversation can join by link.

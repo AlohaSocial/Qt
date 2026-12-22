@@ -670,7 +670,7 @@ private slots:
         // must be scheduled, and nothing must be reported as an error.
         StreamingClient streaming;
         aloha::models::ServerCapabilities capabilities;   // no streamingUrl
-        streaming.configure(capabilities, QStringLiteral("token"));
+        streaming.configure(capabilities, QStringLiteral("token"), QUrl(QStringLiteral("https://cloud.example/")));
         QVERIFY(streaming.unavailable());
         QVERIFY(!streaming.connected());
 
@@ -689,7 +689,7 @@ private slots:
         StreamingClient streaming;
         aloha::models::ServerCapabilities capabilities;
         capabilities.streamingUrl = QUrl();
-        streaming.configure(capabilities, QStringLiteral("token"));
+        streaming.configure(capabilities, QStringLiteral("token"), QUrl(QStringLiteral("https://cloud.example/")));
         streaming.start();
         QVERIFY(streaming.unavailable());
     }

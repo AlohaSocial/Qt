@@ -399,3 +399,24 @@ own key (a server refuses scopes its app row was not registered with). The
 broader token then replaces the account's. "As another account" uses a
 short-lived `ApiClient` with that account's stored token, for one search and
 one action.
+
+**As built (2026-12-22, sign-in end to end):**
+- `OAuthFlow` makes, connects and closes its `LoopbackReceiver` in one place,
+  anew for every attempt. A request that is not the callback (a favicon) gets a
+  404 and does not end the wait. With no free port the sign-in says so.
+- The sign-in client takes the found server's base and never a token from an
+  earlier sign-in. Metadata endpoints count only on the server's own origin.
+- A cached app registration is checked with a `client_credentials` request
+  first; `invalid_client` registers anew. The registration a token was issued
+  to is kept with the account, so signing out can revoke a moderator's token.
+- No cookies (`network::makeNetworkManager`): on one manager, a Nextcloud
+  session cookie of account A would win over account B's app password.
+- Credentials go only to the account's own origin; a `Link` written with
+  http:// is followed over https. The streaming address has to belong to the
+  server's domain.
+- Requests give up after 45 s without a byte (uploads 5 min).
+- Some Nextcloud Social routes take only a Nextcloud login:
+  `Endpoint::Auth::NextcloudLogin`, `SessionController::nextcloudApi`, sent with
+  the app password of the connected Nextcloud when it is the account's own.
+- A credential store that could not be read (`lastReadFailed`) is said, never
+  written down as an expired sign-in, and is tried again by "Sign in".

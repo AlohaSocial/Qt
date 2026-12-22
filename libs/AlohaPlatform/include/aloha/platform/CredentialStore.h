@@ -30,6 +30,11 @@ public:
     [[nodiscard]] virtual std::optional<QString> retrieve(const QString& service,
                                                           const QString& key) = 0;
     virtual bool remove(const QString& service, const QString& key) = 0;
+    /// After a retrieve() that returned nothing: true when the store could
+    /// not be read — it is locked, its prompt was dismissed, it did not
+    /// answer — rather than the secret not being there. What could not be
+    /// read must never be treated as gone.
+    [[nodiscard]] virtual bool lastReadFailed() const { return false; }
 
     /// False where no secure store exists — a headless session, a container,
     /// a desktop with no Secret Service provider. The app then says so once
@@ -56,7 +61,7 @@ public:
 /// Session-only store. Nothing reaches disk: the sign-in is held in memory
 /// and is gone on quit, which the UI states plainly rather than pretending
 /// the token was stored. Also what tests install through setOverride().
-class MemoryCredentialStore final : public CredentialStore {
+class MemoryCredentialStore : public CredentialStore {
 public:
     bool store(const QString& service, const QString& key,
                const QString& secret) override;
@@ -65,6 +70,7 @@ public:
     bool remove(const QString& service, const QString& key) override;
     [[nodiscard]] bool isSecure() const override { return false; }
     [[nodiscard]] QString describe() const override;
+    [[nodiscard]] bool isEmpty() const { return secrets_.isEmpty(); }
 
 private:
     QHash<QString, QString> secrets_;

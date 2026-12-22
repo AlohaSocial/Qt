@@ -66,7 +66,12 @@ Q_SIGNALS:
     void failed(const QString& message);
 
 private:
-    void registerClient(const QUrl& apiBase, const QString& host);
+    [[nodiscard]] bool listen();
+    void closeReceiver();
+    void fail(const QString& message);
+    [[nodiscard]] QString registrationKey() const;
+    void useCachedRegistration();
+    void registerClient(bool singleUri = false);
     void authorise();
     void exchange(const QUrl& callback);
 
@@ -81,6 +86,8 @@ private:
     QString state_;
     QString redirectUri_;
     bool running_ = false;
+    /// Answers to an attempt that was cancelled are dropped.
+    int attempt_ = 0;
     QString scopes_ = QString::fromLatin1(kScopes);
 };
 

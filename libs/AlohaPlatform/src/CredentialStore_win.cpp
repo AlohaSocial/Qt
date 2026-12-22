@@ -49,8 +49,10 @@ public:
         const std::wstring target = targetName(service, key);
         PCREDENTIALW cred = nullptr;
         if (CredReadW(target.c_str(), CRED_TYPE_GENERIC, 0, &cred) == FALSE) {
+            readFailed_ = GetLastError() != ERROR_NOT_FOUND;
             return std::nullopt;
         }
+        readFailed_ = false;
         const QString secret = QString::fromUtf8(
             reinterpret_cast<const char*>(cred->CredentialBlob),
             static_cast<qsizetype>(cred->CredentialBlobSize));
@@ -68,11 +70,15 @@ public:
         return GetLastError() == ERROR_NOT_FOUND;
     }
 
+    [[nodiscard]] bool lastReadFailed() const override { return readFailed_; }
     [[nodiscard]] bool isSecure() const override { return true; }
     [[nodiscard]] QString describe() const override
     {
         return QObject::tr("Windows Credential Manager");
     }
+
+private:
+    bool readFailed_ = false;
 };
 
 }  // namespace

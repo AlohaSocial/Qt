@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/network/ApiError.h"
 
+#include <QCoreApplication>
+
 namespace aloha::network {
 
 ApiError ApiError::transport(QString detail)
@@ -41,6 +43,14 @@ ApiError ApiError::cancelled()
     return e;
 }
 
+ApiError ApiError::needsNextcloudLogin()
+{
+    ApiError e;
+    e.kind = Kind::NeedsNextcloud;
+    e.serverMessage = QCoreApplication::translate("ApiError", "Connect your Nextcloud in Settings first.");
+    return e;
+}
+
 bool ApiError::isRetryable() const
 {
     switch (kind) {
@@ -50,6 +60,7 @@ bool ApiError::isRetryable() const
     case Kind::Cancelled:
     case Kind::Unauthorised:
     case Kind::Decode:
+    case Kind::NeedsNextcloud:
         return false;
     case Kind::Http:
         // 5xx may pass; 4xx will not, and hammering a server that has said
@@ -84,6 +95,8 @@ QString ApiError::toString() const
         return QStringLiteral("rate limited");
     case Kind::Unauthorised:
         return QStringLiteral("unauthorised");
+    case Kind::NeedsNextcloud:
+        return serverMessage;
     }
     return QStringLiteral("unknown");
 }

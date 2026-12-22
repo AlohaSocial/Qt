@@ -104,6 +104,7 @@ class SessionController : public QObject {
     Q_PROPERTY(StoriesController* stories READ stories CONSTANT)
     /// G102 — the Nextcloud underneath, when the person connects it.
     Q_PROPERTY(NextcloudConnection* nextcloud READ nextcloud CONSTANT)
+    Q_PROPERTY(bool nextcloudLoginAvailable READ nextcloudLoginAvailable NOTIFY nextcloudLoginChanged)
     /// The account's backup into its Nextcloud Files (social#3247).
     Q_PROPERTY(AccountBackup* backup READ backup CONSTANT)
     /// G27 — Catch up: what arrived in My Feed since you last read it.
@@ -454,6 +455,12 @@ public:
     /// Batch 11 — one request to the account's server ("GET",
     /// "api/v1/memories/on_this_day", body or null); hear its finished().
     Q_INVOKABLE QObject* api(const QString& method, const QString& path, const QVariant& body = {});
+    /// The same for a route that takes a Nextcloud login and refuses the
+    /// Social token (Bluesky, held posts, the calendar): sent with the app
+    /// password of the connected Nextcloud. Without one it fails at once and
+    /// says to connect; nextcloudLoginAvailable tells beforehand.
+    Q_INVOKABLE QObject* nextcloudApi(const QString& method, const QString& path, const QVariant& body = {});
+    [[nodiscard]] bool nextcloudLoginAvailable() const { return client_->hasNextcloudLogin(); }
     /// Batch 11 — any list of posts the server serves, in the saved-feed pane.
     Q_INVOKABLE void openFeed(const QString& path, const QString& title);
     /// Writes text to a file the person chose (a CSV, an export).
@@ -649,6 +656,7 @@ Q_SIGNALS:
                           const QString& attribution);
     void translationFailed(const QString& statusId, const QString& reason);
     void toast(const QString& message);
+    void nextcloudLoginChanged();
     /// The composer has been set up (a reply) and the shell should show it.
     void composeRequested();
     void boostConfirmationRequested(const QString& statusId, const QString& authorName);
@@ -692,7 +700,9 @@ private:
     [[nodiscard]] FeedController* feed(models::FeedMode);
     void configureFeeds();
 
-    void adoptAccount(const store::StoredAccount&, const QString& token);
+    void adoptAccount(const store::StoredAccount&, const QString& token,
+                      const network::ClientRegistration& registration = {});
+    void passNextcloudLogin();
     void restoreLastAccount();
     /// G04 — shows a stored account: its token from the credential store
     /// (or `token` when given), its settings, its cache. Expired when the
@@ -743,7 +753,8 @@ private:
     void expireSession();
     /// 03 §4 — against the account's own server, which need not be the
     /// one showing.
-    void revokeToken(const QUrl& apiBase, const QString& instanceHost, const QString& token);
+    void revokeToken(const QUrl& apiBase, const QString& accountId, const QString& instanceHost,
+                     const QString& token);
     /// The source's cache key, and the state that goes with the source.
     void applySource(const QString& source);
     /// Head posts just merged: held behind the pill when the reader is not
@@ -828,6 +839,8 @@ private:
     QVariantList serverRules_;
     bool fetching_ = false;
     bool expired_ = false;
+    /// The credential store could not be read, so the sign-in may be fine.
+    bool tokenUnreadable_ = false;
     bool openingAddress_ = false;
     bool quickReplySending_ = false;
     /// The words and key of the last quick reply sent: a retry of the same

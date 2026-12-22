@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/network/MediaUploader.h"
 
+#include "aloha/network/NetworkManager.h"
+
 #include "aloha/models/Instance.h"
 #include "aloha/network/ApiClient.h"
 #include "aloha/platform/AppIdentity.h"
@@ -18,6 +20,9 @@
 
 namespace aloha::network {
 namespace {
+
+/// Marks a reply the person cancelled, apart from one that timed out.
+constexpr auto kAskedToStop = "alohaAskedToStop";
 
 /// 07 §4 — a 202 is polled, not spun on. Six attempts on a widening interval
 /// covers a minute and a half, which is what transcoding a phone video takes;
@@ -157,12 +162,9 @@ int MediaUploader::upload(const QUrl& localFile, const QString& description)
     request.setRawHeader("Authorization",
                          QByteArrayLiteral("Bearer ") + d->client->accessToken().toUtf8());
 
+    request.setTransferTimeout(kUploadTimeoutMs);
+
     QNetworkAccessManager* nam = d->client->networkAccessManager();
-    if (nam == nullptr) {
-        delete multiPart;
-        Q_EMIT failed(handle, tr("No network stack is available."));
-        return 0;
-    }
 
     QNetworkReply* reply = nam->post(request, multiPart);
     if (reply == nullptr) {
@@ -182,8 +184,13 @@ int MediaUploader::upload(const QUrl& localFile, const QString& description)
         reply->deleteLater();
         d->inFlight.remove(handle);
 
-        if (reply->error() == QNetworkReply::OperationCanceledError) {
+        if (reply->property(kAskedToStop).toBool()) {
             return;   // the caller asked; saying so again helps nobody
+        }
+        if (reply->error() == QNetworkReply::OperationCanceledError
+            || reply->error() == QNetworkReply::TimeoutError) {
+            Q_EMIT failed(handle, tr("The server did not answer in time."));
+            return;
         }
         const int status =
             reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
@@ -303,6 +310,7 @@ void MediaUploader::updateDescription(const QString& mediaId,
 void MediaUploader::cancel(int handle)
 {
     if (QPointer<QNetworkReply> reply = d->inFlight.take(handle); !reply.isNull()) {
+        reply->setProperty(kAskedToStop, true);
         reply->abort();
     }
 }
