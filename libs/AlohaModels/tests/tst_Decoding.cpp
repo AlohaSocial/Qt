@@ -687,6 +687,32 @@ private slots:
         QVERIFY(n->groupable());
     }
 
+    void notificationsAboutNoPostSayWhatHappened()
+    {
+        const auto warned = Notification::fromJson(obj(
+            R"({"id":"7","type":"moderation_warning","moderation_warning":{"id":3,"action":"silence",
+                "text":"Please stop","appeal":{"text":"No","state":"pending"}}})"));
+        QCOMPARE(warned->warning->id, QStringLiteral("3"));
+        QCOMPARE(warned->warning->action, QStringLiteral("silence"));
+        QCOMPARE(warned->warning->appealState, QStringLiteral("pending"));
+        const auto severed = Notification::fromGroupedJson(obj(
+            R"({"group_key":"ungrouped-8","type":"severed_relationships","event":{"id":"1",
+                "type":"domain_block","target_name":"gone.example","followers_count":2,"following_count":5}})"),
+            {}, {});
+        QCOMPARE(severed->severance->targetName, QStringLiteral("gone.example"));
+        QCOMPARE(severed->severance->followingLost, 5);
+        const auto old = Notification::fromJson(obj(
+            R"({"id":"9","type":"severed_relationships","event":{"relationships_count":4}})"));
+        QCOMPARE(old->severance->followingLost, 4);
+        const auto reported = Notification::fromJson(obj(
+            R"({"id":"10","type":"admin.report","report":{"id":"5","comment":"Spam",
+                "target_account":{"id":"2","username":"bob","acct":"bob","display_name":"Bob"}}})"));
+        QCOMPARE(reported->report->targetName, QStringLiteral("Bob"));
+        QCOMPARE(Notification::fromJson(obj(R"({"id":"11","type":"annual_report","annual_report":{"year":"2026"}})"))->year, 2026);
+        // Nextcloud Social names the kind and nothing more.
+        QVERIFY(!Notification::fromJson(obj(R"({"id":"12","type":"moderation_warning"})"))->warning);
+    }
+
     void groupedNotificationsCarryTheirPagingIds()
     {
         // G15, G68 — the marker is set to most_recent_notification_id (a

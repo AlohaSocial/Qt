@@ -5,6 +5,7 @@
 // one row; mentions, polls, edits and moderation decisions never group.
 
 #include "aloha/html/Parser.h"
+#include "aloha/models/Filter.h"
 #include "aloha/models/Notification.h"
 
 #include <QAbstractListModel>
@@ -17,7 +18,14 @@ namespace aloha::ui {
 /// "Alice and 3 others liked your post": the row's first line, and the
 /// desktop notification's title (G65). The web app's words for each kind,
 /// Nextcloud Social's own kinds included (G67).
-[[nodiscard]] QString notificationSummary(const models::Notification&);
+/// `showCounts` false leaves the "3" out ("Show the numbers").
+[[nodiscard]] QString notificationSummary(const models::Notification&, bool showCounts = true);
+/// The second line of the notifications about no post: what the moderator
+/// did, which follows went, what a report says. Empty for the others.
+[[nodiscard]] QString notificationDetail(const models::Notification&);
+/// What opening the row does: "status", "profile", "year", "warning",
+/// "severed", "report", or "".
+[[nodiscard]] QString notificationOpens(const models::Notification&);
 
 class NotificationModel : public QAbstractListModel {
     Q_OBJECT
@@ -51,7 +59,7 @@ public:
         AccountIdRole,
         /// "Today", "This week" or "Earlier": the web app's day sections.
         DayRole,
-        /// What a click on the row opens: "status", "profile" or "".
+        /// What a click on the row opens: notificationOpens().
         OpensRole,
         /// A mention's conversation can be muted from the row's menu.
         CanMuteRole,
@@ -61,6 +69,11 @@ public:
         GroupKeyRole,
         /// How many more people the group holds than the row names.
         OthersRole,
+        /// A follow request's answer given here: "" (waiting), "sending",
+        /// "accepted" or "declined".
+        AnswerRole,
+        /// What the event sheets show: {title, sentence, text, appeal, appealUrl id, …}.
+        EventRole,
     };
 
     explicit NotificationModel(QObject* parent = nullptr);
@@ -90,6 +103,13 @@ public:
     /// the server has no unread_count route.
     [[nodiscard]] int countNewerThan(const QString& marker) const;
     [[nodiscard]] int unread() const { return unread_; }
+    /// G78 — the person's filters: a post one hides takes its activity with
+    /// it, a post one warns about shows the filter's name.
+    void setFilters(const QList<models::FilterV2>&);
+    /// "Show the numbers": "Alice and 3 others", or "Alice and others".
+    void setShowCounts(bool);
+    /// Where the answer to a follow request stands, by the person's id.
+    void setRequestAnswer(const QString& accountId, const QString& answer);
     void setUnread(int);
 
     /// The post a notification carries, by its id — so a post opened from
@@ -123,7 +143,9 @@ private:
         QString initials;
         int hue = 0;
     };
-    [[nodiscard]] static Row makeRow(const models::Notification&);
+    [[nodiscard]] Row makeRow(const models::Notification&) const;
+    /// Every row again, told as changes rather than a reset.
+    void refreshRows();
     [[nodiscard]] bool shows(const models::Notification&) const;
     void rebuild();
     /// Turns rows_ into `wanted` with inserts, moves, removals and changes.
@@ -134,6 +156,9 @@ private:
     QString filter_ = QStringLiteral("All");
     QString readMarker_;
     int unread_ = 0;
+    QList<models::FilterV2> filters_;
+    bool showCounts_ = true;
+    QHash<QString, QString> answers_;
 };
 
 }  // namespace aloha::ui

@@ -241,16 +241,26 @@ Behaviour, following [Apple 08 §5](../../Apple/docs/08-notifications-sync.md):
   screen** (Activities, or the post's thread, in the focused window) are
   settled silently. Quiet hours and **Pause notifications for an hour** hold
   instead: what is still unread when they end is raised then. The badge counts
-  throughout. Filtered notifications and the policy act on the server, which
-  leaves them out of the page.
+  throughout. The policy acts on the server, which leaves what it holds back
+  out of the page.
+- **Keyword filters** (`FilterEvaluator`, shared with the timelines; the
+  synced filters and the server's `filtered` verdict): a post one hides has no
+  row in Activities or the tray and raises nothing; one a filter warns about
+  reads "Filtered: <its name>".
 - More than four at once become one: "6 new activities", opening Activities.
 - Title: the row's summary. Body: the post's text (its content warning, when
   it has one), at most 200 characters; for a follow, the handle. Urgent
   (sound, active interruption, urgency 1): mentions, follow requests,
   moderation warnings; everything else quiet. Thread: the post's id.
 - A click opens the post (it paints at once from Activities), the person for
-  a follow, or Activities for a follow request and for the summary. The target
-  names the account it was raised for; a click after a switch goes there first.
+  a follow, the year in review, the moderators' window for a report, or
+  Activities for a follow request, a warning, lost follows and the summary.
+  In Activities a warning and lost follows open a sheet that explains them
+  (`NotificationEventDialog`), and a request is answered in its row. Mastodon
+  sends their details (`moderation_warning`, `event`, `report`,
+  `annual_report`); Nextcloud Social names the kind only.
+  The target names the account it was raised for; a click after a switch goes
+  there first.
 - Not built: Reply / Like / Boost actions on the notification, the digest,
   Android's "Get notifications from", the account's handle as a subtitle
   (only the showing account polls, so other accounts are not counted), following the system's Do Not Disturb, withdrawing

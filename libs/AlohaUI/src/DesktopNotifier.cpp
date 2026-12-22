@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/ui/DesktopNotifier.h"
 
-#include "aloha/html/Parser.h"
+#include "aloha/ui/FilterEvaluator.h"
 #include "aloha/ui/NotificationModel.h"
 
 #include <QCoreApplication>
@@ -74,7 +74,13 @@ QString DesktopNotifier::targetOf(const models::Notification& n)
     // A request is answered at the top of Activities, where the web app
     // keeps them; anything else with a post opens the post, and a follow or
     // a sign-up opens the person.
-    if (n.kind == models::NotificationKind::FollowRequest) {
+    const QString opens = notificationOpens(n);
+    if (opens == QLatin1String("year") || opens == QLatin1String("report")) {
+        return opens;
+    }
+    // A warning and lost follows are explained from their row in Activities.
+    if (n.kind == models::NotificationKind::FollowRequest || opens == QLatin1String("warning")
+        || opens == QLatin1String("severed")) {
         return QStringLiteral("activities");
     }
     if (n.status) {
@@ -87,25 +93,29 @@ QString DesktopNotifier::targetOf(const models::Notification& n)
 }
 
 platform::DesktopNotification DesktopNotifier::present(const models::Notification& n,
-                                                       const QString& subtitle)
+                                                       const QString& subtitle,
+                                                       const QList<models::FilterV2>& filters,
+                                                       bool showCounts)
 {
     platform::DesktopNotification out;
     out.key = n.id;
-    out.title = notificationSummary(n);
+    out.title = notificationSummary(n, showCounts);
     out.subtitle = subtitle;
     if (n.status) {
-        // A content warning stands in for the words it covers: a banner is
-        // not the place to read past it.
-        const QString warning = n.status->spoilerText.trimmed();
-        QString body = warning.isEmpty() ? html::Parser::parseStatus(*n.status).plain.simplified()
-                                         : warning;
+        // A content warning or a filter's name stands in for the words it
+        // covers: a banner is not the place to read past it.
+        QString body = previewText(*n.status, notificationVerdict(filters, *n.status));
         if (body.size() > 200) {
             body = body.left(199).trimmed() + QChar(0x2026);
         }
         out.body = body;
         out.threadId = n.status->id;
     } else {
-        if (const models::Account* a = n.primaryAccount(); a != nullptr) {
+        out.body = notificationDetail(n);
+        // The account of a warning or of lost follows is the reader's own.
+        const QString opens = notificationOpens(n);
+        if (const models::Account* a = n.primaryAccount();
+            a != nullptr && out.body.isEmpty() && opens == QLatin1String("profile")) {
             out.body = QLatin1Char('@') + a->acct;
         }
         out.threadId = n.id;
@@ -118,7 +128,7 @@ platform::DesktopNotification DesktopNotifier::present(const models::Notificatio
 }
 
 platform::DesktopNotification DesktopNotifier::summary(
-    const QList<models::Notification>& several, const QString& subtitle)
+    const QList<models::Notification>& several, const QString& subtitle, bool showCounts)
 {
     platform::DesktopNotification out;
     out.key = QStringLiteral("activities-summary");
@@ -129,7 +139,7 @@ platform::DesktopNotification DesktopNotifier::summary(
         if (lines.size() == 2) {
             break;
         }
-        lines.append(notificationSummary(n));
+        lines.append(notificationSummary(n, showCounts));
     }
     out.body = lines.join(QStringLiteral(" · "));
     out.subtitle = subtitle;
@@ -165,7 +175,8 @@ NotifierDecision DesktopNotifier::decide(const NotifierInput& in)
         const bool onScreen = in.activitiesOnScreen
                            || (n.status && !in.threadOnScreen.isEmpty()
                                && n.status->id == in.threadOnScreen);
-        if (backlog || stale || switchedOff || onScreen) {
+        const bool filteredOut = n.status && notificationVerdict(in.filters, *n.status).hides();
+        if (backlog || stale || switchedOff || onScreen || filteredOut) {
             out.settled.append(n);
             continue;
         }
@@ -179,12 +190,12 @@ NotifierDecision DesktopNotifier::decide(const NotifierInput& in)
         return out;
     }
     if (fresh.size() > in.maxSeparate) {
-        out.post.append(summary(fresh, in.subtitle));
+        out.post.append(summary(fresh, in.subtitle, in.showCounts));
     } else {
         // Oldest first, so the newest is shown last and lands on top (and
         // is the one a single-balloon tray keeps).
         for (auto it = fresh.crbegin(); it != fresh.crend(); ++it) {
-            out.post.append(present(*it, in.subtitle));
+            out.post.append(present(*it, in.subtitle, in.filters, in.showCounts));
         }
     }
     out.settled.append(fresh);

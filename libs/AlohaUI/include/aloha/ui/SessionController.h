@@ -459,6 +459,9 @@ public:
     Q_INVOKABLE void showCollections() { Q_EMIT collectionsRequested(); }
     Q_INVOKABLE void showBluesky() { Q_EMIT blueskyRequested(); }
     [[nodiscard]] bool canModerate() const { return signedIn() && (rolePermissions_ & (0x1 | 0x10 | 0x400)) != 0; }
+    /// Where a moderator's warning is appealed: Mastodon's page for it on the
+    /// account's own server. Empty elsewhere, which has none.
+    Q_INVOKABLE [[nodiscard]] QString appealUrl(const QString& warningId) const;
     Q_INVOKABLE void showModeration() { Q_EMIT moderationRequested(); }
     /// G94 — signs in again asking for admin:read and admin:write as well.
     Q_INVOKABLE void allowModeration();

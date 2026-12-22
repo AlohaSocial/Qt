@@ -144,6 +144,8 @@ Q_SIGNALS:
     void changed();
     void showWindowRequested();
     void activitiesRequested();
+    /// The year in review ("year") or the moderators' desk ("report").
+    void eventRequested(const QString& kind);
     void composeRequested();
     void popoverRequested();
     void quitRequested();

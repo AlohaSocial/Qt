@@ -483,6 +483,106 @@ private slots:
         QCOMPARE(notificationSummary(n), QStringLiteral("bob did something"));
     }
 
+    void eventsWithoutAPostAreNamedAndLeadSomewhere()
+    {
+        using K = models::NotificationKind;
+        auto event = [](K kind) { return note(QStringLiteral("12"), kind, 1, false); };
+        QCOMPARE(notificationSummary(event(K::FollowRequest)), QStringLiteral("bob requested to follow you"));
+
+        models::Notification warned = event(K::ModerationWarning);
+        QCOMPARE(notificationSummary(warned), QStringLiteral("You received a moderation warning"));
+        QVERIFY(notificationDetail(warned).isEmpty());   // Nextcloud Social says no more
+        QCOMPARE(DesktopNotifier::present(warned, {}).body, QString());   // not one's own handle
+        warned.warning = models::AccountWarning{QStringLiteral("3"), QStringLiteral("silence"),
+                                                QStringLiteral("Please stop"), {}};
+        QCOMPARE(notificationDetail(warned), QStringLiteral("Your account has been limited."));
+        QCOMPARE(notificationOpens(warned), QStringLiteral("warning"));
+        QCOMPARE(DesktopNotifier::present(warned, {}).target, QStringLiteral("activities"));
+
+        models::Notification severed = event(K::SeveredRelationships);
+        severed.severance = models::SeveranceEvent{QStringLiteral("domain_block"),
+                                                   QStringLiteral("gone.example"), 2, 5};
+        QCOMPARE(notificationSummary(severed), QStringLiteral("Some of your follow relationships were severed"));
+        QCOMPARE(DesktopNotifier::present(severed, {}).body,
+                 QStringLiteral("A moderator blocked gone.example. Followers removed: 2. Follows removed: 5."));
+        QCOMPARE(notificationOpens(severed), QStringLiteral("severed"));
+
+        models::Notification report = event(K::AdminReport);
+        QCOMPARE(notificationSummary(report), QStringLiteral("bob filed a report"));
+        report.report = models::ReportNotice{QStringLiteral("5"), QStringLiteral("Spam"), QStringLiteral("Mallory")};
+        QCOMPARE(notificationSummary(report), QStringLiteral("bob reported Mallory"));
+        QCOMPARE(notificationDetail(report), QStringLiteral("Spam"));
+        QCOMPARE(DesktopNotifier::targetOf(report), QStringLiteral("report"));
+
+        models::Notification year = event(K::Unknown);
+        year.kindRaw = QStringLiteral("annual_report");
+        year.year = 2026;
+        QCOMPARE(notificationSummary(year), QStringLiteral("Your 2026 in review is ready"));
+        QCOMPARE(DesktopNotifier::targetOf(year), QStringLiteral("year"));
+    }
+
+    void aGroupsSizeIsLeftOutWithoutTheNumbers()
+    {
+        models::Notification group = note(QStringLiteral("12"), models::NotificationKind::Favourite);
+        group.groupCount = 5;
+        QCOMPARE(notificationSummary(group), QStringLiteral("bob and 4 others liked your post"));
+        QCOMPARE(notificationSummary(group, false), QStringLiteral("bob and others liked your post"));
+    }
+
+    // ---- G78: filters, in Activities and on the desktop ------------------
+
+    static models::FilterV2 filterFor(const QString& word, models::FilterAction action)
+    {
+        models::FilterV2 f;
+        f.id = word;
+        f.title = QStringLiteral("About ") + word;
+        f.action = action;
+        f.contexts = {models::FilterContext::Notifications};
+        f.keywords = {{QStringLiteral("1"), word, false}};
+        return f;
+    }
+
+    void aFilteredPostIsNotReadOutByActivities()
+    {
+        NotificationModel model;
+        model.setNotifications({note(QStringLiteral("12"), models::NotificationKind::Mention),
+                                note(QStringLiteral("11"), models::NotificationKind::Favourite),
+                                note(QStringLiteral("10"), models::NotificationKind::Follow, 1, false)});
+        const auto excerpt = [&model](int row) {
+            return model.data(model.index(row), NotificationModel::StatusExcerptRole).toString();
+        };
+        model.setFilters({filterFor(QStringLiteral("post 12"), models::FilterAction::Hide),
+                          filterFor(QStringLiteral("post 11"), models::FilterAction::Warn)});
+        QCOMPARE(model.rowCount(), 2);
+        QCOMPARE(excerpt(0), QStringLiteral("Filtered: About post 11"));
+        // A filter for the timelines alone says nothing here.
+        models::FilterV2 elsewhere = filterFor(QStringLiteral("post"), models::FilterAction::Hide);
+        elsewhere.contexts = {models::FilterContext::HomeTimeline};
+        model.setFilters({elsewhere});
+        QCOMPARE(model.rowCount(), 3);
+        QCOMPARE(excerpt(0), QStringLiteral("Hello from post 12"));
+        // Nor does a content warning give away what it covers.
+        models::Notification covered = note(QStringLiteral("13"), models::NotificationKind::Mention);
+        covered.status->spoilerText = QStringLiteral("Food");
+        model.mergeNewest({covered});
+        QCOMPARE(excerpt(0), QStringLiteral("Food"));
+    }
+
+    void aFilteredPostIsNotReadOutByABanner()
+    {
+        NotifierInput in = baseInput({note(QStringLiteral("13"), models::NotificationKind::Mention),
+                                      note(QStringLiteral("12"), models::NotificationKind::Mention),
+                                      note(QStringLiteral("11"), models::NotificationKind::Mention)});
+        in.filters = {filterFor(QStringLiteral("post 13"), models::FilterAction::Hide),
+                      filterFor(QStringLiteral("post 12"), models::FilterAction::Warn)};
+        // One this app has not read yet: the server's verdict comes with the post.
+        in.page.last().status->filtered = {filterFor(QStringLiteral("x"), models::FilterAction::Hide)};
+        const NotifierDecision d = DesktopNotifier::decide(in);
+        QCOMPARE(keys(d.post), QStringList{QStringLiteral("12")});
+        QCOMPARE(d.post.first().body, QStringLiteral("Filtered: About post 12"));
+        QCOMPARE(d.settled.size(), 3);   // never raised later either
+    }
+
     // ---- G67: the rows ---------------------------------------------------
 
     void aPollAddsRowsWithoutResettingTheList()
@@ -835,6 +935,25 @@ private slots:
         QTRY_COMPARE(session_->followRequestCount(), 1);   // back, and said
         QTRY_COMPARE(toasts.back().front().toString(),
                      QStringLiteral("Failed to accept the follow request"));
+    }
+
+    void aFollowRequestIsAnsweredInItsRow()
+    {
+        // Not in the list at the top any more: the row still works.
+        server_->setFollowRequests(0);
+        server_->setNotificationKind(1, QStringLiteral("follow_request"));
+        startSignedIn(1);
+        QTRY_COMPARE(notifications_->rowCount(), 1);
+        const auto answer = [this] {
+            return notifications_->data(notifications_->index(0), NotificationModel::AnswerRole).toString();
+        };
+        server_->setFailFollowRequests(true);
+        session_->rejectFollowRequest(QStringLiteral("2"));
+        QCOMPARE(answer(), QStringLiteral("sending"));
+        QTRY_COMPARE(answer(), QString());
+        server_->setFailFollowRequests(false);
+        session_->acceptFollowRequest(QStringLiteral("2"));
+        QTRY_COMPARE(answer(), QStringLiteral("accepted"));
     }
 
     void aNewRequestInActivitiesReadsTheListAgain()

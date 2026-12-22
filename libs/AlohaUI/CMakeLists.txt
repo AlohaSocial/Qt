@@ -14,6 +14,7 @@ aloha_library(AlohaUI
         src/PrivateMedia.cpp
         src/PostingAccounts.cpp
         src/FiltersController.cpp
+        src/FilterEvaluator.cpp
         src/NotificationPolicyController.cpp
         src/ChatController.cpp
         src/MediaSession.cpp
@@ -66,6 +67,7 @@ aloha_library(AlohaUI
         include/aloha/ui/SessionController.h
         include/aloha/ui/IconProvider.h
         include/aloha/ui/FiltersController.h
+        include/aloha/ui/FilterEvaluator.h
         include/aloha/ui/NotificationPolicyController.h
         include/aloha/ui/ChatController.h
         include/aloha/ui/MediaSession.h

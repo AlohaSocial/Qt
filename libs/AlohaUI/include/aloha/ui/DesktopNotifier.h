@@ -16,6 +16,8 @@
 //    count as raised and never come back.
 //  - Quiet hours and a pause hold: nothing is raised and nothing is
 //    settled, so what is still unread when they end is raised then.
+//  - A post one of the person's filters hides raises nothing; one a filter
+//    warns about shows the filter's name instead of its words.
 //  - More than a handful at once become one summary.
 
 #include "aloha/models/Notification.h"
@@ -52,6 +54,11 @@ struct NotifierInput {
     bool activitiesOnScreen = false;
     QString threadOnScreen;
 
+    /// The person's keyword filters, beside the server's own verdicts.
+    QList<models::FilterV2> filters;
+    /// "Show the numbers".
+    bool showCounts = true;
+
     /// The account's handle, shown when more than one is signed in.
     QString subtitle;
     int maxSeparate = 4;
@@ -75,8 +82,9 @@ public:
     /// from == to is never quiet.
     [[nodiscard]] static bool inQuietHours(int fromHour, int toHour, const QTime& now);
     /// One notification as the system shows it.
-    [[nodiscard]] static platform::DesktopNotification present(const models::Notification&,
-                                                               const QString& subtitle);
+    [[nodiscard]] static platform::DesktopNotification present(
+        const models::Notification&, const QString& subtitle,
+        const QList<models::FilterV2>& filters = {}, bool showCounts = true);
     /// Where a click goes: "status:<id>", "profile:<id>" or "activities".
     [[nodiscard]] static QString targetOf(const models::Notification&);
     /// The same with the account it came for: a click may come hours later,
@@ -86,7 +94,7 @@ public:
     [[nodiscard]] static std::pair<QString, QString> accountAndTarget(const QString& target);
     /// The summary that stands for several.
     [[nodiscard]] static platform::DesktopNotification summary(
-        const QList<models::Notification>&, const QString& subtitle);
+        const QList<models::Notification>&, const QString& subtitle, bool showCounts = true);
     static constexpr int kStaleHours = 12;
 };
 

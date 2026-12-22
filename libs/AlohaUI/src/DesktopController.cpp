@@ -177,6 +177,8 @@ void DesktopController::evaluate(const QList<models::Notification>& page)
     in.now = now;
     in.enabled = settings->desktopNotifications();
     in.kinds = settings->enabledNotificationKinds();
+    in.filters = session_->filters()->list();
+    in.showCounts = settings->showCounts();
     in.quiet = settings->quietHours()
             && DesktopNotifier::inQuietHours(settings->quietFrom(), settings->quietTo(),
                                              now.toLocalTime().time());
@@ -217,6 +219,8 @@ void DesktopController::activate(const QString& address)
         session_->openThread(target.mid(7));
     } else if (target.startsWith(QLatin1String("profile:"))) {
         session_->openProfile(target.mid(8));
+    } else if (target == QLatin1String("year") || target == QLatin1String("report")) {
+        Q_EMIT eventRequested(target);
     } else if (target == QLatin1String("activities")) {
         Q_EMIT activitiesRequested();
     }

@@ -121,6 +121,13 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
                     QVariantMap{{QStringLiteral("hide"), !show}}, this);
     });
 
+    if (notifications_ != nullptr) {
+        // "Alice and 3 others" is a number too.
+        const auto follow = [this] { notifications_->setShowCounts(settings_->showCounts()); };
+        connect(settings_, &SettingsController::appearanceChanged, this, follow);
+        follow();
+    }
+
     connectSync();
 
     connect(translation_, &intelligence::TranslationService::translated, this,
@@ -188,6 +195,9 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
     connect(&filters_, &FiltersController::changed, this, [this] {
         for (TimelineModel* m : timelineModels()) {
             m->setFilters(filters_.list());
+        }
+        if (notifications_ != nullptr) {
+            notifications_->setFilters(filters_.list());
         }
     });
     connect(&filters_, &FiltersController::message, this, &SessionController::toast);
@@ -3725,6 +3735,15 @@ void SessionController::refreshFollowRequests()
     followRequests_.load(Endpoint::misc::followRequests());
 }
 
+QString SessionController::appealUrl(const QString& warningId) const
+{
+    if (warningId.isEmpty() || apiBase_.isEmpty()
+        || capabilities_.softwareName.compare(QLatin1String("mastodon"), Qt::CaseInsensitive) != 0) {
+        return {};
+    }
+    return apiBase_.resolved(QUrl(QStringLiteral("disputes/strikes/") + warningId)).toString();
+}
+
 void SessionController::acceptFollowRequest(const QString& accountId)
 {
     answerFollowRequest(accountId, true);
@@ -3742,10 +3761,16 @@ void SessionController::answerFollowRequest(const QString& accountId, bool accep
     }
     models::Account person;
     const int row = followRequests_.takeAccount(accountId, &person);
+    const auto say = [this, accountId](const QString& answer) {
+        if (notifications_ != nullptr) {
+            notifications_->setRequestAnswer(accountId, answer);
+        }
+    };
+    say(QStringLiteral("sending"));
     const QString account = account_.id;
     client_->send(accept ? Endpoint::misc::authorizeFollowRequest(accountId)
                          : Endpoint::misc::rejectFollowRequest(accountId))
-        .then(this, [this, account, accept, row, person](
+        .then(this, [this, account, accept, row, person, say](
                         const network::Result<network::Response>& r) {
             if (account_.id != account) {
                 return;
@@ -3756,10 +3781,12 @@ void SessionController::answerFollowRequest(const QString& accountId, bool accep
                 if (row >= 0) {
                     followRequests_.insertAccount(row, person);
                 }
+                say({});
                 Q_EMIT toast(accept ? tr("Failed to accept the follow request")
                                     : tr("Failed to reject the follow request"));
                 return;
             }
+            say(accept ? QStringLiteral("accepted") : QStringLiteral("declined"));
             Q_EMIT toast(accept ? tr("Follow request accepted")
                                 : tr("Follow request rejected"));
         });

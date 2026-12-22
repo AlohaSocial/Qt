@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/ui/AvatarIdentity.h"
+#include "aloha/ui/FilterEvaluator.h"
 #include "aloha/ui/NotificationModel.h"
 
 #include "aloha/ui/MinuteClock.h"
@@ -25,9 +26,6 @@ QString summariseExtension(const QString& raw, const QString& subject)
     if (raw == QLatin1String("tagged")) {
         return QObject::tr("%1 tagged you in a photo").arg(subject);
     }
-    if (raw == QLatin1String("annual_report")) {
-        return QObject::tr("Your year in review is ready");
-    }
     if (raw == QLatin1String("bluesky:repost_liked")) {
         return QObject::tr("%1 liked your boost").arg(subject);
     }
@@ -50,7 +48,7 @@ QString summariseExtension(const QString& raw, const QString& subject)
 
 /// 05 §7 — "Alice, Bob and 34 others favourited your post". The verb is the
 /// notification's, and the subject collapses once a group is large.
-QString notificationSummary(const models::Notification& n)
+QString notificationSummary(const models::Notification& n, bool showCounts)
 {
     const QString who = n.sampleAccounts.isEmpty()
                             ? QObject::tr("Someone")
@@ -61,7 +59,8 @@ QString notificationSummary(const models::Notification& n)
     if (others == 1 && n.sampleAccounts.size() > 1) {
         subject = QObject::tr("%1 and %2").arg(who, n.sampleAccounts.at(1).bestName());
     } else if (others > 1) {
-        subject = QObject::tr("%1 and %n others", nullptr, others).arg(who);
+        subject = showCounts ? QObject::tr("%1 and %n others", nullptr, others).arg(who)
+                             : QObject::tr("%1 and others").arg(who);
     }
 
     switch (n.kind) {
@@ -72,7 +71,7 @@ QString notificationSummary(const models::Notification& n)
     case models::NotificationKind::Follow:
         return QObject::tr("%1 followed you").arg(subject);
     case models::NotificationKind::FollowRequest:
-        return QObject::tr("%1 asked to follow you").arg(subject);
+        return QObject::tr("%1 requested to follow you").arg(subject);
     case models::NotificationKind::Mention:
         // A direct message arrives as a mention of a direct post; the web
         // app names it for what it is.
@@ -87,15 +86,22 @@ QString notificationSummary(const models::Notification& n)
     case models::NotificationKind::Update:
         return QObject::tr("%1 edited a post").arg(subject);
     case models::NotificationKind::ModerationWarning:
-        return QObject::tr("A moderator has sent you a warning");
+        return QObject::tr("You received a moderation warning");
     case models::NotificationKind::SeveredRelationships:
-        return QObject::tr("Some of your follows were severed");
+        return QObject::tr("Some of your follow relationships were severed");
     case models::NotificationKind::AdminSignUp:
         return QObject::tr("%1 signed up").arg(subject);
     case models::NotificationKind::AdminReport:
-        return QObject::tr("A new report was filed");
+        return n.report && !n.report->targetName.isEmpty()
+            ? QObject::tr("%1 reported %2").arg(subject, n.report->targetName)
+            : QObject::tr("%1 filed a report").arg(subject);
     case models::NotificationKind::Unknown:
         break;
+    }
+    if (n.kindRaw == QLatin1String("annual_report")) {
+        // As text, so the year is not grouped like a number ("2,026").
+        return n.year > 0 ? QObject::tr("Your %1 in review is ready").arg(QString::number(n.year))
+                          : QObject::tr("Your year in review is ready");
     }
     if (const QString extension = summariseExtension(n.kindRaw, subject);
         !extension.isEmpty()) {
@@ -104,6 +110,82 @@ QString notificationSummary(const models::Notification& n)
     // 04 §2 rule 3 — an unknown kind renders as a generic row rather than
     // disappearing.
     return QObject::tr("%1 did something").arg(subject);
+}
+
+namespace {
+
+/// Mastodon's sentence for each moderation action.
+QString warningSentence(const QString& action)
+{
+    if (action == QLatin1String("disable")) {
+        return QObject::tr("Your account has been disabled.");
+    }
+    if (action == QLatin1String("mark_statuses_as_sensitive")) {
+        return QObject::tr("Some of your posts have been marked as sensitive.");
+    }
+    if (action == QLatin1String("delete_statuses")) {
+        return QObject::tr("Some of your posts have been removed.");
+    }
+    if (action == QLatin1String("sensitive")) {
+        return QObject::tr("Your posts will be marked as sensitive from now on.");
+    }
+    if (action == QLatin1String("silence")) {
+        return QObject::tr("Your account has been limited.");
+    }
+    if (action == QLatin1String("suspend")) {
+        return QObject::tr("Your account has been suspended.");
+    }
+    return QObject::tr("Your account has received a moderation warning.");
+}
+
+/// What was cut off, by whom, and what it cost the reader.
+QString severanceSentence(const models::SeveranceEvent& e)
+{
+    if (e.type == QLatin1String("account_suspension")) {
+        return QObject::tr("A moderator suspended %1. You can no longer receive updates from them "
+                           "or interact with them.").arg(e.targetName);
+    }
+    const QString sentence = e.type == QLatin1String("user_domain_block")
+        ? QObject::tr("You blocked %1. Followers removed: %2. Follows removed: %3.")
+        : QObject::tr("A moderator blocked %1. Followers removed: %2. Follows removed: %3.");
+    return sentence.arg(e.targetName, QString::number(e.followersLost), QString::number(e.followingLost));
+}
+
+}  // namespace
+
+QString notificationDetail(const models::Notification& n)
+{
+    if (n.warning) {
+        return warningSentence(n.warning->action);
+    }
+    if (n.severance) {
+        return severanceSentence(*n.severance);
+    }
+    return n.report ? n.report->comment.simplified() : QString();
+}
+
+QString notificationOpens(const models::Notification& n)
+{
+    using K = models::NotificationKind;
+    // The account of a warning is the reader's own: never a profile.
+    if (n.kind == K::ModerationWarning) {
+        return QStringLiteral("warning");
+    }
+    if (n.kind == K::SeveredRelationships) {
+        return QStringLiteral("severed");
+    }
+    if (n.kind == K::AdminReport) {
+        return QStringLiteral("report");
+    }
+    if (n.kindRaw == QLatin1String("annual_report")) {
+        return QStringLiteral("year");
+    }
+    // The web app's and Apple's rule: the post when there is one, else the
+    // person (a follow, a request, a sign-up).
+    if (n.status) {
+        return QStringLiteral("status");
+    }
+    return n.primaryAccount() != nullptr ? QStringLiteral("profile") : QString{};
 }
 
 namespace {
@@ -117,6 +199,9 @@ QString glyphFor(models::NotificationKind kind)
     case models::NotificationKind::FollowRequest: return QStringLiteral("+");
     case models::NotificationKind::Mention:       return QStringLiteral("@");
     case models::NotificationKind::Poll:          return QStringLiteral("▤");
+    case models::NotificationKind::ModerationWarning:
+    case models::NotificationKind::SeveredRelationships:
+    case models::NotificationKind::AdminReport:   return QStringLiteral("!");
     default:                                      return QStringLiteral("•");
     }
 }
@@ -174,6 +259,8 @@ QHash<int, QByteArray> NotificationModel::roleNames() const
         {MutedRole, "muted"},
         {GroupKeyRole, "groupKey"},
         {OthersRole, "others"},
+        {AnswerRole, "answer"},
+        {EventRole, "event"},
     };
 }
 
@@ -240,12 +327,7 @@ QVariant NotificationModel::data(const QModelIndex& index, int role) const
                                              : QObject::tr("Earlier");
     }
     case OpensRole:
-        // The web app's and Apple's rule: the post when there is one, else
-        // the person (a follow, a request, a sign-up).
-        if (n.status) {
-            return QStringLiteral("status");
-        }
-        return account != nullptr ? QStringLiteral("profile") : QString{};
+        return notificationOpens(n);
     case CanMuteRole:
         return n.status.has_value() && n.kind == models::NotificationKind::Mention;
     case MutedRole:
@@ -254,6 +336,16 @@ QVariant NotificationModel::data(const QModelIndex& index, int role) const
         return n.isGroup && n.groupCount > 1 ? n.id : QString{};
     case OthersRole:
         return n.groupCount > 1 ? n.groupCount - 1 : 0;
+    case AnswerRole:
+        return account != nullptr ? answers_.value(account->id) : QString{};
+    case EventRole:
+        return QVariantMap{{QStringLiteral("sentence"), n.warning || n.severance ? notificationDetail(n)
+                                : n.kind == models::NotificationKind::ModerationWarning ? warningSentence({})
+                                                                                        : QString()},
+                           {QStringLiteral("text"), n.warning ? n.warning->text : QString()},
+                           {QStringLiteral("warningId"), n.warning ? n.warning->id : QString()},
+                           {QStringLiteral("appeal"), n.warning ? n.warning->appealState : QString()},
+                           {QStringLiteral("year"), n.year}};
     default:                 return {};
     }
 }
@@ -291,14 +383,13 @@ void NotificationModel::setFilter(const QString& value)
     rebuild();
 }
 
-NotificationModel::Row NotificationModel::makeRow(const models::Notification& n)
+NotificationModel::Row NotificationModel::makeRow(const models::Notification& n) const
 {
     Row row;
     row.notification = n;
-    row.summary = notificationSummary(n);
-    if (n.status) {
-        row.excerpt = html::Parser::parseStatus(*n.status).plain.left(160);
-    }
+    row.summary = notificationSummary(n, showCounts_);
+    row.excerpt = n.status ? previewText(*n.status, notificationVerdict(filters_, *n.status)).left(160)
+                           : notificationDetail(n);
     if (const models::Account* a = n.primaryAccount(); a != nullptr) {
         row.initials = avatarInitials(*a);
         row.hue = static_cast<int>(qHash(a->acct) % 360u);
@@ -308,6 +399,9 @@ NotificationModel::Row NotificationModel::makeRow(const models::Notification& n)
 
 bool NotificationModel::shows(const models::Notification& n) const
 {
+    if (n.status && notificationVerdict(filters_, *n.status).hides()) {
+        return false;
+    }
     const QStringList wanted = typesFor(filter_);
     return wanted.isEmpty() || wanted.contains(models::notificationKindToString(n.kind));
 }
@@ -315,6 +409,9 @@ bool NotificationModel::shows(const models::Notification& n) const
 void NotificationModel::setNotifications(QList<models::Notification> notifications)
 {
     source_ = std::move(notifications);
+    if (source_.isEmpty()) {
+        answers_.clear();   // another account
+    }
     rebuild();
 }
 
@@ -368,6 +465,11 @@ void NotificationModel::mergeNewest(const QList<models::Notification>& page)
         }
     }
     source_ = std::move(merged);
+    refreshRows();
+}
+
+void NotificationModel::refreshRows()
+{
     QList<Row> wanted;
     for (const models::Notification& n : std::as_const(source_)) {
         if (shows(n)) {
@@ -375,6 +477,35 @@ void NotificationModel::mergeNewest(const QList<models::Notification>& page)
         }
     }
     applyRows(std::move(wanted));
+}
+
+void NotificationModel::setFilters(const QList<models::FilterV2>& filters)
+{
+    filters_ = filters;
+    refreshRows();
+}
+
+void NotificationModel::setShowCounts(bool show)
+{
+    if (show != showCounts_) {
+        showCounts_ = show;
+        refreshRows();
+    }
+}
+
+void NotificationModel::setRequestAnswer(const QString& accountId, const QString& answer)
+{
+    if (answer.isEmpty()) {
+        answers_.remove(accountId);
+    } else {
+        answers_.insert(accountId, answer);
+    }
+    for (int i = 0; i < rows_.size(); ++i) {
+        const models::Account* who = rows_.at(i).notification.primaryAccount();
+        if (who != nullptr && who->id == accountId) {
+            Q_EMIT dataChanged(index(i), index(i), {AnswerRole});
+        }
+    }
 }
 
 void NotificationModel::applyRows(QList<Row> wanted)
