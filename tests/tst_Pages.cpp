@@ -703,6 +703,16 @@ private Q_SLOTS:
         QTRY_VERIFY(shows(w, QStringLiteral("This account has moved to https://new.example/@alice.")));
     }
 
+    void signingOutClosesThePagesOfTheAccount()
+    {
+        start();
+        QQuickWindow* w = open(QStringLiteral("starter-packs"), QStringLiteral("Starter packs"));
+        QTRY_VERIFY(w->isVisible());
+        app_->session->removeAccount({});
+        QTRY_VERIFY(!w->isVisible());
+        QVERIFY(!pages()->available());
+    }
+
     void theSwitchesOnTheServer()
     {
         start();

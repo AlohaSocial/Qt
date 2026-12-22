@@ -916,6 +916,9 @@ void SessionController::showNoAccount()
     capabilities_ = {};
     accountId_ = QStringLiteral("local-public");
     accountsModel_.setActiveId({});
+    // The pages of Nextcloud Social and its backups were the account's.
+    pages_.setAccount(nullptr, accountId_, {});
+    backup_.setClient(nullptr);
     // A guest's settings and source from here on.
     settings_->setAccountId(accountId_);
     saved_.close();
