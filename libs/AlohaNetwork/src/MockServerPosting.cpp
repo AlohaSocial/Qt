@@ -61,6 +61,9 @@ std::optional<MockServer::Route> MockServer::mediaRoute(const QString& path,
         && request.method == "POST") {
         return Route(200, attachment(QString::number(801 + uploaded_++)));
     }
+    if (route == QLatin1String("/api/v1/stories") && request.method == "POST") {
+        return Route(200, QByteArrayLiteral(R"({"id":"61","caption":"","duration":5})"));
+    }
     if (route.startsWith(QLatin1String("/api/v1/media/"))
         && (request.method == "GET" || request.method == "PUT")) {
         return Route(200, attachment(route.section(u'/', 4, 4)));

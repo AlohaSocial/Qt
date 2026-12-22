@@ -495,7 +495,7 @@ void SessionController::rewireForAccount()
     if (composer_ != nullptr) {
         composer_->setDrafts(drafts_.get(), account_.id);
         passPostingAccount();
-        chat_.setClient(client_, signedIn() ? account_.serverAccountId : QString());
+        chat_.setClient(postingClient_, signedIn() ? account_.serverAccountId : QString());
         stories_.configure(postingClient_, postingUploader_, signedIn() && capabilities_.stories,
                            account_.serverAccountId);
         // The Nextcloud a Social account lives on is where it is suggested.

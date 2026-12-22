@@ -347,6 +347,9 @@ Unchanged from [Apple 07 §8](../../Apple/docs/07-composer.md).
   written, uploaded or waiting stays with the account it was started for when
   another one is shown; an empty composer follows the shown account. The
   outboxes of all accounts drain side by side.
+- **Conversations.** What is written stays in the box until the server has
+  taken it, per conversation; a failure says why. A Talk link goes only into
+  the conversation the call was started from.
 - **Scheduled posts (G48).** A month grid and hour/minute picker beside the
   presets; File → Scheduled Posts… lists them with Change time, Post now
   (the scheduled one is cancelled first; should posting then fail, it is in

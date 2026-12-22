@@ -111,6 +111,8 @@ Endpoint& Endpoint::withJsonBody(const QJsonObject& object)
 Endpoint& Endpoint::withFormBody(const QUrlQuery& form)
 {
     body = form.toString(QUrl::FullyEncoded).toUtf8();
+    // QUrlQuery leaves a plus sign as it is, and a server reads it as a space.
+    body.replace('+', "%2B");
     contentType = QByteArrayLiteral("application/x-www-form-urlencoded");
     return *this;
 }

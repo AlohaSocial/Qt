@@ -52,6 +52,7 @@ private:
     QString bea_;
     /// The accounts are on a Mastodon server instead of a Nextcloud.
     bool mastodon_ = false;
+    bool stories_ = false;
 
     static void removeCache()
     {
@@ -79,6 +80,7 @@ private:
         a.capabilities.onlyVideoFilter = !mastodon_;
         a.capabilities.softwareName = mastodon_ ? QStringLiteral("mastodon")
                                                 : QStringLiteral("Nextcloud Social");
+        a.capabilities.stories = stories_;
         const QString id = accounts.upsert(a);
         credentials_->store(QString::fromLatin1(platform::CredentialStore::kTokenService), id, token);
         server_->setAccountForToken(token, serverId, name);
@@ -161,6 +163,7 @@ private slots:
     {
         removeCache();
         mastodon_ = false;
+        stories_ = false;
         QSettings().clear();
         credentials_ = std::make_unique<platform::MemoryCredentialStore>();
         platform::CredentialStore::setOverride(credentials_.get());
@@ -553,11 +556,11 @@ private slots:
         startSignedIn();
         AttachmentModel* tray = composer_->attachments();
         tray->attach(picture());
-        tray->setDescription(0, QStringLiteral("The beach at Hilo"));
+        tray->setDescription(0, QStringLiteral("The beach at 30 C + wind"));
         QTRY_VERIFY(!tray->busy());
         QTRY_COMPARE(server_->requestsTo("PUT", QStringLiteral("/api/v1/media/801")).size(), 1);
         QVERIFY(server_->requestsTo("PUT", QStringLiteral("/api/v1/media/801")).first().body
-                    .contains("beach"));
+                    .contains("beach%20at%2030%20C%20%2B%20wind"));
     }
 
     void aDescriptionIsSavedBeforeThePostGoes()
@@ -867,6 +870,77 @@ private slots:
         QCOMPARE(sent.value(u"poll").toObject().value(u"options").toArray().size(), 2);
         QCOMPARE(composer_->drafts().size(), 1);
         QCOMPARE(composer_->outboxCount(), 0);
+    }
+
+    // ---- Conversations and stories ---------------------------------------------
+
+    void aMessageStaysUntilItIsSent()
+    {
+        startSignedIn();
+        ChatController* chat = session_->chat();
+        chat->startNew(QStringLiteral("@bob @carol@other.example"), QStringLiteral("Bob, Carol"));
+        chat->setDraft(QStringLiteral("Hi @bobby"));
+        server_->answerNext("POST", kStatuses, 500, R"({"error":"Broken"})");
+        chat->sendDraft();
+        QVERIFY(chat->sending());
+        chat->sendDraft();   // a second press sends nothing
+        QTRY_VERIFY(!chat->sending());
+        QCOMPARE(creates().size(), 1);
+        QCOMPARE(chat->draft(), QStringLiteral("Hi @bobby"));
+        QVERIFY(chat->error().contains(QLatin1String("Broken")));
+        // "@bobby" is not Bob.
+        QCOMPARE(server_->sentPosts().first().value(u"status").toString(),
+                 QStringLiteral("@bob @carol@other.example Hi @bobby"));
+        chat->sendDraft();
+        QTRY_VERIFY(chat->draft().isEmpty());
+        QCOMPARE(creates().size(), 2);
+        QCOMPARE(creates().at(0).idempotencyKey, creates().at(1).idempotencyKey);
+        QCOMPARE(server_->sentPosts().last().value(u"visibility").toString(), QStringLiteral("direct"));
+    }
+
+    void everyConversationHasItsOwnText()
+    {
+        startWithTwoAccounts();
+        ChatController* chat = session_->chat();
+        chat->startNew(QStringLiteral("@bob"), QStringLiteral("Bob"));
+        chat->setDraft(QStringLiteral("Only for Bob"));
+        const int withBob = chat->conversation();
+        chat->startNew(QStringLiteral("@carol"), QStringLiteral("Carol"));
+        QVERIFY(chat->draft().isEmpty());
+        QVERIFY(chat->conversation() != withBob);
+        chat->startNew(QStringLiteral("@bob"), QStringLiteral("Bob"));
+        QCOMPARE(chat->draft(), QStringLiteral("Only for Bob"));
+        // Sent as Alice even when Bea is shown before it is out, and never
+        // in Bea's conversation with him.
+        chat->sendDraft();
+        session_->switchAccount(bea_);
+        chat->startNew(QStringLiteral("@bob"), QStringLiteral("Bob"));
+        QVERIFY(chat->draft().isEmpty());
+        QTRY_COMPARE(creates().size(), 1);
+        QCOMPARE(creates().first().authorization, QByteArray("Bearer ") + kAlice.toUtf8());
+        QTest::qWait(50);
+        QVERIFY(chat->messages().isEmpty());
+    }
+
+    void aStoryStaysWithItsAccount()
+    {
+        stories_ = true;
+        startWithTwoAccounts();
+        StoriesController* stories = session_->stories();
+        QVERIFY(stories->available());
+        QSignalSpy posted(stories, &StoriesController::posted);
+        stories->post(picture(), QStringLiteral("Sunset"), 10, QStringLiteral("The sun over the sea"));
+        session_->switchAccount(bea_);
+        QTRY_COMPARE(posted.count(), 1);
+        QVERIFY(posted.first().first().toBool());
+        QVERIFY(!stories->posting());
+        for (const QString& path : {QStringLiteral("/api/v2/media"), QStringLiteral("/api/v1/stories")}) {
+            const auto sent = server_->requestsTo("POST", path);
+            QCOMPARE(sent.size(), 1);
+            QCOMPARE(sent.first().authorization, QByteArray("Bearer ") + kAlice.toUtf8());
+        }
+        QVERIFY(server_->requestsTo("POST", QStringLiteral("/api/v2/media")).first().body
+                    .contains("The sun over the sea"));
     }
 };
 

@@ -7,6 +7,7 @@
 
 #include "aloha/network/ApiClient.h"
 
+#include <QHash>
 #include <QObject>
 #include <QUuid>
 #include <QVariantList>
@@ -24,6 +25,12 @@ class ChatController : public QObject {
     Q_PROPERTY(bool loading READ loading NOTIFY changed)
     Q_PROPERTY(bool sending READ sending NOTIFY changed)
     Q_PROPERTY(QString error READ error NOTIFY changed)
+    /// What is being written in this conversation. Each keeps its own, and it
+    /// stays until the server has taken the message.
+    Q_PROPERTY(QString draft READ draft WRITE setDraft NOTIFY draftChanged)
+    /// Another number for every conversation opened, to tell whether an
+    /// answer still concerns the one shown.
+    Q_PROPERTY(int conversation READ conversation NOTIFY changed)
     /// [{id, name, handle, avatar}] — recipients found for a new message.
     Q_PROPERTY(QVariantList recipientResults READ recipientResults NOTIFY recipientsChanged)
 
@@ -36,7 +43,10 @@ public:
     [[nodiscard]] QString handles() const { return handles_; }
     [[nodiscard]] QVariantList messages() const { return messages_; }
     [[nodiscard]] bool loading() const { return loading_; }
-    [[nodiscard]] bool sending() const { return sending_; }
+    [[nodiscard]] bool sending() const { return talks_.value(key()).sending; }
+    [[nodiscard]] QString draft() const { return talks_.value(key()).draft; }
+    void setDraft(const QString&);
+    [[nodiscard]] int conversation() const { return conversation_; }
     [[nodiscard]] QString error() const { return error_; }
     [[nodiscard]] QVariantList recipientResults() const { return recipients_; }
 
@@ -50,16 +60,32 @@ public:
     /// Sends `text` to the conversation: a direct post answering its last
     /// message, naming everyone in it.
     Q_INVOKABLE void send(const QString& text);
+    /// Sends the draft.
+    Q_INVOKABLE void sendDraft() { send(draft()); }
     Q_INVOKABLE void searchRecipients(const QString& query);
 
 Q_SIGNALS:
     void changed();
     void recipientsChanged();
+    void draftChanged();
     /// A message went out; the inbox should refresh.
     void sent();
 
 private:
     void load(const QString& statusId);
+    /// A conversation as the person left it.
+    struct Talk {
+        QString draft;
+        bool sending = false;
+        /// The words and key of the last attempt: the same words again are
+        /// the same message.
+        QString attempt;
+        QString attemptKey;
+    };
+    /// Whose conversation this is, and with whom.
+    [[nodiscard]] QString key() const { return self_ + u'|' + handles_; }
+    QHash<QString, Talk> talks_;
+    int conversation_ = 0;
 
     network::ApiClient* client_ = nullptr;
     QString self_;
@@ -70,10 +96,7 @@ private:
     QVariantList messages_;
     QVariantList recipients_;
     bool loading_ = false;
-    bool sending_ = false;
     QString error_;
-    QString pendingKey_ = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    QString pendingText_;
     int generation_ = 0;
 };
 

@@ -39,7 +39,9 @@ public:
     /// Ends one's own story early (DELETE, falling back to self-expire).
     Q_INVOKABLE void remove(const QString& storyId);
     /// G55 — a picture or a video up to 30 s from a file; duration 3–30 s.
-    Q_INVOKABLE void post(const QUrl& localFile, const QString& caption, int durationSeconds);
+    /// `description` is for people who can't see it; the caption when empty.
+    Q_INVOKABLE void post(const QUrl& localFile, const QString& caption, int durationSeconds,
+                          const QString& description = {});
 
     /// Pure: the carousel in either shape (a flat list of stories carrying
     /// their account, or Pixelfed's nodes) grouped by account, expired ones
@@ -50,6 +52,8 @@ public:
 Q_SIGNALS:
     void changed();
     void message(const QString& text);
+    /// The upload is over; false when it is not up.
+    void posted(bool up);
 
 private:
     network::ApiClient* client_ = nullptr;
@@ -59,9 +63,6 @@ private:
     bool available_ = false;
     bool loading_ = false;
     bool posting_ = false;
-    int pendingHandle_ = 0;
-    QString pendingCaption_;
-    int pendingDuration_ = 5;
     int generation_ = 0;
 };
 

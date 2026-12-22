@@ -85,11 +85,22 @@ Item {
                     visible: session.nextcloud.connected
                     text: qsTr("Start a call")
                     flat: true
-                    onClicked: session.nextcloud.createTalkRoom(root.chat.title)
+                    /// The conversation the call was started from: its link goes
+                    /// nowhere else, however long the Nextcloud takes.
+                    property int asked: -1
+                    enabled: asked < 0
+                    onClicked: { asked = root.chat.conversation; session.nextcloud.createTalkRoom(root.chat.title) }
+                    id: callButton
                     Connections {
                         target: session.nextcloud
                         function onTalkRoomCreated(link) {
-                            if (root.chat.open) root.chat.send(qsTr("Join me in a call: %1").arg(link))
+                            if (callButton.asked === root.chat.conversation)
+                                root.chat.send(qsTr("Join me in a call: %1").arg(link))
+                            callButton.asked = -1
+                        }
+                        // Said by the session; here it only ends the wait.
+                        function onMessage(text) {
+                            callButton.asked = -1
                         }
                     }
                 }
@@ -177,11 +188,16 @@ Item {
                     verticalAlignment: TextEdit.AlignTop
                     placeholderText: qsTr("Message")
                     wrapMode: TextEdit.Wrap
+                    // Each conversation has its own, and it stays until the
+                    // server has taken the message.
+                    text: root.chat.draft
+                    onTextChanged: root.chat.draft = text
+                    readOnly: root.chat.sending
                     Keys.onReturnPressed: (event) => {
                         if (event.modifiers & Qt.ShiftModifier) {
                             event.accepted = false
                         } else {
-                            root.chat.send(messageField.text); messageField.clear(); event.accepted = true
+                            root.chat.sendDraft(); event.accepted = true
                         }
                     }
                     Accessible.name: qsTr("Message")
@@ -190,7 +206,7 @@ Item {
                     text: qsTr("Send")
                     highlighted: true
                     enabled: messageField.text.trim().length > 0 && !root.chat.sending
-                    onClicked: { root.chat.send(messageField.text); messageField.clear() }
+                    onClicked: root.chat.sendDraft()
                 }
             }
         }

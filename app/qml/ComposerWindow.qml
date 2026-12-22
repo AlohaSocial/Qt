@@ -529,7 +529,20 @@ ApplicationWindow {
                         onTriggered: cardDialog.open()
                     }
                     // G53, G56 — Nextcloud Social and the Nextcloud underneath.
-                    MenuSeparator { visible: session.isNextcloud() }
+                    // They read the shown account's Nextcloud, so not for a
+                    // post that belongs to another account.
+                    readonly property bool nextcloudTools: composer.author.nextcloud && composer.authorIsShown
+                    // Nextcloud Social's own rule; elsewhere it would mislead.
+                    onAboutToShow: {
+                        for (let i = 0; i < moreMenu.count; ++i) {
+                            const item = moreMenu.itemAt(i)
+                            if (item.subMenu === replyMenu) {
+                                item.visible = composer.author.nextcloud
+                                item.height = item.visible ? item.implicitHeight : 0
+                            }
+                        }
+                    }
+                    MenuSeparator { visible: composer.author.nextcloud; height: visible ? implicitHeight : 0 }
                     // G97 — the Nextcloud Assistant, when switched on and offered.
                     MenuItem {
                         visible: ["core:text2text:proofread", "core:text2text:reformulation",
@@ -541,27 +554,27 @@ ApplicationWindow {
                         onTriggered: rewriteSheet.openWith(composer.body)
                     }
                     MenuItem {
-                        visible: session.nextcloud.connected
+                        visible: session.nextcloudLoginAvailable && composer.authorIsShown
                         height: visible ? implicitHeight : 0
                         text: qsTr("Attach from your Nextcloud…")
                         enabled: composer.canAttach
                         onTriggered: ncSheets.openFiles()
                     }
                     MenuItem {
-                        visible: session.isNextcloud()
+                        visible: moreMenu.nextcloudTools
                         height: visible ? implicitHeight : 0
                         text: qsTr("Add a GIF…")
                         enabled: composer.canAttach
                         onTriggered: ncSheets.openGifs()
                     }
                     MenuItem {
-                        visible: session.isNextcloud()
+                        visible: moreMenu.nextcloudTools && composer.mode !== "edit"
                         height: visible ? implicitHeight : 0
                         text: composer.place.name ? qsTr("Place: %1").arg(composer.place.name) : qsTr("Add a place…")
                         onTriggered: composer.place.name ? (composer.place = {}) : ncSheets.openPlaces()
                     }
                     MenuItem {
-                        visible: session.isNextcloud()
+                        visible: composer.author.nextcloud
                         height: visible ? implicitHeight : 0
                         text: qsTr("Made with AI")
                         checkable: true
@@ -571,8 +584,7 @@ ApplicationWindow {
                     Menu {
                         id: replyMenu
                         title: qsTr("Who can reply")
-                        // Nextcloud Social's own rule; elsewhere it would mislead.
-                        Component.onCompleted: if (!session.isNextcloud()) moreMenu.removeMenu(replyMenu)
+                        enabled: composer.mode !== "edit"
                         Repeater {
                             model: [{ key: "", label: qsTr("Anyone") },
                                     { key: "followers", label: qsTr("Your followers") },
