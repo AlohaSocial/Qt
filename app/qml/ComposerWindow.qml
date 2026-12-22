@@ -21,7 +21,9 @@ ApplicationWindow {
     color: Theme.background
     flags: Qt.Dialog
 
-    function open() { visible = true; raise(); requestActivate(); editor.forceActiveFocus() }
+    function open() { visible = true; raise(); requestActivate(); editor.forceActiveFocus()
+                      // Writing goes on after the names of a reply, or the text of an edit.
+                      editor.cursorPosition = editor.length }
 
     // G54 — the last questions before a post goes: descriptions missing
     // (when Settings asks for that), or "Post this?" for those who want it.
