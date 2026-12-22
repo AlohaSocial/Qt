@@ -416,7 +416,6 @@ ApplicationWindow {
             id: dialogSignIn
             flow: window.app.signInFlow
             pledge: window.app.pledge
-            onCancelRequested: signInDialog.close()
         }
         footer: DialogButtonBox {
             Button {
@@ -1906,8 +1905,7 @@ ApplicationWindow {
                     anchors.fill: parent
                     flow: window.app.signInFlow
                     pledge: window.app.pledge
-                    offersGuest: true
-                    onLookAroundRequested: window.app.lookAround()
+                    standalone: true
                 }
             }
         }

@@ -4,20 +4,16 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// G95, 11 §1 — "Before you start": what Aloha Social stands for, read once
-// before the first sign-in or the first look around a server. The words are
-// the Apple app's, in British spelling. Not a store requirement on a
-// desktop, but the same promise in every client.
+// G95, 11 §1 — the community rules: what Aloha Social stands for, to read
+// from the sign-in screen, where Continue is the agreement. The words are the
+// Apple app's, in British spelling. Not a store requirement on a desktop, but
+// the same promise in every client.
 Dialog {
     id: root
 
-    /// session.pledge.
-    property var pledge: null
-    /// Agreed: whatever was waiting on it goes ahead.
-    signal agreed()
-
     modal: true
-    padding: Theme.s5
+    title: qsTr("Community rules")
+    standardButtons: Dialog.Close
     width: Math.min(520, parent ? parent.width - Theme.s6 : 520)
     closePolicy: Popup.CloseOnEscape
 
@@ -58,18 +54,10 @@ Dialog {
         }
     }
 
-    contentItem: ColumnLayout {
+    ColumnLayout {
+        width: root.availableWidth
         spacing: Theme.s3
 
-        Text {
-            Layout.fillWidth: true
-            text: qsTr("Before you start")
-            color: Theme.label
-            font.pointSize: Theme.title3
-            font.bold: true
-            wrapMode: Text.Wrap
-            Accessible.role: Accessible.Heading
-        }
         Text {
             Layout.fillWidth: true
             text: qsTr("Aloha Social shows posts from servers across the fediverse. Those "
@@ -120,28 +108,5 @@ Dialog {
             font.pointSize: Theme.caption
             wrapMode: Text.Wrap
         }
-
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.topMargin: Theme.s2
-            spacing: Theme.s2
-            Item { Layout.fillWidth: true }
-            Button {
-                text: qsTr("Not now")
-                flat: true
-                onClicked: root.close()
-            }
-            Button {
-                id: agree
-                text: qsTr("Agree and continue")
-                highlighted: true
-                onClicked: {
-                    if (root.pledge) root.pledge.accept()
-                    root.close()
-                    root.agreed()
-                }
-            }
-        }
     }
-    onOpened: agree.forceActiveFocus()
 }

@@ -106,7 +106,8 @@ set(ALOHA_QML
     TrayPopover.qml
     BreakReminderSetting.qml
     SignInView.qml
-    SafetyPledgeDialog.qml
+    CommunityRulesDialog.qml
+    AccountHelpDialog.qml
     ProfileMenu.qml
     EditProfileDialog.qml
     WindowControls.qml

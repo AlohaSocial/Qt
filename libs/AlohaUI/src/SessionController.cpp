@@ -229,6 +229,7 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
 
     // G06 — a sign-in finishing, whichever account it was for.
     connect(signInFlow_, &SignInController::succeeded, this, &SessionController::adoptSignIn);
+    connect(signInFlow_, &SignInController::readyToLook, this, &SessionController::lookAround);
     // The break reminder waits, and the banner's button says "Waiting…",
     // while the browser is out.
     connect(signInFlow_, &SignInController::changed, this, [this] {

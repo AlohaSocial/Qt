@@ -69,8 +69,6 @@ private slots:
 
     void batchFivePluralsHaveASingular()
     {
-        QCOMPARE(english_.translate("aloha::ui::SignInController", "%Ln people", nullptr, 1),
-                 QStringLiteral("%Ln person"));
         QCOMPARE(english_.translate("aloha::ui::ProfileController",
                                     "Followed by %1 and %n other(s) you follow", nullptr, 1),
                  QStringLiteral("Followed by %1 and %n other you follow"));

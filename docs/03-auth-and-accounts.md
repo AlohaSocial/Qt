@@ -359,36 +359,33 @@ Nextcloud Desktop the answer is already on disk.
 
 ## 10. Sign-in screen
 
-One screen, three states, as [Apple 03 §8](../../Apple/docs/03-auth-and-accounts.md),
-presented as a window rather than a sheet.
+One screen with one action, as [Apple 03 §8](../../Apple/docs/03-auth-and-accounts.md):
+a single field for the server or a handle, and **Continue**, which finds the
+server and goes straight on to its own approval page in the browser. There is
+no stop in between: the address was the person's whole answer, so the server's
+card, its rules and "Before you start" are not steps of their own.
 
-**Empty:** a single field, "Your server", placeholder `cloud.example.com`.
-Below it, one line: "Aloha Social works with Nextcloud Social, Mastodon, and any
-server that speaks the Mastodon API." Below that, a link: "What is Nextcloud
-Social?" And, where §9 found any, the **Servers you already use** list.
+**As built (`SignInView`, `SignInController`):** the controller has its own
+client, probe and OAuth flow, so adding an account leaves the one showing
+untouched until the new one succeeds. The view fills the window when nobody is
+signed in and is a dialog for Add Account… and for an expired sign-in.
 
-**Probing:** the field is disabled, an indeterminate progress indicator, and the
-candidate currently being tried in small text. This is honest about what is
-happening and makes the 10-second budget feel intentional rather than slow.
+- **Working:** Continue reads "Connecting…". While the browser is out the screen
+  says so and offers **Copy link** (no browser came up, or the wrong one) and
+  **Cancel**. Saying no on the server's page returns to the field without an
+  error.
+- **Failed:** the field stays, with one line under it. "Copy setup instructions
+  for the admin" and Advanced → API address appear only then; the addresses that
+  were tried go to the log (`aloha.ui.signin`).
+- **Community rules (G95):** "By continuing you agree to the community rules";
+  the words open the text. `SafetyPledge` remembers that they were agreed to.
+- **No account yet:** "Get an account" links to the Aloha Directory and to
+  joinmastodon.org. An account is made on a server, never in the app
+  (`registrations` is always false on Nextcloud Social).
+- **Read without signing in** (first sign-in only) reads the server as a guest,
+  under a strip with Sign in… and Use another server.
 
-**Found:** the instance's thumbnail, title, short description, user count, and
-its rules if it has any (`/api/v1/instance/rules`). A "Sign in" button that opens
-the system browser, and a line telling the person that is what will happen —
-a window losing focus to a browser is startling when unannounced.
-
-`registrations` is always false on Nextcloud Social, since an account there is a
-Nextcloud account, so there is no "Create account" button; only a link to the
-instance's own sign-up or information page.
-
-**As built (Batch 5, G06, G95):** `SignInController` has its own client, probe
-and OAuth flow, so adding an account leaves the one showing untouched until the
-new one succeeds. `SignInView` shows in the window when nobody is signed in and
-in a dialog for Add Account…; its states are empty, probing (the candidate in
-small text), found (the card, "Server rules", "Found at …", the sign-up link)
-and failed (what was tried, the server's own words, and Advanced → API
-address). "Read without signing in" (first sign-in only) reads a found server as a guest, under a strip "You're reading … without signing in." with Sign in… and Use another server; the old connect bar is gone. Before the first
-sign-in on a computer, "Before you start" (the safety pledge) is shown once per
-text version. **Not built:** the "Servers you already use" list from §9.
+**Not built:** the "Servers you already use" list from §9.
 
 **As built (Batch 13, G94, G11):** the signed-in account's role is read from
 verify_credentials (`role.permissions`, a string on Mastodon and Nextcloud

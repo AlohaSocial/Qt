@@ -252,7 +252,9 @@ void OAuthFlow::authorise()
     // Nextcloud session there is the difference between one click and typing
     // a password.
     Q_EMIT browserOpened(authorize);
-    QDesktopServices::openUrl(authorize);
+    if (!QDesktopServices::openUrl(authorize)) {
+        Q_EMIT browserDidNotOpen();
+    }
 }
 
 void OAuthFlow::exchange(const QUrl& callback)
@@ -262,6 +264,11 @@ void OAuthFlow::exchange(const QUrl& callback)
 
     if (const QString error = query.queryItemValue(QStringLiteral("error"));
         !error.isEmpty()) {
+        if (error == QLatin1String("access_denied")) {
+            cancel();
+            Q_EMIT declined();
+            return;
+        }
         const QString description =
             query.queryItemValue(QStringLiteral("error_description"),
                                  QUrl::FullyDecoded);

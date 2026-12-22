@@ -4,9 +4,9 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// G06, 03 §10 — the sign-in screen: the server field (a handle works too),
-// the server's card with its rules once found, what was tried when nothing
-// answered, and the API address behind Advanced. The content area when
+// G06, 03 §10 — the whole of signing in: one field, one button, then the
+// server's own page in the browser. Exactly one thing here is prominent,
+// Continue; everything else is small, muted text. The content area when
 // nothing is signed in; the body of the sign-in dialog for another account
 // (G04) or an expired one.
 Item {
@@ -14,473 +14,326 @@ Item {
 
     /// session.signInFlow.
     property var flow: null
-    /// session.pledge — asked before the first look at any server (G95).
+    /// session.pledge — Continue agrees to the community rules (G95).
     property var pledge: null
-    /// Offer reading the server without an account (the first sign-in only).
-    property bool offersGuest: false
-    signal lookAroundRequested()
-    /// The dialog this sits in closes.
-    signal cancelRequested()
+    /// The window's own screen, not a dialog over it: offers reading a
+    /// server without an account, and a Cancel of its own while waiting.
+    property bool standalone: false
 
     readonly property int phase: root.flow ? root.flow.phase : 0
     // SignInController.Phase.
-    readonly property bool idle: root.phase === 0
-    readonly property bool probing: root.phase === 1
-    readonly property bool found: root.phase === 2
     readonly property bool authorising: root.phase === 3
     readonly property bool failed: root.phase === 4
+    readonly property bool working: root.flow !== null && root.flow.working
     readonly property string purpose: root.flow ? root.flow.purpose : "first"
     property bool copied: false
-    property string pending: ""
 
     implicitWidth: 440
-    implicitHeight: column.implicitHeight + Theme.s5 * 2
+    implicitHeight: column.implicitHeight + Theme.s6 * 2
 
-    /// Runs `action` once "Before you start" is agreed to.
-    function afterPledge(action) {
-        if (root.pledge && !root.pledge.accepted && root.purpose !== "again") {
-            root.pending = action
-            pledgeDialog.open()
+    function focusField() { if (!root.working) field.forceActiveFocus() }
+
+    function submit(look) {
+        if (root.working) return
+        if (field.text.trim().length === 0) {
+            field.forceActiveFocus()
             return
         }
-        root.run(action)
+        // Continuing is agreeing to the rules the line under the button
+        // links to, made here instead of on a page of its own.
+        if (root.pledge) root.pledge.accept()
+        root.copied = false
+        if (look) root.flow.lookAt(field.text)
+        else root.flow.connectTo(field.text)
     }
-    function run(action) {
-        if (action === "probe") {
+
+    Connections {
+        target: root.flow
+        function onStarted(address) {
+            field.text = address
+            manualField.text = ""
+            advanced.shown = false
             root.copied = false
-            root.flow.probe(field.text)
-        } else if (action === "look") {
-            root.lookAroundRequested()
-        } else if (action === "manual") {
-            root.flow.useManualBase(manualField.text)
-        } else if (action === "authorise") {
-            root.flow.authorise()
         }
     }
-    function focusField() { field.forceActiveFocus() }
 
-    SafetyPledgeDialog {
-        id: pledgeDialog
+    CommunityRulesDialog {
+        id: rulesDialog
         parent: Overlay.overlay
         anchors.centerIn: parent
-        pledge: root.pledge
-        onAgreed: root.run(root.pending)
+    }
+    AccountHelpDialog {
+        id: accountHelp
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        onLinkRequested: (address) => session.openContentLink(address)
     }
 
-    ScrollView {
+    /// A small text button: the second thing to do, never the first.
+    component QuietButton: Button {
+        flat: true
+        font.pointSize: Theme.caption
+        palette.buttonText: Theme.secondaryLabel
+    }
+
+    Flickable {
+        id: scroll
         anchors.fill: parent
-        contentWidth: availableWidth
+        // Centred with room around it, and scrolling where the window is
+        // lower than its content.
+        contentWidth: width
+        contentHeight: Math.max(height, column.implicitHeight + Theme.s6 * 2)
+        boundsBehavior: Flickable.StopAtBounds
         clip: true
+        ScrollBar.vertical: ScrollBar {}
 
-        ColumnLayout {
-            id: column
-            x: Math.max(Theme.s5, (parent.width - width) / 2)
-            y: Theme.s5
-            width: Math.min(440, root.width - Theme.s5 * 2)
-            spacing: Theme.s3
+        Item {
+            width: scroll.width
+            height: scroll.contentHeight
 
-            // -- Whose sign-in, when it renews one ---------------------------
-            Text {
-                Layout.fillWidth: true
-                text: root.purpose === "again" ? qsTr("Sign in again")
-                    : root.purpose === "add" ? qsTr("Add account")
-                    : qsTr("Aloha Social")
-                color: Theme.label
-                font.pointSize: Theme.title3
-                font.bold: true
-                Accessible.role: Accessible.Heading
-            }
-            Text {
-                Layout.fillWidth: true
-                visible: root.purpose === "first"
-                text: qsTr("Text, photos, video and shorts from across the fediverse, in one app.")
-                color: Theme.secondaryLabel
-                font.pointSize: Theme.footnote
-                wrapMode: Text.Wrap
-            }
             ColumnLayout {
-                Layout.fillWidth: true
-                visible: root.purpose === "again" && root.flow !== null
-                spacing: 2
+                id: column
+                anchors.centerIn: parent
+                width: Math.min(360, parent.width - Theme.s5 * 2)
+                spacing: Theme.s3
+
+                Image {
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.preferredWidth: 64
+                    Layout.preferredHeight: 64
+                    source: "qrc:/icons/window-256.png"
+                    sourceSize: Qt.size(128, 128)
+                    Accessible.ignored: true
+                }
                 Text {
                     Layout.fillWidth: true
-                    text: root.flow ? qsTr("Sign in as %1 to pick up where you left off.")
-                                          .arg(root.flow.againHandle) : ""
+                    horizontalAlignment: Text.AlignHCenter
+                    text: root.purpose === "again" ? qsTr("Sign in again")
+                        : root.purpose === "add" ? qsTr("Add account")
+                        : qsTr("A calmer client for the social web.")
+                    textFormat: Text.PlainText
                     color: Theme.label
+                    font.pointSize: Theme.title3
+                    font.weight: Font.DemiBold
+                    wrapMode: Text.Wrap
+                    Accessible.role: Accessible.Heading
+                    Accessible.name: text
+                }
+                // Whose sign-in this is, so the page that follows is not a
+                // surprise, and so it is clear nothing was lost.
+                Text {
+                    Layout.fillWidth: true
+                    visible: root.purpose === "again"
+                    horizontalAlignment: Text.AlignHCenter
+                    text: root.flow ? qsTr("Sign in as %1 to continue. Your posts and drafts are still here.")
+                                          .arg(root.flow.againHandle) : ""
+                    textFormat: Text.PlainText
+                    color: Theme.secondaryLabel
                     font.pointSize: Theme.footnote
                     wrapMode: Text.Wrap
                 }
-                Text {
-                    Layout.fillWidth: true
-                    text: qsTr("Your posts, drafts and settings are still here.")
-                    color: Theme.secondaryLabel
-                    font.pointSize: Theme.caption
-                    wrapMode: Text.Wrap
-                }
-            }
 
-            // -- The server field ------------------------------------------------
-            ColumnLayout {
-                Layout.fillWidth: true
-                Layout.topMargin: Theme.s2
-                visible: root.idle || root.failed
-                spacing: Theme.s2
-                Text {
-                    text: qsTr("Your server")
-                    color: Theme.label
-                    font.pointSize: Theme.caption
-                    font.bold: true
-                }
-                RowLayout {
+                // -- The field, and one line under it when it did not work --
+                TextField {
+                    id: field
                     Layout.fillWidth: true
-                    spacing: Theme.s2
-                    TextField {
-                        id: field
-                        Layout.fillWidth: true
-                        placeholderText: qsTr("cloud.example.com or @you@cloud.example.com")
-                        selectByMouse: true
-                        inputMethodHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoAutoUppercase
-                        Accessible.name: qsTr("Your server")
-                        onAccepted: if (continueButton.enabled) root.afterPledge("probe")
-                    }
-                    Button {
-                        id: continueButton
-                        text: qsTr("Continue")
-                        enabled: root.flow !== null && root.flow.isValidAddress(field.text)
-                        onClicked: root.afterPledge("probe")
-                    }
+                    Layout.topMargin: Theme.s2
+                    enabled: !root.working
+                    placeholderText: qsTr("cloud.example.com or @you@cloud.example.com")
+                    selectByMouse: true
+                    inputMethodHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoAutoUppercase
+                    Accessible.name: qsTr("Your server")
+                    onAccepted: root.submit(false)
+                    // Editing after a failure clears its line rather than
+                    // leaving a stale explanation under a new address.
+                    onTextEdited: if (root.failed) root.flow.reset()
                 }
                 Text {
+                    id: errorLine
                     Layout.fillWidth: true
-                    visible: field.text.trim().length > 0 && !continueButton.enabled
-                    text: qsTr("That doesn't look like a server address. Try "
-                               + "cloud.example.com or @you@cloud.example.com.")
+                    visible: root.failed && text.length > 0
+                    text: root.flow ? root.flow.errorMessage : ""
+                    textFormat: Text.PlainText
                     color: Theme.destructive
                     font.pointSize: Theme.caption
                     wrapMode: Text.Wrap
+                    Accessible.role: Accessible.AlertMessage
+                    Accessible.name: text
                 }
-                Text {
-                    Layout.fillWidth: true
-                    visible: root.idle
-                    text: qsTr("Aloha Social works with Nextcloud, Mastodon, and any server "
-                               + "that speaks the Mastodon API.")
-                    color: Theme.tertiaryLabel
-                    font.pointSize: Theme.caption
-                    wrapMode: Text.Wrap
-                }
-                Text {
-                    visible: root.idle
-                    text: "<a href=\"https://nextcloud.com\">" + qsTr("What is Nextcloud?") + "</a>"
-                    textFormat: Text.StyledText
-                    linkColor: Theme.accent
-                    font.pointSize: Theme.caption
-                    onLinkActivated: (link) => session.openContentLink(link)
-                    HoverHandler { cursorShape: Qt.PointingHandCursor }
-                }
-            }
 
-            // -- Probing -----------------------------------------------------
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.topMargin: Theme.s2
-                visible: root.probing
-                spacing: Theme.s3
-                BusyIndicator {
-                    running: root.probing
-                    implicitWidth: 22
-                    implicitHeight: 22
+                // Continue turns into its own progress: no screen for
+                // "looking", the button says it is working.
+                Button {
+                    id: continueButton
+                    Layout.fillWidth: true
+                    highlighted: true
+                    text: root.working ? qsTr("Connecting…") : qsTr("Continue")
+                    onClicked: root.submit(false)
+                    BusyIndicator {
+                        anchors { verticalCenter: parent.verticalCenter; left: parent.left; leftMargin: Theme.s2 }
+                        width: 18
+                        height: 18
+                        padding: 0
+                        running: root.working
+                        visible: root.working
+                        palette.windowText: continueButton.palette.highlightedText
+                        Accessible.ignored: true
+                    }
                 }
+
+                // -- Waiting ------------------------------------------------
                 ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 2
-                    Text {
-                        text: qsTr("Looking for the API…")
-                        color: Theme.label
-                        font.pointSize: Theme.footnote
-                    }
+                    visible: root.working
+                    spacing: Theme.s1
                     Text {
                         Layout.fillWidth: true
-                        visible: text.length > 0
-                        text: root.flow ? root.flow.candidate : ""
-                        color: Theme.tertiaryLabel
-                        font.pointSize: Theme.caption
-                        elide: Text.ElideMiddle
-                    }
-                }
-            }
-
-            // -- Found: the server's card ------------------------------------
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.topMargin: Theme.s2
-                visible: root.found || root.authorising
-                implicitHeight: card.implicitHeight + Theme.s3 * 2
-                radius: Theme.radius
-                color: Theme.surface
-                border.color: Theme.separator
-                border.width: 1
-                RowLayout {
-                    id: card
-                    anchors { fill: parent; margins: Theme.s3 }
-                    spacing: Theme.s3
-                    Rectangle {
-                        Layout.alignment: Qt.AlignTop
-                        implicitWidth: 48
-                        implicitHeight: 48
-                        radius: 10
-                        color: Theme.accentMuted
-                        clip: true
-                        Image {
-                            anchors.fill: parent
-                            source: root.flow ? root.flow.thumbnailUrl : ""
-                            visible: status === Image.Ready
-                            fillMode: Image.PreserveAspectCrop
-                            asynchronous: true
-                        }
-                    }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 2
-                        Text {
-                            Layout.fillWidth: true
-                            text: root.flow ? root.flow.serverTitle : ""
-                            color: Theme.label
-                            font.pointSize: Theme.footnote
-                            font.bold: true
-                            elide: Text.ElideRight
-                        }
-                        Text {
-                            Layout.fillWidth: true
-                            text: root.flow ? root.flow.serverDomain : ""
-                            color: Theme.tertiaryLabel
-                            font.pointSize: Theme.caption
-                            elide: Text.ElideRight
-                        }
-                        Text {
-                            Layout.fillWidth: true
-                            visible: text.length > 0
-                            text: root.flow ? root.flow.serverDescription : ""
-                            color: Theme.secondaryLabel
-                            font.pointSize: Theme.caption
-                            wrapMode: Text.Wrap
-                            maximumLineCount: 4
-                            elide: Text.ElideRight
-                        }
-                        Text {
-                            Layout.fillWidth: true
-                            visible: text.length > 0
-                            text: root.flow ? root.flow.serverFacts : ""
-                            color: Theme.tertiaryLabel
-                            font.pointSize: Theme.caption
-                            wrapMode: Text.Wrap
-                        }
-                    }
-                }
-            }
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                visible: (root.found || root.authorising) && root.flow !== null
-                         && root.flow.rules.length > 0
-                spacing: Theme.s1
-                Text {
-                    text: qsTr("Server rules")
-                    color: Theme.label
-                    font.pointSize: Theme.caption
-                    font.bold: true
-                }
-                Repeater {
-                    model: root.flow ? root.flow.rules : []
-                    delegate: Text {
-                        required property var modelData
-                        required property int index
-                        Layout.fillWidth: true
-                        text: (index + 1) + ". " + modelData.text
+                        visible: root.authorising
+                        horizontalAlignment: Text.AlignHCenter
+                        text: root.flow && root.flow.browserDidNotOpen
+                              ? qsTr("Your browser didn't open. Copy the link and open it yourself, then come back here.")
+                              : qsTr("Finish in the browser and you'll come straight back here.")
+                        textFormat: Text.PlainText
                         color: Theme.secondaryLabel
                         font.pointSize: Theme.caption
                         wrapMode: Text.Wrap
+                        Accessible.role: Accessible.AlertMessage
+                        Accessible.name: text
                     }
-                }
-            }
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                visible: root.found
-                spacing: Theme.s2
-                Button {
-                    Layout.fillWidth: true
-                    text: qsTr("Sign in")
-                            onClicked: root.afterPledge("authorise")
-                }
-                // 03 §10 — a window losing focus to a browser is startling
-                // when unannounced.
-                Text {
-                    Layout.fillWidth: true
-                    text: qsTr("Your browser opens so you can approve the sign-in on your server.")
-                    color: Theme.tertiaryLabel
-                    font.pointSize: Theme.caption
-                    wrapMode: Text.Wrap
-                }
-                Text {
-                    Layout.fillWidth: true
-                    visible: text.length > 0
-                    text: root.flow ? root.flow.errorMessage : ""
-                    color: Theme.destructive
-                    font.pointSize: Theme.caption
-                    wrapMode: Text.Wrap
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: Theme.s2
-                    Button {
-                        flat: true
-                        text: qsTr("Use a different server")
-                        onClicked: { root.flow.reset(); field.forceActiveFocus() }
-                    }
-                    Item { Layout.fillWidth: true }
-                    Button {
-                        flat: true
-                        visible: root.flow !== null && root.flow.createAccountUrl.length > 0
-                        text: qsTr("Create an account on this server")
-                        onClicked: session.openContentLink(root.flow.createAccountUrl)
-                    }
-                }
-                Button {
-                    flat: true
-                    visible: root.offersGuest
-                    text: qsTr("Read without signing in")
-                    onClicked: root.afterPledge("look")
-                }
-                Text {
-                    Layout.fillWidth: true
-                    visible: text.length > 0
-                    text: root.flow ? root.flow.foundAt : ""
-                    color: Theme.tertiaryLabel
-                    font.pointSize: Theme.caption
-                    wrapMode: Text.Wrap
-                }
-            }
-
-            // -- Authorising -----------------------------------------------------
-            ColumnLayout {
-                Layout.fillWidth: true
-                visible: root.authorising
-                spacing: Theme.s2
-                RowLayout {
-                    spacing: Theme.s3
-                    BusyIndicator {
-                        running: root.authorising
-                        implicitWidth: 22
-                        implicitHeight: 22
-                    }
-                    Text {
-                        text: qsTr("Waiting for your server…")
-                        color: Theme.label
-                        font.pointSize: Theme.footnote
-                    }
-                }
-                Text {
-                    Layout.fillWidth: true
-                    text: qsTr("Finish in the browser and you'll come straight back here.")
-                    color: Theme.tertiaryLabel
-                    font.pointSize: Theme.caption
-                    wrapMode: Text.Wrap
-                }
-                Button {
-                    flat: true
-                    text: qsTr("Cancel")
-                    onClicked: { root.flow.cancel(); root.cancelRequested() }
-                }
-            }
-
-            // -- Failed ----------------------------------------------------------
-            ColumnLayout {
-                Layout.fillWidth: true
-                visible: root.failed
-                spacing: Theme.s2
-                Text {
-                    Layout.fillWidth: true
-                    text: root.flow ? root.flow.errorMessage : ""
-                    color: Theme.destructive
-                    font.pointSize: Theme.caption
-                    wrapMode: Text.Wrap
-                }
-                Button {
-                    flat: true
-                    visible: root.flow !== null && root.flow.attempted.length > 0
-                    text: (attemptedList.visible ? "▾ " : "▸ ") + qsTr("What was tried")
-                    onClicked: attemptedList.visible = !attemptedList.visible
-                }
-                Column {
-                    id: attemptedList
-                    Layout.fillWidth: true
-                    Layout.leftMargin: Theme.s3
-                    visible: false
-                    Repeater {
-                        model: root.flow ? root.flow.attempted : []
-                        delegate: Text {
-                            required property string modelData
-                            text: modelData
-                            color: Theme.secondaryLabel
-                            font.family: "monospace"
-                            font.pointSize: Theme.caption
+                    RowLayout {
+                        Layout.alignment: Qt.AlignHCenter
+                        spacing: Theme.s1
+                        QuietButton {
+                            visible: root.flow !== null && root.flow.approvalUrl.length > 0
+                            text: root.copied ? qsTr("Link copied") : qsTr("Copy link")
+                            onClicked: { root.flow.copyApprovalLink(); root.copied = true }
+                        }
+                        QuietButton {
+                            visible: root.standalone
+                            text: qsTr("Cancel")
+                            onClicked: { root.flow.cancel(); field.forceActiveFocus() }
                         }
                     }
                 }
-                RowLayout {
-                    spacing: Theme.s2
-                    Button {
-                        text: qsTr("Try again")
-                        enabled: continueButton.enabled
-                        onClicked: root.afterPledge("probe")
-                    }
-                    Button {
-                        flat: true
+
+                // -- For whoever runs the server ---------------------------
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    visible: root.failed
+                    spacing: 0
+                    QuietButton {
                         visible: root.flow !== null && root.flow.offersServerSnippet
-                        text: qsTr("Copy server setup instructions")
+                        text: root.copied ? qsTr("Instructions copied")
+                                          : qsTr("Copy setup instructions for the admin")
                         onClicked: { root.flow.copyServerSnippet(); root.copied = true }
                     }
-                }
-                Text {
-                    visible: root.copied
-                    text: qsTr("Instructions copied")
-                    color: Theme.secondaryLabel
-                    font.pointSize: Theme.caption
-                }
-                Button {
-                    flat: true
-                    text: (advanced.visible ? "▾ " : "▸ ") + qsTr("Advanced")
-                    onClicked: advanced.visible = !advanced.visible
-                }
-                ColumnLayout {
-                    id: advanced
-                    Layout.fillWidth: true
-                    Layout.leftMargin: Theme.s3
-                    visible: false
-                    spacing: Theme.s1
-                    Text {
-                        text: qsTr("API address")
-                        color: Theme.label
-                        font.pointSize: Theme.caption
-                        font.bold: true
+                    QuietButton {
+                        text: (advanced.shown ? "▾ " : "▸ ") + qsTr("Advanced")
+                        Accessible.name: qsTr("Advanced")
+                        onClicked: advanced.shown = !advanced.shown
                     }
                     RowLayout {
+                        id: advanced
+                        property bool shown: false
                         Layout.fillWidth: true
+                        visible: advanced.shown
                         spacing: Theme.s2
                         TextField {
                             id: manualField
                             Layout.fillWidth: true
                             placeholderText: "https://cloud.example.com/index.php/apps/social/"
                             selectByMouse: true
+                            font.pointSize: Theme.caption
                             Accessible.name: qsTr("API address")
-                            onAccepted: if (text.length > 0) root.afterPledge("manual")
+                            onAccepted: manualButton.clicked()
                         }
-                        Button {
+                        QuietButton {
+                            id: manualButton
                             text: qsTr("Use this address")
-                            enabled: manualField.text.length > 0
-                            onClicked: root.afterPledge("manual")
+                            enabled: manualField.text.trim().length > 0
+                            onClicked: {
+                                if (manualField.text.trim().length === 0) return
+                                if (root.pledge) root.pledge.accept()
+                                root.flow.useManualBase(manualField.text)
+                            }
                         }
                     }
+                }
+
+                // -- The small print ----------------------------------------
+                Text {
+                    Layout.fillWidth: true
+                    Layout.topMargin: Theme.s3
+                    horizontalAlignment: Text.AlignHCenter
+                    text: qsTr("Works with Nextcloud and Mastodon servers.")
+                    textFormat: Text.PlainText
+                    color: Theme.secondaryLabel
+                    font.pointSize: Theme.caption
+                    wrapMode: Text.Wrap
+                }
+                // The whole line is the button: a link inside running text
+                // is too small a target.
+                AbstractButton {
+                    id: rulesLink
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.maximumWidth: column.width
+                    padding: Theme.s1
+                    onClicked: rulesDialog.open()
+                    Accessible.role: Accessible.Link
+                    Accessible.name: rulesText.plain
+                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+                    background: Rectangle {
+                        radius: 4
+                        color: "transparent"
+                        border.width: rulesLink.visualFocus ? 2 : 0
+                        border.color: Theme.accent
+                    }
+                    contentItem: Text {
+                        id: rulesText
+                        readonly property string plain: qsTr("By continuing you agree to the %1.")
+                                                            .arg(qsTr("community rules"))
+                        horizontalAlignment: Text.AlignHCenter
+                        text: qsTr("By continuing you agree to the %1.")
+                                  .arg("<font color=\"" + Theme.accent + "\">" + qsTr("community rules") + "</font>")
+                        textFormat: Text.StyledText
+                        color: Theme.secondaryLabel
+                        font.pointSize: Theme.caption
+                        wrapMode: Text.Wrap
+                    }
+                }
+                QuietButton {
+                    id: whatIsAServer
+                    Layout.alignment: Qt.AlignHCenter
+                    text: qsTr("What's a server?")
+                    onClicked: serverPopup.open()
+                    Popup {
+                        id: serverPopup
+                        y: whatIsAServer.height
+                        x: (whatIsAServer.width - width) / 2
+                        width: Math.min(320, column.width)
+                        padding: Theme.s4
+                        contentItem: Text {
+                            text: qsTr("A server is where your account lives. It can be a Nextcloud with Aloha "
+                                       + "Social, a Mastodon server, or any server that speaks the Mastodon API.")
+                                  + "\n\n" + qsTr("Accounts are created on the server, not in this app.")
+                            textFormat: Text.PlainText
+                            color: Theme.secondaryLabel
+                            font.pointSize: Theme.footnote
+                            wrapMode: Text.Wrap
+                        }
+                    }
+                }
+                QuietButton {
+                    Layout.alignment: Qt.AlignHCenter
+                    visible: root.purpose !== "again"
+                    text: qsTr("Don't have an account yet?")
+                    onClicked: accountHelp.open()
+                }
+                QuietButton {
+                    Layout.alignment: Qt.AlignHCenter
+                    visible: root.standalone && root.purpose === "first" && !root.working
+                    text: qsTr("Read without signing in")
+                    onClicked: root.submit(true)
                 }
             }
         }

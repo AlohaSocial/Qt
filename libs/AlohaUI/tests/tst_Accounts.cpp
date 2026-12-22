@@ -492,9 +492,7 @@ private slots:
         QTRY_COMPARE(flow->phase(), SignInController::Phase::Found);
         QCOMPARE(flow->serverTitle(), QStringLiteral("Example"));
         QCOMPARE(flow->apiBase(), QStringLiteral("https://cloud.example/"));
-        QVERIFY(flow->foundAt().isEmpty());   // the domain root
         QCOMPARE(flow->rules().size(), 0);
-        QCOMPARE(flow->createAccountUrl(), QStringLiteral("https://cloud.example/"));
         // Still Alice.
         QCOMPARE(session_->handle(), QStringLiteral("alice@cloud.example"));
         QVERIFY(session_->signedIn());
@@ -532,15 +530,13 @@ private slots:
         QVERIFY(!flow.offersServerSnippet());
     }
 
-    void aServerWithoutTheRulesIsFoundAndSaysWhere()
+    void aServerWithoutTheRulesIsFound()
     {
         server_ = std::make_unique<MockServer>(MockServer::Flavour::NextcloudNoRewrite);
         SignInController flow(server_.get());
         flow.probe(QStringLiteral("cloud.example"));
         QTRY_COMPARE(flow.phase(), SignInController::Phase::Found);
         QCOMPARE(flow.apiBase(), QStringLiteral("https://cloud.example/index.php/apps/social/"));
-        QCOMPARE(flow.foundAt(),
-                 QStringLiteral("Found at Nextcloud Social, without the rewrite rules."));
         QCOMPARE(flow.attempted().size(), 3);
         QVERIFY(flow.capabilities().isNextcloudSocial());
         flow.reset();
@@ -548,7 +544,7 @@ private slots:
         QVERIFY(flow.apiBase().isEmpty());
     }
 
-    void aServerNobodyAnswersForSaysWhatWasTried()
+    void aServerNobodyAnswersForIsSaidInOneLine()
     {
         SignInController flow(server_.get());
         QSignalSpy copied(&flow, &SignInController::snippetCopied);
@@ -559,7 +555,8 @@ private slots:
                               QStringLiteral("https://elsewhere.example/index.php/apps/social/"),
                               QStringLiteral("https://elsewhere.example/apps/social/")}));
         QVERIFY(flow.offersServerSnippet());
-        QVERIFY(flow.errorMessage().contains(QStringLiteral("web-server rules")));
+        QCOMPARE(flow.errorMessage(),
+                 QStringLiteral("No Nextcloud or Mastodon server answered at that address."));
         flow.copyServerSnippet();
         QCOMPARE(copied.count(), 1);
         QVERIFY(QGuiApplication::clipboard()->text().contains(
@@ -571,9 +568,11 @@ private slots:
         server_ = std::make_unique<MockServer>(MockServer::Flavour::NextcloudNoRewrite);
         SignInController flow(server_.get());
         flow.useManualBase(QStringLiteral("cloud.example/index.php/apps/social"));
-        QTRY_COMPARE(flow.phase(), SignInController::Phase::Found);
+        // And straight on to its approval page, like Continue.
+        QTRY_COMPARE(browser_.opened.size(), 1);
+        QCOMPARE(flow.phase(), SignInController::Phase::Authorising);
         QCOMPARE(flow.apiBase(), QStringLiteral("https://cloud.example/index.php/apps/social/"));
-        QCOMPARE(flow.foundAt(), QStringLiteral("Found at the API address you entered."));
+        flow.cancel();
         flow.useManualBase(QStringLiteral("http://cloud.example/"));
         QCOMPARE(flow.phase(), SignInController::Phase::Failed);
     }
