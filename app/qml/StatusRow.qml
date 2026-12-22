@@ -426,15 +426,19 @@ Item {
                     }
                 }
 
-                // G44 — the event the post announces.
-                EventCard {
+                // G44 — the event the post announces. Few posts do: the card
+                // is made for those alone.
+                Loader {
                     Layout.fillWidth: true
-                    visible: root.bodyShown && root.event !== undefined && root.event !== null
-                             && root.event.name !== undefined
-                    event: root.event || ({})
-                    statusId: root.statusId
-                    statusUrl: root.statusUrl
-                    app: root.app
+                    active: root.event !== undefined && root.event !== null
+                            && root.event.name !== undefined
+                    visible: active && root.bodyShown
+                    sourceComponent: EventCard {
+                        event: root.event || ({})
+                        statusId: root.statusId
+                        statusUrl: root.statusUrl
+                        app: root.app
+                    }
                 }
 
                 // 10 §4 — translated text is attributed and reversible. A
