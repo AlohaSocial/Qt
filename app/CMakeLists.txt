@@ -116,6 +116,7 @@ set(ALOHA_QML
     PostExtras.qml
     PostLine.qml
     PopularMedia.qml
+    ProfileCollections.qml
     StarterPacks.qml
     StarterPacksWindow.qml
     TagPeopleWindow.qml

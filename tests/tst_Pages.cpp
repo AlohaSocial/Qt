@@ -610,6 +610,20 @@ private Q_SLOTS:
         QTRY_COMPARE(app_->session->profile()->featuredTags().size(), 1);
     }
 
+    void collectionsOnSomebodysProfile()
+    {
+        start();
+        app_->session->openProfile(QStringLiteral("7"));
+        QTRY_VERIFY(shows(window(), QStringLiteral("Bridges")));
+        picture(window(), QStringLiteral("profile-collections"));
+        press(window(), QStringLiteral("Harbours"));
+        QTRY_VERIFY(shows(window(), QStringLiteral("Harbour 0")));
+        QVERIFY(shows(window(), QStringLiteral("Boats and light")));
+        app_->session->saved()->loadOlder();
+        QTRY_VERIFY(std::ranges::any_of(server_->requestsTo("GET", QStringLiteral("/api/v1/collections/31/items")),
+                                        [](const auto& r) { return r.url.toString().contains(QLatin1String("offset=40")); }));
+    }
+
     void theSwitchesOnTheServer()
     {
         start();

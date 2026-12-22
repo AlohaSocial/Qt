@@ -237,6 +237,18 @@ private Q_SLOTS:
         QCOMPARE(full.error, QStringLiteral("Limit of 10 featured tags reached"));
     }
 
+    void collectionsOfSomebodyElse()
+    {
+        const QVariantList theirs = ask(pages_->collectionsOf(QStringLiteral("7"))).list();
+        QCOMPARE(theirs.size(), 2);
+        QSignalSpy feed(pages_.get(), &ServerPages::feedRequested);
+        pages_->openCollection(QStringLiteral("31"), QStringLiteral("Harbours"), QStringLiteral("Boats"));
+        QCOMPARE(feed.count(), 1);
+        const auto items = feed.first().first().value<network::Endpoint>();
+        QCOMPARE(items.path, QStringLiteral("api/v1/collections/31/items"));
+        QCOMPARE(items.paging, network::Endpoint::Paging::Offset);   // its order is not that of the ids
+    }
+
     // -- About one post ---------------------------------------------------------------
 
     void whoIsInAPictureIsTheWholeListEachTime()

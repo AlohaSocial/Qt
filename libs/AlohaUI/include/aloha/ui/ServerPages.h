@@ -80,6 +80,10 @@ public:
     /// The hashtag someone typed as the server keeps it; empty for what is none.
     Q_INVOKABLE static QString hashtagIn(const QString& typed);
 
+    // -- Collections --------------------------------------------------------------------
+    Q_INVOKABLE QObject* collectionsOf(const QString& accountId);
+    Q_INVOKABLE void openCollection(const QString& id, const QString& title, const QString& description);
+
     // -- About one post -----------------------------------------------------------------
     /// The public posts made at a place: {id, name, country}.
     Q_INVOKABLE void openPlace(const QVariantMap& place);

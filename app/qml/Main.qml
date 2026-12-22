@@ -357,7 +357,7 @@ ApplicationWindow {
     CollectionsWindow {
         id: collectionsWindow
         visible: false
-        onOpenCollection: (id, title) => { window.bringForward(); window.app.openFeed("api/v1/collections/" + id + "/items", title) }
+        onOpenCollection: (id, title) => { window.bringForward(); window.app.pages.openCollection(id, title, "") }
     }
     CollectionPicker { id: collectionPicker }
     ActAsPopup { id: actAsPopup }

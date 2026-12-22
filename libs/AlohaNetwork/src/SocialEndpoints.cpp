@@ -195,6 +195,20 @@ Endpoint unfeatureTag(const QString& id)
 
 Endpoint featuredTagSuggestions() { return route(Method::Get, QStringLiteral("api/v1/featured_tags/suggestions")); }
 
+// -- Collections ---------------------------------------------------------------------------
+
+Endpoint collectionsOf(const QString& accountId)
+{
+    return route(Method::Get, QStringLiteral("api/v1/accounts/%1/collections").arg(segment(accountId)));
+}
+
+Endpoint collectionItems(const QString& id)
+{
+    Endpoint e = route(Method::Get, QStringLiteral("api/v1/collections/%1/items").arg(segment(id)));
+    e.paging = Endpoint::Paging::Offset;
+    return e;
+}
+
 // -- About one post --------------------------------------------------------------------
 
 Endpoint placeTimeline(const QString& placeId)

@@ -525,6 +525,13 @@ Item {
                         }
                     }
 
+                    ProfileCollections {
+                        Layout.leftMargin: Theme.s4
+                        Layout.rightMargin: Theme.s4
+                        Layout.topMargin: Theme.s3
+                        accountId: root.profile.accountId
+                    }
+
                     // G61 — the web app's tabs.
                     TabBar {
                         id: tabs

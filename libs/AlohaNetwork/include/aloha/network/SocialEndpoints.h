@@ -66,6 +66,13 @@ namespace aloha::network::social {
 [[nodiscard]] Endpoint unfeatureTag(const QString& id);                  // :498
 [[nodiscard]] Endpoint featuredTagSuggestions();                         // :518
 
+// -- Collections. CollectionController.php. ---------------------------------------
+/// Those of an account the reader may see: [{id, title, description,
+/// visibility, size, account, posts: the first few}].
+[[nodiscard]] Endpoint collectionsOf(const QString& accountId);          // :221
+/// In the owner's order, so it pages by `offset`.
+[[nodiscard]] Endpoint collectionItems(const QString& id);               // :157
+
 // -- About one post -----------------------------------------------------------------
 /// Pages by `max_id`, without a Link header.
 [[nodiscard]] Endpoint placeTimeline(const QString& placeId);            // PlaceController :84

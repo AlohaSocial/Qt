@@ -150,6 +150,16 @@ QObject* ServerPages::unfeatureTag(const QString& id)
     return c;
 }
 
+// -- Collections ---------------------------------------------------------------------------
+
+QObject* ServerPages::collectionsOf(const QString& accountId) { return call(social::collectionsOf(accountId)); }
+void ServerPages::openCollection(const QString& id, const QString& title, const QString& description)
+{
+    if (available() && !id.isEmpty()) {
+        Q_EMIT feedRequested(social::collectionItems(id), title, description);
+    }
+}
+
 // -- About one post ------------------------------------------------------------------------
 
 ApiCall* ServerPages::amend(ApiCall* c, const QString& statusId, std::function<QJsonObject(const QVariant&)> read)

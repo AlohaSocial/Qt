@@ -505,6 +505,30 @@ std::optional<MockServer::Route> MockServer::socialRoute(const QString& rawPath,
         return gone > 0 ? Route{200, QByteArrayLiteral("[]")} : Route{404, error("Record not found")};
     }
 
+    // ---- Collections --------------------------------------------------------------
+    if (path.startsWith(QLatin1String("/api/v1/accounts/")) && path.endsWith(QLatin1String("/collections")) && get) {
+        if (path.section(u'/', 4, 4) != QLatin1String("7")) {
+            return Route{200, QByteArrayLiteral("[]")};
+        }
+        const auto collection = [&](const char* id, const char* title, int size) {
+            return QJsonObject{{QStringLiteral("id"), QString::fromLatin1(id)}, {QStringLiteral("title"), QString::fromLatin1(title)},
+                               {QStringLiteral("description"), QStringLiteral("Boats and light")}, {QStringLiteral("visibility"), QStringLiteral("public")},
+                               {QStringLiteral("size"), size}, {QStringLiteral("account"), person(QStringLiteral("7"), QStringLiteral("Gia"), QStringLiteral("gia@other.example"))},
+                               {QStringLiteral("posts"), QJsonArray{aPost(900, QStringLiteral("One of them"))}}};
+        };
+        return Route{200, json(QJsonArray{collection("31", "Harbours", 53), collection("32", "Bridges", 1)})};
+    }
+    if (path == QLatin1String("/api/v1/collections/31/items") && get) {
+        const int offset = query.queryItemValue(QStringLiteral("offset")).toInt();
+        const int limit = std::clamp(query.queryItemValue(QStringLiteral("limit")).toInt(), 1, 40);
+        QJsonArray page;
+        for (int n = offset; n < std::min(offset + limit, 53); ++n) {
+            // The owner's order, which is not that of the ids.
+            page.append(aPost(900 + (n * 7) % 53, QStringLiteral("Harbour %1").arg(n)));
+        }
+        return Route{200, json(page)};
+    }
+
     // ---- About one post ---------------------------------------------------------
     if (path.startsWith(QLatin1String("/api/v1/places/")) && path.endsWith(QLatin1String("/statuses")) && get) {
         // Two pages, told apart by max_id: no Link header here either.
