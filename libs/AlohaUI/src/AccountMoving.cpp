@@ -203,6 +203,19 @@ QObject* AccountMoving::ownHandle()
     });
 }
 
+QObject* AccountMoving::deleteAccount(const QString& confirm)
+{
+    // Not among the calls that are dropped with the account they are for: an
+    // account deleted there and kept here could do nothing but fail.
+    auto* c = ServerPages::forQml(new ApiCall(pages_->client_, social::deleteAccount(confirm.trimmed()), pages_));
+    connect(c, &ApiCall::finished, pages_, [pages = pages_, id = pages_->accountId_](bool ok) {
+        if (ok) {
+            Q_EMIT pages->accountDeleted(id);
+        }
+    });
+    return c;
+}
+
 bool AccountMoving::isHandle(const QString& typed, const QString& handle)
 {
     QString name = typed.trimmed();

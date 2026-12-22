@@ -421,6 +421,23 @@ private Q_SLOTS:
         QVERIFY(server_->requests().last().body.contains("\r\n\r\nAccount address\nperson0@threads.net\n\r\n"));
     }
 
+    void anAccountIsDeletedByItsHandle()
+    {
+        AccountMoving* moving = pages_->moving();
+        QSignalSpy deleted(pages_.get(), &ServerPages::accountDeleted);
+        QVERIFY(ask(moving->deleteAccount(QStringLiteral("alice@cloud.example"))).needsNextcloud);
+        connectNextcloud();
+        const Answer wrong = ask(moving->deleteAccount(QStringLiteral("bob")));
+        QCOMPARE(wrong.status, 422);
+        QVERIFY(wrong.error.contains(QStringLiteral("alice@cloud.example")));
+        QCOMPARE(deleted.count(), 0);
+        // Another account is shown before the answer comes: it still counts.
+        moving->deleteAccount(QStringLiteral("@alice@cloud.example"));
+        pages_->setAccount(client_.get(), QStringLiteral("2"), QStringLiteral("bob"));
+        QTRY_COMPARE(deleted.count(), 1);
+        QCOMPARE(deleted.first().first().toString(), QStringLiteral("1"));
+    }
+
     // -- About one post ---------------------------------------------------------------
 
     void whoIsInAPictureIsTheWholeListEachTime()

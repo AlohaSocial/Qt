@@ -179,6 +179,8 @@ Q_SIGNALS:
     /// it follows. A null value takes the key out (Status::social).
     /// The signed-in person's profile shows something else now.
     void ownProfileChanged();
+    /// The account with this local id is gone from its server.
+    void accountDeleted(const QString& accountId);
     void postAmended(const QString& statusId, const QJsonObject& social);
 
 private:

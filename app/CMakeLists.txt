@@ -113,6 +113,7 @@ set(ALOHA_QML
     InterestsWindow.qml
     MemoriesWindow.qml
     MovingWindow.qml
+    DeleteAccountWindow.qml
     MovingHere.qml
     MovingAway.qml
     AccountAliases.qml

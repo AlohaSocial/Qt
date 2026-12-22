@@ -63,6 +63,10 @@ public:
     /// Whether what was typed is that handle; case and a leading @ don't matter.
     Q_INVOKABLE static bool isHandle(const QString& typed, const QString& handle);
 
+    /// Deletes the Social account for good. The app signs out of it once the
+    /// server has said so, also when another account is shown by then.
+    Q_INVOKABLE QObject* deleteAccount(const QString& confirm);
+
     // -- People from an Instagram archive. The Nextcloud login. ------------------------
     /// The names in it to try, each {handle}.
     Q_INVOKABLE QObject* peopleIn(const QUrl& file);

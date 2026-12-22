@@ -338,6 +338,13 @@ Endpoint findPeople(const QStringList& handles)
 
 Endpoint announcement() { return login(Method::Get, QStringLiteral("api/v1/migration/announcement")); }
 
+Endpoint deleteAccount(const QString& confirm)
+{
+    Endpoint e = withBody(login(Method::Post, QStringLiteral("api/v1/account/delete")), {{QStringLiteral("confirm"), confirm}});
+    e.timeoutMs = kCountingTimeoutMs;
+    return e;
+}
+
 // -- About one post --------------------------------------------------------------------
 
 Endpoint placeTimeline(const QString& placeId)

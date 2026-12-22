@@ -713,6 +713,25 @@ private Q_SLOTS:
         QVERIFY(!pages()->available());
     }
 
+    void theAccountIsDeletedAndSignedOutOf()
+    {
+        start();
+        const QString id = QSettings().value(QStringLiteral("session/lastAccountId")).toString();
+        QVERIFY(credentials_->retrieve(QString::fromLatin1(platform::CredentialStore::kTokenService), id).has_value());
+        QQuickWindow* w = open(QStringLiteral("delete-account"), QStringLiteral("Delete account"));
+        QTRY_VERIFY(find(w, QStringLiteral("Delete this Social account…"), true) != nullptr);
+        QVERIFY(!find(w, QStringLiteral("Delete this Social account…"), true)->isEnabled());
+        type(w, QStringLiteral("alice@cloud.example"), QStringLiteral("alice@cloud.example"));
+        picture(w, QStringLiteral("delete-account"));
+        press(w, QStringLiteral("Delete this Social account…"));
+        QTRY_VERIFY(find(w, QStringLiteral("Delete for good"), true) != nullptr);
+        QVERIFY(server_->requestsTo("POST", QStringLiteral("/api/v1/account/delete")).isEmpty());
+        press(w, QStringLiteral("Delete for good"));
+        QTRY_VERIFY(!app_->session->signedIn());
+        QTRY_VERIFY(!w->isVisible());
+        QVERIFY(!credentials_->retrieve(QString::fromLatin1(platform::CredentialStore::kTokenService), id).has_value());
+    }
+
     void theSwitchesOnTheServer()
     {
         start();

@@ -174,8 +174,10 @@ ColumnLayout {
         flat: true
         onClicked: session.pages.open("moving")
     }
-    SettingsHint {
+    Button {
         visible: root.social
-        text: qsTr("Deleting the account is done on the web, where your server can ask who you are.")
+        text: qsTr("Delete this Social account…")
+        flat: true
+        onClicked: session.pages.open("delete-account")
     }
 }

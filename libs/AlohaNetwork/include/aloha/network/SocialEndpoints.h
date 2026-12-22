@@ -113,6 +113,10 @@ namespace aloha::network::social {
 /// {handle, url, text}: this account's own full handle. Nextcloud login.
 [[nodiscard]] Endpoint announcement();                                   // :512
 
+/// Deletes the Social account; `confirm` is its handle, not a password.
+/// LocalController.php:417, the Nextcloud login. Answers {result: {deleted}}.
+[[nodiscard]] Endpoint deleteAccount(const QString& confirm);
+
 // -- About one post -----------------------------------------------------------------
 /// Pages by `max_id`, without a Link header.
 [[nodiscard]] Endpoint placeTimeline(const QString& placeId);            // PlaceController :84

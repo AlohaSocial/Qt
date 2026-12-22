@@ -193,7 +193,7 @@ bool takesOnlyTheNextcloudLogin(const QString& path, const QByteArray& method)
         || path == QLatin1String("/api/v1/timelines/bluesky")
         || path.startsWith(QLatin1String("/api/v1/review"))
         || path == QLatin1String("/api/v1/migration/move") || path == QLatin1String("/api/v1/migration/aliases")
-        || path == QLatin1String("/api/v1/migration/announcement")
+        || path == QLatin1String("/api/v1/migration/announcement") || path == QLatin1String("/api/v1/account/delete")
         || path.startsWith(QLatin1String("/api/v1/migration/people"))
         || (path.endsWith(QLatin1String("/calendar/import")) && method == "POST");
 }
@@ -531,6 +531,18 @@ std::optional<MockServer::Route> MockServer::socialRoute(const QString& rawPath,
             page.append(aPost(900 + (n * 7) % 53, QStringLiteral("Harbour %1").arg(n)));
         }
         return Route{200, json(page)};
+    }
+
+    if (path == QLatin1String("/api/v1/account/delete") && isPost) {
+        QString typed = body.value(u"confirm").toString().trimmed().toLower();
+        if (typed.startsWith(u'@')) {
+            typed.remove(0, 1);
+        }
+        if (typed != QLatin1String("alice") && typed != QLatin1String("alice@cloud.example")) {
+            return Route{422, json(QJsonObject{{QStringLiteral("status"), -1},
+                                               {QStringLiteral("error"), QStringLiteral("type alice@cloud.example to confirm that this is the account to delete")}})};
+        }
+        return Route{200, json(QJsonObject{{QStringLiteral("result"), QJsonObject{{QStringLiteral("deleted"), true}}}, {QStringLiteral("status"), 1}})};
     }
 
     // ---- Moving -------------------------------------------------------------------
