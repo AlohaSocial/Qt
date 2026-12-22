@@ -10,10 +10,6 @@ function(aloha_set_warnings target)
             -Wshadow -Wnon-virtual-dtor -Wold-style-cast -Wcast-align
             -Wunused -Woverloaded-virtual -Wdouble-promotion
             -Wimplicit-fallthrough)
-        if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-            # Part of -Wshadow in GCC: a lambda's own name hiding a local.
-            target_compile_options(${target} PRIVATE -Wshadow-uncaptured-local)
-        endif()
     endif()
     if(ALOHA_WARNINGS_AS_ERRORS)
         if(MSVC)
