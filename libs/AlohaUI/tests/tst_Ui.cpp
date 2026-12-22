@@ -6,9 +6,11 @@
 #include <QSignalSpy>
 
 #include "aloha/network/ApiClient.h"
+#include "aloha/platform/Icons.h"
 #include "aloha/ui/AttachmentModel.h"
 #include "aloha/ui/ComposerController.h"
 #include "aloha/ui/EditHistoryModel.h"
+#include "aloha/ui/IconProvider.h"
 #include "aloha/ui/LinkRouter.h"
 #include "aloha/ui/ModerationController.h"
 #include "aloha/ui/NotificationModel.h"
@@ -64,6 +66,23 @@ class TestUi : public QObject {
     Q_OBJECT
 
 private slots:
+    // ---- Icons: 05 §3 ----------------------------------------------------
+
+    void everyIconHasAPictureWhateverTheThemeLacks()
+    {
+        IconProvider icons;
+        for (const aloha::platform::IconSpec& spec : aloha::platform::iconTable()) {
+            const QImage image = icons.requestImage(spec.name + QStringLiteral("/d2542a"), nullptr, QSize(32, 32));
+            bool drawn = false;
+            for (int y = 0; y < image.height() && !drawn; ++y) {
+                for (int x = 0; x < image.width() && !drawn; ++x) {
+                    drawn = image.pixelColor(x, y).alpha() > 128;
+                }
+            }
+            QVERIFY2(drawn, qPrintable(spec.name));
+        }
+    }
+
     // ---- Formatting: 05 §4 ----------------------------------------------
 
     void relativeTimeUsesTheShortestUsefulUnit()
