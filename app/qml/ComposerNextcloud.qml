@@ -35,7 +35,7 @@ Item {
                     Accessible.name: qsTr("Up one folder")
                     onClicked: root.nc.list(root.nc.listingPath.split("/").slice(0, -1).join("/"))
                 }
-                Text { Layout.fillWidth: true; text: "/" + root.nc.listingPath; color: Theme.secondaryLabel
+                Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: "/" + root.nc.listingPath; color: Theme.secondaryLabel
                        font.pointSize: Theme.footnote; elide: Text.ElideMiddle }
             }
             ListView {
@@ -54,7 +54,7 @@ Item {
                                  : (entry.modelData.type || "").startsWith("video") ? "videos" : "photos")
                                  + "/" + Theme.label.toString().substring(1)
                     icon.color: "transparent"
-                    text: entry.modelData.name
+                    text: Theme.plain(entry.modelData.name)
                     onClicked: {
                         if (entry.modelData.folder) {
                             root.nc.list(entry.modelData.path)
@@ -120,6 +120,7 @@ Item {
             Text {
                 Layout.fillWidth: true
                 visible: gifs.attribution.length > 0
+                textFormat: Text.PlainText
                 text: gifs.attribution
                 color: Theme.tertiaryLabel
                 font.pointSize: Theme.caption
@@ -162,7 +163,7 @@ Item {
                 delegate: ItemDelegate {
                     required property var modelData
                     width: ListView.view.width
-                    text: modelData.name + (modelData.country ? ", " + modelData.country : "")
+                    text: Theme.plain(modelData.name + (modelData.country ? ", " + modelData.country : ""))
                     onClicked: { composer.place = { id: modelData.id, name: modelData.name }; places.close() }
                 }
             }

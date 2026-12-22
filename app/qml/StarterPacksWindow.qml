@@ -90,6 +90,7 @@ ServerPageWindow {
                 onClicked: root.followAll()
             }
             Text {
+                textFormat: Text.PlainText
                 visible: root.followed !== null
                 text: root.followed ? qsTr("Now following %n account(s)", "", root.followed.length) : ""
                 color: Theme.label

@@ -82,6 +82,7 @@ Window {
                     Text {
                         Layout.fillWidth: true
                         visible: root.app.signedIn
+                        textFormat: Text.PlainText
                         text: root.notes.unread > 0
                               ? qsTr("%n unread", "", root.notes.unread) + " · " + root.app.handle
                               : root.app.handle
@@ -131,6 +132,7 @@ Window {
                 Layout.margins: Theme.s4
                 visible: !root.app.signedIn || list.count === 0
                 horizontalAlignment: Text.AlignHCenter
+                textFormat: Text.PlainText
                 text: root.app.signedIn ? qsTr("Nothing new.")
                                        : qsTr("Sign in to see your activities.")
                 color: Theme.tertiaryLabel
@@ -159,6 +161,7 @@ Window {
                 Layout.leftMargin: Theme.s3
                 Layout.rightMargin: Theme.s3
                 visible: root.presence.paused
+                textFormat: Text.PlainText
                 text: root.presence.pausedText
                 color: Theme.tertiaryLabel
                 font.pointSize: Theme.caption

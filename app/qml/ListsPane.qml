@@ -88,6 +88,7 @@ Item {
                     }
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: row.title
                         color: Theme.label
                         font.pointSize: Theme.footnote
@@ -121,6 +122,7 @@ Item {
                 // 02 §3 — a server without the routes is not broken. But
                 // "this server doesn't support lists" is a claim about a
                 // server, and there isn't one until we are signed in to it.
+                textFormat: Text.PlainText
                 text: !session.signedIn
                       ? qsTr("Sign in to use lists.")
                       : !root.lists.available
@@ -147,7 +149,7 @@ Item {
 
         anchors.centerIn: Overlay.overlay
         modal: true
-        title: qsTr("Delete “%1”?").arg(confirmDelete.listTitle)
+        title: qsTr("Delete “%1”?").arg(Theme.plain(confirmDelete.listTitle))
         standardButtons: Dialog.Cancel | Dialog.Ok
         onAccepted: root.lists.remove(confirmDelete.row)
 
@@ -181,7 +183,7 @@ Item {
                 model: session.followedTags
                 delegate: Button {
                     required property string modelData
-                    text: "#" + modelData
+                    text: Theme.plain("#" + modelData)
                     flat: true
                     font.pointSize: Theme.footnote
                     onClicked: session.openHashtag(modelData)
@@ -239,7 +241,7 @@ Item {
                 delegate: RowLayout {
                     required property var modelData
                     Layout.fillWidth: true
-                    Text { Layout.fillWidth: true; text: modelData.name + "  " + modelData.handle
+                    Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: modelData.name + "  " + modelData.handle
                            color: Theme.label; font.pointSize: Theme.footnote; elide: Text.ElideRight }
                     Button { text: qsTr("Add"); flat: true
                              onClicked: { root.lists.addMember(editList.listId, modelData.id); memberSearch.clear() } }
@@ -255,7 +257,7 @@ Item {
                     required property string displayName
                     required property string handle
                     width: ListView.view.width
-                    Text { Layout.fillWidth: true; text: displayName + "  " + handle
+                    Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: displayName + "  " + handle
                            color: Theme.label; font.pointSize: Theme.footnote; elide: Text.ElideRight }
                     Button { text: qsTr("Remove"); flat: true
                              onClicked: root.lists.removeMember(editList.listId, accountId) }

@@ -284,8 +284,8 @@ Item {
             }
             Text {
                 Layout.fillWidth: true
-                text: root.contextText
                 textFormat: Text.PlainText
+                text: root.contextText
                 color: Theme.secondaryLabel
                 font.pointSize: Theme.caption
                 elide: Text.ElideRight
@@ -334,6 +334,7 @@ Item {
                         ToolTip.text: qsTr("Automated account")
                     }
                     Text {
+                        textFormat: Text.PlainText
                         text: root.handle
                         color: Theme.tertiaryLabel
                         font.pointSize: Theme.footnote
@@ -341,6 +342,7 @@ Item {
                         Layout.fillWidth: true
                     }
                     Text {
+                        textFormat: Text.PlainText
                         text: root.timeAgo
                         color: Theme.tertiaryLabel
                         font.pointSize: Theme.footnote
@@ -380,12 +382,14 @@ Item {
                             spacing: Theme.s2
                             Text {
                                 Layout.fillWidth: true
+                                textFormat: Text.PlainText
                                 text: root.spoilerText
                                 color: Theme.label
                                 font.pointSize: Theme.footnote
                                 wrapMode: Text.Wrap
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 text: root.cwExpanded ? qsTr("Hide") : qsTr("Show")
                                 color: Theme.accent
                                 font.pointSize: Theme.caption
@@ -441,6 +445,7 @@ Item {
                     visible: root.translationAttribution.length > 0
                     spacing: Theme.s2
                     Text {
+                        textFormat: Text.PlainText
                         text: root.translationAttribution
                         color: Theme.tertiaryLabel
                         font.pointSize: Theme.caption
@@ -500,6 +505,8 @@ Item {
                     visible: active
                     sourceComponent: LinkCard {
                         card: root.card
+                        covered: root.mediaCovered
+                        onRevealRequested: root.mediaRevealed = true
                         onActivated: (url) => root.app.openUrl(url)
                     }
                 }
@@ -525,6 +532,7 @@ Item {
                 Component {
                     id: quoteNotice
                     Text {
+                        textFormat: Text.PlainText
                         text: root.quote.notice
                         color: Theme.tertiaryLabel
                         font.pointSize: Theme.caption
@@ -567,11 +575,13 @@ Item {
                                 }
                                 Text {
                                     visible: chip.modelData.url.length === 0
+                                    textFormat: Text.PlainText
                                     text: chip.modelData.name
                                     font.pointSize: Theme.footnote
                                     anchors.verticalCenter: parent.verticalCenter
                                 }
                                 Text {
+                                    textFormat: Text.PlainText
                                     text: chip.modelData.count
                                     color: chip.modelData.me ? Theme.accent : Theme.secondaryLabel
                                     font.pointSize: Theme.caption
@@ -711,6 +721,7 @@ Item {
                 id: fold
                 required property var modelData
                 Layout.topMargin: Theme.s1
+                textFormat: Text.PlainText
                 text: qsTr("Show %n more reply(s)", "", fold.modelData.count)
                 color: Theme.accent
                 font.pointSize: Theme.footnote

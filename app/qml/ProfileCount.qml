@@ -20,6 +20,7 @@ ColumnLayout {
     Accessible.onPressAction: if (root.clickable) root.activated()
 
     Text {
+        textFormat: Text.PlainText
         visible: Theme.showCounts
         text: root.value
         color: Theme.label
@@ -27,6 +28,7 @@ ColumnLayout {
         font.bold: true
     }
     Text {
+        textFormat: Text.PlainText
         text: root.label
         color: root.clickable && hover.hovered ? Theme.accent
              : Theme.showCounts ? Theme.tertiaryLabel : Theme.secondaryLabel

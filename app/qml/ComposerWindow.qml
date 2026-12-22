@@ -83,6 +83,7 @@ ApplicationWindow {
             z: 50
             Text {
                 anchors.centerIn: parent
+                textFormat: Text.PlainText
                 text: composer.canAttach ? qsTr("Drop to attach")
                                          : qsTr("No room for another attachment")
                 color: Theme.label
@@ -122,8 +123,8 @@ ApplicationWindow {
                 }
                 Text {
                     Layout.fillWidth: true
-                    text: composer.replyToExcerpt
                     textFormat: Text.PlainText
+                    text: composer.replyToExcerpt
                     color: Theme.tertiaryLabel
                     font.pointSize: Theme.caption
                     elide: Text.ElideRight
@@ -227,6 +228,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 spacing: Theme.s2
                 Text {
+                    textFormat: Text.PlainText
                     Layout.alignment: Qt.AlignTop
                     text: (composer.threadPosted + part.index + 2) + "/"
                           + (composer.threadPosted + composer.threadParts.length + 1)
@@ -281,6 +283,7 @@ ApplicationWindow {
                 Text {
                     Layout.fillWidth: true
                     visible: composer.contentWarning && composer.spoilerText.length > 0
+                    textFormat: Text.PlainText
                     text: qsTr("Content warning: %1").arg(composer.spoilerText)
                     color: Theme.secondaryLabel
                     font.pointSize: Theme.footnote
@@ -300,6 +303,7 @@ ApplicationWindow {
                 }
                 Text {
                     visible: composer.attachments.count > 0 || composer.pollEnabled
+                    textFormat: Text.PlainText
                     text: composer.pollEnabled ? qsTr("With a poll")
                                                : qsTr("With %n attachment(s)", "", composer.attachments.count)
                     color: Theme.tertiaryLabel
@@ -323,9 +327,9 @@ ApplicationWindow {
                     id: quoteColumn
                     Layout.fillWidth: true
                     spacing: 2
-                    Text { text: qsTr("Quoting %1").arg(composer.quoting.authorName || "")
+                    Text { textFormat: Text.PlainText; text: qsTr("Quoting %1").arg(composer.quoting.authorName || "")
                            color: Theme.secondaryLabel; font.pointSize: Theme.caption }
-                    Text { Layout.fillWidth: true; text: composer.quoting.excerpt || ""
+                    Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: composer.quoting.excerpt || ""
                            color: Theme.label; font.pointSize: Theme.footnote
                            wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight }
                 }
@@ -366,6 +370,7 @@ ApplicationWindow {
                 Text {
                     id: altWarning
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: qsTr("%n attachment(s) have no description. Anyone "
                                + "using a screen reader will not know what "
                                + "they show.", "", composer.missingAltText)
@@ -387,6 +392,7 @@ ApplicationWindow {
         Text {
             Layout.fillWidth: true
             visible: composer.pendingGames.length > 0
+            textFormat: Text.PlainText
             text: qsTr("This post will play: %1").arg(composer.pendingGames.join(", "))
             color: Theme.secondaryLabel
             font.pointSize: Theme.caption
@@ -406,6 +412,7 @@ ApplicationWindow {
             }
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: composer.scheduleProblem.length > 0
                       ? composer.scheduleProblem
                       : qsTr("Scheduled for %1. It won't appear until then.")
@@ -426,6 +433,7 @@ ApplicationWindow {
         Text {
             Layout.fillWidth: true
             visible: composer.error.length > 0
+            textFormat: Text.PlainText
             text: composer.error
             color: Theme.destructive
             font.pointSize: Theme.caption
@@ -434,6 +442,7 @@ ApplicationWindow {
 
         Text {
             id: attachmentProblem
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             visible: text.length > 0
             color: Theme.destructive
@@ -567,7 +576,7 @@ ApplicationWindow {
                     MenuItem {
                         visible: moreMenu.nextcloudTools && composer.mode !== "edit"
                         height: visible ? implicitHeight : 0
-                        text: composer.place.name ? qsTr("Place: %1").arg(composer.place.name) : qsTr("Add a place…")
+                        text: composer.place.name ? qsTr("Place: %1").arg(Theme.plain(composer.place.name)) : qsTr("Add a place…")
                         onTriggered: composer.place.name ? (composer.place = {}) : ncSheets.openPlaces()
                     }
                     MenuItem {
@@ -678,6 +687,7 @@ ApplicationWindow {
             Item { Layout.fillWidth: true }
 
             Text {
+                textFormat: Text.PlainText
                 text: composer.remaining
                 color: composer.overLimit ? Theme.destructive : Theme.secondaryLabel
                 font.pointSize: Theme.footnote
@@ -762,6 +772,7 @@ ApplicationWindow {
             }
             DateTimePicker { id: schedulePicker }
             Text {
+                textFormat: Text.PlainText
                 text: Qt.formatDateTime(scheduleDialog.chosen, Locale.LongFormat)
                 color: Theme.secondaryLabel
                 font.pointSize: Theme.caption
@@ -832,6 +843,7 @@ ApplicationWindow {
                         asynchronous: true
                     }
                     Text {
+                        textFormat: Text.PlainText
                         text: suggestion.modelData.label
                         color: Theme.label
                         font.pointSize: Theme.footnote
@@ -840,6 +852,7 @@ ApplicationWindow {
                     }
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: suggestion.modelData.detail
                         color: Theme.tertiaryLabel
                         font.pointSize: Theme.caption
@@ -956,8 +969,8 @@ ApplicationWindow {
                 }
                 Text {
                     anchors { fill: parent; margins: 22 }
-                    text: composer.body
                     textFormat: Text.PlainText
+                    text: composer.body
                     color: cardDialog.grounds[cardDialog.choice].ink
                     font.pointSize: Math.max(11, 22 - composer.body.length / 20)
                     font.bold: true

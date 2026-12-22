@@ -123,10 +123,12 @@ ApplicationWindow {
                                 Layout.fillWidth: true
                                 Text {
                                     Layout.fillWidth: true
+                                    textFormat: Text.PlainText
                                     text: qsTr("%1 about %2").arg(root.handle(report.modelData.account)).arg(root.handle(report.target))
                                     color: Theme.label; font.pointSize: Theme.body; font.weight: Font.DemiBold; elide: Text.ElideRight
                                 }
                                 Text {
+                                    textFormat: Text.PlainText
                                     text: report.modelData.category === "spam" ? qsTr("Spam")
                                         : report.modelData.category === "legal" ? qsTr("Illegal")
                                         : report.modelData.category === "violation" ? qsTr("Breaks a rule")
@@ -134,11 +136,12 @@ ApplicationWindow {
                                     color: Theme.secondaryLabel; font.pointSize: Theme.caption
                                 }
                             }
-                            Text { Layout.fillWidth: true; visible: text.length > 0; text: report.modelData.comment || ""
+                            Text { Layout.fillWidth: true; visible: text.length > 0; textFormat: Text.PlainText; text: report.modelData.comment || ""
                                    color: Theme.label; font.pointSize: Theme.footnote; wrapMode: Text.Wrap }
                             Text {
                                 Layout.fillWidth: true
                                 visible: (report.modelData.rules || []).length > 0
+                                textFormat: Text.PlainText
                                 text: qsTr("Rules: %1").arg((report.modelData.rules || []).map(r => r.text).join("; "))
                                 color: Theme.secondaryLabel; font.pointSize: Theme.caption; wrapMode: Text.Wrap
                             }
@@ -150,6 +153,7 @@ ApplicationWindow {
                                     delegate: Text {
                                         required property var modelData
                                         required property int index
+                                        textFormat: Text.PlainText
                                         text: qsTr("Post %1").arg(index + 1)
                                         color: Theme.accent; font.pointSize: Theme.caption
                                         HoverHandler { cursorShape: Qt.PointingHandCursor }
@@ -166,6 +170,7 @@ ApplicationWindow {
                             }
                             Text {
                                 visible: !!report.modelData.assigned_account
+                                textFormat: Text.PlainText
                                 text: qsTr("Taken by %1").arg(root.handle(report.modelData.assigned_account))
                                 color: Theme.secondaryLabel; font.pointSize: Theme.caption
                             }
@@ -209,9 +214,10 @@ ApplicationWindow {
                         required property var modelData
                         width: ListView.view.width - Theme.s4 * 2
                         height: 44
-                        Text { Layout.fillWidth: true; text: "@" + person.modelData.username + (person.modelData.domain ? "@" + person.modelData.domain : "")
+                        Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: "@" + person.modelData.username + (person.modelData.domain ? "@" + person.modelData.domain : "")
                                color: Theme.label; font.pointSize: Theme.body; elide: Text.ElideRight }
                         Text { visible: person.modelData.silenced || person.modelData.suspended
+                               textFormat: Text.PlainText
                                text: person.modelData.suspended ? qsTr("Suspended") : qsTr("Limited")
                                color: Theme.destructive; font.pointSize: Theme.caption }
                         Button { text: person.modelData.silenced ? qsTr("Unlimit") : qsTr("Limit"); flat: true
@@ -236,7 +242,7 @@ ApplicationWindow {
         function ask(account, reportId) { suspendConfirm.target = account; suspendConfirm.reportId = reportId; open() }
         anchors.centerIn: parent
         modal: true
-        title: qsTr("Suspend %1?").arg(root.handle(target))
+        title: qsTr("Suspend %1?").arg(Theme.plain(root.handle(target)))
         standardButtons: Dialog.Cancel | Dialog.Ok
         onAccepted: root.act("api/v1/admin/accounts/" + target.id + "/action",
                              reportId ? { type: "suspend", report_id: reportId } : { type: "suspend" })

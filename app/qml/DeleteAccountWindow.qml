@@ -34,6 +34,7 @@ ServerPageWindow {
     }
 
     component Said: Text {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         color: Theme.label
         font.pointSize: Theme.footnote
@@ -73,7 +74,7 @@ ServerPageWindow {
         anchors.centerIn: parent
         width: Math.min(420, parent ? parent.width - Theme.s5 : 420)
         modal: true
-        title: qsTr("Delete %1?").arg("@" + root.own)
+        title: Theme.plain(qsTr("Delete %1?").arg("@" + root.own))
         contentItem: ColumnLayout {
             Said { text: qsTr("Your posts and follows go, and every server that knew you is told. This cannot be undone.") }
         }

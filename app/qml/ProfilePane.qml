@@ -38,6 +38,7 @@ Item {
         Text {
             id: badgeText
             anchors.centerIn: parent
+            textFormat: Text.PlainText
             text: badge.text
             color: Theme.secondaryLabel
             font.pointSize: Theme.caption
@@ -71,6 +72,7 @@ Item {
                     }
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: root.profile.displayName
                         color: Theme.label
                         font.pointSize: Theme.footnote
@@ -222,6 +224,7 @@ Item {
                         Layout.leftMargin: Theme.s4
                         Layout.rightMargin: Theme.s4
                         Layout.topMargin: Theme.s2
+                        textFormat: Text.PlainText
                         text: root.profile.displayName
                         color: Theme.label
                         font.pointSize: Theme.title3
@@ -232,6 +235,7 @@ Item {
                         Layout.fillWidth: true
                         Layout.leftMargin: Theme.s4
                         Layout.rightMargin: Theme.s4
+                        textFormat: Text.PlainText
                         text: root.profile.handle
                         color: Theme.tertiaryLabel
                         font.pointSize: Theme.caption
@@ -274,6 +278,7 @@ Item {
                             spacing: Theme.s2
                             Text {
                                 Layout.fillWidth: true
+                                textFormat: Text.PlainText
                                 text: qsTr("This account has moved to %1.")
                                           .arg(root.profile.movedHandle)
                                 color: Theme.label
@@ -313,6 +318,7 @@ Item {
                             }
                             Text {
                                 Layout.fillWidth: true
+                                textFormat: Text.PlainText
                                 text: root.profile.note
                                 color: Theme.label
                                 font.pointSize: Theme.footnote
@@ -350,6 +356,7 @@ Item {
                             spacing: Theme.s2
                             Text {
                                 Layout.preferredWidth: 90
+                                textFormat: Text.PlainText
                                 text: fieldRow.modelData.name
                                 color: Theme.tertiaryLabel
                                 font.pointSize: Theme.caption
@@ -400,6 +407,7 @@ Item {
                         }
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: root.profile.familiarText
                             color: Theme.secondaryLabel
                             font.pointSize: Theme.caption
@@ -438,6 +446,7 @@ Item {
                         Layout.rightMargin: Theme.s4
                         Layout.topMargin: Theme.s1
                         visible: text.length > 0
+                        textFormat: Text.PlainText
                         text: root.profile.joinedText
                         color: Theme.tertiaryLabel
                         font.pointSize: Theme.caption
@@ -470,6 +479,7 @@ Item {
                                 Text {
                                     id: chipText
                                     anchors.centerIn: parent
+                                    textFormat: Text.PlainText
                                     text: "#" + chip.modelData
                                     color: Theme.hashtag
                                     font.pointSize: Theme.caption
@@ -519,7 +529,7 @@ Item {
                                         onTapped: root.profile.openAccount(featured.modelData.accountId)
                                     }
                                     ToolTip.visible: featuredHover.hovered
-                                    ToolTip.text: featured.modelData.name
+                                    ToolTip.text: Theme.plain(featured.modelData.name)
                                 }
                             }
                         }
@@ -562,7 +572,7 @@ Item {
                         Button {
                             visible: root.profile.tagFilter.length > 0
                             flat: true
-                            text: "#" + root.profile.tagFilter + "  ✕"
+                            text: Theme.plain("#" + root.profile.tagFilter + "  ✕")
                             font.pointSize: Theme.caption
                             onClicked: root.profile.tagFilter = ""
                             Accessible.name: qsTr("Showing posts tagged %1. Show all posts")
@@ -646,6 +656,7 @@ Item {
                     visible: list.count === 0 || root.profile.error.length > 0
                     height: visible ? footerText.implicitHeight + Theme.s6 * 3 : 0
                     Text {
+                        textFormat: Text.PlainText
                         id: footerText
                         anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: Theme.s6 }
                         horizontalAlignment: Text.AlignHCenter
@@ -682,6 +693,7 @@ Item {
                 }
                 Text {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: root.profile.peopleTitle
                     color: Theme.label
                     font.pointSize: Theme.footnote
@@ -722,6 +734,7 @@ Item {
             Text {
                 anchors.centerIn: parent
                 visible: peopleList.count === 0 && !root.profile.people.loading
+                textFormat: Text.PlainText
                 text: root.profile.people.error.length > 0
                       ? root.profile.people.error
                       : qsTr("Nobody here.")
@@ -736,7 +749,7 @@ Item {
         anchors.centerIn: parent
         width: 360
         modal: true
-        title: qsTr("Unfollow %1?").arg(root.profile.displayName)
+        title: qsTr("Unfollow %1?").arg(Theme.plain(root.profile.displayName))
         standardButtons: Dialog.Cancel | Dialog.Ok
         Component.onCompleted: standardButton(Dialog.Ok).text = qsTr("Unfollow")
         onAccepted: root.profile.toggleFollow()
@@ -804,7 +817,7 @@ Item {
         anchors.centerIn: parent
         width: 360
         modal: true
-        title: qsTr("Block everyone on %1?").arg(root.profile.remoteHost)
+        title: qsTr("Block everyone on %1?").arg(Theme.plain(root.profile.remoteHost))
         standardButtons: Dialog.Cancel | Dialog.Ok
         Component.onCompleted: standardButton(Dialog.Ok).text = qsTr("Block server")
         onAccepted: root.profile.blockDomain()

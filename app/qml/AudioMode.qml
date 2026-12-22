@@ -95,6 +95,7 @@ ColumnLayout {
                     spacing: 0
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: track.contentPlain.split("\n")[0]
                         color: Theme.label
                         font.pointSize: Theme.footnote
@@ -102,6 +103,7 @@ ColumnLayout {
                     }
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: track.authorName
                         color: Theme.tertiaryLabel
                         font.pointSize: Theme.caption
@@ -109,6 +111,7 @@ ColumnLayout {
                     }
                 }
                 Text {
+                    textFormat: Text.PlainText
                     text: track.timeAgo
                     color: Theme.tertiaryLabel
                     font.pointSize: Theme.caption

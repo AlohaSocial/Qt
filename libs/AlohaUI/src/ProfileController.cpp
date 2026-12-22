@@ -344,7 +344,7 @@ void ProfileController::applyAccount(const models::Account& account, const QJson
     account_ = account;
     // The note is HTML and goes through the same parser as a status body, so
     // a link in a bio behaves like a link in a post.
-    noteStyled_ = html::Parser::parse(account_.note).styled;
+    noteStyled_ = html::Parser::parse(account_.note).styledWithAddresses();
     // Qualified: the class has readers of the same names, and an
     // unqualified call finds those instead of the free functions.
     initials_ = ui::avatarInitials(account_);
@@ -354,7 +354,7 @@ void ProfileController::applyAccount(const models::Account& account, const QJson
     for (const models::AccountField& field : account_.fields) {
         fields_.append(QVariantMap{
             {QStringLiteral("name"), field.name},
-            {QStringLiteral("value"), html::Parser::parse(field.value).styled},
+            {QStringLiteral("value"), html::Parser::parse(field.value).styledWithAddresses()},
             // 05 §6 — verified is the server's claim, never ours.
             {QStringLiteral("verified"), field.isVerified()},
         });

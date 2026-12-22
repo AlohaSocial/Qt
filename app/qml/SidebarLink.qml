@@ -38,6 +38,7 @@ Rectangle {
         }
         Text {
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: root.label
             color: Theme.label
             font.pointSize: Theme.footnote

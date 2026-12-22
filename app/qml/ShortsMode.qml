@@ -202,6 +202,7 @@ Item {
                           margins: Theme.s4; rightMargin: 84 }
                 spacing: Theme.s1
                 Text {
+                    textFormat: Text.PlainText
                     text: page.handle
                     color: "white"
                     font.pointSize: Theme.footnote
@@ -209,6 +210,7 @@ Item {
                 }
                 Text {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: page.contentPlain
                     color: Qt.rgba(1, 1, 1, 0.9)
                     font.pointSize: Theme.caption
@@ -265,7 +267,7 @@ Item {
                     Menu {
                         id: shortMenu
                         MenuItem { text: qsTr("Open post"); onTriggered: root.openStatus(page.statusId) }
-                        MenuItem { text: qsTr("Open %1's profile").arg(page.authorName)
+                        MenuItem { text: qsTr("Open %1's profile").arg(Theme.plain(page.authorName))
                                    onTriggered: root.app.openProfile(page.accountId) }
                         MenuItem { text: qsTr("Copy link"); enabled: page.statusUrl.length > 0
                                    onTriggered: root.app.copyLink(page.statusId) }

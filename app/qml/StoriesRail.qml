@@ -42,6 +42,7 @@ Rectangle {
             }
             Text {
                 anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 8 }
+                textFormat: Text.PlainText
                 text: root.stories.posting ? qsTr("Posting…") : qsTr("Your story")
                 color: Theme.secondaryLabel
                 font.pointSize: Theme.caption
@@ -71,6 +72,7 @@ Rectangle {
                 anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 8 }
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
+                textFormat: Text.PlainText
                 text: person.modelData.own ? qsTr("You") : person.modelData.name
                 color: Theme.label
                 font.pointSize: Theme.caption

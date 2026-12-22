@@ -144,6 +144,7 @@ FocusScope {
 
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: root.titleText
                 color: Theme.label
                 font.pointSize: Theme.title1
@@ -156,6 +157,7 @@ FocusScope {
 
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: root.bodyText
                 color: Theme.secondaryLabel
                 font.pointSize: Theme.body

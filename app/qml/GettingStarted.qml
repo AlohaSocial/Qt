@@ -122,7 +122,7 @@ Dialog {
                             rightPadding: Theme.s3
                             topPadding: Theme.s1 + 1
                             bottomPadding: Theme.s1 + 1
-                            text: "#" + chip.modelData.name
+                            text: Theme.plain("#" + chip.modelData.name)
                             checkable: true
                             checked: chip.followed
                             Accessible.role: Accessible.CheckBox

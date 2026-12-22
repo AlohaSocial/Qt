@@ -32,8 +32,8 @@ Rectangle {
             }
             ColumnLayout {
                 spacing: 0
-                Text { text: root.card.author || ""; color: Theme.label; font.pointSize: Theme.body; font.weight: Font.DemiBold }
-                Text { text: root.card.handle || ""; color: Theme.secondaryLabel; font.pointSize: Theme.footnote }
+                Text { textFormat: Text.PlainText; text: root.card.author || ""; color: Theme.label; font.pointSize: Theme.body; font.weight: Font.DemiBold }
+                Text { textFormat: Text.PlainText; text: root.card.handle || ""; color: Theme.secondaryLabel; font.pointSize: Theme.footnote }
             }
         }
         Text {
@@ -49,6 +49,7 @@ Rectangle {
         }
         Text {
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: [root.card.date, root.card.server].filter(s => s).join("  ·  ")
             color: Theme.tertiaryLabel
             font.pointSize: Theme.caption

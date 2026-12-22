@@ -30,6 +30,7 @@ Rectangle {
         id: text
         anchors.centerIn: parent
         visible: root.icon === ""
+        textFormat: Text.PlainText
         text: root.label
         color: "white"
         font.pointSize: Theme.caption

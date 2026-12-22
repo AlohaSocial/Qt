@@ -103,9 +103,10 @@ ApplicationWindow {
                             Icon { anchors.centerIn: parent; visible: cell.preview.length === 0
                                    name: "photos"; fallback: "▦"; size: 28; color: Theme.accent }
                         }
-                        Text { Layout.fillWidth: true; text: cell.modelData.title; color: Theme.label
+                        Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: cell.modelData.title; color: Theme.label
                                font.pointSize: Theme.body; font.weight: Font.DemiBold; elide: Text.ElideRight }
                         Text { Layout.fillWidth: true
+                               textFormat: Text.PlainText
                                text: qsTr("%n post(s)", "", cell.modelData.size || 0) + "  ·  "
                                      + (cell.modelData.visibility === "followers" ? qsTr("Followers") : qsTr("Public"))
                                color: Theme.secondaryLabel; font.pointSize: Theme.caption; elide: Text.ElideRight }
@@ -155,7 +156,7 @@ ApplicationWindow {
         property var target: null
         anchors.centerIn: parent
         modal: true
-        title: qsTr("Delete “%1”?").arg(target ? target.title : "")
+        title: qsTr("Delete “%1”?").arg(Theme.plain(target ? target.title : ""))
         standardButtons: Dialog.Cancel | Dialog.Ok
         onAccepted: root.remove(target.id)
         Text { text: qsTr("The collection goes away. Its posts stay."); color: Theme.label; font.pointSize: Theme.footnote }

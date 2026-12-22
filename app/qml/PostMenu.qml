@@ -143,7 +143,7 @@ Menu {
             delegate: Menu {
                 id: linkMenu
                 required property var modelData
-                title: linkMenu.modelData.title
+                title: Theme.plain(linkMenu.modelData.title)
                 MenuItem {
                     text: qsTr("Open link in browser")
                     onTriggered: root.app.openLinkInBrowser(linkMenu.modelData.url)
@@ -218,7 +218,7 @@ Menu {
     // G76 — the author into one of the reader's lists.
     MenuItem {
         id: listAuthorItem
-        text: qsTr("Add %1 to a list…").arg(root.authorName)
+        text: qsTr("Add %1 to a list…").arg(Theme.plain(root.authorName))
         onTriggered: root.app.requestListMembership(root.accountId, root.authorName)
     }
     // G40, G105 — Nextcloud Social's own, on its servers only.
@@ -328,12 +328,12 @@ Menu {
     }
     MenuItem {
         id: muteAuthorItem
-        text: qsTr("Mute %1…").arg(root.authorName)
+        text: qsTr("Mute %1…").arg(Theme.plain(root.authorName))
         onTriggered: root.app.requestMuteAuthor(root.statusId)
     }
     MenuItem {
         id: blockAuthorItem
-        text: qsTr("Block %1…").arg(root.authorName)
+        text: qsTr("Block %1…").arg(Theme.plain(root.authorName))
         onTriggered: root.app.requestBlockAuthor(root.statusId)
     }
 }

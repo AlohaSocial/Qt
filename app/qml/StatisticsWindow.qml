@@ -61,8 +61,8 @@ ServerPageWindow {
         spacing: 0
         Accessible.role: Accessible.StaticText
         Accessible.name: tile.label + ": " + tile.value
-        Text { text: tile.value; color: Theme.label; font.pointSize: Theme.title3; font.weight: Font.DemiBold }
-        Text { text: tile.label; color: Theme.secondaryLabel; font.pointSize: Theme.caption }
+        Text { textFormat: Text.PlainText; text: tile.value; color: Theme.label; font.pointSize: Theme.title3; font.weight: Font.DemiBold }
+        Text { textFormat: Text.PlainText; text: tile.label; color: Theme.secondaryLabel; font.pointSize: Theme.caption }
     }
     component Tiles: Flow { Layout.fillWidth: true; spacing: Theme.s5 }
 
@@ -180,7 +180,7 @@ ServerPageWindow {
                     id: best
                     required property var modelData
                     Layout.fillWidth: true
-                    text: best.modelData.excerpt || qsTr("A post without words")
+                    text: Theme.plain(best.modelData.excerpt || qsTr("A post without words"))
                     onClicked: root.openPost(best.modelData.id)
                     contentItem: ColumnLayout {
                         spacing: 0
@@ -195,6 +195,7 @@ ServerPageWindow {
                             wrapMode: Text.Wrap
                         }
                         Text {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: [new Date(best.modelData.published_at).toLocaleDateString(Qt.locale(), Locale.ShortFormat),
                                    qsTr("%n like(s)", "", best.modelData.likes), qsTr("%n boost(s)", "", best.modelData.boosts),

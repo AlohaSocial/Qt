@@ -51,6 +51,7 @@ ServerPageWindow {
     }
     WeeklyRecap { id: words; recap: root.recap || ({}) }
     Text {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         visible: !!root.recap && !!root.recap.enabled
         text: visible ? words.headline + " " + words.compared : ""

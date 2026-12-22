@@ -199,12 +199,14 @@ Item {
 
         Text {
             visible: root.attachments.length > 1
+            textFormat: Text.PlainText
             text: (root.index + 1) + " / " + root.attachments.length
             color: "white"
             font.pointSize: Theme.footnote
         }
         Text {
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: root.authorName
             color: Qt.rgba(1, 1, 1, 0.75)
             font.pointSize: Theme.footnote
@@ -251,6 +253,7 @@ Item {
         Text {
             id: altText
             anchors { fill: parent; margins: Theme.s3 }
+            textFormat: Text.PlainText
             text: root.current ? root.current.description : ""
             color: "white"
             font.pointSize: Theme.footnote

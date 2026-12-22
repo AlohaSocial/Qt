@@ -57,6 +57,7 @@ ColumnLayout {
                 Text {
                     y: 101
                     width: parent.width
+                    textFormat: Text.PlainText
                     text: resume.modelData.title
                     color: Theme.label
                     font.pointSize: Theme.caption
@@ -140,6 +141,7 @@ ColumnLayout {
                         Text {
                             Layout.fillWidth: true
                             // The title is the first line of the body.
+                            textFormat: Text.PlainText
                             text: card.contentPlain.split("\n")[0]
                             color: Theme.label
                             font.pointSize: Theme.footnote
@@ -150,6 +152,7 @@ ColumnLayout {
                         }
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: card.authorName + " · " + card.timeAgo
                             color: Theme.tertiaryLabel
                             font.pointSize: Theme.caption

@@ -46,7 +46,7 @@ Popup {
                 id: entry
                 required property var modelData
                 Layout.fillWidth: true
-                Text { Layout.fillWidth: true; text: entry.modelData.title; color: Theme.label
+                Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: entry.modelData.title; color: Theme.label
                        font.pointSize: Theme.body; elide: Text.ElideRight }
                 Button { text: qsTr("Add"); onClicked: root.change(entry.modelData, true) }
                 Button { text: qsTr("Remove"); flat: true; onClicked: root.change(entry.modelData, false) }

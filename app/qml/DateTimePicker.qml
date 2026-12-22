@@ -40,6 +40,7 @@ ColumnLayout {
         Text {
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
+            textFormat: Text.PlainText
             text: grid.locale.standaloneMonthName(grid.month) + " " + grid.year
             color: Theme.label
             font.pointSize: Theme.body
@@ -64,6 +65,7 @@ ColumnLayout {
         locale: grid.locale
         delegate: Text {
             required property string shortName
+            textFormat: Text.PlainText
             text: shortName
             horizontalAlignment: Text.AlignHCenter
             color: Theme.tertiaryLabel
@@ -92,6 +94,7 @@ ColumnLayout {
             opacity: dayCell.model.month === grid.month ? 1 : 0.35
             Text {
                 anchors.centerIn: parent
+                textFormat: Text.PlainText
                 text: dayCell.model.day
                 color: dayCell.chosen ? "#ffffff" : dayCell.past ? Theme.tertiaryLabel : Theme.label
                 font.pointSize: Theme.footnote

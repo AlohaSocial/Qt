@@ -29,7 +29,7 @@ AbstractButton {
     Accessible.role: Accessible.ButtonMenu
     Accessible.name: qsTr("Posting as %1").arg(root.who)
     Accessible.description: qsTr("Choose another of your accounts to post from.")
-    ToolTip.text: Accessible.description
+    ToolTip.text: Theme.plain(Accessible.description)
     ToolTip.visible: hovered && enabled && !menu.visible
     ToolTip.delay: 800
 
@@ -94,7 +94,7 @@ AbstractButton {
                 readonly property bool own: modelData.kind === "account" && modelData.key === composer.author.id
                 readonly property bool current: modelData.kind === "team"
                     ? composer.postAs === modelData.key : own && composer.postAs.length === 0
-                text: modelData.label
+                text: Theme.plain(modelData.label)
                 checkable: modelData.kind !== "reason"
                 checked: current
                 // Going back from a team to its owner is always possible.

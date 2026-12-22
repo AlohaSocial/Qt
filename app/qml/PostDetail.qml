@@ -28,12 +28,14 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: Theme.s2
         Text {
+            textFormat: Text.PlainText
             text: root.createdAtText
             color: Theme.tertiaryLabel
             font.pointSize: Theme.caption
         }
         Text {
             visible: root.application.length > 0
+            textFormat: Text.PlainText
             text: root.application
             color: root.applicationUrl.length > 0 ? Theme.secondaryLabel : Theme.tertiaryLabel
             font.pointSize: Theme.caption
@@ -50,6 +52,7 @@ ColumnLayout {
         }
         Text {
             visible: root.editedAtText.length > 0
+            textFormat: Text.PlainText
             text: root.editedAtText
             color: Theme.secondaryLabel
             font.pointSize: Theme.caption
@@ -70,6 +73,7 @@ ColumnLayout {
         visible: root.favouritesNumber > 0 || root.reblogsNumber > 0
         Text {
             visible: root.favouritesNumber > 0
+            textFormat: Text.PlainText
             text: qsTr("Liked by %n person(s)", "", root.favouritesNumber)
             color: Theme.secondaryLabel
             font.pointSize: Theme.caption
@@ -82,6 +86,7 @@ ColumnLayout {
         }
         Text {
             visible: root.reblogsNumber > 0
+            textFormat: Text.PlainText
             text: qsTr("Boosted by %n person(s)", "", root.reblogsNumber)
             color: Theme.secondaryLabel
             font.pointSize: Theme.caption
@@ -169,6 +174,7 @@ ColumnLayout {
             Text {
                 Layout.fillWidth: true
                 visible: replyBox.error.length > 0
+                textFormat: Text.PlainText
                 text: replyBox.error
                 color: Theme.destructive
                 font.pointSize: Theme.caption
@@ -179,6 +185,7 @@ ColumnLayout {
             // something.
             Text {
                 visible: replyBox.remaining <= 50
+                textFormat: Text.PlainText
                 text: replyBox.remaining
                 color: replyBox.remaining < 0 ? Theme.destructive : Theme.tertiaryLabel
                 font.pointSize: Theme.caption

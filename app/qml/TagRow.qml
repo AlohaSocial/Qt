@@ -46,6 +46,7 @@ Rectangle {
             spacing: 0
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: root.tagName
                 color: Theme.label
                 font.pointSize: Theme.footnote
@@ -55,6 +56,7 @@ Rectangle {
             Text {
                 Layout.fillWidth: true
                 visible: root.detail.length > 0
+                textFormat: Text.PlainText
                 text: root.detail
                 color: Theme.tertiaryLabel
                 font.pointSize: Theme.caption

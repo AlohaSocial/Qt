@@ -77,7 +77,7 @@ Flow {
                 model: root.people
                 delegate: MenuItem {
                     required property var modelData
-                    text: "@" + modelData.acct
+                    text: Theme.plain("@" + modelData.acct)
                     onTriggered: session.openProfile(modelData.id)
                 }
                 onObjectAdded: (index, object) => menu.insertItem(index, object as MenuItem)

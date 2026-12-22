@@ -32,7 +32,7 @@ ServerSection {
             required property var modelData
             Layout.fillWidth: true
             leftPadding: Theme.s4
-            text: pack.modelData.name
+            text: Theme.plain(pack.modelData.name)
             onClicked: root.opened(pack.modelData.id)
             contentItem: ColumnLayout {
                 spacing: 2

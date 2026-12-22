@@ -4,6 +4,7 @@ import QtQuick.Layouts
 
 // The heading of one part of a page.
 Text {
+    textFormat: Text.PlainText
     Layout.fillWidth: true
     Layout.topMargin: Theme.s2
     color: Theme.label

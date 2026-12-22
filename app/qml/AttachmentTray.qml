@@ -98,6 +98,7 @@ Rectangle {
                         Text {
                             anchors.centerIn: parent
                             visible: row.state !== 3 && row.state !== 1
+                            textFormat: Text.PlainText
                             text: Math.round(row.progress * 100) + "%"
                             color: "#ffffff"
                             font.pointSize: Theme.caption
@@ -112,6 +113,7 @@ Rectangle {
 
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: row.state === 3 ? row.error
                             : row.state === 1 ? qsTr("%1 — the server is still "
                                                      + "processing it")
@@ -120,7 +122,6 @@ Rectangle {
                         color: row.state === 3 ? Theme.destructive
                                                : Theme.secondaryLabel
                         font.pointSize: Theme.caption
-                        textFormat: Text.PlainText
                         elide: row.state === 3 ? Text.ElideNone : Text.ElideMiddle
                         wrapMode: row.state === 3 ? Text.Wrap : Text.NoWrap
                     }
@@ -161,6 +162,7 @@ Rectangle {
                         visible: row.drafted || (!row.isVideo && row.isLocal
                                  && row.description.trim().length === 0
                                  && session.nextcloud.assistantCan("core:analyze-images"))
+                        textFormat: Text.PlainText
                         text: row.drafted ? qsTr("Drafted by your Nextcloud Assistant — please check it.")
                               : row.describing > 0 ? qsTr("Your Nextcloud Assistant is looking…")
                               : qsTr("Describe with your Nextcloud Assistant")

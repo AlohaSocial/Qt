@@ -62,6 +62,7 @@ Item {
                     spacing: 0
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: root.saved.title
                         color: Theme.label
                         font.pointSize: Theme.footnote
@@ -72,6 +73,7 @@ Item {
                     Text {
                         Layout.fillWidth: true
                         visible: root.isTag && session.currentTag.uses !== undefined
+                        textFormat: Text.PlainText
                         text: qsTr("%1 posts by %2 people in the last days")
                               .arg(session.currentTag.uses).arg(session.currentTag.people)
                         color: Theme.tertiaryLabel
@@ -81,6 +83,7 @@ Item {
                     Text {
                         Layout.fillWidth: true
                         visible: root.saved.subtitle.length > 0 && !root.isTag
+                        textFormat: Text.PlainText
                         text: root.saved.subtitle
                         color: Theme.tertiaryLabel
                         font.pointSize: Theme.caption
@@ -150,6 +153,7 @@ Item {
                 Text {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
+                    textFormat: Text.PlainText
                     text: root.saved.loading ? qsTr("Loading…")
                         : root.saved.error.length > 0 ? root.saved.error
                         : qsTr("Nothing here yet.")

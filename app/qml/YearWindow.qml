@@ -110,6 +110,7 @@ ServerPageWindow {
                 spacing: Theme.s3
 
                 component Big: Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     color: Theme.label
                     font.pointSize: Theme.title1 * 1.3
@@ -117,6 +118,7 @@ ServerPageWindow {
                     wrapMode: Text.Wrap
                 }
                 component Small: Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     color: Theme.secondaryLabel
                     font.pointSize: Theme.body
@@ -175,11 +177,12 @@ ServerPageWindow {
                             id: best
                             required property var modelData
                             Layout.fillWidth: true
-                            text: best.modelData.excerpt || qsTr("A post without words")
+                            text: Theme.plain(best.modelData.excerpt || qsTr("A post without words"))
                             onClicked: root.openPost(best.modelData.status.id)
                             contentItem: ColumnLayout {
                                 spacing: 2
                                 Text {
+                                    textFormat: Text.PlainText
                                     text: ({ by_reblogs: qsTr("Boosted most"), by_replies: qsTr("Most replied to"),
                                              by_favourites: qsTr("Liked most") })[best.modelData.kind]
                                     color: Theme.accent

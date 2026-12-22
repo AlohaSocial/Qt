@@ -20,6 +20,7 @@ Rectangle {
 
         // What an edit does to a poll differs between servers, so it is said.
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             visible: composer.mode === "edit"
             text: composer.pollLocked
@@ -74,6 +75,7 @@ Rectangle {
             }
             Item { Layout.fillWidth: true }
             Text {
+                textFormat: Text.PlainText
                 text: qsTr("%1 of %2").arg(composer.pollOptions.length)
                                       .arg(composer.maxPollOptions)
                 color: Theme.tertiaryLabel
@@ -99,6 +101,7 @@ Rectangle {
             }
             Item { Layout.fillWidth: true }
             Text {
+                textFormat: Text.PlainText
                 text: isNaN(composer.pollEndsAt.getTime()) ? qsTr("Closes after") : qsTr("Closes")
                 color: Theme.secondaryLabel
                 font.pointSize: Theme.caption

@@ -181,6 +181,7 @@ Window {
                                color: section.selected && Theme.sidebarAccentIcon ? Theme.accent : Theme.label }
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: section.modelData.title
                             color: Theme.label
                             font.pointSize: Theme.footnote
@@ -238,6 +239,7 @@ Window {
                                     spacing: 0
                                     Text {
                                         Layout.fillWidth: true
+                                        textFormat: Text.PlainText
                                         text: accountRow.displayName
                                         color: Theme.label
                                         font.pointSize: Theme.footnote
@@ -246,6 +248,7 @@ Window {
                                     }
                                     Text {
                                         Layout.fillWidth: true
+                                        textFormat: Text.PlainText
                                         text: accountRow.expired
                                               ? qsTr("%1 · Sign-in expired").arg(accountRow.handle)
                                               : accountRow.handle
@@ -257,6 +260,7 @@ Window {
                                 }
                                 Text {
                                     visible: accountRow.shortcut.length > 0
+                                    textFormat: Text.PlainText
                                     text: accountRow.shortcut
                                     color: Theme.tertiaryLabel
                                     font.pointSize: Theme.caption
@@ -331,6 +335,7 @@ Window {
                             Accessible.name: qsTr("Text size")
                         }
                         Text {
+                            textFormat: Text.PlainText
                             text: Math.round(root.prefs.textScale * 100) + "%"
                             color: Theme.secondaryLabel
                             font.pointSize: Theme.caption
@@ -670,6 +675,7 @@ Window {
                         Text {
                             id: syncText
                             anchors { fill: parent; margins: Theme.s4 }
+                            textFormat: Text.PlainText
                             text: root.prefs.syncSummary
                             color: Theme.label
                             font.pointSize: Theme.footnote
@@ -804,6 +810,7 @@ Window {
                         Text {
                             Layout.fillWidth: true
                             visible: root.presence.paused
+                            textFormat: Text.PlainText
                             text: root.presence.pausedText
                             color: Theme.label
                             font.pointSize: Theme.footnote
@@ -945,6 +952,7 @@ Window {
                     SettingsLabel { text: qsTr("Software") }
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: root.prefs.serverSoftware
                         color: Theme.label
                         font.pointSize: Theme.footnote
@@ -952,6 +960,7 @@ Window {
                     SettingsLabel { text: qsTr("API base") }
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: root.prefs.apiBase
                         color: Theme.secondaryLabel
                         font.pointSize: Theme.caption
@@ -983,6 +992,7 @@ Window {
                             Layout.fillWidth: true
                             spacing: Theme.s2
                             Text {
+                                textFormat: Text.PlainText
                                 text: capability.modelData.present ? "✓" : "—"
                                 color: capability.modelData.present ? Theme.boost
                                                          : Theme.tertiaryLabel
@@ -994,6 +1004,7 @@ Window {
                                 spacing: 0
                                 Text {
                                     Layout.fillWidth: true
+                                    textFormat: Text.PlainText
                                     text: capability.modelData.name
                                     color: capability.modelData.present ? Theme.label
                                                              : Theme.secondaryLabel
@@ -1003,6 +1014,7 @@ Window {
                                 Text {
                                     Layout.fillWidth: true
                                     visible: capability.modelData.note.length > 0
+                                    textFormat: Text.PlainText
                                     text: capability.modelData.note
                                     color: Theme.tertiaryLabel
                                     font.pointSize: Theme.caption * 0.92
@@ -1034,6 +1046,7 @@ Window {
                                 Layout.fillWidth: true
                                 spacing: 0
                                 Text {
+                                    textFormat: Text.PlainText
                                     text: filterRow.modelData.title
                                     color: Theme.label
                                     font.pointSize: Theme.footnote
@@ -1041,6 +1054,7 @@ Window {
                                 }
                                 Text {
                                     Layout.fillWidth: true
+                                    textFormat: Text.PlainText
                                     text: [filterRow.modelData.action === "hide" ? qsTr("Hide") : qsTr("Warn"),
                                            filterRow.modelData.keywords.map((k) => k.keyword).join(", "),
                                            filterRow.modelData.postCount > 0
@@ -1092,7 +1106,7 @@ Window {
                             required property string handle
                             required property bool blocking
                             Layout.fillWidth: true
-                            Text { Layout.fillWidth: true; text: displayName + "  " + handle
+                            Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: displayName + "  " + handle
                                    color: Theme.label; font.pointSize: Theme.footnote; elide: Text.ElideRight }
                             Button { text: blocking ? qsTr("Unblock") : qsTr("Block"); flat: true
                                      onClicked: session.moderation.blocked.toggleBlock(index) }
@@ -1114,7 +1128,7 @@ Window {
                             required property string handle
                             required property bool muting
                             Layout.fillWidth: true
-                            Text { Layout.fillWidth: true; text: displayName + "  " + handle
+                            Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: displayName + "  " + handle
                                    color: Theme.label; font.pointSize: Theme.footnote; elide: Text.ElideRight }
                             Button { text: muting ? qsTr("Unmute") : qsTr("Mute"); flat: true
                                      onClicked: session.moderation.muted.toggleMute(index) }
@@ -1127,7 +1141,7 @@ Window {
                         delegate: RowLayout {
                             required property string modelData
                             Layout.fillWidth: true
-                            Text { Layout.fillWidth: true; text: modelData; color: Theme.label
+                            Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: modelData; color: Theme.label
                                    font.pointSize: Theme.footnote }
                             Button { text: qsTr("Unblock"); flat: true
                                      onClicked: session.moderation.unblockDomain(modelData) }
@@ -1162,7 +1176,7 @@ Window {
                         delegate: RowLayout {
                             required property var modelData
                             Layout.fillWidth: true
-                            Text { Layout.fillWidth: true; text: modelData.label; color: Theme.label
+                            Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: modelData.label; color: Theme.label
                                    font.pointSize: Theme.footnote; wrapMode: Text.Wrap }
                             ComboBox {
                                 Layout.preferredWidth: 160
@@ -1201,6 +1215,7 @@ Window {
                     SettingsLabel { text: qsTr("AI and your words") }
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: root.prefs.privacyStatement
                         color: Theme.label
                         font.pointSize: Theme.footnote
@@ -1213,6 +1228,7 @@ Window {
                     SettingsLabel { text: qsTr("Where your sign-in is kept") }
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: session.credentialStore
                         color: Theme.secondaryLabel
                         font.pointSize: Theme.caption
@@ -1235,9 +1251,9 @@ Window {
                     Layout.fillWidth: true
                     spacing: Theme.s2
                     SettingsLabel { text: qsTr("Posts and activities kept to open quickly") }
-                    Text { text: storagePage.size(storagePage.usage.posts); color: Theme.label; font.pointSize: Theme.footnote }
+                    Text { textFormat: Text.PlainText; text: storagePage.size(storagePage.usage.posts); color: Theme.label; font.pointSize: Theme.footnote }
                     SettingsLabel { text: qsTr("Pictures and previews") }
-                    Text { text: storagePage.size(storagePage.usage.images); color: Theme.label; font.pointSize: Theme.footnote }
+                    Text { textFormat: Text.PlainText; text: storagePage.size(storagePage.usage.images); color: Theme.label; font.pointSize: Theme.footnote }
                     SettingsHint {
                         text: qsTr("Both are copies of what is on your server. Clearing them frees the space; "
                                    + "accounts, drafts and settings stay. Pictures are kept up to 300 MB.")
@@ -1267,8 +1283,8 @@ Window {
                         ColumnLayout {
                             spacing: 0
                             Text { text: "Aloha Social"; color: Theme.label; font.pointSize: Theme.title3; font.weight: Font.DemiBold }
-                            Text { text: qsTr("Version %1").arg(aboutApp.version); color: Theme.secondaryLabel; font.pointSize: Theme.footnote }
-                            Text { text: qsTr("Qt %1 · %2").arg(aboutApp.qtVersion).arg(aboutApp.platform)
+                            Text { textFormat: Text.PlainText; text: qsTr("Version %1").arg(aboutApp.version); color: Theme.secondaryLabel; font.pointSize: Theme.footnote }
+                            Text { textFormat: Text.PlainText; text: qsTr("Qt %1 · %2").arg(aboutApp.qtVersion).arg(aboutApp.platform)
                                    color: Theme.tertiaryLabel; font.pointSize: Theme.caption }
                         }
                     }
@@ -1334,6 +1350,7 @@ Window {
                             Layout.fillWidth: true
                             Text {
                                 Layout.fillWidth: true
+                                textFormat: Text.PlainText
                                 text: component.modelData.name
                                       + (component.modelData.version ? "  " + component.modelData.version : "")
                                 color: Theme.label
@@ -1341,6 +1358,7 @@ Window {
                                 elide: Text.ElideRight
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 text: component.modelData.licence
                                 color: Theme.accent
                                 font.pointSize: Theme.footnote
@@ -1380,7 +1398,7 @@ Window {
         anchors.centerIn: parent
         width: Math.min(400, root.width - Theme.s6)
         modal: true
-        title: qsTr("Sign out of %1?").arg(removeConfirm.handle)
+        title: qsTr("Sign out of %1?").arg(Theme.plain(removeConfirm.handle))
         standardButtons: Dialog.Cancel | Dialog.Ok
         Component.onCompleted: standardButton(Dialog.Ok).text = qsTr("Sign out")
         onAccepted: root.app.removeAccount(removeConfirm.accountId)
@@ -1456,7 +1474,7 @@ Window {
                     required property var modelData
                     required property int index
                     Layout.fillWidth: true
-                    Text { Layout.fillWidth: true; text: modelData.keyword
+                    Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: modelData.keyword
                            + (modelData.wholeWord ? "  " + qsTr("(whole word)") : "")
                            color: Theme.label; font.pointSize: Theme.footnote }
                     ToolButton {

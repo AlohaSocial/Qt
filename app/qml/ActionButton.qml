@@ -54,6 +54,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
         }
         Text {
+            textFormat: Text.PlainText
             text: root.count
             visible: root.count.length > 0
             color: root.active ? root.activeColor : Theme.secondaryLabel

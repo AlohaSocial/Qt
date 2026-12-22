@@ -16,9 +16,9 @@ ItemDelegate {
     readonly property string picture: root.media.length > 0 && !root.status.sensitive
                                       ? root.media[0].preview_url || "" : ""
     Layout.fillWidth: true
-    text: root.words.length > 0 ? root.words
+    text: Theme.plain(root.words.length > 0 ? root.words
           : root.media.length > 0 ? qsTr("%n attachment(s)", "", root.media.length)
-          : qsTr("A post without words")
+          : qsTr("A post without words"))
     Accessible.name: root.note.length > 0 ? root.note + ". " + root.text : root.text
 
     contentItem: RowLayout {

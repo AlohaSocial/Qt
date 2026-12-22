@@ -340,7 +340,7 @@ ApplicationWindow {
         property string address: ""
         title: qsTr("Open in Another App?")
         text: qsTr("This link is not a web page. It opens in whichever app handles it.")
-        informativeText: externalLinkDialog.address
+        informativeText: Theme.plain(externalLinkDialog.address)
         buttons: MessageDialog.Open | MessageDialog.Cancel
         onButtonClicked: (button) => {
             if (button === MessageDialog.Open) window.app.confirmExternalLink(externalLinkDialog.address)
@@ -675,7 +675,7 @@ ApplicationWindow {
             ComboBox {
                 id: filterChoice
                 Layout.fillWidth: true
-                model: window.app.filters.filters.map((f) => f.title).concat([qsTr("A new filter…")])
+                model: window.app.filters.filters.map((f) => Theme.plain(f.title)).concat([qsTr("A new filter…")])
                 currentIndex: 0
             }
             TextField {
@@ -695,7 +695,7 @@ ApplicationWindow {
         anchors.centerIn: parent
         width: 380
         modal: true
-        title: qsTr("Lists with %1").arg(listMembership.name)
+        title: qsTr("Lists with %1").arg(Theme.plain(listMembership.name))
         standardButtons: Dialog.Close
         ColumnLayout {
             width: listMembership.availableWidth
@@ -712,7 +712,7 @@ ApplicationWindow {
                     required property string listId
                     required property string title
                     Layout.fillWidth: true
-                    text: title
+                    text: Theme.plain(title)
                     checked: window.app.lists.membership.indexOf(listId) >= 0
                     onToggled: window.app.lists.setMember(listId, listMembership.accountId, checked)
                 }
@@ -740,6 +740,7 @@ ApplicationWindow {
             section.property: "menu"
             section.delegate: Text {
                 required property string section
+                textFormat: Text.PlainText
                 text: section.length > 0 ? section : qsTr("In a list of posts")
                 color: Theme.secondaryLabel
                 font.pointSize: Theme.caption
@@ -749,9 +750,9 @@ ApplicationWindow {
             delegate: RowLayout {
                 required property var modelData
                 width: ListView.view.width
-                Text { Layout.fillWidth: true; text: modelData.title; color: Theme.label
+                Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: modelData.title; color: Theme.label
                        font.pointSize: Theme.footnote }
-                Text { text: modelData.keys; color: Theme.secondaryLabel; font.pointSize: Theme.footnote }
+                Text { textFormat: Text.PlainText; text: modelData.keys; color: Theme.secondaryLabel; font.pointSize: Theme.footnote }
             }
         }
     }
@@ -833,9 +834,9 @@ ApplicationWindow {
                     highlighted: ListView.isCurrentItem
                     onClicked: palette.run(index)
                     contentItem: RowLayout {
-                        Text { Layout.fillWidth: true; text: modelData.title; color: Theme.label
+                        Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: modelData.title; color: Theme.label
                                font.pointSize: Theme.footnote; elide: Text.ElideRight }
-                        Text { text: modelData.detail; color: Theme.tertiaryLabel; font.pointSize: Theme.caption }
+                        Text { textFormat: Text.PlainText; text: modelData.detail; color: Theme.tertiaryLabel; font.pointSize: Theme.caption }
                     }
                 }
             }
@@ -935,8 +936,8 @@ ApplicationWindow {
         anchors.centerIn: parent
         width: 420
         modal: true
-        title: moderationConfirm.blocking ? qsTr("Block %1?").arg(moderationConfirm.name)
-                                          : qsTr("Mute %1?").arg(moderationConfirm.name)
+        title: moderationConfirm.blocking ? qsTr("Block %1?").arg(Theme.plain(moderationConfirm.name))
+                                          : qsTr("Mute %1?").arg(Theme.plain(moderationConfirm.name))
         standardButtons: Dialog.Cancel | Dialog.Ok
         onAboutToShow: {
             standardButton(Dialog.Ok).text = moderationConfirm.blocking ? qsTr("Block")
@@ -954,6 +955,7 @@ ApplicationWindow {
             spacing: Theme.s2
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: moderationConfirm.blocking
                       ? qsTr("They won't be able to follow you or see your posts, and you "
                              + "won't see theirs.")
@@ -1043,6 +1045,7 @@ ApplicationWindow {
             Text {
                 Layout.fillWidth: true
                 visible: openLinkDialog.error.length > 0
+                textFormat: Text.PlainText
                 text: openLinkDialog.error
                 color: Theme.destructive
                 font.pointSize: Theme.caption
@@ -1072,7 +1075,7 @@ ApplicationWindow {
         anchors.centerIn: parent
         width: 400
         modal: true
-        title: qsTr("Sign out of %1?").arg(window.app.handle)
+        title: qsTr("Sign out of %1?").arg(Theme.plain(window.app.handle))
         standardButtons: Dialog.Cancel | Dialog.Ok
         Component.onCompleted: standardButton(Dialog.Ok).text = qsTr("Sign out")
         onAccepted: window.app.signOut()
@@ -1100,6 +1103,7 @@ ApplicationWindow {
         onAccepted: window.app.confirmBoost(boostConfirm.statusId)
         Text {
             width: boostConfirm.availableWidth
+            textFormat: Text.PlainText
             text: boostConfirm.authorName.length > 0
                   ? qsTr("Everyone who follows you will see %1's post.")
                         .arg(boostConfirm.authorName)
@@ -1133,6 +1137,7 @@ ApplicationWindow {
 
         Text {
             id: toastText
+            textFormat: Text.PlainText
             anchors.centerIn: parent
             width: toast.width - Theme.s5
             color: "#f6efea"
@@ -1305,6 +1310,7 @@ ApplicationWindow {
                     Text {
                         // The switcher names the source itself.
                         visible: !sourceSwitcher.visible
+                        textFormat: Text.PlainText
                         text: window.app.connected && sidebar.currentMode === 0
                               ? window.app.timelineName
                               : sidebar.modes[sidebar.currentMode].name
@@ -1357,6 +1363,7 @@ ApplicationWindow {
                         // 05 §11 — disconnected is distinct from offline, and
                         // a person who can see the difference will not report
                         // the second as the first.
+                        textFormat: Text.PlainText
                         text: window.app.connected ? window.app.serverName
                                                 : qsTr("Not connected")
                         color: Theme.tertiaryLabel
@@ -1495,6 +1502,7 @@ ApplicationWindow {
                     spacing: Theme.s2
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: qsTr("You're reading %1 without signing in.")
                                   .arg(window.app.serverName)
                         color: Theme.secondaryLabel
@@ -1534,6 +1542,7 @@ ApplicationWindow {
                     id: errorText
                     anchors { fill: parent; margins: Theme.s2
                               leftMargin: Theme.s4; rightMargin: Theme.s4 }
+                    textFormat: Text.PlainText
                     text: window.app.timelineError
                     color: Theme.secondaryLabel
                     font.pointSize: Theme.caption
@@ -1849,6 +1858,7 @@ ApplicationWindow {
                         color: Theme.accent
                     }
                     contentItem: Text {
+                        textFormat: Text.PlainText
                         text: newPostsPill.text
                         font: newPostsPill.font
                         color: Theme.dark ? "#241d19" : "#ffffff"
@@ -1891,6 +1901,7 @@ ApplicationWindow {
                     Text {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
+                        textFormat: Text.PlainText
                         text: window.app.timelineLoading ? qsTr("Looking…")
                               : window.app.offline ? qsTr("You're offline")
                                                    : qsTr("Nothing here yet")
@@ -1899,6 +1910,7 @@ ApplicationWindow {
                         wrapMode: Text.Wrap
                     }
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                         visible: window.app.connected && !window.app.timelineLoading

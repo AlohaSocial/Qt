@@ -107,7 +107,7 @@ ServerSection {
         anchors.centerIn: parent
         width: Math.min(440, parent ? parent.width - Theme.s5 : 440)
         modal: true
-        title: qsTr("Move this account to %1?").arg(target.text.trim())
+        title: Theme.plain(qsTr("Move this account to %1?").arg(target.text.trim()))
         contentItem: ColumnLayout {
             Text {
                 Layout.fillWidth: true

@@ -67,15 +67,15 @@ ServerSection {
             id: follows
             checked: true
             enabled: !!root.found && root.found.following.readable && !root.begun
-            text: !root.found ? "" : qsTr("Follow who it follows (%1)").arg(root.found.following.total)
-                  + (root.found.following.readable ? "" : " " + qsTr("· hidden there; use its export file"))
+            text: Theme.plain(!root.found ? "" : qsTr("Follow who it follows (%1)").arg(root.found.following.total)
+                  + (root.found.following.readable ? "" : " " + qsTr("· hidden there; use its export file")))
         }
         CheckBox {
             id: posts
             checked: true
             enabled: !!root.found && root.found.posts.readable && !root.begun
-            text: !root.found ? "" : qsTr("Bring its public posts over (%1)").arg(root.found.posts.total)
-                  + (root.found.posts.readable ? "" : " " + qsTr("· hidden there; use its export file"))
+            text: Theme.plain(!root.found ? "" : qsTr("Bring its public posts over (%1)").arg(root.found.posts.total)
+                  + (root.found.posts.readable ? "" : " " + qsTr("· hidden there; use its export file")))
         }
         CheckBox {
             id: media
@@ -85,7 +85,7 @@ ServerSection {
         }
         Button {
             visible: !root.begun
-            text: root.found ? qsTr("Move here from %1").arg("@" + root.found.acct) : ""
+            text: Theme.plain(root.found ? qsTr("Move here from %1").arg("@" + root.found.acct) : "")
             enabled: root.pending === 0
             onClicked: root.ask(root.moving.moveHere(root.found.acct, follows.enabled && follows.checked,
                                                      posts.enabled && posts.checked, media.checked),
@@ -99,7 +99,7 @@ ServerSection {
         }
         Button {
             visible: root.begun && !!root.found && root.found.finishable
-            text: root.found ? qsTr("Tell %1 to move its followers…").arg("@" + root.found.acct) : ""
+            text: Theme.plain(root.found ? qsTr("Tell %1 to move its followers…").arg("@" + root.found.acct) : "")
             Accessible.description: qsTr("Opens the old server in your browser")
             enabled: root.pending === 0
             onClicked: root.ask(root.moving.finishMoveHere(root.found.acct),

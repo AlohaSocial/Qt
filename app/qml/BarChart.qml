@@ -24,6 +24,7 @@ ColumnLayout {
     function count(value) { return Number(value).toLocaleString(Qt.locale(), "f", 0) }
 
     Text {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         visible: root.title.length > 0
         text: root.title
@@ -46,7 +47,7 @@ ColumnLayout {
                 height: plot.height
                 HoverHandler { id: over }
                 ToolTip.visible: over.hovered
-                ToolTip.text: bar.modelData.name + ": " + root.count(bar.modelData.value)
+                ToolTip.text: Theme.plain(bar.modelData.name + ": " + root.count(bar.modelData.value))
                 Rectangle {
                     id: fill
                     anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
@@ -59,6 +60,7 @@ ColumnLayout {
                     color: over.hovered ? Qt.lighter(Theme.accent, 1.15) : Theme.accent
                 }
                 Text {
+                    textFormat: Text.PlainText
                     anchors { bottom: fill.top; bottomMargin: 2; horizontalCenter: parent.horizontalCenter }
                     visible: bar.modelData.value > 0
                              && (bar.index === root.highest || bar.index === root.points.length - 1)
@@ -74,12 +76,14 @@ ColumnLayout {
         Layout.fillWidth: true
         visible: root.points.length > 0
         Text {
+            textFormat: Text.PlainText
             text: root.points.length > 0 ? root.points[0].label : ""
             color: Theme.tertiaryLabel
             font.pointSize: Theme.caption
         }
         Item { Layout.fillWidth: true }
         Text {
+            textFormat: Text.PlainText
             text: root.points.length > 0 ? root.points[root.points.length - 1].label : ""
             color: Theme.tertiaryLabel
             font.pointSize: Theme.caption

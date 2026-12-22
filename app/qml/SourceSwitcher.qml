@@ -89,6 +89,7 @@ Item {
             Text {
                 id: label
                 anchors.centerIn: parent
+                textFormat: Text.PlainText
                 text: segment.modelData.name
                 color: Theme.fluent || Theme.adwaita || Theme.breeze
                        ? (segment.selected ? Theme.label : Theme.secondaryLabel)

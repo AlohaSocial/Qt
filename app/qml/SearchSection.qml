@@ -17,6 +17,7 @@ Rectangle {
             leftMargin: Theme.s4
             verticalCenter: parent.verticalCenter
         }
+        textFormat: Text.PlainText
         text: root.title
         color: Theme.secondaryLabel
         font.pointSize: Theme.caption

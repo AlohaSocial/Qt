@@ -18,6 +18,7 @@ ColumnLayout {
     SettingsLabel { text: qsTr("Your Nextcloud") }
     Text {
         Layout.fillWidth: true
+        textFormat: Text.PlainText
         text: root.nc.connected ? qsTr("Connected as %1 on %2").arg(root.nc.user).arg(root.nc.server)
                                 : qsTr("Connect the Nextcloud your account lives on to attach files from "
                                        + "it, save photos to it, keep drafts in sync and start Talk calls.")
@@ -42,8 +43,8 @@ ColumnLayout {
     }
     Text {
         visible: root.nc.error.length > 0
-        text: root.nc.error
         textFormat: Text.PlainText
+        text: root.nc.error
         color: Theme.destructive
         font.pointSize: Theme.caption
     }

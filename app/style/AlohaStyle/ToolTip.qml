@@ -16,6 +16,7 @@ T.ToolTip {
     horizontalPadding: 10
     closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutsideParent | T.Popup.CloseOnReleaseOutsideParent
     contentItem: Text {
+        textFormat: Text.PlainText
         text: control.text
         font: control.font
         wrapMode: Text.Wrap

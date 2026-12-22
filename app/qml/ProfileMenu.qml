@@ -118,7 +118,7 @@ Menu {
     }
     MenuItem {
         id: blockServerItem
-        text: qsTr("Block %1…").arg(root.profile.remoteHost)
+        text: qsTr("Block %1…").arg(Theme.plain(root.profile.remoteHost))
         onTriggered: root.blockServerRequested()
     }
     MenuItem {

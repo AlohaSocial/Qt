@@ -23,6 +23,7 @@ T.Dialog {
                           : (Look.dark ? Qt.lighter(control.palette.base, 1.35) : control.palette.base)
     }
     header: Text {
+        textFormat: Text.PlainText
         text: control.title
         visible: control.title !== ""
         elide: Text.ElideRight

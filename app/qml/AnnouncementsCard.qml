@@ -32,6 +32,7 @@ Rectangle {
             Text {
                 id: title
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: root.announcements.count === 1 ? qsTr("Announcement")
                                                      : qsTr("Announcements")
                 color: Theme.secondaryLabel
@@ -78,6 +79,7 @@ Rectangle {
                     spacing: Theme.s1
                     Text {
                         visible: text.length > 0
+                        textFormat: Text.PlainText
                         text: item.meta.length > 0 && item.read
                               ? qsTr("%1 · Read").arg(item.meta)
                               : item.read ? qsTr("Read") : item.meta
@@ -108,10 +110,12 @@ Rectangle {
                                 }
                                 Text {
                                     visible: chip.modelData.url.length === 0
+                                    textFormat: Text.PlainText
                                     text: chip.modelData.name
                                     font.pointSize: Theme.caption
                                 }
                                 Text {
+                                    textFormat: Text.PlainText
                                     text: chip.modelData.count
                                     color: Theme.secondaryLabel
                                     font.pointSize: Theme.caption

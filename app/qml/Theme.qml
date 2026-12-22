@@ -167,6 +167,15 @@ QtObject {
 
     readonly property int radius: Theme.bridge.cornerRadius
 
+    /// Text from a server or another person, as a control shows it. A Text
+    /// takes textFormat: Text.PlainText; a Button, a MenuItem, a dialog's
+    /// title and a tooltip guess whether their text is markup, and load the
+    /// pictures it names (or, in a button's label, crash on them). An invisible word joiner behind each "<" (and
+    /// in "&lt;") keeps the guess at plain text in every style.
+    function plain(text: var): string {
+        return String(text ?? "").replace(/</g, "<\u2060").replace(/&(?=lt;)/gi, "&\u2060")
+    }
+
     // 05 §3 — gated on the OS setting *and* the app's own, because Qt does
     // not surface the OS one on every platform and a person who asked for
     // less motion should get it regardless.

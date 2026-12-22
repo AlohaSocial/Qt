@@ -25,6 +25,7 @@ Rectangle {
     component Action: Text {
         id: action
         signal activated()
+        textFormat: Text.PlainText
         color: Theme.accent
         font.pointSize: Theme.footnote
         font.underline: actionHover.hovered
@@ -51,6 +52,7 @@ Rectangle {
                 spacing: Theme.s2
                 Text {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: root.event.name || qsTr("Event")
                     color: Theme.label
                     font.pointSize: Theme.body
@@ -72,6 +74,7 @@ Rectangle {
                     Text {
                         id: badge
                         anchors.centerIn: parent
+                        textFormat: Text.PlainText
                         text: parent.label
                         color: root.cancelled ? Theme.destructive : Theme.accent
                         font.pointSize: Theme.caption
@@ -79,6 +82,7 @@ Rectangle {
                 }
             }
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: root.event.when || ""
                 color: Theme.secondaryLabel
@@ -88,6 +92,7 @@ Rectangle {
             Text {
                 Layout.fillWidth: true
                 visible: text.length > 0
+                textFormat: Text.PlainText
                 text: root.event.location || ""
                 color: Theme.secondaryLabel
                 font.pointSize: Theme.footnote

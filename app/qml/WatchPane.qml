@@ -104,6 +104,7 @@ Item {
                     Layout.margins: Theme.s3
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: root.video.author
                         color: Theme.secondaryLabel
                         font.pointSize: Theme.footnote

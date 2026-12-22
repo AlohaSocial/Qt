@@ -6,6 +6,7 @@ import QtQuick.Layouts
 // smaller than caption, because an explanation nobody can read is decoration.
 Text {
     Layout.fillWidth: true
+    textFormat: Text.PlainText
     color: Theme.tertiaryLabel
     font.pointSize: Theme.caption
     wrapMode: Text.Wrap
