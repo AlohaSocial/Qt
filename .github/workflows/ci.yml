@@ -211,8 +211,8 @@ jobs:
           retention-days: 7
 
   # On Intel: GitHub often has no Apple Silicon machine free, and the job is then
-  # cancelled. Without libmpv: Homebrew has no Intel build of it any more, and
-  # making one takes most of an hour. The Apple Silicon package has libmpv.
+  # cancelled. Without libmpv: Homebrew has no Intel builds any more, and making
+  # one takes most of an hour. The Apple Silicon package has libmpv.
   macos:
     name: macOS
     runs-on: macos-15-intel
@@ -221,14 +221,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install ninja and a message bus for the Linux suites
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
-          HOMEBREW_NO_INSTALL_CLEANUP: "1"
-        run: |
-          for formula in ninja dbus; do
-            brew list "$formula" >/dev/null 2>&1 || brew install --quiet "$formula"
-          done
+      # From PyPI: Homebrew would build it. The two suites for the Linux desktop
+      # need a message bus; they are skipped here and run in the Linux jobs.
+      - name: Install ninja
+        run: command -v ninja || pipx install ninja==1.13.0
       - name: Install Qt
         uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         with:
@@ -245,10 +241,7 @@ jobs:
       - name: Build
         run: cmake --build build -- -k 0
       - name: Test
-        # Qt's own build opens libdbus by name and does not look in Homebrew.
-        run: >
-          DYLD_FALLBACK_LIBRARY_PATH="$(brew --prefix)/lib:/usr/local/lib:/usr/lib"
-          ctest --test-dir build --output-on-failure -j 3
+        run: ctest --test-dir build --output-on-failure -j 3
       - name: Start the app
         run: |
           home=$(mktemp -d)
