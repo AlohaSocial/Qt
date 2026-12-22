@@ -199,8 +199,8 @@ Item {
                                 text: bubble.modelData.styled
                                 textFormat: Text.RichText
                                 wrapMode: Text.Wrap
-                                color: bubble.modelData.mine ? "#ffffff" : Theme.label
-                                linkColor: bubble.modelData.mine ? "#ffffff" : Theme.accent
+                                color: bubble.modelData.mine ? palette.highlightedText : Theme.label
+                                linkColor: bubble.modelData.mine ? palette.highlightedText : Theme.accent
                                 font.pointSize: Theme.body
                                 onLinkActivated: (link) => session.activateLink(link, "url")
                             }
@@ -209,7 +209,7 @@ Item {
                                 text: (bubble.modelData.mine ? "" : bubble.modelData.author + " · ")
                                       + bubble.modelData.time
                                 textFormat: Text.PlainText
-                                color: bubble.modelData.mine ? Qt.rgba(1, 1, 1, 0.8) : Theme.tertiaryLabel
+                                color: bubble.modelData.mine ? Qt.alpha(palette.highlightedText, 0.8) : Theme.tertiaryLabel
                                 font.pointSize: Theme.caption
                             }
                         }

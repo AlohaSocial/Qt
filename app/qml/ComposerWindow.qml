@@ -957,6 +957,7 @@ ApplicationWindow {
                 Text {
                     anchors { fill: parent; margins: 22 }
                     text: composer.body
+                    textFormat: Text.PlainText
                     color: cardDialog.grounds[cardDialog.choice].ink
                     font.pointSize: Math.max(11, 22 - composer.body.length / 20)
                     font.bold: true
