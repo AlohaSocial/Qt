@@ -289,7 +289,9 @@ private:
     QString variant_ = QStringLiteral("standard");
     QString density_ = QStringLiteral("comfortable");
     bool serif_ = false;
-    bool showCounts_ = true;
+    /// Off until the reader asks for them, as on the server and in the
+    /// other apps.
+    bool showCounts_ = false;
     QString readingWidth_ = QStringLiteral("medium");
     bool restorePlace_ = true;
     bool playSounds_ = false;

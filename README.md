@@ -105,8 +105,9 @@ title bars, menus, controls, fonts, accent colour, light and dark.
 </div>
 
 Themes over your system's look, three densities, serif body text, a reading-column
-width, text from 80 % to 200 %, reduced motion, optional sounds — and *Show the numbers*
-off if likes and boosts aren't what you're here for. Settings are searchable.
+width, text from 80 % to 200 %, reduced motion, optional sounds. How many likes,
+boosts and followers there are stays out of sight until you switch *Show the numbers*
+on. Settings are searchable.
 
 <img src="docs/media/settings-breeze-light.webp" alt="Appearance settings on KDE Plasma" width="100%">
 

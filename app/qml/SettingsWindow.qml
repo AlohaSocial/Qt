@@ -405,7 +405,7 @@ Window {
                         onToggled: root.prefs.showCounts = checked
                     }
                     SettingsHint {
-                        text: qsTr("Off, posts show no reply, boost or like counts. "
+                        text: qsTr("How many likes, boosts, replies and followers there are. "
                                    + "On a Nextcloud server this follows you to every app.")
                     }
 

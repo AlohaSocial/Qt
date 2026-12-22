@@ -720,7 +720,8 @@ private slots:
         server_->setMarker(QStringLiteral("notifications"), QStringLiteral("1"));
         startSignedIn(1);
         SettingsController* prefs = session_->settings();
-        QVERIFY(prefs->showCounts());
+        QVERIFY(!prefs->showCounts());   // the default
+        prefs->setShowCounts(true);
         QVERIFY(prefs->showBoosts());
 
         desktop_->setFocusMode(true);

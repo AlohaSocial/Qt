@@ -904,7 +904,7 @@ here; GAPS.md numbers name each part.
 - **Appearance (G81).** Colour scheme, and a theme over it: Standard, Warm,
   High contrast (all text 7:1), Dim and Black (dark only) —
   `Palette::withVariant`, tested per look. Density (row padding), serif body
-  text, "Show the numbers" (synced with `/api/v1/social/counts` on
+  text, "Show the numbers" (off until switched on: post, profile and story counts; synced with `/api/v1/social/counts` on
   Nextcloud), reading column width (G113), Play sounds (G42).
 - **Settings.** Storage (G84: post cache and an on-disk image cache with
   Clear cache), About (G85: version, licences with their texts, source,
