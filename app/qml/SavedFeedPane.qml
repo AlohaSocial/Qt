@@ -12,6 +12,9 @@ Item {
     id: root
     /// GNOME: room for the window buttons at the header's end.
     property int trailingInset: 0
+    /// Room for them at its start, where no sidebar is beside it.
+    property int leadingInset: 0
+    function focusList() { list.forceActiveFocus() }
     /// G75 — the feed is a hashtag's.
     readonly property bool isTag: root.saved.title.startsWith("#")
                                   && session.currentTag.name !== undefined
@@ -45,7 +48,7 @@ Item {
                     left: parent.left
                     right: parent.right
                     verticalCenter: parent.verticalCenter
-                    leftMargin: Theme.s3
+                    leftMargin: Theme.s3 + root.leadingInset
                     rightMargin: Theme.s3 + root.trailingInset
                 }
                 spacing: Theme.s2

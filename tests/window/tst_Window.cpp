@@ -63,7 +63,23 @@ private:
     }
 
 private slots:
-    void cleanup() { app_.reset(); }
+    /// QML that complains is QML that is broken somewhere: a binding to
+    /// nothing, a component that could not be made.
+    void cleanup()
+    {
+        QStringList complaints;
+        if (app_) {
+            for (const QString& w : std::as_const(app_->warnings)) {
+                const bool known = w.contains(QLatin1String("Error decoding"))        // the pictures are empty here
+                                || w.contains(QLatin1String("qrc:/icons/window-256"));   // the app's resource
+                if (!known) {
+                    complaints.append(w);
+                }
+            }
+        }
+        app_.reset();
+        QVERIFY2(complaints.isEmpty(), qPrintable(complaints.join(u'\n')));
+    }
 
     // ---- What other people write -----------------------------------------
 
@@ -151,6 +167,187 @@ private slots:
         app_->click(cover);
         QTRY_VERIFY(app_->network.asked().contains(picture));
         QVERIFY(app_->opened.isEmpty());   // shown, not followed
+    }
+
+    // ---- 05 §1 — every width -----------------------------------------------
+
+    void aPostOpensAtEveryWidth_data()
+    {
+        QTest::addColumn<int>("width");
+        QTest::addColumn<bool>("beside");
+        for (const int width : {480, 700, 900, 1000, 1280}) {
+            QTest::addRow("%d", width) << width << (width >= 1000);
+        }
+    }
+
+    void aPostOpensAtEveryWidth()
+    {
+        QFETCH(int, width);
+        QFETCH(bool, beside);
+        start({.size = {width, 760}});
+        show({post(QStringLiteral("1")), post(QStringLiteral("2")), post(QStringLiteral("3"))});
+        app_->shot(QStringLiteral("list-%1").arg(width));
+        // Everything in the toolbar fits.
+        for (const QQuickItem* i : WindowApp::items(app_->item(QStringLiteral("toolbar")))) {
+            if (i->isVisible() && i->isEnabled() && i->activeFocusOnTab()) {
+                QVERIFY2(WindowApp::uncovered(i), qPrintable(WindowApp::accessibleName(const_cast<QQuickItem*>(i))));
+            }
+        }
+        QQuickItem* pane = app_->item(QStringLiteral("threadPane"));
+        QQuickItem* list = app_->item(QStringLiteral("timeline"));
+        QCOMPARE(pane->isVisible(), beside);
+
+        const auto open = [&] {
+            app_->eval(QStringLiteral("window.app.openThread('2')"));
+            QTRY_VERIFY(pane->isVisible());
+            QTRY_COMPARE(app_->eval(QStringLiteral("window.detailTop")).toString(), QStringLiteral("thread"));
+            QTest::qWait(50);
+            QVERIFY(WindowApp::uncovered(app_->ofType(QStringLiteral("StatusRow"), pane)));
+            QCOMPARE(list->isVisible(), beside);
+        };
+        open();
+        app_->shot(QStringLiteral("thread-%1").arg(width));
+        QQuickItem* back = app_->named(QStringLiteral("Back"), QAccessible::PushButton);
+        QCOMPARE(back != nullptr, !beside);
+        if (!beside) {
+            // It has the content's whole place.
+            QCOMPARE(qRound(pane->width()), width - (width >= 700 ? 216 : 0));
+            app_->click(back);
+            QTRY_VERIFY(!pane->isVisible());
+            QVERIFY(list->isVisible());
+        }
+        // Both keys go back too.
+        for (const auto& key : {QPair<Qt::Key, Qt::KeyboardModifiers>{Qt::Key_Escape, {}},
+                                QPair<Qt::Key, Qt::KeyboardModifiers>{Qt::Key_Left, Qt::AltModifier}}) {
+            open();
+            QTest::keyClick(app_->window, key.first, key.second);
+            QTRY_COMPARE(app_->eval(QStringLiteral("window.detailTop")).toString(), QString());
+            QCOMPARE(pane->isVisible(), beside);
+            QVERIFY(list->isVisible());
+        }
+    }
+
+    void aPostOpensFromAProfile_data() { aPostOpensAtEveryWidth_data(); }
+    void aPostOpensFromAProfile()
+    {
+        QFETCH(int, width);
+        QFETCH(bool, beside);
+        start({.size = {width, 760}});
+        QQuickItem* pane = app_->item(QStringLiteral("threadPane"));
+        QQuickItem* profile = app_->item(QStringLiteral("profilePane"));
+        app_->session->openProfile(QStringLiteral("2"));
+        QTRY_VERIFY(profile->isVisible());
+        QTest::qWait(200);
+        if (!beside) {
+            QCOMPARE(qRound(profile->width()), width - (width >= 700 ? 216 : 0));
+        }
+        app_->shot(QStringLiteral("profile-%1").arg(width));
+        app_->session->openThread(app_->timeline.statusIdAt(0));
+        QTRY_VERIFY(pane->isVisible());
+        QVERIFY(WindowApp::uncovered(app_->ofType(QStringLiteral("StatusRow"), pane)));
+        QVERIFY(!profile->isVisible());
+        QTest::keyClick(app_->window, Qt::Key_Escape);
+        QTRY_VERIFY(profile->isVisible());   // back where it came from
+        QTest::keyClick(app_->window, Qt::Key_Escape);
+        QTRY_VERIFY(!profile->isVisible());
+        QVERIFY(app_->item(QStringLiteral("timeline"))->isVisible());
+    }
+
+    void aPostThatCannotBeLoadedSaysSo()
+    {
+        start({.size = {480, 760}});
+        app_->server.setOffline(true);
+        app_->session->openThread(QStringLiteral("no-such-post"));
+        QQuickItem* pane = app_->item(QStringLiteral("threadPane"));
+        QTRY_VERIFY(!app_->thread.error().isEmpty());
+        QVERIFY(pane->isVisible());
+        app_->shot(QStringLiteral("thread-error"));
+        QQuickItem* back = app_->named(QStringLiteral("Back"), QAccessible::PushButton);
+        QVERIFY(back != nullptr);
+        app_->click(back);
+        QTRY_VERIFY(!pane->isVisible());
+        QVERIFY(app_->thread.error().isEmpty());
+    }
+
+    void theSidebarOpensOverANarrowWindow()
+    {
+        start({.size = {480, 760}});
+        QQuickItem* sidebar = app_->item(QStringLiteral("sidebar"));
+        QVERIFY(!sidebar->isVisible());
+        QQuickItem* button = app_->named(QStringLiteral("Show sidebar"), QAccessible::PushButton);
+        QVERIFY(button != nullptr);
+        QVERIFY(WindowApp::uncovered(button));
+        app_->click(button);
+        QTRY_VERIFY(sidebar->isVisible());
+        QTest::qWait(300);
+        app_->shot(QStringLiteral("sidebar-480"));
+        QTest::keyClick(app_->window, Qt::Key_Escape);
+        QTRY_VERIFY(!sidebar->isVisible());
+
+        // Choosing a place closes it, and what was pushed over the content.
+        app_->session->openThread(app_->timeline.statusIdAt(0));
+        QTRY_VERIFY(app_->item(QStringLiteral("threadPane"))->isVisible());
+        app_->eval(QStringLiteral("window.runAction('view.sidebar')"));
+        QTRY_VERIFY(sidebar->isVisible());
+        QTest::qWait(300);
+        app_->click(app_->named(QStringLiteral("Discover"), QAccessible::NoRole));
+        QTRY_VERIFY(!sidebar->isVisible());
+        QCOMPARE(sidebar->property("currentMode").toInt(), sidebar->property("discoverMode").toInt());
+        QVERIFY(!app_->item(QStringLiteral("threadPane"))->isVisible());
+
+        // There is room again: it is a column once more.
+        app_->window->resize(900, 760);
+        QTRY_VERIFY(sidebar->isVisible());
+        QCOMPARE(qRound(sidebar->width()), 216);
+        QVERIFY(app_->named(QStringLiteral("Show sidebar")) == nullptr);
+    }
+
+    // ---- 05 §2 — signing in ------------------------------------------------
+
+    void theSignInScreenLeavesTheWindowUsable_data() { aPostOpensAtEveryWidth_data(); }
+    void theSignInScreenLeavesTheWindowUsable()
+    {
+        QFETCH(int, width);
+        start({.signedIn = false, .size = {width, 760}});
+        QTest::qWait(100);
+        app_->shot(QStringLiteral("signin-%1").arg(width));
+        QVERIFY(app_->item(QStringLiteral("inlineSignIn"))->isVisible());
+
+        // Tab reaches only what can be seen and clicked.
+        QTest::keyClick(app_->window, Qt::Key_Tab);
+        QSet<QQuickItem*> seen;
+        while (QQuickItem* on = app_->window->activeFocusItem()) {
+            if (seen.contains(on)) {
+                break;
+            }
+            seen.insert(on);
+            QVERIFY2(on == app_->window->contentItem() || WindowApp::uncovered(on),
+                     qPrintable(WindowApp::accessibleName(on)));
+            QTest::keyClick(app_->window, Qt::Key_Tab);
+        }
+        QVERIFY(!seen.isEmpty());
+        QVERIFY(app_->named(QStringLiteral("New post")) == nullptr);
+
+        if (!look_.headerBar) {
+            return;
+        }
+        // GNOME: the window's own buttons, its menu and a place to drag it by.
+        QQuickItem* close = app_->named(QStringLiteral("Close"), QAccessible::PushButton);
+        QVERIFY(close != nullptr);
+        QVERIFY(WindowApp::uncovered(close));
+        QQuickItem* menu = app_->named(QStringLiteral("Main Menu"));
+        QVERIFY(menu != nullptr);
+        QVERIFY(WindowApp::uncovered(menu));
+        app_->click(menu);
+        QTRY_VERIFY(app_->named(QStringLiteral("File")) != nullptr);
+        QTest::keyClick(app_->window, Qt::Key_Escape);
+        QQuickItem* bar = app_->ofType(QStringLiteral("HeaderBarArea"), app_->item(QStringLiteral("toolbar")));
+        QVERIFY(bar != nullptr);
+        QCOMPARE(qRound(bar->width()), width - (width >= 700 ? 216 : 0));
+        QSignalSpy closing(app_->window, SIGNAL(visibleChanged(bool)));
+        QTest::qWait(200);
+        app_->click(close);
+        QTRY_VERIFY(!closing.isEmpty());
     }
 };
 

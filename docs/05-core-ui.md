@@ -9,6 +9,10 @@ compact variant — a desktop window narrower than the two-column threshold
 collapses the detail column into a pushed stack within content, and narrower
 still hides the sidebar behind a toggle, but the phone's tab bar has no
 counterpart here and is not built.
+*As built:* the detail column stands beside the content from 1000 px on. Below
+that a thread, a profile or a saved feed takes the content's place, with a Back
+button; Esc, Alt+Left and the menu's Back do the same. Below 700 px a button in
+the toolbar opens the sidebar over the window.
 
 - **Sidebar**: the search field at the top, as the web app has it; then the
   modes; then Direct messages and Discover; then Lists, My interests and
