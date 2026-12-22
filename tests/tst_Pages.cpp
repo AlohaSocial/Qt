@@ -561,6 +561,30 @@ private Q_SLOTS:
         QVERIFY(shows(w, QStringLiteral("@dana")));
     }
 
+    void discoverHasStarterPacksAndPictures()
+    {
+        start();
+        Q_EMIT app_->session->modeRequested(10);
+        QTRY_VERIFY(shows(window(), QStringLiteral("Nextcloud people")));
+        picture(window(), QStringLiteral("discover"));
+        press(window(), QStringLiteral("Photographers"));
+        QQuickWindow* w = nullptr;
+        QTRY_VERIFY((w = titled(QStringLiteral("Photographers"))) != nullptr);
+        QTRY_VERIFY(shows(w, QStringLiteral("@frida@other.example")));
+        QVERIFY(shows(w, QStringLiteral("late@slow.example")));
+        press(w, QStringLiteral("Follow everyone"));
+        QTRY_VERIFY(shows(w, QStringLiteral("Now following 2")));
+        picture(w, QStringLiteral("starter-pack"));
+        press(w, QStringLiteral("All starter packs"));
+        QTRY_VERIFY(titled(QStringLiteral("Starter packs")) == w);
+        QTRY_VERIFY(shows(w, QStringLiteral("Nextcloud people")));
+
+        press(window(), QStringLiteral("Videos"));   // the tab, not the feed beside it
+        // Two pages of a grid that the first did not fill, and the empty one that ends it.
+        QTRY_COMPARE(server_->requestsTo("GET", QStringLiteral("/api/v2/discover/posts")).size(), 3);
+        picture(window(), QStringLiteral("discover-videos"));
+    }
+
     void theSwitchesOnTheServer()
     {
         start();

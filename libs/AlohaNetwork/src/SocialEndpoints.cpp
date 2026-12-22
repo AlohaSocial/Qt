@@ -153,6 +153,32 @@ Endpoint blueskyTrends() { return login(Method::Get, QStringLiteral("api/v1/soci
 
 Endpoint blueskySuggestions() { return login(Method::Get, QStringLiteral("api/v1/social/bluesky/suggestions")); }
 
+// -- Discover -----------------------------------------------------------------------------
+
+Endpoint popularMedia(const QString& kind, int offset)
+{
+    Endpoint e = route(Method::Get, QStringLiteral("api/v2/discover/posts"));
+    e.withQuery(QStringLiteral("media"), kind);
+    e.withQuery(QStringLiteral("limit"), QStringLiteral("30"));
+    e.withQueryIf(offset > 0, QStringLiteral("offset"), QString::number(offset));
+    return e;
+}
+
+Endpoint starterPacks() { return route(Method::Get, QStringLiteral("api/v1/starter_packs")); }
+
+Endpoint starterPack(const QString& slug)
+{
+    return route(Method::Get, QStringLiteral("api/v1/starter_packs/") + segment(slug));
+}
+
+Endpoint followStarterPack(const QString& slug)
+{
+    Endpoint e = route(Method::Post, QStringLiteral("api/v1/starter_packs/%1/follow").arg(segment(slug)));
+    // Members the server does not know yet are fetched while it waits.
+    e.timeoutMs = kCountingTimeoutMs;
+    return e;
+}
+
 // -- About one post --------------------------------------------------------------------
 
 Endpoint placeTimeline(const QString& placeId)

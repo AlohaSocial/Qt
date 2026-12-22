@@ -111,6 +111,16 @@ void ServerPages::openBlueskyFeed(const QString& uri, const QString& title)
     }
 }
 
+// -- Discover ------------------------------------------------------------------------------
+
+QObject* ServerPages::popularMedia(const QString& kind, int offset) { return call(social::popularMedia(kind, offset)); }
+QObject* ServerPages::starterPacks() { return call(social::starterPacks()); }
+QObject* ServerPages::starterPack(const QString& slug) { return call(social::starterPack(slug)); }
+QObject* ServerPages::followStarterPack(const QString& slug)
+{
+    return call(social::followStarterPack(slug), listUnder(QStringLiteral("followed")));
+}
+
 // -- About one post ------------------------------------------------------------------------
 
 ApiCall* ServerPages::amend(ApiCall* c, const QString& statusId, std::function<QJsonObject(const QVariant&)> read)

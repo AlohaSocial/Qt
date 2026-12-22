@@ -15,7 +15,8 @@ Item {
     property var made: ({})
     readonly property var kinds: ({
         "bluesky": blueskyPage, "statistics": statisticsPage, "year": yearPage, "delivery": deliveryPage,
-        "interests": interestsPage, "memories": memoriesPage, "tag-people": tagPeoplePage
+        "interests": interestsPage, "memories": memoriesPage, "tag-people": tagPeoplePage,
+        "starter-packs": starterPacksPage
     })
 
     /// What Ctrl+K offers: [{page, title}].
@@ -24,7 +25,8 @@ Item {
         { page: "interests", title: qsTr("For you settings") },
         { page: "statistics", title: qsTr("Statistics") },
         { page: "year", title: qsTr("Your year") },
-        { page: "memories", title: qsTr("On this day") }
+        { page: "memories", title: qsTr("On this day") },
+        { page: "starter-packs", title: qsTr("Starter packs") }
     ]
 
     function open(page, about) {
@@ -54,5 +56,6 @@ Item {
     Component { id: deliveryPage; DeliveryWindow {} }
     Component { id: memoriesPage; MemoriesWindow { onOpenPost: (id) => root.showPost(id); onWeekChanged: root.weekChanged() } }
     Component { id: tagPeoplePage; TagPeopleWindow {} }
+    Component { id: starterPacksPage; StarterPacksWindow { onOpenProfile: (id) => root.showProfile(id) } }
     Component { id: interestsPage; InterestsWindow { onOpenTag: (name) => root.showTag(name) } }
 }

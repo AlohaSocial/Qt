@@ -423,6 +423,47 @@ std::optional<MockServer::Route> MockServer::socialRoute(const QString& rawPath,
         return Route{200, json(page)};
     }
 
+    // ---- Discover -----------------------------------------------------------------
+    if (path == QLatin1String("/api/v2/discover/posts") && get) {
+        const int offset = query.queryItemValue(QStringLiteral("offset")).toInt();
+        const bool video = query.queryItemValue(QStringLiteral("media")) == QLatin1String("video");
+        QJsonArray page;
+        for (int n = offset; n < std::min(offset + 4, 6); ++n) {
+            QJsonObject post = aPost(520 + n, QStringLiteral("Popular %1").arg(n));
+            post[u"sensitive"] = n == 1;
+            post[u"media_attachments"] = QJsonArray{QJsonObject{
+                {QStringLiteral("id"), QString::number(n)}, {QStringLiteral("type"), video ? QStringLiteral("video") : QStringLiteral("image")},
+                {QStringLiteral("url"), QString()}, {QStringLiteral("preview_url"), QString()},
+                {QStringLiteral("description"), QStringLiteral("A harbour")}, {QStringLiteral("blurhash"), QStringLiteral("LEHV6nWB2yk8pyo0adR*.7kCMdnj")}}};
+            page.append(post);
+        }
+        return Route{200, json(page)};
+    }
+    if (path.startsWith(QLatin1String("/api/v1/starter_packs"))) {
+        const auto pack = [](const char* id, const char* name, int size, const char* source, const QJsonValue& curator) {
+            return QJsonObject{{QStringLiteral("id"), QString::fromLatin1(id)}, {QStringLiteral("name"), QString::fromLatin1(name)},
+                               {QStringLiteral("description"), QStringLiteral("People worth following")}, {QStringLiteral("source"), source == nullptr ? QJsonValue() : QJsonValue(QString::fromLatin1(source))},
+                               {QStringLiteral("curator"), curator}, {QStringLiteral("url"), QStringLiteral("https://other.example/packs/1")},
+                               {QStringLiteral("topic"), QStringLiteral("photography")}, {QStringLiteral("language"), QStringLiteral("en")},
+                               {QStringLiteral("size"), size}, {QStringLiteral("accounts"), QJsonArray{}}, {QStringLiteral("unresolved"), QJsonArray{}}};
+        };
+        if (path == QLatin1String("/api/v1/starter_packs") && get) {
+            return Route{200, json(QJsonArray{pack("photographers", "Photographers", 3, "bluesky", QStringLiteral("carol.bsky.social")),
+                                              pack("nextcloud", "Nextcloud people", 12, nullptr, QJsonValue())})};
+        }
+        if (path == QLatin1String("/api/v1/starter_packs/photographers") && get) {
+            QJsonObject one = pack("photographers", "Photographers", 3, "bluesky", QStringLiteral("carol.bsky.social"));
+            one[u"accounts"] = QJsonArray{person(QStringLiteral("21"), QStringLiteral("Frida"), QStringLiteral("frida@other.example")),
+                                          person(QStringLiteral("22"), QStringLiteral("Gus"), QStringLiteral("gus@other.example"))};
+            one[u"unresolved"] = QJsonArray{QStringLiteral("late@slow.example")};
+            return Route{200, json(one)};
+        }
+        if (path == QLatin1String("/api/v1/starter_packs/photographers/follow") && isPost) {
+            return Route{200, json(QJsonObject{{QStringLiteral("followed"), QJsonArray{QStringLiteral("frida@other.example"), QStringLiteral("gus@other.example")}}})};
+        }
+        return Route{404, error("Record not found")};
+    }
+
     // ---- About one post ---------------------------------------------------------
     if (path.startsWith(QLatin1String("/api/v1/places/")) && path.endsWith(QLatin1String("/statuses")) && get) {
         // Two pages, told apart by max_id: no Link header here either.

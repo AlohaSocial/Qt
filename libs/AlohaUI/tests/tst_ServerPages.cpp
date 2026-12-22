@@ -195,6 +195,26 @@ private Q_SLOTS:
         forYou->setModel(nullptr);
     }
 
+    // -- Discover ----------------------------------------------------------------------
+
+    void aStarterPackIsFollowedWhole()
+    {
+        QCOMPARE(ask(pages_->starterPacks()).list().size(), 2);
+        const QVariantMap pack = ask(pages_->starterPack(QStringLiteral("photographers"))).map();
+        QCOMPARE(pack.value(QStringLiteral("accounts")).toList().size(), 2);
+        QCOMPARE(pack.value(QStringLiteral("unresolved")).toList().size(), 1);
+        QCOMPARE(ask(pages_->followStarterPack(QStringLiteral("photographers"))).list().size(), 2);
+        QCOMPARE(ask(pages_->starterPack(QStringLiteral("gone"))).status, 404);
+    }
+
+    void popularPhotosGoOnFromWhereTheyStopped()
+    {
+        QCOMPARE(ask(pages_->popularMedia(QStringLiteral("image"), 0)).list().size(), 4);
+        QCOMPARE(QUrlQuery(server_->requests().last().url).queryItemValue(QStringLiteral("media")), QStringLiteral("image"));
+        QCOMPARE(ask(pages_->popularMedia(QStringLiteral("image"), 4)).list().size(), 2);
+        QCOMPARE(QUrlQuery(server_->requests().last().url).queryItemValue(QStringLiteral("offset")), QStringLiteral("4"));
+    }
+
     // -- About one post ---------------------------------------------------------------
 
     void whoIsInAPictureIsTheWholeListEachTime()

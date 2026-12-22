@@ -65,6 +65,13 @@ public:
     Q_INVOKABLE QObject* blueskySuggestions();
     Q_INVOKABLE void openBlueskyFeed(const QString& uri, const QString& title);
 
+    // -- Discover -----------------------------------------------------------------------
+    Q_INVOKABLE QObject* popularMedia(const QString& kind, int offset);
+    Q_INVOKABLE QObject* starterPacks();
+    Q_INVOKABLE QObject* starterPack(const QString& slug);
+    /// Answers with the handles now followed.
+    Q_INVOKABLE QObject* followStarterPack(const QString& slug);
+
     // -- About one post -----------------------------------------------------------------
     /// The public posts made at a place: {id, name, country}.
     Q_INVOKABLE void openPlace(const QVariantMap& place);

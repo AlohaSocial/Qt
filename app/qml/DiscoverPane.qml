@@ -10,6 +10,7 @@ Item {
     id: root
     readonly property var search: session.search
 
+    readonly property bool pictures: session.pages.available && !desktop.focusMode
     signal openStatus(string statusId)
     signal openProfile(string accountId)
     signal openMedia(var attachments, int index, string author)
@@ -42,6 +43,9 @@ Item {
             TabButton { text: qsTr("Hashtags") }
             TabButton { text: qsTr("Posts") }
             TabButton { text: qsTr("Links") }
+            // What people are looking at: Nextcloud Social's own ranking.
+            TabButton { text: qsTr("Photos"); visible: root.pictures; width: visible ? undefined : 0 }
+            TabButton { text: qsTr("Videos"); visible: root.pictures; width: visible ? undefined : 0 }
         }
 
         StackLayout {
@@ -56,6 +60,16 @@ Item {
                 ColumnLayout {
                     width: parent.width
                     spacing: 0
+                    SearchSection {
+                        Layout.fillWidth: true
+                        visible: packs.visible && !!packs.packs
+                        title: qsTr("Starter packs")
+                    }
+                    StarterPacks {
+                        id: packs
+                        atMost: 3
+                        onOpened: (slug) => session.pages.open("starter-packs", { pack: slug })
+                    }
                     SearchSection {
                         Layout.fillWidth: true
                         visible: root.search.suggestions.count > 0
@@ -185,6 +199,9 @@ Item {
                     font.pointSize: Theme.footnote
                 }
             }
+
+            PopularMedia { kind: "image"; onOpenStatus: (id) => root.openStatus(id) }
+            PopularMedia { kind: "video"; onOpenStatus: (id) => root.openStatus(id) }
         }
     }
 }

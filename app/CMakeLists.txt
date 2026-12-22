@@ -114,6 +114,9 @@ set(ALOHA_QML
     PersonLine.qml
     PostExtras.qml
     PostLine.qml
+    PopularMedia.qml
+    StarterPacks.qml
+    StarterPacksWindow.qml
     TagPeopleWindow.qml
     TrayPopover.qml
     BreakReminderSetting.qml

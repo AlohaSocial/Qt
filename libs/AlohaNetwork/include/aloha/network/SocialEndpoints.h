@@ -48,6 +48,16 @@ namespace aloha::network::social {
 [[nodiscard]] Endpoint blueskyTrends();                                  // Feeds :140
 [[nodiscard]] Endpoint blueskySuggestions();                             // Feeds :149
 
+// -- Discover. DiscoveryController.php. No route makes a starter pack. -----------
+/// kind: "image" or "video". Pages by `offset`.
+[[nodiscard]] Endpoint popularMedia(const QString& kind, int offset);    // :331
+[[nodiscard]] Endpoint starterPacks();                                   // :358
+/// {id, name, description, source, curator, url, topic, language, size,
+/// accounts: [Account], unresolved: [handle]}
+[[nodiscard]] Endpoint starterPack(const QString& slug);                 // :373
+/// Answers {followed: [handle]}.
+[[nodiscard]] Endpoint followStarterPack(const QString& slug);           // :391
+
 // -- About one post -----------------------------------------------------------------
 /// Pages by `max_id`, without a Link header.
 [[nodiscard]] Endpoint placeTimeline(const QString& placeId);            // PlaceController :84
