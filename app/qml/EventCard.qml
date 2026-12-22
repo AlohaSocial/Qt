@@ -80,7 +80,7 @@ Rectangle {
             }
             Text {
                 Layout.fillWidth: true
-                text: root.event.when
+                text: root.event.when || ""
                 color: Theme.secondaryLabel
                 font.pointSize: Theme.footnote
                 wrapMode: Text.Wrap
@@ -113,11 +113,7 @@ Rectangle {
                 Action {
                     visible: root.app.isNextcloud() && root.app.signedIn
                     text: qsTr("Add to Nextcloud Calendar")
-                    onActivated: {
-                        const call = root.app.api("POST", "api/v1/statuses/" + root.statusId + "/calendar/import")
-                        call.finished.connect((ok) => root.app.toast(ok ? qsTr("Added to your calendar")
-                                                                        : qsTr("This post has no event to add")))
-                    }
+                    onActivated: root.app.pages.importEvent(root.statusId)
                 }
                 Action {
                     visible: root.statusUrl.length > 0

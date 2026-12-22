@@ -27,6 +27,8 @@ Menu {
     /// G35 — the reader's own post that this one quotes, or "".
     property string quotedOwnId: ""
     required property var links
+    /// The post announces an event, which can go into a calendar.
+    property bool hasEvent: false
     /// Where the share sheet points from.
     required property Item shareAnchor
 
@@ -52,7 +54,8 @@ Menu {
         if (!root.app.signedIn) drop.push(filterItem, quoteItem)
         if (root.quotedOwnId.length === 0) drop.push(detachItem)
         const nextcloud = root.app.signedIn && root.app.isNextcloud()
-        if (!nextcloud) drop.push(ncSeparator, calendarItem)
+        if (!nextcloud) drop.push(ncSeparator)
+        if (!nextcloud || !root.hasEvent) drop.push(calendarItem)
         if (!nextcloud || !root.own) drop.push(archiveItem, deliveryItem)
         if (!nextcloud || !root.own) root.removeMenu(replyPolicyMenu)
         // A separator with nothing under it before the next one goes too.
@@ -244,12 +247,8 @@ Menu {
     }
     MenuItem {
         id: calendarItem
-        text: qsTr("Add to calendar")
-        onTriggered: {
-            const call = root.app.api("POST", "api/v1/statuses/" + root.statusId + "/calendar/import")
-            call.finished.connect((ok) => root.app.toast(ok ? qsTr("Added to your calendar")
-                                                            : qsTr("This post has no event to add")))
-        }
+        text: qsTr("Add to Nextcloud Calendar")
+        onTriggered: root.app.pages.importEvent(root.statusId)
     }
     // G35 — quoting, and who quoted.
     MenuItem {
