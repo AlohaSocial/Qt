@@ -231,7 +231,7 @@ ColumnLayout {
             }
             Button {
                 text: confirm.action === "delete" ? qsTr("Delete")
-                    : confirm.action === "cancel" ? qsTr("Cancel post") : qsTr("Post")
+                    : confirm.action === "cancel" ? qsTr("Cancel post") : qsTr("Post now")
                 highlighted: true
                 DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
             }
