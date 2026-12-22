@@ -69,6 +69,56 @@
     </message>
 </context>
 <context>
+    <name>AccountAliases</name>
+    <message>
+        <source>Aliases are kept by your Nextcloud. Connect it to see and change them here.</source>
+        <translation>Aliasse verwaltet deine Nextcloud. Verbinde sie, um sie hier zu sehen und zu ändern.</translation>
+    </message>
+    <message>
+        <source>Address of the other account</source>
+        <translation>Adresse des anderen Kontos</translation>
+    </message>
+    <message>
+        <source>Add alias</source>
+        <translation>Alias hinzufügen</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Entfernen</translation>
+    </message>
+    <message>
+        <source>Remove alias %1</source>
+        <translation>Alias %1 entfernen</translation>
+    </message>
+    <message>
+        <source>An alias says another account is also you. It is what lets followers be carried across when one account moves to the other.</source>
+        <translation>Ein Alias sagt, dass ein anderes Konto auch dir gehört. Nur so können Follower mitgenommen werden, wenn ein Konto zum anderen umzieht.</translation>
+    </message>
+</context>
+<context>
+    <name>AccountHelpDialog</name>
+    <message>
+        <source>Get an account</source>
+        <translation>Ein Konto bekommen</translation>
+    </message>
+    <message>
+        <source>Many Aloha Social servers welcome new people and offer free accounts. Find a friendly one in the Aloha Directory, create your account there, then come back and sign in.</source>
+        <translation>Viele Aloha-Social-Server freuen sich über neue Leute und bieten kostenlose Konten an. Such dir im Aloha-Verzeichnis einen netten aus, leg dort dein Konto an, komm dann zurück und melde dich an.</translation>
+    </message>
+    <message>
+        <source>Find a server in the Aloha Directory</source>
+        <translation>Server im Aloha-Verzeichnis finden</translation>
+    </message>
+    <message>
+        <source>Find a Mastodon server</source>
+        <translation>Mastodon-Server finden</translation>
+    </message>
+    <message>
+        <source>Either works with this app. Your account lives on the server you pick, and you can move it later.</source>
+        <translation>Beides funktioniert mit dieser App. Dein Konto liegt auf dem Server, den du wählst, und du kannst später umziehen.</translation>
+    </message>
+</context>
+<context>
     <name>AccountRow</name>
     <message>
         <source>BOT</source>
@@ -370,6 +420,29 @@
     </message>
 </context>
 <context>
+    <name>AllowedSenders</name>
+    <message>
+        <source>Always let through</source>
+        <translation>Immer durchgelassen</translation>
+    </message>
+    <message>
+        <source>Filter again</source>
+        <translation>Wieder filtern</translation>
+    </message>
+    <message>
+        <source>Filter %1 again</source>
+        <translation>%1 wieder filtern</translation>
+    </message>
+    <message>
+        <source>Nobody yet</source>
+        <translation>Noch niemand</translation>
+    </message>
+    <message>
+        <source>When you choose to see a filtered sender&apos;s activities, they are listed here, and their activities always reach you.</source>
+        <translation>Wenn du dich entscheidest, die Aktivitäten eines gefilterten Kontos zu sehen, steht es hier, und seine Aktivitäten erreichen dich immer.</translation>
+    </message>
+</context>
+<context>
     <name>AnnouncementsCard</name>
     <message>
         <source>Announcement</source>
@@ -413,6 +486,13 @@
     </message>
 </context>
 <context>
+    <name>ApiError</name>
+    <message>
+        <source>Connect your Nextcloud in Settings first.</source>
+        <translation>Verbinde zuerst deine Nextcloud in den Einstellungen.</translation>
+    </message>
+</context>
+<context>
     <name>AttachmentTray</name>
     <message>
         <source>%1 — the server is still processing it</source>
@@ -443,8 +523,8 @@
         <translation>Mit deinem Nextcloud-Assistenten beschreiben</translation>
     </message>
     <message>
-        <source>Try this upload again</source>
-        <translation>Diesen Upload erneut versuchen</translation>
+        <source>Try again</source>
+        <translation>Erneut versuchen</translation>
     </message>
     <message>
         <source>Remove %1</source>
@@ -460,6 +540,49 @@
     <message>
         <source>Play</source>
         <translation>Abspielen</translation>
+    </message>
+</context>
+<context>
+    <name>AuthorizedApps</name>
+    <message>
+        <source>Signing an app out needs a connection to the Nextcloud your account lives on.</source>
+        <translation>Um eine App abzumelden, braucht es eine Verbindung zu der Nextcloud, auf der dein Konto liegt.</translation>
+    </message>
+    <message>
+        <source>An app</source>
+        <translation>Eine App</translation>
+    </message>
+    <message>
+        <source>Signed in %1</source>
+        <translation>Angemeldet %1</translation>
+    </message>
+    <message>
+        <source>Last used %1</source>
+        <translation>Zuletzt benutzt %1</translation>
+    </message>
+    <message>
+        <source>Revoke access</source>
+        <translation>Zugriff entziehen</translation>
+    </message>
+    <message>
+        <source>Sign %1 out</source>
+        <translation>%1 abmelden</translation>
+    </message>
+    <message>
+        <source>No other app is signed in to your account.</source>
+        <translation>Keine andere App ist bei deinem Konto angemeldet.</translation>
+    </message>
+    <message>
+        <source>Sign %1 out?</source>
+        <translation>%1 abmelden?</translation>
+    </message>
+    <message>
+        <source>This app will lose access to your account. You can authorize it again by signing in.</source>
+        <translation>Diese App verliert den Zugriff auf dein Konto. Du kannst sie wieder zulassen, indem du dich neu anmeldest.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
     </message>
 </context>
 <context>
@@ -479,10 +602,6 @@
     <message>
         <source>Add</source>
         <translation>Hinzufügen</translation>
-    </message>
-    <message>
-        <source>Bluesky is not switched on for this server.</source>
-        <translation>Bluesky ist für diesen Server nicht eingeschaltet.</translation>
     </message>
     <message>
         <source>Your Bluesky account</source>
@@ -509,16 +628,40 @@
         <translation>Deine eigene Domain, z. B. du.example.com</translation>
     </message>
     <message>
-        <source>Use as handle</source>
-        <translation>Als Handle verwenden</translation>
-    </message>
-    <message>
         <source>Back to %1</source>
         <translation>Zurück zu %1</translation>
     </message>
     <message>
         <source>Your domain no longer points to this account. Check its DNS record.</source>
         <translation>Deine Domain zeigt nicht mehr auf dieses Konto. Prüfe ihren DNS-Eintrag.</translation>
+    </message>
+    <message>
+        <source>Your account on Bluesky belongs to your Nextcloud. Connect it to see and change it here.</source>
+        <translation>Dein Konto auf Bluesky gehört zu deiner Nextcloud. Verbinde sie, um es hier zu sehen und zu ändern.</translation>
+    </message>
+    <message>
+        <source>See your profile on Bluesky</source>
+        <translation>Dein Profil auf Bluesky ansehen</translation>
+    </message>
+    <message>
+        <source>A handle on your own domain</source>
+        <translation>Ein Handle mit deiner eigenen Domain</translation>
+    </message>
+    <message>
+        <source>Your own domain</source>
+        <translation>Deine eigene Domain</translation>
+    </message>
+    <message>
+        <source>Use as handle…</source>
+        <translation>Als Handle verwenden …</translation>
+    </message>
+    <message>
+        <source>Use %1 as your handle</source>
+        <translation>%1 als dein Handle verwenden</translation>
+    </message>
+    <message>
+        <source>Your domain must name your Bluesky account first: %1.</source>
+        <translation>Deine Domain muss zuerst dein Bluesky-Konto nennen: %1.</translation>
     </message>
     <message>
         <source>Follow who a Bluesky account follows</source>
@@ -529,12 +672,20 @@
         <translation>jemand.bsky.social</translation>
     </message>
     <message>
+        <source>A Bluesky account</source>
+        <translation>Ein Bluesky-Konto</translation>
+    </message>
+    <message>
         <source>Follow them</source>
         <translation>Ihnen folgen</translation>
     </message>
     <message>
         <source>Following them is under way. It can take a while.</source>
         <translation>Das Folgen läuft. Es kann eine Weile dauern.</translation>
+    </message>
+    <message>
+        <source>Your old Bluesky account, for instance. Everybody it follows is followed from here, a few at a time.</source>
+        <translation>Zum Beispiel dein altes Bluesky-Konto. Allen, denen es folgt, wird von hier aus gefolgt, immer ein paar auf einmal.</translation>
     </message>
     <message>
         <source>Your Bluesky feeds</source>
@@ -585,6 +736,85 @@
     <message>
         <source>Suggest a break after this long without one. You can always dismiss it and keep scrolling.</source>
         <translation>Nach so langer Zeit ohne Pause eine vorschlagen. Du kannst sie jederzeit wegklicken und weiterscrollen.</translation>
+    </message>
+</context>
+<context>
+    <name>BringThingsHere</name>
+    <message>
+        <source>Sending…</source>
+        <translation>Wird gesendet …</translation>
+    </message>
+    <message>
+        <source>Queued — the imports below say how far it has got.</source>
+        <translation>Eingereiht – die Importe unten zeigen, wie weit es ist.</translation>
+    </message>
+    <message>
+        <source>Fetching the video…</source>
+        <translation>Das Video wird geholt …</translation>
+    </message>
+    <message>
+        <source>That video is on your server already.</source>
+        <translation>Dieses Video ist schon auf deinem Server.</translation>
+    </message>
+    <message>
+        <source>The video is among your posts now.</source>
+        <translation>Das Video ist jetzt unter deinen Beiträgen.</translation>
+    </message>
+    <message>
+        <source>The video could not be brought over.</source>
+        <translation>Das Video konnte nicht übernommen werden.</translation>
+    </message>
+    <message>
+        <source>Choose a file…</source>
+        <translation>Datei auswählen …</translation>
+    </message>
+    <message>
+        <source>Fetch the photos and videos too</source>
+        <translation>Auch die Fotos und Videos holen</translation>
+    </message>
+    <message>
+        <source>Address of a video elsewhere</source>
+        <translation>Adresse eines Videos anderswo</translation>
+    </message>
+    <message>
+        <source>Bring it here</source>
+        <translation>Hierher holen</translation>
+    </message>
+    <message>
+        <source>Lists come as the CSV files Mastodon, Pixelfed, GoToSocial and Akkoma export. Posts and photos are copied, not linked.</source>
+        <translation>Listen kommen als die CSV-Dateien, die Mastodon, Pixelfed, GoToSocial und Akkoma exportieren. Beiträge und Fotos werden kopiert, nicht verlinkt.</translation>
+    </message>
+    <message>
+        <source>Imports</source>
+        <translation>Importe</translation>
+    </message>
+    <message>
+        <source>Waiting</source>
+        <translation>Wartet</translation>
+    </message>
+    <message>
+        <source>Running</source>
+        <translation>Läuft</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Fertig</translation>
+    </message>
+    <message>
+        <source>Failed</source>
+        <translation>Fehlgeschlagen</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Leeren</translation>
+    </message>
+    <message>
+        <source>Clear %1 from the list</source>
+        <translation>%1 aus der Liste entfernen</translation>
+    </message>
+    <message>
+        <source>%1 of %2 done, %3 skipped, %4 failed</source>
+        <translation>%1 von %2 fertig, %3 übersprungen, %4 fehlgeschlagen</translation>
     </message>
 </context>
 <context>
@@ -718,8 +948,16 @@
         <translation>Bearbeiten</translation>
     </message>
     <message>
+        <source>Edit %1</source>
+        <translation>%1 bearbeiten</translation>
+    </message>
+    <message>
         <source>Delete</source>
         <translation>Löschen</translation>
+    </message>
+    <message>
+        <source>Delete %1</source>
+        <translation>%1 löschen</translation>
     </message>
     <message>
         <source>Edit Collection</source>
@@ -742,12 +980,86 @@
         <translation>Nur Follower</translation>
     </message>
     <message>
+        <source>Who sees it</source>
+        <translation>Wer sie sieht</translation>
+    </message>
+    <message>
         <source>Delete “%1”?</source>
         <translation>„%1“ löschen?</translation>
     </message>
     <message>
         <source>The collection goes away. Its posts stay.</source>
         <translation>Die Sammlung verschwindet. Ihre Beiträge bleiben.</translation>
+    </message>
+</context>
+<context>
+    <name>CommunityRulesDialog</name>
+    <message>
+        <source>Community rules</source>
+        <translation>Community-Regeln</translation>
+    </message>
+    <message>
+        <source>Aloha Social shows posts from servers across the fediverse. Those servers are run by other people, and this app does not control what they publish.</source>
+        <translation>Aloha Social zeigt Beiträge von Servern im gesamten Fediverse. Diese Server werden von anderen betrieben, und diese App hat keinen Einfluss darauf, was dort veröffentlicht wird.</translation>
+    </message>
+    <message>
+        <source>No abuse, ever</source>
+        <translation>Kein Missbrauch, niemals</translation>
+    </message>
+    <message>
+        <source>There is zero tolerance for objectionable content and abusive behaviour.</source>
+        <translation>Für anstößige Inhalte und missbräuchliches Verhalten gibt es null Toleranz.</translation>
+    </message>
+    <message>
+        <source>You are in control</source>
+        <translation>Du hast die Kontrolle</translation>
+    </message>
+    <message>
+        <source>Report any post or account, and block or mute anyone, from anywhere in the app.</source>
+        <translation>Melde Beiträge und Konten, blockiere sie oder schalte sie stumm, von überall in der App.</translation>
+    </message>
+    <message>
+        <source>Moderators, not magic</source>
+        <translation>Moderation statt Magie</translation>
+    </message>
+    <message>
+        <source>Reports go to your server&apos;s moderators, and optionally to the poster&apos;s server too.</source>
+        <translation>Meldungen gehen an die Moderation deines Servers und optional auch an den Server der Person, die den Beitrag verfasst hat.</translation>
+    </message>
+    <message>
+        <source>Gone means gone</source>
+        <translation>Weg ist weg</translation>
+    </message>
+    <message>
+        <source>Accounts that abuse other people are removed from your view as soon as you block them.</source>
+        <translation>Konten, die andere belästigen, verschwinden aus deiner Ansicht, sobald du sie blockierst.</translation>
+    </message>
+    <message>
+        <source>By continuing you agree to use Aloha Social without posting or promoting objectionable content, and to accept that other people&apos;s servers set their own rules.</source>
+        <translation>Wenn du fortfährst, stimmst du zu, Aloha Social zu nutzen, ohne anstößige Inhalte zu veröffentlichen oder zu bewerben, und akzeptierst, dass die Server anderer Leute ihre eigenen Regeln festlegen.</translation>
+    </message>
+</context>
+<context>
+    <name>ComposerAuthor</name>
+    <message>
+        <source>Posting as %1</source>
+        <translation>Wird als %1 veröffentlicht</translation>
+    </message>
+    <message>
+        <source>Choose another of your accounts to post from.</source>
+        <translation>Wähle ein anderes deiner Konten, von dem du posten möchtest.</translation>
+    </message>
+    <message>
+        <source>Looking for the post on the other server…</source>
+        <translation>Der Beitrag wird auf dem anderen Server gesucht …</translation>
+    </message>
+    <message>
+        <source>Post as</source>
+        <translation>Posten als</translation>
+    </message>
+    <message>
+        <source>%1 (team)</source>
+        <translation>%1 (Team)</translation>
     </message>
 </context>
 <context>
@@ -806,6 +1118,10 @@
     <message>
         <source>Replying to %1</source>
         <translation>Antwort an %1</translation>
+    </message>
+    <message>
+        <source>Continuing your thread</source>
+        <translation>Fortsetzung deines Threads</translation>
     </message>
     <message>
         <source>Content warning</source>
@@ -1067,7 +1383,7 @@
     </message>
     <message>
         <source>Post</source>
-        <translation>Beitrag</translation>
+        <translation>Posten</translation>
     </message>
     <message>
         <source>Attach</source>
@@ -1132,6 +1448,10 @@
     <message>
         <source>Night</source>
         <translation>Nacht</translation>
+    </message>
+    <message>
+        <source>The card couldn&apos;t be made.</source>
+        <translation>Die Karte konnte nicht erstellt werden.</translation>
     </message>
     <message>
         <source>Drafts</source>
@@ -1205,6 +1525,10 @@
         <translation>Neue Nachricht</translation>
     </message>
     <message>
+        <source>Drop to attach</source>
+        <translation>Zum Anhängen ablegen</translation>
+    </message>
+    <message>
         <source>Back to messages</source>
         <translation>Zurück zu den Nachrichten</translation>
     </message>
@@ -1228,6 +1552,10 @@
         <translation>Du</translation>
     </message>
     <message>
+        <source>Attach</source>
+        <translation>Anhängen</translation>
+    </message>
+    <message>
         <source>Message</source>
         <translation>Nachricht</translation>
     </message>
@@ -1240,16 +1568,20 @@
         <translation>Antworten</translation>
     </message>
     <message>
-        <source>Loading…</source>
-        <translation>Wird geladen …</translation>
-    </message>
-    <message>
         <source>Sign in to see your direct messages.</source>
         <translation>Melde dich an, um deine Direktnachrichten zu sehen.</translation>
     </message>
     <message>
         <source>No direct messages.</source>
         <translation>Keine Direktnachrichten.</translation>
+    </message>
+    <message>
+        <source>Images and video (*.png *.jpg *.jpeg *.gif *.webp *.heic *.mp4 *.mov *.webm *.m4v)</source>
+        <translation>Bilder und Videos (*.png *.jpg *.jpeg *.gif *.webp *.heic *.mp4 *.mov *.webm *.m4v)</translation>
+    </message>
+    <message>
+        <source>All files (*)</source>
+        <translation>Alle Dateien (*)</translation>
     </message>
     <message>
         <source>Write</source>
@@ -1292,6 +1624,188 @@
     </message>
 </context>
 <context>
+    <name>DeleteAccountWindow</name>
+    <message>
+        <source>Delete account</source>
+        <translation>Konto löschen</translation>
+    </message>
+    <message>
+        <source>Deleting is a Nextcloud action rather than a fediverse one, so it needs your Nextcloud connection. Connect it in Settings and come back.</source>
+        <translation>Löschen ist eine Sache der Nextcloud, nicht des Fediverse, und braucht deshalb deine Nextcloud-Verbindung. Verbinde sie in den Einstellungen und komm wieder.</translation>
+    </message>
+    <message>
+        <source>What happens</source>
+        <translation>Was passiert</translation>
+    </message>
+    <message>
+        <source>Everything you posted here is deleted, everyone you follow is unfollowed, and every server that knew this account is told to forget it.</source>
+        <translation>Alles, was du hier geschrieben hast, wird gelöscht, du folgst niemandem mehr, und jeder Server, der dieses Konto kannte, wird gebeten, es zu vergessen.</translation>
+    </message>
+    <message>
+        <source>Your Nextcloud account is not touched: your files, calendar and chat stay as they are. Only an account made here just for Social goes along with it.</source>
+        <translation>Dein Nextcloud-Konto bleibt unberührt: Dateien, Kalender und Chat bleiben, wie sie sind. Nur ein Konto, das eigens für Social angelegt wurde, verschwindet mit.</translation>
+    </message>
+    <message>
+        <source>It cannot be undone.</source>
+        <translation>Das lässt sich nicht rückgängig machen.</translation>
+    </message>
+    <message>
+        <source>The handle is held for a while so nobody else can take it the moment you let it go. A new account under a different handle can be made straight away.</source>
+        <translation>Das Handle bleibt eine Weile gesperrt, damit es niemand sofort übernehmen kann. Ein neues Konto mit einem anderen Handle kannst du gleich anlegen.</translation>
+    </message>
+    <message>
+        <source>Take a copy first…</source>
+        <translation>Erst eine Kopie sichern …</translation>
+    </message>
+    <message>
+        <source>Type your handle to confirm</source>
+        <translation>Gib zur Bestätigung dein Handle ein</translation>
+    </message>
+    <message>
+        <source>Your handle, %1</source>
+        <translation>Dein Handle, %1</translation>
+    </message>
+    <message>
+        <source>Deleting…</source>
+        <translation>Wird gelöscht …</translation>
+    </message>
+    <message>
+        <source>Delete this Social account…</source>
+        <translation>Dieses Social-Konto löschen …</translation>
+    </message>
+    <message>
+        <source>Delete %1?</source>
+        <translation>%1 löschen?</translation>
+    </message>
+    <message>
+        <source>Your posts and follows go, and every server that knew you is told. This cannot be undone.</source>
+        <translation>Deine Beiträge und alles, dem du folgst, verschwinden, und jeder Server, der dich kannte, erfährt es. Das lässt sich nicht rückgängig machen.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <source>Delete for good</source>
+        <translation>Endgültig löschen</translation>
+    </message>
+</context>
+<context>
+    <name>DeliverySettings</name>
+    <message>
+        <source>As they arrive</source>
+        <translation>Sobald sie eintreffen</translation>
+    </message>
+    <message>
+        <source>In a digest</source>
+        <translation>In einer Zusammenfassung</translation>
+    </message>
+    <message>
+        <source>Digest time %1</source>
+        <translation>Zeit der Zusammenfassung: %1</translation>
+    </message>
+    <message>
+        <source>Remove the digest at %1</source>
+        <translation>Zusammenfassung um %1 entfernen</translation>
+    </message>
+    <message>
+        <source>Add digest time</source>
+        <translation>Uhrzeit hinzufügen</translation>
+    </message>
+    <message>
+        <source>Phone and desktop get one summary, grouped by kind.</source>
+        <translation>Telefon und Computer bekommen eine Zusammenfassung, nach Art geordnet.</translation>
+    </message>
+    <message>
+        <source>Still at once</source>
+        <translation>Trotzdem sofort</translation>
+    </message>
+    <message>
+        <source>Direct messages</source>
+        <translation>Direktnachrichten</translation>
+    </message>
+    <message>
+        <source>Mentions from people I follow</source>
+        <translation>Erwähnungen von Personen, denen ich folge</translation>
+    </message>
+    <message>
+        <source>Quiet hours</source>
+        <translation>Ruhezeiten</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>Von</translation>
+    </message>
+    <message>
+        <source>Quiet hours start</source>
+        <translation>Beginn der Ruhezeit</translation>
+    </message>
+    <message>
+        <source>Until</source>
+        <translation>Bis</translation>
+    </message>
+    <message>
+        <source>Quiet hours end</source>
+        <translation>Ende der Ruhezeit</translation>
+    </message>
+    <message>
+        <source>Nothing but the exceptions above between these times; a summary when they end.</source>
+        <translation>Zwischen diesen Zeiten nichts außer den Ausnahmen oben; danach eine Zusammenfassung.</translation>
+    </message>
+</context>
+<context>
+    <name>DeliveryWindow</name>
+    <message>
+        <source>Delivery</source>
+        <translation>Zustellung</translation>
+    </message>
+    <message>
+        <source>Delivered</source>
+        <translation>Zugestellt</translation>
+    </message>
+    <message>
+        <source>Sending</source>
+        <translation>Wird gesendet</translation>
+    </message>
+    <message>
+        <source>Waiting</source>
+        <translation>Wartet</translation>
+    </message>
+    <message>
+        <source>Failing</source>
+        <translation>Klappt gerade nicht</translation>
+    </message>
+    <message>
+        <source>Given up</source>
+        <translation>Aufgegeben</translation>
+    </message>
+    <message>
+        <source>No servers to deliver to yet.</source>
+        <translation>Noch keine Server, an die zugestellt wird.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Delivered to %1 of %n server(s).</source>
+        <translation>
+            <numerusform>An %1 von %n Server zugestellt.</numerusform>
+            <numerusform>An %1 von %n Servern zugestellt.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n tries</source>
+        <translation>
+            <numerusform>%n Versuch</numerusform>
+            <numerusform>%n Versuche</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Rows are kept for %n days.</source>
+        <translation>
+            <numerusform>Einträge bleiben %n Tag erhalten.</numerusform>
+            <numerusform>Einträge bleiben %n Tage erhalten.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>DesktopNotifier</name>
     <message numerus="yes">
         <source>%n new activities</source>
@@ -1324,6 +1838,18 @@
         <translation>Links</translation>
     </message>
     <message>
+        <source>Photos</source>
+        <translation>Fotos</translation>
+    </message>
+    <message>
+        <source>Videos</source>
+        <translation>Videos</translation>
+    </message>
+    <message>
+        <source>Starter packs</source>
+        <translation>Starterpakete</translation>
+    </message>
+    <message>
         <source>Suggested for you</source>
         <translation>Vorschläge für dich</translation>
     </message>
@@ -1334,6 +1860,10 @@
     <message>
         <source>Profile directory</source>
         <translation>Profilverzeichnis</translation>
+    </message>
+    <message>
+        <source>Order</source>
+        <translation>Reihenfolge</translation>
     </message>
     <message>
         <source>Recently active</source>
@@ -1390,12 +1920,71 @@
         </translation>
     </message>
     <message>
+        <source>Delete this draft?</source>
+        <translation>Diesen Entwurf löschen?</translation>
+    </message>
+    <message>
+        <source>Cancel this scheduled post?</source>
+        <translation>Diesen geplanten Beitrag abbrechen?</translation>
+    </message>
+    <message>
+        <source>Post it now?</source>
+        <translation>Jetzt veröffentlichen?</translation>
+    </message>
+    <message>
+        <source>It can&apos;t be brought back.</source>
+        <translation>Er kann nicht wiederhergestellt werden.</translation>
+    </message>
+    <message>
+        <source>It won&apos;t be posted, and its text is gone.</source>
+        <translation>Er wird nicht veröffentlicht, und sein Text ist weg.</translation>
+    </message>
+    <message>
+        <source>Keep it</source>
+        <translation>Behalten</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Löschen</translation>
+    </message>
+    <message>
+        <source>Cancel post</source>
+        <translation>Beitrag abbrechen</translation>
+    </message>
+    <message>
+        <source>Withdraw this post?</source>
+        <translation>Diesen Beitrag zurückziehen?</translation>
+    </message>
+    <message>
         <source>Withdraw</source>
         <translation>Zurückziehen</translation>
     </message>
     <message>
         <source>Put back on profile</source>
         <translation>Wieder ins Profil</translation>
+    </message>
+    <message>
+        <source>Posts waiting for a moderator are shown to your Nextcloud login only.</source>
+        <translation>Beiträge, die auf die Moderation warten, siehst du nur mit deiner Nextcloud-Anmeldung.</translation>
+    </message>
+    <message>
+        <source>When a moderator has to look at a post before it goes out, it waits here until they do.</source>
+        <translation>Wenn die Moderation einen Beitrag ansehen muss, bevor er rausgeht, wartet er hier darauf.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n attachment(s)</source>
+        <translation>
+            <numerusform>%n Anhang</numerusform>
+            <numerusform>%n Anhänge</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Withdraw…</source>
+        <translation>Zurückziehen …</translation>
     </message>
     <message>
         <source>Nothing is waiting for review.</source>
@@ -1422,6 +2011,17 @@
         <translation>
             <numerusform>Thread aus %n</numerusform>
             <numerusform>Thread aus %n</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Changed on two devices at once. This is the older version, kept so nothing is lost.</source>
+        <translation>Auf zwei Geräten gleichzeitig geändert. Das ist die ältere Fassung, aufgehoben, damit nichts verloren geht.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n attachment(s) stayed on the device this was written on.</source>
+        <translation>
+            <numerusform>%n Anhang ist auf dem Gerät geblieben, auf dem das geschrieben wurde.</numerusform>
+            <numerusform>%n Anhänge sind auf dem Gerät geblieben, auf dem das geschrieben wurde.</numerusform>
         </translation>
     </message>
     <message>
@@ -1455,6 +2055,10 @@
     <message>
         <source>Nothing is scheduled.</source>
         <translation>Nichts ist geplant.</translation>
+    </message>
+    <message>
+        <source>It is deleted rather than published. Nobody is told.</source>
+        <translation>Er wird gelöscht statt veröffentlicht. Niemand erfährt davon.</translation>
     </message>
 </context>
 <context>
@@ -1650,16 +2254,74 @@
         <translation>Zum Nextcloud-Kalender hinzufügen</translation>
     </message>
     <message>
-        <source>Added to your calendar</source>
-        <translation>Zu deinem Kalender hinzugefügt</translation>
-    </message>
-    <message>
-        <source>This post has no event to add</source>
-        <translation>Dieser Beitrag enthält keinen Termin</translation>
-    </message>
-    <message>
         <source>Event page</source>
         <translation>Terminseite</translation>
+    </message>
+</context>
+<context>
+    <name>FeaturedTagsWindow</name>
+    <message>
+        <source>Featured hashtags</source>
+        <translation>Hervorgehobene Hashtags</translation>
+    </message>
+    <message>
+        <source>Featured</source>
+        <translation>Hervorgehoben</translation>
+    </message>
+    <message>
+        <source>Featured hashtags appear at the top of your profile, so people see what you post about before they scroll.</source>
+        <translation>Hervorgehobene Hashtags stehen oben in deinem Profil. So sieht man, worüber du schreibst, bevor man scrollt.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n post(s)</source>
+        <translation>
+            <numerusform>%n Beitrag</numerusform>
+            <numerusform>%n Beiträge</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Entfernen</translation>
+    </message>
+    <message>
+        <source>Stop featuring #%1</source>
+        <translation>#%1 nicht mehr hervorheben</translation>
+    </message>
+    <message>
+        <source>That is all ten there is room for.</source>
+        <translation>Mehr als diese zehn passen nicht.</translation>
+    </message>
+    <message>
+        <source>Up to %1.</source>
+        <translation>Bis zu %1.</translation>
+    </message>
+    <message>
+        <source>Add one</source>
+        <translation>Einen hinzufügen</translation>
+    </message>
+    <message>
+        <source>hashtag</source>
+        <translation>Hashtag</translation>
+    </message>
+    <message>
+        <source>Hashtag to feature</source>
+        <translation>Hashtag, der hervorgehoben werden soll</translation>
+    </message>
+    <message>
+        <source>Feature this hashtag</source>
+        <translation>Diesen Hashtag hervorheben</translation>
+    </message>
+    <message>
+        <source>That isn&apos;t a hashtag.</source>
+        <translation>Das ist kein Hashtag.</translation>
+    </message>
+    <message>
+        <source>Hashtags you post with</source>
+        <translation>Hashtags, mit denen du schreibst</translation>
+    </message>
+    <message>
+        <source>Feature #%1</source>
+        <translation>#%1 hervorheben</translation>
     </message>
 </context>
 <context>
@@ -1673,12 +2335,47 @@
         <translation>Verbinde dich mit einem Server, um %1 zu sehen</translation>
     </message>
     <message>
+        <source>You&apos;re offline</source>
+        <translation>Du bist offline</translation>
+    </message>
+    <message>
+        <source>%1 couldn&apos;t be loaded</source>
+        <translation>%1 konnte nicht geladen werden</translation>
+    </message>
+    <message>
+        <source>Nothing in the latest posts</source>
+        <translation>Nichts in den neuesten Beiträgen</translation>
+    </message>
+    <message>
         <source>Nothing in %1 yet</source>
         <translation>Noch nichts in %1</translation>
     </message>
     <message>
+        <source>Posts show up here as soon as the server answers again.</source>
+        <translation>Beiträge erscheinen hier, sobald der Server wieder antwortet.</translation>
+    </message>
+    <message>
         <source>This server can&apos;t filter by media, so this mode is assembled here and may be sparse.</source>
         <translation>Dieser Server kann nicht nach Medien filtern. Diese Ansicht wird deshalb hier zusammengestellt und kann lückenhaft sein.</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Erneut versuchen</translation>
+    </message>
+    <message>
+        <source>Look further back</source>
+        <translation>Weiter zurück suchen</translation>
+    </message>
+</context>
+<context>
+    <name>FeedFooter</name>
+    <message>
+        <source>Loading…</source>
+        <translation>Wird geladen …</translation>
+    </message>
+    <message>
+        <source>Look further back</source>
+        <translation>Weiter zurück suchen</translation>
     </message>
 </context>
 <context>
@@ -1743,10 +2440,158 @@
     </message>
 </context>
 <context>
+    <name>ForYouBanner</name>
+    <message>
+        <source>About For you</source>
+        <translation>Über Für dich</translation>
+    </message>
+    <message>
+        <source>For you learns from the hashtags of posts you open, and of posts you like, boost, reply to or save. Scrolling quickly past a post counts a little against its hashtags. What it learns stays on your server and is never shown to anyone else. You can change this any time in Settings → Feeds.</source>
+        <translation>Für dich lernt aus den Hashtags der Beiträge, die du öffnest, favorisierst, teilst, beantwortest oder speicherst. Schnell an einem Beitrag vorbeizuscrollen zählt ein wenig gegen seine Hashtags. Was gelernt wird, bleibt auf deinem Server und wird niemandem gezeigt. Du kannst das jederzeit unter Einstellungen → Feeds ändern.</translation>
+    </message>
+    <message>
+        <source>Learning is off, so this feed stays as it is. Turn it on in Settings.</source>
+        <translation>Das Lernen ist aus, darum bleibt dieser Feed, wie er ist. Schalte es in den Einstellungen ein.</translation>
+    </message>
+    <message>
+        <source>Turn off</source>
+        <translation>Ausschalten</translation>
+    </message>
+    <message>
+        <source>Turn learning off</source>
+        <translation>Lernen ausschalten</translation>
+    </message>
+    <message>
+        <source>Got it</source>
+        <translation>Verstanden</translation>
+    </message>
+    <message>
+        <source>For you settings</source>
+        <translation>Einstellungen für Für dich</translation>
+    </message>
+</context>
+<context>
+    <name>ForYouUndo</name>
+    <message>
+        <source>You&apos;ll see fewer posts like that.</source>
+        <translation>Du siehst künftig weniger solche Beiträge.</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Rückgängig</translation>
+    </message>
+    <message>
+        <source>Undo show fewer like this</source>
+        <translation>„Weniger davon zeigen“ rückgängig machen</translation>
+    </message>
+</context>
+<context>
     <name>GateWindow</name>
     <message>
         <source>Aloha Social — video gate</source>
         <translation>Aloha Social – Videotest</translation>
+    </message>
+</context>
+<context>
+    <name>GettingStarted</name>
+    <message>
+        <source>What are you into?</source>
+        <translation>Was interessiert dich?</translation>
+    </message>
+    <message>
+        <source>People to follow</source>
+        <translation>Personen zum Folgen</translation>
+    </message>
+    <message>
+        <source>Bring your people</source>
+        <translation>Bring deine Leute mit</translation>
+    </message>
+    <message>
+        <source>Find people to follow</source>
+        <translation>Personen zum Folgen finden</translation>
+    </message>
+    <message>
+        <source>Get started</source>
+        <translation>Erste Schritte</translation>
+    </message>
+    <message>
+        <source>Loading</source>
+        <translation>Wird geladen</translation>
+    </message>
+    <message>
+        <source>Follow a few hashtags, and posts that use them show up in My Feed.</source>
+        <translation>Folge ein paar Hashtags, und Beiträge damit erscheinen in „Mein Feed“.</translation>
+    </message>
+    <message>
+        <source>Starter packs</source>
+        <translation>Starterpakete</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n people</source>
+        <translation>
+            <numerusform>%n Person</numerusform>
+            <numerusform>%n Personen</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Following</source>
+        <translation>Folge ich</translation>
+    </message>
+    <message>
+        <source>Following…</source>
+        <translation>Wird gefolgt …</translation>
+    </message>
+    <message>
+        <source>Follow all</source>
+        <translation>Allen folgen</translation>
+    </message>
+    <message>
+        <source>Suggestions</source>
+        <translation>Vorschläge</translation>
+    </message>
+    <message>
+        <source>Suggested by your server. You can unfollow anyone later.</source>
+        <translation>Von deinem Server vorgeschlagen. Du kannst jederzeit wieder entfolgen.</translation>
+    </message>
+    <message>
+        <source>Already on Instagram, Bluesky or another server? Follow the same people here.</source>
+        <translation>Schon bei Instagram, Bluesky oder auf einem anderen Server? Folge hier denselben Leuten.</translation>
+    </message>
+    <message>
+        <source>From another account or Instagram</source>
+        <translation>Von einem anderen Konto oder Instagram</translation>
+    </message>
+    <message>
+        <source>From Bluesky</source>
+        <translation>Von Bluesky</translation>
+    </message>
+    <message>
+        <source>Your server has no suggestions yet. Search for people you know, or look around.</source>
+        <translation>Dein Server hat noch keine Vorschläge. Such nach Leuten, die du kennst, oder schau dich um.</translation>
+    </message>
+    <message>
+        <source>Look around</source>
+        <translation>Umschauen</translation>
+    </message>
+    <message>
+        <source>Skip</source>
+        <translation>Überspringen</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Zurück</translation>
+    </message>
+    <message>
+        <source>Step %1 of %2</source>
+        <translation>Schritt %1 von %2</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Fertig</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>Weiter</translation>
     </message>
 </context>
 <context>
@@ -1781,10 +2626,158 @@
     </message>
 </context>
 <context>
+    <name>InterestsWindow</name>
+    <message>
+        <source>For you</source>
+        <translation>Für dich</translation>
+    </message>
+    <message>
+        <source>Your server&apos;s administrator has turned For you off.</source>
+        <translation>Auf deinem Server ist Für dich von der Administration ausgeschaltet.</translation>
+    </message>
+    <message>
+        <source>Learning</source>
+        <translation>Lernen</translation>
+    </message>
+    <message>
+        <source>Learn from my reading</source>
+        <translation>Aus dem lernen, was ich lese</translation>
+    </message>
+    <message>
+        <source>Pause learning</source>
+        <translation>Lernen anhalten</translation>
+    </message>
+    <message>
+        <source>Nothing you read changes your interests. The feed keeps what it has.</source>
+        <translation>Nichts, was du liest, ändert deine Interessen. Der Feed behält, was er hat.</translation>
+    </message>
+    <message>
+        <source>Learning is paused for now; what the server knows stays as it is.</source>
+        <translation>Das Lernen ist gerade angehalten; was der Server weiß, bleibt, wie es ist.</translation>
+    </message>
+    <message>
+        <source>The server keeps track of which hashtags you spend time on. It has not seen much yet.</source>
+        <translation>Der Server merkt sich, mit welchen Hashtags du Zeit verbringst. Viel hat er noch nicht gesehen.</translation>
+    </message>
+    <message>
+        <source>The server keeps track of which hashtags you spend time on, and nothing else. It stays on your server.</source>
+        <translation>Der Server merkt sich, mit welchen Hashtags du Zeit verbringst, sonst nichts. Das bleibt auf deinem Server.</translation>
+    </message>
+    <message>
+        <source>Interests</source>
+        <translation>Interessen</translation>
+    </message>
+    <message>
+        <source>No interests yet.</source>
+        <translation>Noch keine Interessen.</translation>
+    </message>
+    <message>
+        <source>Learned from what you read. Bigger means the server is surer.</source>
+        <translation>Gelernt aus dem, was du liest. Größer heißt, der Server ist sich sicherer.</translation>
+    </message>
+    <message>
+        <source>Languages</source>
+        <translation>Sprachen</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Entfernen</translation>
+    </message>
+    <message>
+        <source>Remove %1</source>
+        <translation>%1 entfernen</translation>
+    </message>
+    <message>
+        <source>Add language</source>
+        <translation>Sprache hinzufügen</translation>
+    </message>
+    <message>
+        <source>Only posts in these languages reach the feed. Leave it empty for all of them.</source>
+        <translation>Nur Beiträge in diesen Sprachen kommen in den Feed. Lass es leer für alle Sprachen.</translation>
+    </message>
+    <message>
+        <source>Reset my interests</source>
+        <translation>Meine Interessen zurücksetzen</translation>
+    </message>
+    <message>
+        <source>Reset your interests?</source>
+        <translation>Deine Interessen zurücksetzen?</translation>
+    </message>
+    <message>
+        <source>Everything the server has learned goes, and the feed starts over.</source>
+        <translation>Alles, was der Server gelernt hat, verschwindet, und der Feed fängt von vorn an.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>Zurücksetzen</translation>
+    </message>
+</context>
+<context>
+    <name>LinkCard</name>
+    <message>
+        <source>Sensitive — click to show</source>
+        <translation>Heikel – zum Anzeigen klicken</translation>
+    </message>
+</context>
+<context>
     <name>LinkRow</name>
     <message>
         <source>Posts sharing this</source>
         <translation>Beiträge, die das teilen</translation>
+    </message>
+</context>
+<context>
+    <name>ListState</name>
+    <message>
+        <source>Loading…</source>
+        <translation>Wird geladen …</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Erneut versuchen</translation>
+    </message>
+</context>
+<context>
+    <name>ListeningOptions</name>
+    <message>
+        <source>Stops at the end of this track</source>
+        <translation>Stoppt am Ende dieses Titels</translation>
+    </message>
+    <message>
+        <source>Stops in %1 min</source>
+        <translation>Stoppt in %1 Min.</translation>
+    </message>
+    <message>
+        <source>Playback options</source>
+        <translation>Wiedergabeoptionen</translation>
+    </message>
+    <message>
+        <source>Speed %1</source>
+        <translation>Geschwindigkeit %1</translation>
+    </message>
+    <message>
+        <source>Speed</source>
+        <translation>Geschwindigkeit</translation>
+    </message>
+    <message>
+        <source>Sleep timer</source>
+        <translation>Schlaf-Timer</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Aus</translation>
+    </message>
+    <message>
+        <source>End of track</source>
+        <translation>Ende des Titels</translation>
+    </message>
+    <message>
+        <source>%1 min</source>
+        <translation>%1 Min.</translation>
     </message>
 </context>
 <context>
@@ -1884,20 +2877,8 @@
         </translation>
     </message>
     <message>
-        <source>Your week in review is ready</source>
-        <translation>Dein Wochenrückblick ist da</translation>
-    </message>
-    <message>
         <source>Look back</source>
         <translation>Zurückblicken</translation>
-    </message>
-    <message>
-        <source>On this day</source>
-        <translation>An diesem Tag</translation>
-    </message>
-    <message>
-        <source>Your week</source>
-        <translation>Deine Woche</translation>
     </message>
     <message>
         <source>Hide</source>
@@ -1929,6 +2910,22 @@
     <message>
         <source>Cancel</source>
         <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <source>Remove your post from this quote?</source>
+        <translation>Deinen Beitrag aus diesem Zitat entfernen?</translation>
+    </message>
+    <message>
+        <source>The quote stays, without your post in it. This can&apos;t be undone.</source>
+        <translation>Das Zitat bleibt, aber ohne deinen Beitrag. Das lässt sich nicht rückgängig machen.</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Entfernen</translation>
+    </message>
+    <message>
+        <source>Aloha Social %1 is available. See Settings → About.</source>
+        <translation>Aloha Social %1 ist verfügbar. Siehe Einstellungen → Über.</translation>
     </message>
     <message>
         <source>Delete this post?</source>
@@ -2013,6 +3010,18 @@
     <message>
         <source>Bookmark</source>
         <translation>Lesezeichen</translation>
+    </message>
+    <message>
+        <source>Show or hide what a warning covers</source>
+        <translation>Zeigen oder verbergen, was hinter einer Warnung steht</translation>
+    </message>
+    <message>
+        <source>Quick Look</source>
+        <translation>Schnellansicht</translation>
+    </message>
+    <message>
+        <source>Space</source>
+        <translation>Leertaste</translation>
     </message>
     <message>
         <source>In a list of posts</source>
@@ -2147,8 +3156,12 @@
         <translation>Zum Posten anmelden</translation>
     </message>
     <message>
-        <source>Sample data — not connected</source>
-        <translation>Beispieldaten – nicht verbunden</translation>
+        <source>Not connected</source>
+        <translation>Nicht verbunden</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>OK</translation>
     </message>
     <message>
         <source>Your sign-in has expired</source>
@@ -2206,16 +3219,36 @@
         <translation>Wird gesucht …</translation>
     </message>
     <message>
+        <source>You&apos;re offline</source>
+        <translation>Du bist offline</translation>
+    </message>
+    <message>
         <source>Nothing here yet</source>
         <translation>Hier ist noch nichts</translation>
+    </message>
+    <message>
+        <source>Posts show up here as soon as the server answers again.</source>
+        <translation>Beiträge erscheinen hier, sobald der Server wieder antwortet.</translation>
     </message>
     <message>
         <source>Follow people and their posts show up here.</source>
         <translation>Folge Personen, dann erscheinen ihre Beiträge hier.</translation>
     </message>
     <message>
+        <source>For you ranks posts from the people you follow, what you read and what is popular. Follow a few people, or read a little.</source>
+        <translation>Für dich ordnet Beiträge von Personen, denen du folgst, was du liest und was beliebt ist. Folge ein paar Personen oder lies ein wenig.</translation>
+    </message>
+    <message>
         <source>No posts here yet.</source>
         <translation>Hier gibt es noch keine Beiträge.</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Erneut versuchen</translation>
+    </message>
+    <message>
+        <source>Find people to follow</source>
+        <translation>Personen zum Folgen finden</translation>
     </message>
     <message>
         <source>See what&apos;s happening on this server</source>
@@ -2265,6 +3298,14 @@
         <translation>Bild bearbeiten</translation>
     </message>
     <message>
+        <source>Where the subject is</source>
+        <translation>Wo das Motiv ist</translation>
+    </message>
+    <message>
+        <source>The arrow keys move the mark.</source>
+        <translation>Die Pfeiltasten verschieben die Markierung.</translation>
+    </message>
+    <message>
         <source>Click where the subject is, so a cropped preview keeps it in view.</source>
         <translation>Klicke dorthin, wo das Motiv ist, damit eine zugeschnittene Vorschau es zeigt.</translation>
     </message>
@@ -2276,8 +3317,8 @@
 <context>
     <name>MediaGrid</name>
     <message>
-        <source>Sensitive content</source>
-        <translation>Sensibler Inhalt</translation>
+        <source>Sensitive content. Show</source>
+        <translation>Heikler Inhalt. Anzeigen</translation>
     </message>
     <message>
         <source>Media without a description</source>
@@ -2329,6 +3370,44 @@
     <message>
         <source>Close</source>
         <translation>Schließen</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation>Zurück</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Weiter</translation>
+    </message>
+</context>
+<context>
+    <name>MemoriesWindow</name>
+    <message>
+        <source>On this day</source>
+        <translation>An diesem Tag</translation>
+    </message>
+    <message>
+        <source>Nothing from this day in earlier years.</source>
+        <translation>Von diesem Tag gibt es aus früheren Jahren nichts.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n year(s) ago</source>
+        <translation>
+            <numerusform>Vor %n Jahr</numerusform>
+            <numerusform>Vor %n Jahren</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>This week</source>
+        <translation>Diese Woche</translation>
+    </message>
+    <message>
+        <source>Weekly recap</source>
+        <translation>Wochenrückblick</translation>
+    </message>
+    <message>
+        <source>Once a week, a line at the top of your feed says how much you posted against the week before. Counted on your server, shown to you alone.</source>
+        <translation>Einmal in der Woche sagt eine Zeile oben in deinem Feed, wie viel du im Vergleich zur Woche davor geschrieben hast. Gezählt auf deinem Server, nur für dich zu sehen.</translation>
     </message>
 </context>
 <context>
@@ -2382,6 +3461,14 @@
     <message>
         <source>Moderation</source>
         <translation>Moderation</translation>
+    </message>
+    <message>
+        <source>Limit %1?</source>
+        <translation>%1 einschränken?</translation>
+    </message>
+    <message>
+        <source>Their posts are only shown to people who follow them. You can lift it again.</source>
+        <translation>Die Beiträge sehen nur noch Leute, die diesem Konto folgen. Du kannst das wieder aufheben.</translation>
     </message>
     <message>
         <source>Moderating needs one more permission</source>
@@ -2501,45 +3588,179 @@
     </message>
 </context>
 <context>
-    <name>NextcloudExtras</name>
+    <name>MovingAway</name>
     <message>
-        <source>Statistics</source>
-        <translation>Statistiken</translation>
-    </message>
-    <message numerus="yes">
-        <source>%n days</source>
-        <translation>
-            <numerusform>%n Tag</numerusform>
-            <numerusform>%n Tage</numerusform>
-        </translation>
+        <source>Moving away needs your Nextcloud account connected in Settings, because your server asks for it before anything this final.</source>
+        <translation>Zum Wegziehen muss dein Nextcloud-Konto in den Einstellungen verbunden sein, denn dein Server fragt vor etwas so Endgültigem danach.</translation>
     </message>
     <message>
-        <source>Export as CSV…</source>
-        <translation>Als CSV exportieren …</translation>
+        <source>This account has moved to %1.</source>
+        <translation>Dieses Konto ist nach %1 umgezogen.</translation>
     </message>
     <message>
-        <source>Your %1</source>
-        <translation>Dein %1</translation>
+        <source>Undo the move…</source>
+        <translation>Umzug rückgängig machen …</translation>
     </message>
     <message>
-        <source>Your year</source>
-        <translation>Dein Jahr</translation>
+        <source>Undo the move</source>
+        <translation>Umzug rückgängig machen</translation>
     </message>
     <message>
-        <source>Not ready yet</source>
-        <translation>Noch nicht fertig</translation>
+        <source>You can post and follow from here again afterwards. The followers who left don&apos;t come back by themselves.</source>
+        <translation>Danach kannst du von hier aus wieder schreiben und folgen. Die Follower, die gegangen sind, kommen nicht von selbst zurück.</translation>
     </message>
     <message>
-        <source>Save as image…</source>
-        <translation>Als Bild sichern …</translation>
+        <source>This account moved recently. It can move again on %1.</source>
+        <translation>Dieses Konto ist erst vor Kurzem umgezogen. Am %1 kann es wieder umziehen.</translation>
     </message>
     <message>
-        <source>Where this post went</source>
-        <translation>Wohin dieser Beitrag ging</translation>
+        <source>Address of the new account</source>
+        <translation>Adresse des neuen Kontos</translation>
     </message>
     <message>
-        <source>Nothing to show yet.</source>
-        <translation>Noch nichts zu zeigen.</translation>
+        <source>The new account has to name this one as an alias first. Your followers are moved; your posts stay here, and so does your copy.</source>
+        <translation>Das neue Konto muss dieses hier zuerst als Alias nennen. Deine Follower ziehen um; deine Beiträge bleiben hier, deine Kopie auch.</translation>
+    </message>
+    <message>
+        <source>Type %1 to confirm</source>
+        <translation>Gib zur Bestätigung %1 ein</translation>
+    </message>
+    <message>
+        <source>Your Bluesky account</source>
+        <translation>Dein Bluesky-Konto</translation>
+    </message>
+    <message>
+        <source>Switch it off</source>
+        <translation>Ausschalten</translation>
+    </message>
+    <message>
+        <source>Leave it as it is</source>
+        <translation>So lassen, wie es ist</translation>
+    </message>
+    <message>
+        <source>Move away…</source>
+        <translation>Wegziehen …</translation>
+    </message>
+    <message>
+        <source>Move this account to %1?</source>
+        <translation>Dieses Konto nach %1 umziehen?</translation>
+    </message>
+    <message>
+        <source>Your followers are told to follow the new account instead, and this one stops posting. Their servers do the rest; it cannot be pushed back by undoing it.</source>
+        <translation>Deine Follower werden gebeten, stattdessen dem neuen Konto zu folgen, und dieses schreibt nichts mehr. Den Rest machen ihre Server; auch wenn du es rückgängig machst, kommen sie nicht zurück.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <source>Move my followers</source>
+        <translation>Meine Follower umziehen</translation>
+    </message>
+    <message>
+        <source>Move this account</source>
+        <translation>Dieses Konto umziehen</translation>
+    </message>
+</context>
+<context>
+    <name>MovingHere</name>
+    <message>
+        <source>Your old account&apos;s address</source>
+        <translation>Adresse deines alten Kontos</translation>
+    </message>
+    <message>
+        <source>Look it up</source>
+        <translation>Nachsehen</translation>
+    </message>
+    <message>
+        <source>Follow who it follows (%1)</source>
+        <translation>Denselben Konten folgen (%1)</translation>
+    </message>
+    <message>
+        <source>· hidden there; use its export file</source>
+        <translation>· dort verborgen; nimm die Exportdatei</translation>
+    </message>
+    <message>
+        <source>Bring its public posts over (%1)</source>
+        <translation>Die öffentlichen Beiträge mitnehmen (%1)</translation>
+    </message>
+    <message>
+        <source>Fetch the photos and videos too</source>
+        <translation>Auch die Fotos und Videos holen</translation>
+    </message>
+    <message>
+        <source>Move here from %1</source>
+        <translation>Von %1 hierher umziehen</translation>
+    </message>
+    <message>
+        <source>Follows and posts are copied a few at a time; the imports above say how far it got. The followers themselves come when the old server is told to move.</source>
+        <translation>Was du verfolgst und deine Beiträge werden nach und nach kopiert; die Importe oben zeigen, wie weit es ist. Die Follower selbst kommen, wenn der alte Server vom Umzug erfährt.</translation>
+    </message>
+    <message>
+        <source>Tell %1 to move its followers…</source>
+        <translation>%1 bitten, die Follower mitzuschicken …</translation>
+    </message>
+    <message>
+        <source>Opens the old server in your browser</source>
+        <translation>Öffnet den alten Server in deinem Browser</translation>
+    </message>
+    <message>
+        <source>This account is an alias of the old one&apos;s now. On the old server, choose to move and name this account; its followers come along.</source>
+        <translation>Dieses Konto ist jetzt ein Alias des alten. Wähle auf dem alten Server den Umzug und nenne dieses Konto; die Follower kommen mit.</translation>
+    </message>
+    <message>
+        <source>Waiting for %1 to confirm the move.</source>
+        <translation>Warte darauf, dass %1 den Umzug bestätigt.</translation>
+    </message>
+    <message>
+        <source>%1 has moved its followers here.</source>
+        <translation>%1 hat die Follower hierher umgezogen.</translation>
+    </message>
+    <message>
+        <source>The move did not finish.</source>
+        <translation>Der Umzug wurde nicht fertig.</translation>
+    </message>
+</context>
+<context>
+    <name>MovingWindow</name>
+    <message>
+        <source>Moving your account</source>
+        <translation>Dein Konto umziehen</translation>
+    </message>
+    <message>
+        <source>Take a copy</source>
+        <translation>Eine Kopie sichern</translation>
+    </message>
+    <message>
+        <source>Bring something here</source>
+        <translation>Etwas hierher holen</translation>
+    </message>
+    <message>
+        <source>Move here from another account</source>
+        <translation>Von einem anderen Konto hierher umziehen</translation>
+    </message>
+    <message>
+        <source>Aliases</source>
+        <translation>Aliasse</translation>
+    </message>
+    <message>
+        <source>Move away from here</source>
+        <translation>Von hier wegziehen</translation>
+    </message>
+    <message>
+        <source>People you knew elsewhere</source>
+        <translation>Personen, die du von anderswo kennst</translation>
+    </message>
+</context>
+<context>
+    <name>NextcloudNeeded</name>
+    <message>
+        <source>This needs a connection to the Nextcloud your account lives on.</source>
+        <translation>Dafür braucht es eine Verbindung zu der Nextcloud, auf der dein Konto liegt.</translation>
+    </message>
+    <message>
+        <source>Connect your Nextcloud…</source>
+        <translation>Deine Nextcloud verbinden …</translation>
     </message>
 </context>
 <context>
@@ -2573,10 +3794,6 @@
         <translation>Abbrechen</translation>
     </message>
     <message>
-        <source>Keep drafts in sync through Nextcloud</source>
-        <translation>Entwürfe über Nextcloud abgleichen</translation>
-    </message>
-    <message>
         <source>Use your Nextcloud Assistant</source>
         <translation>Deinen Nextcloud-Assistenten verwenden</translation>
     </message>
@@ -2601,36 +3818,24 @@
         <translation>Auf deinem Server</translation>
     </message>
     <message>
-        <source>Label posts made with AI</source>
-        <translation>Mit KI erstellte Beiträge kennzeichnen</translation>
+        <source>Sync drafts</source>
+        <translation>Entwürfe abgleichen</translation>
     </message>
     <message>
-        <source>Posts marked as made with AI carry a label for everyone.</source>
-        <translation>Als KI-erstellt markierte Beiträge tragen für alle ein Label.</translation>
+        <source>Keeps your drafts in the Aloha Social/Drafts folder of your Nextcloud, so a post started on one device can be finished on another. Photos already uploaded go with them.</source>
+        <translation>Hält deine Entwürfe im Ordner Aloha Social/Drafts deiner Nextcloud, damit du einen Beitrag auf einem Gerät anfangen und auf einem anderen fertig schreiben kannst. Schon hochgeladene Fotos kommen mit.</translation>
     </message>
     <message>
-        <source>Comments on shared files</source>
-        <translation>Kommentare zu geteilten Dateien</translation>
+        <source>Syncing drafts…</source>
+        <translation>Entwürfe werden abgeglichen …</translation>
     </message>
     <message>
-        <source>Comments on files you share in Nextcloud appear here as replies.</source>
-        <translation>Kommentare zu Dateien, die du in Nextcloud teilst, erscheinen hier als Antworten.</translation>
+        <source>Last synced %1</source>
+        <translation>Zuletzt abgeglichen %1</translation>
     </message>
     <message>
-        <source>Deliver notifications to Nextcloud</source>
-        <translation>Benachrichtigungen an Nextcloud senden</translation>
-    </message>
-    <message>
-        <source>Activities also show in Nextcloud&apos;s own notifications.</source>
-        <translation>Aktivitäten erscheinen auch in den Benachrichtigungen von Nextcloud.</translation>
-    </message>
-    <message>
-        <source>Direct messages from anyone</source>
-        <translation>Direktnachrichten von allen</translation>
-    </message>
-    <message>
-        <source>Off: only people you follow can start a conversation with you.</source>
-        <translation>Aus: Nur Personen, denen du folgst, können ein Gespräch mit dir beginnen.</translation>
+        <source>When Nextcloud tells you</source>
+        <translation>Wann Nextcloud dir Bescheid sagt</translation>
     </message>
     <message>
         <source>Backup</source>
@@ -2688,36 +3893,181 @@
         <translation>Apps mit Zugriff auf dein Konto</translation>
     </message>
     <message>
-        <source>An app</source>
-        <translation>Eine App</translation>
+        <source>Take a copy</source>
+        <translation>Eine Kopie sichern</translation>
     </message>
     <message>
-        <source>Revoke</source>
-        <translation>Widerrufen</translation>
+        <source>Moving your account…</source>
+        <translation>Dein Konto umziehen …</translation>
+    </message>
+    <message>
+        <source>Delete this Social account…</source>
+        <translation>Dieses Social-Konto löschen …</translation>
     </message>
     <message>
         <source>Video channels</source>
         <translation>Videokanäle</translation>
     </message>
-    <message>
-        <source>New channel name</source>
-        <translation>Name des neuen Kanals</translation>
+</context>
+<context>
+    <name>NotificationDelivery</name>
+    <message numerus="yes">
+        <source>%n follows</source>
+        <translation>
+            <numerusform>%n neuer Follower</numerusform>
+            <numerusform>%n neue Follower</numerusform>
+        </translation>
     </message>
     <message>
-        <source>Create</source>
-        <translation>Erstellen</translation>
+        <source>Follows</source>
+        <translation>Neue Follower</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n likes</source>
+        <translation>
+            <numerusform>%n Mal favorisiert</numerusform>
+            <numerusform>%n Mal favorisiert</numerusform>
+        </translation>
     </message>
     <message>
-        <source>Your data</source>
-        <translation>Deine Daten</translation>
+        <source>Likes</source>
+        <translation>Favoriten</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n boosts</source>
+        <translation>
+            <numerusform>%n Mal geteilt</numerusform>
+            <numerusform>%n Mal geteilt</numerusform>
+        </translation>
     </message>
     <message>
-        <source>Export your posts and people…</source>
-        <translation>Deine Beiträge und Personen exportieren …</translation>
+        <source>Boosts</source>
+        <translation>Geteilte Beiträge</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n polls</source>
+        <translation>
+            <numerusform>%n Umfrage</numerusform>
+            <numerusform>%n Umfragen</numerusform>
+        </translation>
     </message>
     <message>
-        <source>Moving to or from another server, and deleting the account, are done on the web, where your server can ask who you are.</source>
-        <translation>Umziehen von oder zu einem anderen Server und das Löschen des Kontos geschehen im Web, wo dein Server prüfen kann, wer du bist.</translation>
+        <source>Polls</source>
+        <translation>Umfragen</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n new posts</source>
+        <translation>
+            <numerusform>%n neuer Beitrag</numerusform>
+            <numerusform>%n neue Beiträge</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>New posts</source>
+        <translation>Neue Beiträge</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n edits</source>
+        <translation>
+            <numerusform>%n Bearbeitung</numerusform>
+            <numerusform>%n Bearbeitungen</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Edits</source>
+        <translation>Bearbeitungen</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n notices from your server</source>
+        <translation>
+            <numerusform>%n Hinweis deines Servers</numerusform>
+            <numerusform>%n Hinweise deines Servers</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Notices from your server</source>
+        <translation>Hinweise deines Servers</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n notifications</source>
+        <translation>
+            <numerusform>%n Benachrichtigung</numerusform>
+            <numerusform>%n Benachrichtigungen</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>NotificationDeliverySettings</name>
+    <message>
+        <source>Delivery</source>
+        <translation>Zustellung</translation>
+    </message>
+    <message>
+        <source>As they arrive</source>
+        <translation>Sobald sie eintreffen</translation>
+    </message>
+    <message>
+        <source>In a digest</source>
+        <translation>In einer Zusammenfassung</translation>
+    </message>
+    <message>
+        <source>Bundle likes, boosts and follows into one notification an hour</source>
+        <translation>Favoriten, geteilte Beiträge und neue Follower zu einer Benachrichtigung pro Stunde bündeln</translation>
+    </message>
+    <message>
+        <source>Digest %1</source>
+        <translation>Zusammenfassung %1</translation>
+    </message>
+    <message>
+        <source>Add digest time</source>
+        <translation>Uhrzeit hinzufügen</translation>
+    </message>
+    <message>
+        <source>Remove last digest time</source>
+        <translation>Letzte Uhrzeit entfernen</translation>
+    </message>
+    <message>
+        <source>Notifications are grouped and shown at these hours. Mentions and direct messages always come through at once. Quiet hours override digest times.</source>
+        <translation>Benachrichtigungen werden gesammelt und zu diesen Uhrzeiten gezeigt. Erwähnungen und Direktnachrichten kommen immer sofort. Ruhezeiten gehen vor.</translation>
+    </message>
+</context>
+<context>
+    <name>NotificationEventDialog</name>
+    <message>
+        <source>Moderation warning</source>
+        <translation>Moderationshinweis</translation>
+    </message>
+    <message>
+        <source>Lost connections</source>
+        <translation>Verlorene Verbindungen</translation>
+    </message>
+    <message>
+        <source>When a server or an account is blocked or suspended, the follows between you and them end. Following them again is not possible while the block lasts.</source>
+        <translation>Wenn ein Server oder ein Konto gesperrt wird, enden die Verbindungen zwischen euch. Solange die Sperre gilt, könnt ihr euch nicht wieder folgen.</translation>
+    </message>
+    <message>
+        <source>Your appeal was approved.</source>
+        <translation>Deinem Einspruch wurde stattgegeben.</translation>
+    </message>
+    <message>
+        <source>Your appeal was rejected.</source>
+        <translation>Dein Einspruch wurde abgelehnt.</translation>
+    </message>
+    <message>
+        <source>Your appeal is waiting for a moderator.</source>
+        <translation>Dein Einspruch wartet auf die Moderation.</translation>
+    </message>
+    <message>
+        <source>This came from the moderators of your server.</source>
+        <translation>Das kommt von der Moderation deines Servers.</translation>
+    </message>
+    <message>
+        <source>Appeal this decision</source>
+        <translation>Einspruch einlegen</translation>
+    </message>
+    <message>
+        <source>Opens your server&apos;s website.</source>
+        <translation>Öffnet die Website deines Servers.</translation>
     </message>
 </context>
 <context>
@@ -2828,12 +4178,113 @@
         <source>More</source>
         <translation>Mehr</translation>
     </message>
+    <message>
+        <source>Accepted</source>
+        <translation>Angenommen</translation>
+    </message>
+    <message>
+        <source>Declined</source>
+        <translation>Abgelehnt</translation>
+    </message>
+    <message>
+        <source>Accept</source>
+        <translation>Annehmen</translation>
+    </message>
+    <message>
+        <source>Accept %1</source>
+        <translation>%1 annehmen</translation>
+    </message>
+    <message>
+        <source>Decline</source>
+        <translation>Ablehnen</translation>
+    </message>
+    <message>
+        <source>Decline %1</source>
+        <translation>%1 ablehnen</translation>
+    </message>
     <message numerus="yes">
         <source>Show all %n others</source>
         <translation>
             <numerusform>Den %n anderen anzeigen</numerusform>
             <numerusform>Alle %n anderen anzeigen</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Show everyone</source>
+        <translation>Alle anzeigen</translation>
+    </message>
+</context>
+<context>
+    <name>PasswordDialog</name>
+    <message>
+        <source>Your server wants to be sure it is you. Type your Nextcloud password; it is sent once and not kept.</source>
+        <translation>Dein Server möchte sicher sein, dass du es bist. Gib dein Nextcloud-Passwort ein; es wird einmal gesendet und nicht aufbewahrt.</translation>
+    </message>
+    <message>
+        <source>Nextcloud password</source>
+        <translation>Nextcloud-Passwort</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <source>Confirm</source>
+        <translation>Bestätigen</translation>
+    </message>
+</context>
+<context>
+    <name>PeopleElsewhere</name>
+    <message>
+        <source>Looking people up goes through your Nextcloud. Connect it to do it here.</source>
+        <translation>Die Suche nach Personen läuft über deine Nextcloud. Verbinde sie, um das hier zu tun.</translation>
+    </message>
+    <message>
+        <source>Find people from an Instagram archive…</source>
+        <translation>Personen aus einem Instagram-Archiv finden …</translation>
+    </message>
+    <message>
+        <source>There is nobody in that archive.</source>
+        <translation>In diesem Archiv ist niemand.</translation>
+    </message>
+    <message>
+        <source>Looked up %1 of %2…</source>
+        <translation>%1 von %2 nachgesehen …</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n handle(s) found in the archive, none of them on the fediverse yet.</source>
+        <translation>
+            <numerusform>%n Handle im Archiv gefunden, noch nicht im Fediverse.</numerusform>
+            <numerusform>%n Handles im Archiv gefunden, noch keins davon im Fediverse.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1 of %2 are on the fediverse.</source>
+        <translation>%1 von %2 sind im Fediverse.</translation>
+    </message>
+    <message>
+        <source>Asked for; the imports above say how far it got</source>
+        <translation>Angefragt; die Importe oben zeigen, wie weit es ist</translation>
+    </message>
+    <message>
+        <source>Follow them all</source>
+        <translation>Allen folgen</translation>
+    </message>
+    <message>
+        <source>The archive is read for the handles people wrote in their profiles. Nothing from it is kept.</source>
+        <translation>Das Archiv wird nach den Handles durchsucht, die Leute in ihre Profile geschrieben haben. Nichts daraus wird aufbewahrt.</translation>
+    </message>
+    <message>
+        <source>Find people from an Instagram archive</source>
+        <translation>Personen aus einem Instagram-Archiv finden</translation>
+    </message>
+    <message>
+        <source>ZIP archives (*.zip)</source>
+        <translation>ZIP-Archive (*.zip)</translation>
+    </message>
+    <message>
+        <source>All files (*)</source>
+        <translation>Alle Dateien (*)</translation>
     </message>
 </context>
 <context>
@@ -2929,6 +4380,18 @@
 <context>
     <name>PollEditor</name>
     <message>
+        <source>The poll stays as it is. This server doesn&apos;t change it.</source>
+        <translation>Die Umfrage bleibt, wie sie ist. Dieser Server ändert sie nicht.</translation>
+    </message>
+    <message>
+        <source>The poll has ended. When you save, this server opens it again for a few minutes.</source>
+        <translation>Die Umfrage ist beendet. Wenn du speicherst, öffnet dieser Server sie noch einmal für ein paar Minuten.</translation>
+    </message>
+    <message>
+        <source>Changing the answers starts the count again.</source>
+        <translation>Wenn du die Antworten änderst, beginnt die Zählung von vorn.</translation>
+    </message>
+    <message>
         <source>Answer %1</source>
         <translation>Antwort %1</translation>
     </message>
@@ -2953,8 +4416,16 @@
         <translation>Mehrere Antworten erlauben</translation>
     </message>
     <message>
+        <source>Hide results until it ends</source>
+        <translation>Ergebnisse bis zum Ende verbergen</translation>
+    </message>
+    <message>
         <source>Closes after</source>
         <translation>Endet nach</translation>
+    </message>
+    <message>
+        <source>Closes</source>
+        <translation>Endet</translation>
     </message>
     <message>
         <source>1 hour</source>
@@ -3011,6 +4482,29 @@
     </message>
 </context>
 <context>
+    <name>PopularMedia</name>
+    <message>
+        <source>Post by %1</source>
+        <translation>Beitrag von %1</translation>
+    </message>
+    <message>
+        <source>Looking…</source>
+        <translation>Wird gesucht …</translation>
+    </message>
+    <message>
+        <source>No videos trending</source>
+        <translation>Gerade keine beliebten Videos</translation>
+    </message>
+    <message>
+        <source>No photos trending</source>
+        <translation>Gerade keine beliebten Fotos</translation>
+    </message>
+    <message>
+        <source>What people here are looking at appears once there is enough of it.</source>
+        <translation>Was sich die Leute hier ansehen, erscheint, sobald es genug davon gibt.</translation>
+    </message>
+</context>
+<context>
     <name>PostDetail</name>
     <message>
         <source>Shows the edit history</source>
@@ -3049,6 +4543,42 @@
     <message>
         <source>Reply</source>
         <translation>Antworten</translation>
+    </message>
+</context>
+<context>
+    <name>PostExtras</name>
+    <message>
+        <source>Shows the public posts made here</source>
+        <translation>Zeigt die öffentlichen Beiträge, die hier entstanden sind</translation>
+    </message>
+    <message numerus="yes">
+        <source>With %1 and %n other(s)</source>
+        <translation>
+            <numerusform>Mit %1 und %n weiteren Person</numerusform>
+            <numerusform>Mit %1 und %n weiteren Personen</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>With %1</source>
+        <translation>Mit %1</translation>
+    </message>
+    <message>
+        <source>Opens their profile</source>
+        <translation>Öffnet das Profil</translation>
+    </message>
+</context>
+<context>
+    <name>PostLine</name>
+    <message numerus="yes">
+        <source>%n attachment(s)</source>
+        <translation>
+            <numerusform>%n Anhang</numerusform>
+            <numerusform>%n Anhänge</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>A post without words</source>
+        <translation>Ein Beitrag ohne Worte</translation>
     </message>
 </context>
 <context>
@@ -3150,6 +4680,26 @@
         <translation>%1 zu einer Liste hinzufügen …</translation>
     </message>
     <message>
+        <source>Show fewer like this</source>
+        <translation>Weniger davon zeigen</translation>
+    </message>
+    <message>
+        <source>Show reply again</source>
+        <translation>Antwort wieder anzeigen</translation>
+    </message>
+    <message>
+        <source>Hide reply</source>
+        <translation>Antwort ausblenden</translation>
+    </message>
+    <message>
+        <source>Tag people…</source>
+        <translation>Personen markieren …</translation>
+    </message>
+    <message>
+        <source>Take my name off this photo</source>
+        <translation>Meinen Namen von diesem Foto nehmen</translation>
+    </message>
+    <message>
         <source>Archive</source>
         <translation>Archivieren</translation>
     </message>
@@ -3170,8 +4720,36 @@
         <translation>Wer antworten darf</translation>
     </message>
     <message>
-        <source>Anyone</source>
+        <source>Everyone</source>
         <translation>Alle</translation>
+    </message>
+    <message>
+        <source>Only people you mention</source>
+        <translation>Nur Personen, die du erwähnst</translation>
+    </message>
+    <message>
+        <source>Nobody</source>
+        <translation>Niemand</translation>
+    </message>
+    <message>
+        <source>Who may quote this</source>
+        <translation>Wer das zitieren darf</translation>
+    </message>
+    <message>
+        <source>Anybody</source>
+        <translation>Alle</translation>
+    </message>
+    <message>
+        <source>People who follow me</source>
+        <translation>Personen, die mir folgen</translation>
+    </message>
+    <message>
+        <source>Nobody but me</source>
+        <translation>Nur ich</translation>
+    </message>
+    <message>
+        <source>Add to Nextcloud Calendar</source>
+        <translation>Zum Nextcloud-Kalender hinzufügen</translation>
     </message>
     <message>
         <source>Your followers</source>
@@ -3180,26 +4758,6 @@
     <message>
         <source>People you follow</source>
         <translation>Personen, denen du folgst</translation>
-    </message>
-    <message>
-        <source>Only people mentioned</source>
-        <translation>Nur erwähnte Personen</translation>
-    </message>
-    <message>
-        <source>No one</source>
-        <translation>Niemand</translation>
-    </message>
-    <message>
-        <source>Add to calendar</source>
-        <translation>Zum Kalender hinzufügen</translation>
-    </message>
-    <message>
-        <source>Added to your calendar</source>
-        <translation>Zu deinem Kalender hinzugefügt</translation>
-    </message>
-    <message>
-        <source>This post has no event to add</source>
-        <translation>Dieser Beitrag enthält keinen Termin</translation>
     </message>
     <message>
         <source>Quote…</source>
@@ -3231,6 +4789,27 @@
     <message>
         <source>Main Menu</source>
         <translation>Hauptmenü</translation>
+    </message>
+</context>
+<context>
+    <name>ProfileCollections</name>
+    <message>
+        <source>Collections</source>
+        <translation>Sammlungen</translation>
+    </message>
+    <message numerus="yes">
+        <source>Collection %1, %n post(s)</source>
+        <translation>
+            <numerusform>Sammlung %1, %n Beitrag</numerusform>
+            <numerusform>Sammlung %1, %n Beiträge</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n post(s)</source>
+        <translation>
+            <numerusform>%n Beitrag</numerusform>
+            <numerusform>%n Beiträge</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -3383,6 +4962,18 @@
         <translation>Hervorgehobener Hashtag %1</translation>
     </message>
     <message>
+        <source>Edit…</source>
+        <translation>Bearbeiten …</translation>
+    </message>
+    <message>
+        <source>Feature hashtags…</source>
+        <translation>Hashtags hervorheben …</translation>
+    </message>
+    <message>
+        <source>Featured hashtags</source>
+        <translation>Hervorgehobene Hashtags</translation>
+    </message>
+    <message>
         <source>People you feature</source>
         <translation>Leute, die du empfiehlst</translation>
     </message>
@@ -3417,10 +5008,6 @@
     <message>
         <source>Private to you.</source>
         <translation>Nur für dich.</translation>
-    </message>
-    <message>
-        <source>Loading…</source>
-        <translation>Wird geladen …</translation>
     </message>
     <message>
         <source>Nothing here yet</source>
@@ -3538,6 +5125,30 @@
         <translation>%1 hat dich auf einem Foto markiert</translation>
     </message>
     <message>
+        <source>%1 requested to follow you</source>
+        <translation>%1 möchte dir folgen</translation>
+    </message>
+    <message>
+        <source>You received a moderation warning</source>
+        <translation>Du hast einen Moderationshinweis erhalten</translation>
+    </message>
+    <message>
+        <source>Some of your follow relationships were severed</source>
+        <translation>Einige deiner Folge-Verbindungen wurden getrennt</translation>
+    </message>
+    <message>
+        <source>%1 reported %2</source>
+        <translation>%1 hat %2 gemeldet</translation>
+    </message>
+    <message>
+        <source>%1 filed a report</source>
+        <translation>%1 hat eine Meldung eingereicht</translation>
+    </message>
+    <message>
+        <source>Your %1 in review is ready</source>
+        <translation>Dein Jahresrückblick %1 ist fertig</translation>
+    </message>
+    <message>
         <source>Your year in review is ready</source>
         <translation>Dein Jahresrückblick ist da</translation>
     </message>
@@ -3577,6 +5188,10 @@
         </translation>
     </message>
     <message>
+        <source>%1 and others</source>
+        <translation>%1 und andere</translation>
+    </message>
+    <message>
         <source>%1 liked your post</source>
         <translation>%1 hat deinen Beitrag favorisiert</translation>
     </message>
@@ -3587,10 +5202,6 @@
     <message>
         <source>%1 followed you</source>
         <translation>%1 folgt dir jetzt</translation>
-    </message>
-    <message>
-        <source>%1 asked to follow you</source>
-        <translation>%1 möchte dir folgen</translation>
     </message>
     <message>
         <source>%1 sent you a private message</source>
@@ -3613,24 +5224,52 @@
         <translation>%1 hat einen Beitrag bearbeitet</translation>
     </message>
     <message>
-        <source>A moderator has sent you a warning</source>
-        <translation>Eine Moderation hat dir eine Verwarnung geschickt</translation>
-    </message>
-    <message>
-        <source>Some of your follows were severed</source>
-        <translation>Einige deiner Verbindungen wurden getrennt</translation>
-    </message>
-    <message>
         <source>%1 signed up</source>
         <translation>%1 hat sich registriert</translation>
     </message>
     <message>
-        <source>A new report was filed</source>
-        <translation>Eine neue Meldung ist eingegangen</translation>
-    </message>
-    <message>
         <source>%1 did something</source>
         <translation>%1 hat etwas getan</translation>
+    </message>
+    <message>
+        <source>Your account has been disabled.</source>
+        <translation>Dein Konto wurde deaktiviert.</translation>
+    </message>
+    <message>
+        <source>Some of your posts have been marked as sensitive.</source>
+        <translation>Einige deiner Beiträge wurden als sensibel markiert.</translation>
+    </message>
+    <message>
+        <source>Some of your posts have been removed.</source>
+        <translation>Einige deiner Beiträge wurden entfernt.</translation>
+    </message>
+    <message>
+        <source>Your posts will be marked as sensitive from now on.</source>
+        <translation>Deine Beiträge werden ab jetzt als sensibel markiert.</translation>
+    </message>
+    <message>
+        <source>Your account has been limited.</source>
+        <translation>Dein Konto wurde eingeschränkt.</translation>
+    </message>
+    <message>
+        <source>Your account has been suspended.</source>
+        <translation>Dein Konto wurde gesperrt.</translation>
+    </message>
+    <message>
+        <source>Your account has received a moderation warning.</source>
+        <translation>Dein Konto hat einen Moderationshinweis erhalten.</translation>
+    </message>
+    <message>
+        <source>A moderator suspended %1. You can no longer receive updates from them or interact with them.</source>
+        <translation>Die Moderation hat %1 gesperrt. Du bekommst von dort nichts Neues mehr und kannst nicht mehr mit dem Konto interagieren.</translation>
+    </message>
+    <message>
+        <source>You blocked %1. Followers removed: %2. Follows removed: %3.</source>
+        <translation>Du hast %1 blockiert. Entfernte Follower: %2. Entfernte Gefolgte: %3.</translation>
+    </message>
+    <message>
+        <source>A moderator blocked %1. Followers removed: %2. Follows removed: %3.</source>
+        <translation>Die Moderation hat %1 blockiert. Entfernte Follower: %2. Entfernte Gefolgte: %3.</translation>
     </message>
     <message>
         <source>Today</source>
@@ -3689,10 +5328,6 @@
         <translation>Windows hat die Änderung nicht angenommen.</translation>
     </message>
     <message>
-        <source>Opening at login is not available in the Flatpak yet.</source>
-        <translation>Öffnen bei der Anmeldung ist im Flatpak noch nicht verfügbar.</translation>
-    </message>
-    <message>
         <source>Opening at login is not available on this system.</source>
         <translation>Öffnen bei der Anmeldung ist auf diesem System nicht verfügbar.</translation>
     </message>
@@ -3721,18 +5356,6 @@
         <translation>deinem Schlüsselbund</translation>
     </message>
     <message>
-        <source>your system keyring</source>
-        <translation>deinem Systemschlüsselbund</translation>
-    </message>
-    <message>
-        <source>Windows Credential Manager</source>
-        <translation>der Windows-Anmeldeinformationsverwaltung</translation>
-    </message>
-    <message>
-        <source>Aloha Social sign-in</source>
-        <translation>Anmeldung bei Aloha Social</translation>
-    </message>
-    <message>
         <source>Notifications are turned off for Aloha Social in System Settings → Notifications.</source>
         <translation>Benachrichtigungen für Aloha Social sind in Systemeinstellungen → Mitteilungen ausgeschaltet.</translation>
     </message>
@@ -3743,6 +5366,10 @@
     <message>
         <source>This copy of Aloha Social is not an installed app, so it cannot open at login.</source>
         <translation>Diese Kopie von Aloha Social ist keine installierte App und kann daher nicht bei der Anmeldung öffnen.</translation>
+    </message>
+    <message>
+        <source>Filtered: %1</source>
+        <translation>Gefiltert: %1</translation>
     </message>
 </context>
 <context>
@@ -3896,61 +5523,6 @@
     </message>
 </context>
 <context>
-    <name>SafetyPledgeDialog</name>
-    <message>
-        <source>Before you start</source>
-        <translation>Bevor du loslegst</translation>
-    </message>
-    <message>
-        <source>Aloha Social shows posts from servers across the fediverse. Those servers are run by other people, and this app does not control what they publish.</source>
-        <translation>Aloha Social zeigt Beiträge von Servern im gesamten Fediverse. Diese Server werden von anderen betrieben, und diese App hat keinen Einfluss darauf, was dort veröffentlicht wird.</translation>
-    </message>
-    <message>
-        <source>No abuse, ever</source>
-        <translation>Kein Missbrauch, niemals</translation>
-    </message>
-    <message>
-        <source>There is zero tolerance for objectionable content and abusive behaviour.</source>
-        <translation>Für anstößige Inhalte und missbräuchliches Verhalten gibt es null Toleranz.</translation>
-    </message>
-    <message>
-        <source>You are in control</source>
-        <translation>Du hast die Kontrolle</translation>
-    </message>
-    <message>
-        <source>Report any post or account, and block or mute anyone, from anywhere in the app.</source>
-        <translation>Melde jeden Beitrag und jedes Konto, und blockiere oder stummschalte jeden, überall in der App.</translation>
-    </message>
-    <message>
-        <source>Moderators, not magic</source>
-        <translation>Moderation statt Magie</translation>
-    </message>
-    <message>
-        <source>Reports go to your server&apos;s moderators, and optionally to the poster&apos;s server too.</source>
-        <translation>Meldungen gehen an die Moderation deines Servers und optional auch an den Server der Person, die den Beitrag verfasst hat.</translation>
-    </message>
-    <message>
-        <source>Gone means gone</source>
-        <translation>Weg ist weg</translation>
-    </message>
-    <message>
-        <source>Accounts that abuse other people are removed from your view as soon as you block them.</source>
-        <translation>Konten, die andere belästigen, verschwinden aus deiner Ansicht, sobald du sie blockierst.</translation>
-    </message>
-    <message>
-        <source>By continuing you agree to use Aloha Social without posting or promoting objectionable content, and to accept that other people&apos;s servers set their own rules.</source>
-        <translation>Wenn du fortfährst, stimmst du zu, Aloha Social zu nutzen, ohne anstößige Inhalte zu veröffentlichen oder zu bewerben, und akzeptierst, dass die Server anderer Leute ihre eigenen Regeln festlegen.</translation>
-    </message>
-    <message>
-        <source>Not now</source>
-        <translation>Nicht jetzt</translation>
-    </message>
-    <message>
-        <source>Agree and continue</source>
-        <translation>Zustimmen und fortfahren</translation>
-    </message>
-</context>
-<context>
     <name>SavedFeedPane</name>
     <message>
         <source>Close</source>
@@ -3979,10 +5551,6 @@
     <message>
         <source>Refresh</source>
         <translation>Aktualisieren</translation>
-    </message>
-    <message>
-        <source>Loading…</source>
-        <translation>Wird geladen …</translation>
     </message>
     <message>
         <source>Nothing here yet.</source>
@@ -4064,6 +5632,95 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     <message>
         <source>Show more</source>
         <translation>Mehr anzeigen</translation>
+    </message>
+</context>
+<context>
+    <name>ServerPagesHost</name>
+    <message>
+        <source>Bluesky</source>
+        <translation>Bluesky</translation>
+    </message>
+    <message>
+        <source>For you settings</source>
+        <translation>Einstellungen für Für dich</translation>
+    </message>
+    <message>
+        <source>Statistics</source>
+        <translation>Statistiken</translation>
+    </message>
+    <message>
+        <source>Your year</source>
+        <translation>Dein Jahr</translation>
+    </message>
+    <message>
+        <source>On this day</source>
+        <translation>An diesem Tag</translation>
+    </message>
+    <message>
+        <source>Starter packs</source>
+        <translation>Starterpakete</translation>
+    </message>
+    <message>
+        <source>Featured hashtags</source>
+        <translation>Hervorgehobene Hashtags</translation>
+    </message>
+    <message>
+        <source>Moving your account</source>
+        <translation>Dein Konto umziehen</translation>
+    </message>
+    <message>
+        <source>Delete account</source>
+        <translation>Konto löschen</translation>
+    </message>
+</context>
+<context>
+    <name>ServerSection</name>
+    <message>
+        <source>This needs a connection to the Nextcloud your account lives on.</source>
+        <translation>Dafür braucht es eine Verbindung zu der Nextcloud, auf der dein Konto liegt.</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Erneut versuchen</translation>
+    </message>
+</context>
+<context>
+    <name>ServerSwitches</name>
+    <message>
+        <source>Hide posts made with AI</source>
+        <translation>Mit KI gemachte Beiträge ausblenden</translation>
+    </message>
+    <message>
+        <source>Posts that say they were made with AI, by a hashtag or by their photos, are left out of every timeline.</source>
+        <translation>Beiträge, die durch einen Hashtag oder ihre Fotos sagen, dass sie mit KI gemacht sind, fehlen in allen Timelines.</translation>
+    </message>
+    <message>
+        <source>Show replies as comments in Files</source>
+        <translation>Antworten als Kommentare in Dateien zeigen</translation>
+    </message>
+    <message>
+        <source>A reply to a post you made from a file in your Nextcloud is added to that file as a comment as well.</source>
+        <translation>Eine Antwort auf einen Beitrag, den du aus einer Datei in deiner Nextcloud gemacht hast, wird auch als Kommentar an diese Datei gehängt.</translation>
+    </message>
+    <message>
+        <source>Who can message you</source>
+        <translation>Wer dir schreiben darf</translation>
+    </message>
+    <message>
+        <source>Everybody</source>
+        <translation>Alle</translation>
+    </message>
+    <message>
+        <source>People you follow</source>
+        <translation>Personen, denen du folgst</translation>
+    </message>
+    <message>
+        <source>Nobody</source>
+        <translation>Niemand</translation>
+    </message>
+    <message>
+        <source>A message from somebody not allowed never reaches you. Conversations you started stay open.</source>
+        <translation>Eine Nachricht von jemandem, der nicht darf, erreicht dich nie. Unterhaltungen, die du angefangen hast, bleiben offen.</translation>
     </message>
 </context>
 <context>
@@ -4269,8 +5926,8 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Zahlen anzeigen</translation>
     </message>
     <message>
-        <source>Off, posts show no reply, boost or like counts. On a Nextcloud server this follows you to every app.</source>
-        <translation>Aus: Beiträge zeigen keine Zahlen für Antworten, Geteiltes oder Favoriten. Auf einem Nextcloud-Server gilt das in jeder App.</translation>
+        <source>How many likes, boosts, replies and followers there are. On a Nextcloud server this follows you to every app.</source>
+        <translation>Wie viele Likes, Boosts, Antworten und Follower es gibt. Auf einem Nextcloud-Server gilt das in jeder App.</translation>
     </message>
     <message>
         <source>Reduce motion</source>
@@ -4379,6 +6036,10 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     <message>
         <source>Each feed is its own screen. Only what this server can source is offered.</source>
         <translation>Jeder Feed ist eine eigene Ansicht. Angeboten wird nur, was dieser Server liefern kann.</translation>
+    </message>
+    <message>
+        <source>For you settings</source>
+        <translation>Einstellungen für Für dich</translation>
     </message>
     <message>
         <source>My Feed</source>
@@ -4509,6 +6170,10 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Neuer Beitrag von überall mit %1</translation>
     </message>
     <message>
+        <source>Your desktop did not set the shortcut up. Switch this off and on again to be asked once more.</source>
+        <translation>Dein Desktop hat das Tastenkürzel nicht eingerichtet. Schalte es aus und wieder ein, um noch einmal gefragt zu werden.</translation>
+    </message>
+    <message>
         <source>Another app already uses this shortcut.</source>
         <translation>Eine andere App nutzt dieses Tastenkürzel bereits.</translation>
     </message>
@@ -4592,6 +6257,14 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Löschen</translation>
     </message>
     <message>
+        <source>Delete the filter “%1”?</source>
+        <translation>Den Filter „%1“ löschen?</translation>
+    </message>
+    <message>
+        <source>What it hid is shown again. The filter can&apos;t be brought back.</source>
+        <translation>Was er ausgeblendet hat, erscheint wieder. Der Filter lässt sich nicht zurückholen.</translation>
+    </message>
+    <message>
         <source>New filter…</source>
         <translation>Neuer Filter …</translation>
     </message>
@@ -4634,6 +6307,10 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     <message>
         <source>Block server</source>
         <translation>Server blockieren</translation>
+    </message>
+    <message>
+        <source>Block everyone on %1?</source>
+        <translation>Alle auf %1 blockieren?</translation>
     </message>
     <message>
         <source>Nothing from a blocked server reaches you, and your followers there are removed.</source>
@@ -4724,6 +6401,10 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Quellcode</translation>
     </message>
     <message>
+        <source>Privacy policy</source>
+        <translation>Datenschutzerklärung</translation>
+    </message>
+    <message>
         <source>Report an Issue</source>
         <translation>Problem melden</translation>
     </message>
@@ -4732,12 +6413,32 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Tastaturkurzbefehle</translation>
     </message>
     <message>
+        <source>New versions</source>
+        <translation>Neue Versionen</translation>
+    </message>
+    <message>
+        <source>Version %1 is available.</source>
+        <translation>Version %1 ist verfügbar.</translation>
+    </message>
+    <message>
+        <source>Open Download Page</source>
+        <translation>Download-Seite öffnen</translation>
+    </message>
+    <message>
+        <source>Look for new versions once a day</source>
+        <translation>Einmal am Tag nach neuen Versionen suchen</translation>
+    </message>
+    <message>
+        <source>Asks github.com, where Aloha Social is published. It sends the version you have and nothing about you. You decide whether to download anything.</source>
+        <translation>Fragt github.com, wo Aloha Social veröffentlicht wird. Gesendet wird die Version, die du hast, und nichts über dich. Ob du etwas herunterlädst, entscheidest du.</translation>
+    </message>
+    <message>
         <source>Licences</source>
         <translation>Lizenzen</translation>
     </message>
     <message>
-        <source>Aloha Social is free software under the GNU GPL, version 3 or later. It uses Qt and libmpv under the GNU LGPL, linked so you can replace them with your own builds.</source>
-        <translation>Aloha Social ist freie Software unter der GNU GPL, Version 3 oder später. Es nutzt Qt und libmpv unter der GNU LGPL, so eingebunden, dass du sie durch eigene Builds ersetzen kannst.</translation>
+        <source>Aloha Social is free software under the GNU GPL, version 3 or later. It uses the libraries below, each under its own licence. They are separate files, which you can replace with your own builds.</source>
+        <translation>Aloha Social ist freie Software unter der GNU GPL, Version 3 oder neuer. Es nutzt die Bibliotheken unten, jede unter ihrer eigenen Lizenz. Sie sind eigene Dateien, die du durch selbst gebaute ersetzen kannst.</translation>
     </message>
     <message>
         <source>Show the %1 licence</source>
@@ -4922,6 +6623,10 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Stummschalten</translation>
     </message>
     <message>
+        <source>Look further back</source>
+        <translation>Weiter zurück suchen</translation>
+    </message>
+    <message>
         <source>J/K move  ·  Space play  ·  L like  ·  B boost  ·  M mute</source>
         <translation>J/K wechseln  ·  Leertaste abspielen  ·  L favorisieren  ·  B teilen  ·  M stumm</translation>
     </message>
@@ -4975,6 +6680,13 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     <message>
         <source>Aloha Social</source>
         <translation>Aloha Social</translation>
+    </message>
+    <message numerus="yes">
+        <source>%1, %n unread</source>
+        <translation>
+            <numerusform>%1, %n ungelesen</numerusform>
+            <numerusform>%1, %n ungelesen</numerusform>
+        </translation>
     </message>
     <message>
         <source>Sign in to use this</source>
@@ -5082,6 +6794,13 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     </message>
 </context>
 <context>
+    <name>SidebarButton</name>
+    <message>
+        <source>Show sidebar</source>
+        <translation>Seitenleiste anzeigen</translation>
+    </message>
+</context>
+<context>
     <name>SignInView</name>
     <message>
         <source>Sign in again</source>
@@ -5092,22 +6811,6 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Konto hinzufügen</translation>
     </message>
     <message>
-        <source>Aloha Social</source>
-        <translation>Aloha Social</translation>
-    </message>
-    <message>
-        <source>Text, photos, video and shorts from across the fediverse, in one app.</source>
-        <translation>Texte, Fotos, Videos und Shorts aus dem ganzen Fediverse, in einer App.</translation>
-    </message>
-    <message>
-        <source>Sign in as %1 to pick up where you left off.</source>
-        <translation>Melde dich als %1 an, um dort weiterzumachen, wo du aufgehört hast.</translation>
-    </message>
-    <message>
-        <source>Your posts, drafts and settings are still here.</source>
-        <translation>Deine Beiträge, Entwürfe und Einstellungen sind noch da.</translation>
-    </message>
-    <message>
         <source>Your server</source>
         <translation>Dein Server</translation>
     </message>
@@ -5116,76 +6819,80 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>cloud.example.com oder @du@cloud.example.com</translation>
     </message>
     <message>
+        <source>A calmer client for the social web.</source>
+        <translation>Ein ruhigerer Client für das soziale Web.</translation>
+    </message>
+    <message>
+        <source>Sign in as %1 to continue. Your posts and drafts are still here.</source>
+        <translation>Melde dich als %1 an, um fortzufahren. Deine Beiträge und Entwürfe sind noch da.</translation>
+    </message>
+    <message>
         <source>Continue</source>
         <translation>Weiter</translation>
     </message>
     <message>
-        <source>That doesn&apos;t look like a server address. Try cloud.example.com or @you@cloud.example.com.</source>
-        <translation>Das sieht nicht wie eine Serveradresse aus. Versuche cloud.example.com oder @du@cloud.example.com.</translation>
+        <source>Connecting…</source>
+        <translation>Wird verbunden …</translation>
     </message>
     <message>
-        <source>Aloha Social works with Nextcloud, Mastodon, and any server that speaks the Mastodon API.</source>
-        <translation>Aloha Social funktioniert mit Nextcloud, Mastodon und jedem Server, der die Mastodon-API unterstützt.</translation>
+        <source>Your browser didn&apos;t open. Copy the link and open it yourself, then come back here.</source>
+        <translation>Dein Browser hat sich nicht geöffnet. Kopiere den Link, öffne ihn selbst und komm dann hierher zurück.</translation>
     </message>
     <message>
-        <source>What is Nextcloud?</source>
-        <translation>Was ist Nextcloud?</translation>
+        <source>Works with Nextcloud and Mastodon servers.</source>
+        <translation>Funktioniert mit Nextcloud- und Mastodon-Servern.</translation>
     </message>
     <message>
-        <source>Looking for the API…</source>
-        <translation>Suche nach der API …</translation>
+        <source>By continuing you agree to the %1.</source>
+        <translation>Wenn du fortfährst, stimmst du den %1 zu.</translation>
     </message>
     <message>
-        <source>Server rules</source>
-        <translation>Serverregeln</translation>
+        <source>community rules</source>
+        <translation>Community-Regeln</translation>
     </message>
     <message>
-        <source>Sign in</source>
-        <translation>Anmelden</translation>
+        <source>What&apos;s a server?</source>
+        <translation>Was ist ein Server?</translation>
     </message>
     <message>
-        <source>Your browser opens so you can approve the sign-in on your server.</source>
-        <translation>Dein Browser öffnet sich, damit du die Anmeldung auf deinem Server bestätigen kannst.</translation>
+        <source>A server is where your account lives. It can be a Nextcloud with Aloha Social, a Mastodon server, or any server that speaks the Mastodon API.</source>
+        <translation>Auf einem Server liegt dein Konto. Das kann eine Nextcloud mit Aloha Social sein, ein Mastodon-Server oder jeder andere Server, der die Mastodon-API spricht.</translation>
     </message>
     <message>
-        <source>Use a different server</source>
-        <translation>Anderen Server verwenden</translation>
+        <source>Accounts are created on the server, not in this app.</source>
+        <translation>Konten werden auf dem Server angelegt, nicht in dieser App.</translation>
     </message>
     <message>
-        <source>Create an account on this server</source>
-        <translation>Konto auf diesem Server erstellen</translation>
+        <source>Don&apos;t have an account yet?</source>
+        <translation>Noch kein Konto?</translation>
     </message>
     <message>
         <source>Read without signing in</source>
         <translation>Ohne Anmeldung lesen</translation>
     </message>
     <message>
-        <source>Waiting for your server…</source>
-        <translation>Warte auf deinen Server …</translation>
-    </message>
-    <message>
         <source>Finish in the browser and you&apos;ll come straight back here.</source>
         <translation>Schließe im Browser ab, und du kommst direkt hierher zurück.</translation>
+    </message>
+    <message>
+        <source>Link copied</source>
+        <translation>Link kopiert</translation>
+    </message>
+    <message>
+        <source>Copy link</source>
+        <translation>Link kopieren</translation>
     </message>
     <message>
         <source>Cancel</source>
         <translation>Abbrechen</translation>
     </message>
     <message>
-        <source>What was tried</source>
-        <translation>Was versucht wurde</translation>
-    </message>
-    <message>
-        <source>Try again</source>
-        <translation>Erneut versuchen</translation>
-    </message>
-    <message>
-        <source>Copy server setup instructions</source>
-        <translation>Anleitung zur Servereinrichtung kopieren</translation>
-    </message>
-    <message>
         <source>Instructions copied</source>
         <translation>Anleitung kopiert</translation>
+    </message>
+    <message>
+        <source>Copy setup instructions for the admin</source>
+        <translation>Einrichtungsanleitung für die Administration kopieren</translation>
     </message>
     <message>
         <source>Advanced</source>
@@ -5205,6 +6912,316 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     <message>
         <source>Which posts to show</source>
         <translation>Welche Beiträge angezeigt werden</translation>
+    </message>
+</context>
+<context>
+    <name>StarterPacks</name>
+    <message>
+        <source>From Bluesky, by %1</source>
+        <translation>Von Bluesky, von %1</translation>
+    </message>
+    <message>
+        <source>From Bluesky</source>
+        <translation>Von Bluesky</translation>
+    </message>
+    <message>
+        <source>By %1</source>
+        <translation>Von %1</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n account(s)</source>
+        <translation>
+            <numerusform>%n Konto</numerusform>
+            <numerusform>%n Konten</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Show all</source>
+        <translation>Alle anzeigen</translation>
+    </message>
+    <message>
+        <source>Show all starter packs</source>
+        <translation>Alle Starterpakete anzeigen</translation>
+    </message>
+    <message>
+        <source>No starter packs</source>
+        <translation>Keine Starterpakete</translation>
+    </message>
+    <message>
+        <source>Your administrator hasn&apos;t put any together yet.</source>
+        <translation>Die Administration hat noch keine zusammengestellt.</translation>
+    </message>
+</context>
+<context>
+    <name>StarterPacksWindow</name>
+    <message>
+        <source>Starter packs</source>
+        <translation>Starterpakete</translation>
+    </message>
+    <message>
+        <source>All starter packs</source>
+        <translation>Alle Starterpakete</translation>
+    </message>
+    <message>
+        <source>Put together by %1</source>
+        <translation>Zusammengestellt von %1</translation>
+    </message>
+    <message>
+        <source>See it there</source>
+        <translation>Dort ansehen</translation>
+    </message>
+    <message>
+        <source>Following everyone…</source>
+        <translation>Allen wird gefolgt …</translation>
+    </message>
+    <message>
+        <source>Follow everyone</source>
+        <translation>Allen folgen</translation>
+    </message>
+    <message numerus="yes">
+        <source>Now following %n account(s)</source>
+        <translation>
+            <numerusform>Du folgst jetzt %n Konto</numerusform>
+            <numerusform>Du folgst jetzt %n Konten</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Not here yet</source>
+        <translation>Noch nicht da</translation>
+    </message>
+    <message>
+        <source>Your server is fetching these accounts in the background; they&apos;ll be here next time. One whose server doesn&apos;t answer stays listed.</source>
+        <translation>Dein Server holt diese Konten im Hintergrund; beim nächsten Mal sind sie da. Eins, dessen Server nicht antwortet, bleibt in der Liste.</translation>
+    </message>
+</context>
+<context>
+    <name>StatisticsWindow</name>
+    <message>
+        <source>Statistics</source>
+        <translation>Statistiken</translation>
+    </message>
+    <message>
+        <source>30 days</source>
+        <translation>30 Tage</translation>
+    </message>
+    <message>
+        <source>90 days</source>
+        <translation>90 Tage</translation>
+    </message>
+    <message>
+        <source>A year</source>
+        <translation>Ein Jahr</translation>
+    </message>
+    <message>
+        <source>All time</source>
+        <translation>Alles</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n reply(s)</source>
+        <translation>
+            <numerusform>%n Antwort</numerusform>
+            <numerusform>%n Antworten</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Count again</source>
+        <translation>Neu zählen</translation>
+    </message>
+    <message>
+        <source>Export as CSV…</source>
+        <translation>Als CSV exportieren …</translation>
+    </message>
+    <message>
+        <source>Nothing to count yet</source>
+        <translation>Noch nichts zu zählen</translation>
+    </message>
+    <message>
+        <source>Post something and come back.</source>
+        <translation>Schreib etwas und komm wieder.</translation>
+    </message>
+    <message>
+        <source>Posts</source>
+        <translation>Beiträge</translation>
+    </message>
+    <message>
+        <source>Followers</source>
+        <translation>Follower</translation>
+    </message>
+    <message>
+        <source>Following</source>
+        <translation>Folge ich</translation>
+    </message>
+    <message numerus="yes">
+        <source>Counted the most recent %n post(s); older ones are left out.</source>
+        <translation>
+            <numerusform>Der neueste %n Beitrag wurde gezählt; ältere fehlen.</numerusform>
+            <numerusform>Die neuesten %n Beiträge wurden gezählt; ältere fehlen.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Engagement</source>
+        <translation>Reaktionen</translation>
+    </message>
+    <message>
+        <source>Likes</source>
+        <translation>Favoriten</translation>
+    </message>
+    <message>
+        <source>Boosts</source>
+        <translation>Geteilte Beiträge</translation>
+    </message>
+    <message>
+        <source>Replies</source>
+        <translation>Antworten</translation>
+    </message>
+    <message>
+        <source>Quotes</source>
+        <translation>Zitate</translation>
+    </message>
+    <message>
+        <source>%1%</source>
+        <translation>%1 %</translation>
+    </message>
+    <message>
+        <source>Per follower</source>
+        <translation>Pro Follower</translation>
+    </message>
+    <message>
+        <source>Per post</source>
+        <translation>Pro Beitrag</translation>
+    </message>
+    <message>
+        <source>Posts with no reply</source>
+        <translation>Beiträge ohne Antwort</translation>
+    </message>
+    <message>
+        <source>Photos with a description</source>
+        <translation>Fotos mit Beschreibung</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 von %2</translation>
+    </message>
+    <message>
+        <source>Posts by month</source>
+        <translation>Beiträge nach Monat</translation>
+    </message>
+    <message>
+        <source>Engagement by month</source>
+        <translation>Reaktionen nach Monat</translation>
+    </message>
+    <message>
+        <source>Posts, replies and boosts</source>
+        <translation>Beiträge, Antworten und Geteiltes</translation>
+    </message>
+    <message>
+        <source>Who could see them</source>
+        <translation>Wer sie sehen konnte</translation>
+    </message>
+    <message>
+        <source>Public</source>
+        <translation>Öffentlich</translation>
+    </message>
+    <message>
+        <source>Unlisted</source>
+        <translation>Nicht gelistet</translation>
+    </message>
+    <message>
+        <source>Direct message</source>
+        <translation>Direktnachricht</translation>
+    </message>
+    <message>
+        <source>Rhythm</source>
+        <translation>Rhythmus</translation>
+    </message>
+    <message>
+        <source>Days with a post</source>
+        <translation>Tage mit einem Beitrag</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n days</source>
+        <translation>
+            <numerusform>%n Tag</numerusform>
+            <numerusform>%n Tage</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Longest streak</source>
+        <translation>Längste Serie</translation>
+    </message>
+    <message>
+        <source>Longest quiet spell</source>
+        <translation>Längste Pause</translation>
+    </message>
+    <message>
+        <source>Hashtags</source>
+        <translation>Hashtags</translation>
+    </message>
+    <message>
+        <source>Languages</source>
+        <translation>Sprachen</translation>
+    </message>
+    <message>
+        <source>Sites you link to</source>
+        <translation>Seiten, auf die du verlinkst</translation>
+    </message>
+    <message>
+        <source>What did best</source>
+        <translation>Was am besten ankam</translation>
+    </message>
+    <message>
+        <source>A post without words</source>
+        <translation>Ein Beitrag ohne Worte</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n like(s)</source>
+        <translation>
+            <numerusform>%n Favorit</numerusform>
+            <numerusform>%n Favoriten</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n boost(s)</source>
+        <translation>
+            <numerusform>%n Mal geteilt</numerusform>
+            <numerusform>%n Mal geteilt</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Conversations</source>
+        <translation>Unterhaltungen</translation>
+    </message>
+    <message>
+        <source>Who replies to you</source>
+        <translation>Wer dir antwortet</translation>
+    </message>
+    <message>
+        <source>Who you reply to</source>
+        <translation>Wem du antwortest</translation>
+    </message>
+    <message>
+        <source>Where the answers came from</source>
+        <translation>Woher die Antworten kamen</translation>
+    </message>
+    <message>
+        <source>Your followers&apos; servers</source>
+        <translation>Die Server deiner Follower</translation>
+    </message>
+    <message>
+        <source>How far they went</source>
+        <translation>Wie weit sie gekommen sind</translation>
+    </message>
+    <message>
+        <source>Servers delivered to</source>
+        <translation>Belieferte Server</translation>
+    </message>
+    <message>
+        <source>CSV files (*.csv)</source>
+        <translation>CSV-Dateien (*.csv)</translation>
+    </message>
+    <message>
+        <source>Saved as %1.</source>
+        <translation>Gespeichert als %1.</translation>
     </message>
 </context>
 <context>
@@ -5244,6 +7261,26 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     <message>
         <source>Show</source>
         <translation>Anzeigen</translation>
+    </message>
+    <message>
+        <source>Content warning: %1</source>
+        <translation>Inhaltswarnung: %1</translation>
+    </message>
+    <message>
+        <source>Sensitive media, covered</source>
+        <translation>Heikle Medien, verdeckt</translation>
+    </message>
+    <message>
+        <source>Reply hidden by the author</source>
+        <translation>Antwort von der Autorin oder dem Autor ausgeblendet</translation>
+    </message>
+    <message>
+        <source>Unhide</source>
+        <translation>Einblenden</translation>
+    </message>
+    <message>
+        <source>Show this reply to everybody again</source>
+        <translation>Diese Antwort wieder allen zeigen</translation>
     </message>
     <message>
         <source>Show original</source>
@@ -5323,21 +7360,161 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <source>No stories right now</source>
         <translation>Gerade keine Storys</translation>
     </message>
+</context>
+<context>
+    <name>StoryAnswerBar</name>
     <message>
-        <source>A picture or a video for your story</source>
-        <translation>Ein Bild oder Video für deine Story</translation>
+        <source>React with %1</source>
+        <translation>Mit %1 reagieren</translation>
     </message>
     <message>
-        <source>Images and video (*.png *.jpg *.jpeg *.gif *.webp *.heic *.mp4 *.mov *.webm)</source>
-        <translation>Bilder und Videos (*.png *.jpg *.jpeg *.gif *.webp *.heic *.mp4 *.mov *.webm)</translation>
+        <source>Reply…</source>
+        <translation>Antworten …</translation>
     </message>
     <message>
-        <source>Post for a day</source>
-        <translation>Für einen Tag posten</translation>
+        <source>Reply to this story</source>
+        <translation>Auf diese Story antworten</translation>
+    </message>
+    <message>
+        <source>Send</source>
+        <translation>Senden</translation>
+    </message>
+    <message numerus="yes">
+        <source>Seen by %n</source>
+        <translation>
+            <numerusform>Von %n Person gesehen</numerusform>
+            <numerusform>Von %n Personen gesehen</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Seen by</source>
+        <translation>Gesehen von</translation>
+    </message>
+    <message>
+        <source>Reactions</source>
+        <translation>Reaktionen</translation>
+    </message>
+</context>
+<context>
+    <name>StoryAnswersDialog</name>
+    <message>
+        <source>Reactions</source>
+        <translation>Reaktionen</translation>
+    </message>
+    <message>
+        <source>Seen by</source>
+        <translation>Gesehen von</translation>
+    </message>
+    <message>
+        <source>No reactions yet.</source>
+        <translation>Noch keine Reaktionen.</translation>
+    </message>
+    <message>
+        <source>Nobody has watched this yet.</source>
+        <translation>Noch niemand hat sich das angesehen.</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Erneut versuchen</translation>
+    </message>
+    <message>
+        <source>Reacted %1</source>
+        <translation>Mit %1 reagiert</translation>
+    </message>
+</context>
+<context>
+    <name>StoryComposer</name>
+    <message>
+        <source>The picture couldn&apos;t be made.</source>
+        <translation>Das Bild konnte nicht erstellt werden.</translation>
+    </message>
+    <message>
+        <source>New story</source>
+        <translation>Neue Story</translation>
+    </message>
+    <message>
+        <source>Your picture. Arrow keys move it, plus and minus zoom.</source>
+        <translation>Dein Bild. Die Pfeiltasten verschieben es, Plus und Minus zoomen.</translation>
+    </message>
+    <message>
+        <source>Sticker %1</source>
+        <translation>Sticker %1</translation>
+    </message>
+    <message>
+        <source>Arrow keys move it, Delete removes it.</source>
+        <translation>Die Pfeiltasten verschieben ihn, Entf entfernt ihn.</translation>
+    </message>
+    <message>
+        <source>Your words here</source>
+        <translation>Deine Worte hier</translation>
+    </message>
+    <message>
+        <source>Choose a photo or video</source>
+        <translation>Foto oder Video auswählen</translation>
+    </message>
+    <message>
+        <source>This picture can&apos;t be shown here. It is shared as it is.</source>
+        <translation>Dieses Bild kann hier nicht angezeigt werden. Es wird unverändert geteilt.</translation>
+    </message>
+    <message>
+        <source>Photo or video</source>
+        <translation>Foto oder Video</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Text</translation>
+    </message>
+    <message>
+        <source>Say something…</source>
+        <translation>Sag etwas …</translation>
+    </message>
+    <message>
+        <source>Text of the story</source>
+        <translation>Text der Story</translation>
+    </message>
+    <message>
+        <source>Background %1</source>
+        <translation>Hintergrund %1</translation>
+    </message>
+    <message>
+        <source>Zoom</source>
+        <translation>Zoom</translation>
+    </message>
+    <message>
+        <source>Add %1 sticker</source>
+        <translation>Sticker %1 hinzufügen</translation>
+    </message>
+    <message>
+        <source>Text sticker</source>
+        <translation>Text-Sticker</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Hinzufügen</translation>
+    </message>
+    <message>
+        <source>Remove the selected sticker</source>
+        <translation>Ausgewählten Sticker entfernen</translation>
+    </message>
+    <message>
+        <source>Drag the picture or a sticker to place it.</source>
+        <translation>Zieh das Bild oder einen Sticker an die gewünschte Stelle.</translation>
     </message>
     <message>
         <source>A caption (optional)</source>
         <translation>Eine Bildunterschrift (optional)</translation>
+    </message>
+    <message>
+        <source>Caption</source>
+        <translation>Bildunterschrift</translation>
+    </message>
+    <message>
+        <source>Describe this for people who can&apos;t see it</source>
+        <translation>Beschreibe es für Menschen, die es nicht sehen können</translation>
+    </message>
+    <message>
+        <source>Choose another…</source>
+        <translation>Andere Datei auswählen …</translation>
     </message>
     <message>
         <source>Shown for</source>
@@ -5348,18 +7525,43 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Sekunden</translation>
     </message>
     <message>
-        <source>A story is gone after 24 hours. Videos can be up to 30 seconds.</source>
-        <translation>Eine Story verschwindet nach 24 Stunden. Videos dürfen bis zu 30 Sekunden lang sein.</translation>
+        <source>Stories stop at 30 seconds; the server keeps the start.</source>
+        <translation>Storys enden nach 30 Sekunden; der Server behält den Anfang.</translation>
+    </message>
+    <message>
+        <source>A story is gone after 24 hours.</source>
+        <translation>Eine Story verschwindet nach 24 Stunden.</translation>
+    </message>
+    <message>
+        <source>Posting…</source>
+        <translation>Wird gepostet …</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <source>Share</source>
+        <translation>Teilen</translation>
+    </message>
+    <message>
+        <source>A picture or a video for your story</source>
+        <translation>Ein Bild oder Video für deine Story</translation>
+    </message>
+    <message>
+        <source>Images and video (*.png *.jpg *.jpeg *.gif *.webp *.heic *.mp4 *.mov *.webm)</source>
+        <translation>Bilder und Videos (*.png *.jpg *.jpeg *.gif *.webp *.heic *.mp4 *.mov *.webm)</translation>
     </message>
 </context>
 <context>
     <name>StoryPlayer</name>
-    <message numerus="yes">
-        <source>Seen by %n</source>
-        <translation>
-            <numerusform>Von %n gesehen</numerusform>
-            <numerusform>Von %n gesehen</numerusform>
-        </translation>
+    <message>
+        <source>Unmute</source>
+        <translation>Stummschaltung aufheben</translation>
+    </message>
+    <message>
+        <source>Mute</source>
+        <translation>Stummschalten</translation>
     </message>
     <message>
         <source>End now</source>
@@ -5373,9 +7575,56 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <source>Close</source>
         <translation>Schließen</translation>
     </message>
+    <message>
+        <source>End this story?</source>
+        <translation>Diese Story beenden?</translation>
+    </message>
+    <message>
+        <source>It goes away for everybody, now rather than tomorrow.</source>
+        <translation>Sie verschwindet für alle – sofort statt erst morgen.</translation>
+    </message>
+</context>
+<context>
+    <name>TagPeopleWindow</name>
+    <message>
+        <source>Tag people</source>
+        <translation>Personen markieren</translation>
+    </message>
+    <message>
+        <source>Who is in this photo?</source>
+        <translation>Wer ist auf diesem Foto?</translation>
+    </message>
+    <message>
+        <source>alice@cloud.example, bob</source>
+        <translation>alice@cloud.example, bob</translation>
+    </message>
+    <message>
+        <source>People in this photo</source>
+        <translation>Personen auf diesem Foto</translation>
+    </message>
+    <message>
+        <source>Handles, separated by commas — for example alice@cloud.example. Everyone named is told, and the photo appears under Tagged on their profile.</source>
+        <translation>Handles, durch Kommas getrennt, zum Beispiel alice@cloud.example. Alle Genannten erfahren davon, und das Foto erscheint in ihrem Profil unter Markiert.</translation>
+    </message>
+    <message>
+        <source>Your server couldn&apos;t find %1. The others are saved.</source>
+        <translation>Dein Server konnte %1 nicht finden. Die anderen sind gespeichert.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Speichern</translation>
+    </message>
 </context>
 <context>
     <name>ThreadPane</name>
+    <message>
+        <source>Back</source>
+        <translation>Zurück</translation>
+    </message>
     <message>
         <source>Loading thread…</source>
         <translation>Thread wird geladen …</translation>
@@ -5499,6 +7748,69 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     </message>
 </context>
 <context>
+    <name>VideoChannels</name>
+    <message>
+        <source>Default</source>
+        <translation>Standard</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Bearbeiten</translation>
+    </message>
+    <message>
+        <source>Edit %1</source>
+        <translation>%1 bearbeiten</translation>
+    </message>
+    <message>
+        <source>No channels yet</source>
+        <translation>Noch keine Kanäle</translation>
+    </message>
+    <message>
+        <source>Your first video makes one. Or make one now and post into it.</source>
+        <translation>Dein erstes Video legt einen an. Oder leg jetzt einen an und veröffentliche darin.</translation>
+    </message>
+    <message>
+        <source>New channel…</source>
+        <translation>Neuer Kanal …</translation>
+    </message>
+    <message>
+        <source>Edit channel</source>
+        <translation>Kanal bearbeiten</translation>
+    </message>
+    <message>
+        <source>New channel</source>
+        <translation>Neuer Kanal</translation>
+    </message>
+    <message>
+        <source>Handle</source>
+        <translation>Handle</translation>
+    </message>
+    <message>
+        <source>The handle is the channel&apos;s address and cannot change later. Letters, numbers and underscores.</source>
+        <translation>Das Handle ist die Adresse des Kanals und lässt sich später nicht ändern. Buchstaben, Ziffern und Unterstriche.</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>Beschreibung</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Speichern</translation>
+    </message>
+    <message>
+        <source>Create</source>
+        <translation>Erstellen</translation>
+    </message>
+</context>
+<context>
     <name>VideoControls</name>
     <message>
         <source>Pause</source>
@@ -5566,6 +7878,16 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     </message>
 </context>
 <context>
+    <name>VideoDetails</name>
+    <message numerus="yes">
+        <source>%n view(s)</source>
+        <translation>
+            <numerusform>%n Aufruf</numerusform>
+            <numerusform>%n Aufrufe</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>VideoMode</name>
     <message>
         <source>Continue watching</source>
@@ -5581,6 +7903,25 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     </message>
 </context>
 <context>
+    <name>WatchDetails</name>
+    <message>
+        <source>Chapters</source>
+        <translation>Kapitel</translation>
+    </message>
+    <message>
+        <source>%1, at %2</source>
+        <translation>%1, bei %2</translation>
+    </message>
+    <message>
+        <source>Jumps the video there</source>
+        <translation>Springt im Video dorthin</translation>
+    </message>
+    <message>
+        <source>Support the author</source>
+        <translation>Unterstützung</translation>
+    </message>
+</context>
+<context>
     <name>WatchPane</name>
     <message>
         <source>Back</source>
@@ -5589,6 +7930,18 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     <message>
         <source>Back to videos</source>
         <translation>Zurück zu den Videos</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Pausieren</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>Abspielen</translation>
+    </message>
+    <message>
+        <source>Open %1&apos;s profile</source>
+        <translation>Profil von %1 öffnen</translation>
     </message>
     <message>
         <source>Comments</source>
@@ -5608,6 +7961,42 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     </message>
 </context>
 <context>
+    <name>WeeklyRecap</name>
+    <message>
+        <source>Nothing posted this week yet.</source>
+        <translation>In dieser Woche noch nichts geschrieben.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n post(s) this week.</source>
+        <translation>
+            <numerusform>%n Beitrag in dieser Woche.</numerusform>
+            <numerusform>%n Beiträge in dieser Woche.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Last week was quiet too.</source>
+        <translation>Auch letzte Woche war es ruhig.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Up from %n post(s) last week.</source>
+        <translation>
+            <numerusform>Mehr als letzte Woche mit %n Beitrag.</numerusform>
+            <numerusform>Mehr als letzte Woche mit %n Beiträgen.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Down from %n post(s) last week.</source>
+        <translation>
+            <numerusform>Weniger als letzte Woche mit %n Beitrag.</numerusform>
+            <numerusform>Weniger als letzte Woche mit %n Beiträgen.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The same as last week.</source>
+        <translation>So viele wie letzte Woche.</translation>
+    </message>
+</context>
+<context>
     <name>WindowControls</name>
     <message>
         <source>Close</source>
@@ -5624,6 +8013,187 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     <message>
         <source>Maximise</source>
         <translation>Maximieren</translation>
+    </message>
+</context>
+<context>
+    <name>YearWindow</name>
+    <message>
+        <source>Your year</source>
+        <translation>Dein Jahr</translation>
+    </message>
+    <message>
+        <source>No year to look back on yet</source>
+        <translation>Noch kein Jahr zum Zurückblicken</translation>
+    </message>
+    <message>
+        <source>A year you posted in gets a report. Come back once you have written something.</source>
+        <translation>Für ein Jahr, in dem du geschrieben hast, gibt es einen Rückblick. Komm wieder, wenn du etwas geschrieben hast.</translation>
+    </message>
+    <message>
+        <source>Year</source>
+        <translation>Jahr</translation>
+    </message>
+    <message>
+        <source>Card %1 of %2</source>
+        <translation>Karte %1 von %2</translation>
+    </message>
+    <message>
+        <source>posts written</source>
+        <translation>geschriebene Beiträge</translation>
+    </message>
+    <message>
+        <source>new followers</source>
+        <translation>neue Follower</translation>
+    </message>
+    <message>
+        <source>was your busiest month</source>
+        <translation>war dein aktivster Monat</translation>
+    </message>
+    <message>
+        <source>Month by month</source>
+        <translation>Monat für Monat</translation>
+    </message>
+    <message>
+        <source>Posts per month</source>
+        <translation>Beiträge pro Monat</translation>
+    </message>
+    <message>
+        <source>Most of it in %1.</source>
+        <translation>Das meiste davon im %1.</translation>
+    </message>
+    <message>
+        <source>What you wrote about</source>
+        <translation>Worüber du geschrieben hast</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n post(s)</source>
+        <translation>
+            <numerusform>%n Beitrag</numerusform>
+            <numerusform>%n Beiträge</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>How far they went</source>
+        <translation>Wie weit sie gekommen sind</translation>
+    </message>
+    <message>
+        <source>A post without words</source>
+        <translation>Ein Beitrag ohne Worte</translation>
+    </message>
+    <message>
+        <source>Boosted most</source>
+        <translation>Am häufigsten geteilt</translation>
+    </message>
+    <message>
+        <source>Most replied to</source>
+        <translation>Die meisten Antworten</translation>
+    </message>
+    <message>
+        <source>Liked most</source>
+        <translation>Am häufigsten favorisiert</translation>
+    </message>
+    <message>
+        <source>That was %1.</source>
+        <translation>Das war %1.</translation>
+    </message>
+    <message>
+        <source>Thank you for writing, reading and passing things on.</source>
+        <translation>Danke fürs Schreiben, Lesen und Weitergeben.</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Zurück</translation>
+    </message>
+    <message>
+        <source>Previous card</source>
+        <translation>Vorige Karte</translation>
+    </message>
+    <message>
+        <source>Save as image…</source>
+        <translation>Als Bild speichern …</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Weiter</translation>
+    </message>
+    <message>
+        <source>Next card</source>
+        <translation>Nächste Karte</translation>
+    </message>
+    <message>
+        <source>Pictures (*.png)</source>
+        <translation>Bilder (*.png)</translation>
+    </message>
+    <message>
+        <source>The picture couldn&apos;t be saved there.</source>
+        <translation>Das Bild konnte dort nicht gespeichert werden.</translation>
+    </message>
+</context>
+<context>
+    <name>YourData</name>
+    <message>
+        <source>People you follow</source>
+        <translation>Personen, denen du folgst</translation>
+    </message>
+    <message>
+        <source>People following you</source>
+        <translation>Personen, die dir folgen</translation>
+    </message>
+    <message>
+        <source>Blocked accounts</source>
+        <translation>Blockierte Konten</translation>
+    </message>
+    <message>
+        <source>Muted accounts</source>
+        <translation>Stummgeschaltete Konten</translation>
+    </message>
+    <message>
+        <source>Your lists</source>
+        <translation>Deine Listen</translation>
+    </message>
+    <message>
+        <source>Bookmarks</source>
+        <translation>Lesezeichen</translation>
+    </message>
+    <message>
+        <source>Blocked servers</source>
+        <translation>Blockierte Server</translation>
+    </message>
+    <message>
+        <source>Preparing your copy. This can take a few minutes; you can go on using the app.</source>
+        <translation>Deine Kopie wird vorbereitet. Das kann ein paar Minuten dauern; du kannst die App solange weiter benutzen.</translation>
+    </message>
+    <message>
+        <source>Saved as %1.</source>
+        <translation>Gespeichert als %1.</translation>
+    </message>
+    <message>
+        <source>Asking your server…</source>
+        <translation>Dein Server wird gefragt …</translation>
+    </message>
+    <message>
+        <source>Your account is large, so your server is writing the archive into your Files, in %1. Nextcloud tells you when it is there.</source>
+        <translation>Dein Konto ist groß, darum schreibt dein Server das Archiv in deine Dateien, nach %1. Nextcloud sagt dir Bescheid, wenn es da ist.</translation>
+    </message>
+    <message>
+        <source>Everything, as an archive…</source>
+        <translation>Alles, als Archiv …</translation>
+    </message>
+    <message>
+        <source>One list, as a CSV file…</source>
+        <translation>Eine Liste, als CSV-Datei …</translation>
+    </message>
+    <message>
+        <source>The archive holds your profile, posts, photos and videos, and the lists. It never holds your private key.</source>
+        <translation>Das Archiv enthält dein Profil, Beiträge, Fotos und Videos sowie die Listen. Deinen privaten Schlüssel enthält es nie.</translation>
+    </message>
+    <message>
+        <source>ZIP archives (*.zip)</source>
+        <translation>ZIP-Archive (*.zip)</translation>
+    </message>
+    <message>
+        <source>CSV files (*.csv)</source>
+        <translation>CSV-Dateien (*.csv)</translation>
     </message>
 </context>
 <context>
@@ -5659,16 +8229,27 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <source>Could not start the video engine.</source>
         <translation>Die Video-Engine konnte nicht gestartet werden.</translation>
     </message>
+    <message>
+        <source>Video is not available on this computer.</source>
+        <translation>Videos lassen sich auf diesem Computer nicht abspielen.</translation>
+    </message>
+    <message>
+        <source>This address cannot be played.</source>
+        <translation>Diese Adresse lässt sich nicht abspielen.</translation>
+    </message>
+</context>
+<context>
+    <name>aloha::network::ApiClient</name>
+    <message>
+        <source>The server did not answer in time.</source>
+        <translation>Der Server hat nicht rechtzeitig geantwortet.</translation>
+    </message>
 </context>
 <context>
     <name>aloha::network::LoopbackReceiver</name>
     <message>
         <source>Timed out waiting for the browser.</source>
         <translation>Zeitüberschreitung beim Warten auf den Browser.</translation>
-    </message>
-    <message>
-        <source>The browser sent something unexpected.</source>
-        <translation>Der Browser hat etwas Unerwartetes gesendet.</translation>
     </message>
 </context>
 <context>
@@ -5698,12 +8279,12 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Melde dich an, bevor du Medien anhängst.</translation>
     </message>
     <message>
-        <source>No network stack is available.</source>
-        <translation>Kein Netzwerk verfügbar.</translation>
-    </message>
-    <message>
         <source>The upload could not be started.</source>
         <translation>Der Upload konnte nicht gestartet werden.</translation>
+    </message>
+    <message>
+        <source>The server did not answer in time.</source>
+        <translation>Der Server hat nicht rechtzeitig geantwortet.</translation>
     </message>
     <message>
         <source>The server refused the upload (%1).</source>
@@ -5720,6 +8301,10 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
 </context>
 <context>
     <name>aloha::network::OAuthFlow</name>
+    <message>
+        <source>The browser&apos;s answer could not be received: every local port Aloha Social may use is taken by other programs.</source>
+        <translation>Die Antwort des Browsers konnte nicht empfangen werden: Alle lokalen Ports, die Aloha Social nutzen darf, sind von anderen Programmen belegt.</translation>
+    </message>
     <message>
         <source>That server refused to register this app: %1</source>
         <translation>Dieser Server hat die Registrierung der App abgelehnt: %1</translation>
@@ -5769,6 +8354,188 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     </message>
 </context>
 <context>
+    <name>aloha::ui::AccountMoving</name>
+    <message>
+        <source>CSV files (*.csv)</source>
+        <translation>CSV-Dateien (*.csv)</translation>
+    </message>
+    <message>
+        <source>All files (*)</source>
+        <translation>Alle Dateien (*)</translation>
+    </message>
+    <message>
+        <source>ZIP archives (*.zip)</source>
+        <translation>ZIP-Archive (*.zip)</translation>
+    </message>
+    <message>
+        <source>Archives (*.zip *.json)</source>
+        <translation>Archive (*.zip *.json)</translation>
+    </message>
+    <message>
+        <source>An archive made by Aloha Social</source>
+        <translation>Ein Archiv von Aloha Social</translation>
+    </message>
+    <message>
+        <source>People you follow</source>
+        <translation>Personen, denen du folgst</translation>
+    </message>
+    <message>
+        <source>Blocked accounts</source>
+        <translation>Blockierte Konten</translation>
+    </message>
+    <message>
+        <source>Muted accounts</source>
+        <translation>Stummgeschaltete Konten</translation>
+    </message>
+    <message>
+        <source>Your lists</source>
+        <translation>Deine Listen</translation>
+    </message>
+    <message>
+        <source>Bookmarks</source>
+        <translation>Lesezeichen</translation>
+    </message>
+    <message>
+        <source>Blocked servers</source>
+        <translation>Blockierte Server</translation>
+    </message>
+    <message>
+        <source>Posts from another server&apos;s archive</source>
+        <translation>Beiträge aus dem Archiv eines anderen Servers</translation>
+    </message>
+    <message>
+        <source>Moving here</source>
+        <translation>Umzug hierher</translation>
+    </message>
+    <message>
+        <source>Following who a Bluesky account follows</source>
+        <translation>Denen folgen, denen ein Bluesky-Konto folgt</translation>
+    </message>
+    <message>
+        <source>That file couldn&apos;t be read.</source>
+        <translation>Diese Datei konnte nicht gelesen werden.</translation>
+    </message>
+    <message>
+        <source>Your server takes files of up to %1 MB here, and this one is larger.</source>
+        <translation>Dein Server nimmt hier Dateien bis %1 MB an, und diese ist größer.</translation>
+    </message>
+    <message numerus="yes">
+        <source>…and %n more</source>
+        <translation>
+            <numerusform>… und %n weitere</numerusform>
+            <numerusform>… und %n weitere</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Your server couldn&apos;t read that file. Pick it again.</source>
+        <translation>Dein Server konnte diese Datei nicht lesen. Wähle sie noch einmal aus.</translation>
+    </message>
+    <message>
+        <source>The file didn&apos;t arrive whole. Pick it again.</source>
+        <translation>Die Datei kam nicht vollständig an. Wähle sie noch einmal aus.</translation>
+    </message>
+    <message>
+        <source>That is not a ZIP archive. Pick the one the export made.</source>
+        <translation>Das ist kein ZIP-Archiv. Nimm das, das beim Export entstanden ist.</translation>
+    </message>
+    <message>
+        <source>That archive wasn&apos;t made by Aloha Social. Bring its posts with “Posts from another server&apos;s archive”.</source>
+        <translation>Dieses Archiv ist nicht von Aloha Social. Hol seine Beiträge mit „Beiträge aus dem Archiv eines anderen Servers“.</translation>
+    </message>
+    <message>
+        <source>One of these is running already. Wait for it to finish.</source>
+        <translation>So ein Import läuft schon. Warte, bis er fertig ist.</translation>
+    </message>
+    <message>
+        <source>Something went wrong on the server. Try again, or ask your administrator.</source>
+        <translation>Auf dem Server ist etwas schiefgegangen. Versuche es noch einmal oder frag die Administration.</translation>
+    </message>
+    <message>
+        <source>The file was gone when its turn came. Pick it again.</source>
+        <translation>Die Datei war weg, als sie an die Reihe kam. Wähle sie noch einmal aus.</translation>
+    </message>
+    <message>
+        <source>There are no posts in that file. Pick the archive the old server made.</source>
+        <translation>In dieser Datei sind keine Beiträge. Nimm das Archiv, das der alte Server gemacht hat.</translation>
+    </message>
+    <message>
+        <source>There are no posts in that archive. Pick the export of your posts.</source>
+        <translation>In diesem Archiv sind keine Beiträge. Nimm den Export deiner Beiträge.</translation>
+    </message>
+    <message>
+        <source>Instagram made this as web pages. Ask it for the download in JSON format.</source>
+        <translation>Instagram hat das als Webseiten geliefert. Fordere den Download im JSON-Format an.</translation>
+    </message>
+    <message>
+        <source>The videos aren&apos;t in this PeerTube export. Ask for one with the video files.</source>
+        <translation>Die Videos fehlen in diesem PeerTube-Export. Fordere einen mit den Videodateien an.</translation>
+    </message>
+    <message>
+        <source>That is not an address. Write it as name@server.</source>
+        <translation>Das ist keine Adresse. Schreib sie als name@server.</translation>
+    </message>
+    <message>
+        <source>Nobody answers at that address. Check it.</source>
+        <translation>Unter dieser Adresse antwortet niemand. Prüfe sie.</translation>
+    </message>
+    <message>
+        <source>That server only answers servers it can check, and couldn&apos;t check yours. Ask your administrator.</source>
+        <translation>Dieser Server antwortet nur Servern, die er prüfen kann, und deinen konnte er nicht prüfen. Frag die Administration.</translation>
+    </message>
+    <message>
+        <source>That is this account itself. Name the other one.</source>
+        <translation>Das ist dieses Konto selbst. Nenne das andere.</translation>
+    </message>
+    <message>
+        <source>The new account doesn&apos;t name this one yet. Add this account as an alias there first.</source>
+        <translation>Das neue Konto nennt dieses noch nicht. Füge dieses Konto dort zuerst als Alias hinzu.</translation>
+    </message>
+    <message>
+        <source>Type this account&apos;s own handle to confirm.</source>
+        <translation>Gib zur Bestätigung das Handle dieses Kontos ein.</translation>
+    </message>
+    <message>
+        <source>That is this account itself. Name the new one.</source>
+        <translation>Das ist dieses Konto selbst. Nenne das neue.</translation>
+    </message>
+    <message>
+        <source>Your server doesn&apos;t deal with that account or its server. Ask your administrator.</source>
+        <translation>Dein Server hat mit diesem Konto oder seinem Server nichts zu tun. Frag die Administration.</translation>
+    </message>
+    <message>
+        <source>The move wasn&apos;t confirmed on the old server in time. Start it again.</source>
+        <translation>Der Umzug wurde auf dem alten Server nicht rechtzeitig bestätigt. Fang ihn neu an.</translation>
+    </message>
+    <message>
+        <source>Something went wrong on the way. Try again.</source>
+        <translation>Unterwegs ist etwas schiefgegangen. Versuche es noch einmal.</translation>
+    </message>
+    <message>
+        <source>The old server isn&apos;t an Aloha Social. Finish the move there, with its own button.</source>
+        <translation>Der alte Server ist kein Aloha Social. Schließe den Umzug dort ab, über die Schaltfläche dort.</translation>
+    </message>
+    <message>
+        <source>The old server refused. Try again later, or finish the move there.</source>
+        <translation>Der alte Server hat abgelehnt. Versuche es später noch einmal oder schließe den Umzug dort ab.</translation>
+    </message>
+    <message>
+        <source>That is not a video&apos;s address. Copy it from the page of the video.</source>
+        <translation>Das ist keine Adresse eines Videos. Kopiere sie von der Seite des Videos.</translation>
+    </message>
+    <message>
+        <source>That video is on your server already.</source>
+        <translation>Dieses Video ist schon auf deinem Server.</translation>
+    </message>
+    <message>
+        <source>That address couldn&apos;t be read. Check it, or try again later.</source>
+        <translation>Diese Adresse konnte nicht gelesen werden. Prüfe sie oder versuche es später noch einmal.</translation>
+    </message>
+    <message>
+        <source>That address is not a video that can be brought over.</source>
+        <translation>Unter dieser Adresse ist kein Video, das sich übernehmen lässt.</translation>
+    </message>
+</context>
+<context>
     <name>aloha::ui::AnnouncementsModel</name>
     <message>
         <source>Until %1</source>
@@ -5786,12 +8553,72 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
 <context>
     <name>aloha::ui::ApiCall</name>
     <message>
+        <source>Your Nextcloud didn&apos;t accept the password. With two-factor sign-in it only works in the browser.</source>
+        <translation>Deine Nextcloud hat das Passwort nicht angenommen. Mit Zwei-Faktor-Anmeldung geht es nur im Browser.</translation>
+    </message>
+    <message>
+        <source>Your Nextcloud no longer accepts this connection. Connect it again in Settings.</source>
+        <translation>Deine Nextcloud nimmt diese Verbindung nicht mehr an. Verbinde sie in den Einstellungen neu.</translation>
+    </message>
+    <message>
+        <source>Your server can&apos;t be reached.</source>
+        <translation>Dein Server ist nicht erreichbar.</translation>
+    </message>
+    <message>
+        <source>Stopped.</source>
+        <translation>Angehalten.</translation>
+    </message>
+    <message>
+        <source>That was often enough for now. Try again in a while.</source>
+        <translation>Das war erst einmal oft genug. Versuche es in einer Weile wieder.</translation>
+    </message>
+    <message>
+        <source>Your server refused the sign-in.</source>
+        <translation>Dein Server hat die Anmeldung abgelehnt.</translation>
+    </message>
+    <message>
+        <source>Your server&apos;s answer couldn&apos;t be read.</source>
+        <translation>Die Antwort deines Servers konnte nicht gelesen werden.</translation>
+    </message>
+    <message>
+        <source>Your server doesn&apos;t have this.</source>
+        <translation>Das gibt es auf deinem Server nicht.</translation>
+    </message>
+    <message>
+        <source>Your server answered with an error (%1).</source>
+        <translation>Dein Server hat mit einem Fehler geantwortet (%1).</translation>
+    </message>
+    <message>
         <source>Not signed in</source>
         <translation>Nicht angemeldet</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t write the file</source>
+        <translation>Die Datei konnte nicht geschrieben werden</translation>
     </message>
 </context>
 <context>
     <name>aloha::ui::AttachmentModel</name>
+    <message>
+        <source>The description couldn&apos;t be saved: %1</source>
+        <translation>Die Beschreibung konnte nicht gespeichert werden: %1</translation>
+    </message>
+    <message>
+        <source>The server no longer has this. Remove it and attach it again.</source>
+        <translation>Der Server hat diese Datei nicht mehr. Entferne sie und hänge sie neu an.</translation>
+    </message>
+    <message>
+        <source>Picture</source>
+        <translation>Bild</translation>
+    </message>
+    <message>
+        <source>A description couldn&apos;t be saved. Try again, or remove the attachment.</source>
+        <translation>Eine Beschreibung konnte nicht gespeichert werden. Versuche es noch einmal oder entferne den Anhang.</translation>
+    </message>
+    <message>
+        <source>An attachment failed. Try it again or remove it.</source>
+        <translation>Ein Anhang ist fehlgeschlagen. Versuche es noch einmal oder entferne ihn.</translation>
+    </message>
     <message>
         <source>Not connected to a server.</source>
         <translation>Nicht mit einem Server verbunden.</translation>
@@ -5802,6 +8629,10 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
             <numerusform>Dieser Server nimmt höchstens %n Anhang an.</numerusform>
             <numerusform>Dieser Server nimmt höchstens %n Anhänge an.</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>The file is no longer known. Remove it and attach it again.</source>
+        <translation>Die Datei ist nicht mehr bekannt. Entferne sie und hänge sie neu an.</translation>
     </message>
     <message>
         <source>The upload could not be started.</source>
@@ -5857,9 +8688,17 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <source>Couldn&apos;t load the conversation.</source>
         <translation>Die Unterhaltung konnte nicht geladen werden.</translation>
     </message>
+    <message>
+        <source>Your message wasn&apos;t sent. %1</source>
+        <translation>Deine Nachricht wurde nicht gesendet. %1</translation>
+    </message>
 </context>
 <context>
     <name>aloha::ui::ComposerController</name>
+    <message>
+        <source>That post is being sent right now.</source>
+        <translation>Dieser Beitrag wird gerade gesendet.</translation>
+    </message>
     <message numerus="yes">
         <source>%n attachment(s)</source>
         <translation>
@@ -5888,6 +8727,10 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Der Beitrag konnte nicht zum Bearbeiten geöffnet werden.</translation>
     </message>
     <message>
+        <source>Your post is still being sent. Try again in a moment.</source>
+        <translation>Dein Beitrag wird noch gesendet. Versuche es gleich noch einmal.</translation>
+    </message>
+    <message>
         <source>Couldn&apos;t delete the post. It is still up.</source>
         <translation>Der Beitrag konnte nicht gelöscht werden. Er ist noch online.</translation>
     </message>
@@ -5900,8 +8743,16 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Wähle eine Zeit mindestens fünf Minuten in der Zukunft.</translation>
     </message>
     <message>
+        <source>Couldn&apos;t cancel it. It is still scheduled.</source>
+        <translation>Konnte nicht abgebrochen werden. Der Beitrag ist noch geplant.</translation>
+    </message>
+    <message>
         <source>Couldn&apos;t post it now. It is still scheduled.</source>
         <translation>Konnte nicht jetzt gepostet werden. Er ist weiter geplant.</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t post it: %1 It is in your drafts now.</source>
+        <translation>Konnte nicht veröffentlicht werden: %1 Der Beitrag liegt jetzt in deinen Entwürfen.</translation>
     </message>
     <message>
         <source>Couldn&apos;t post it: %1</source>
@@ -5914,6 +8765,10 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     <message>
         <source>Sign in to post.</source>
         <translation>Melde dich an, um zu posten.</translation>
+    </message>
+    <message>
+        <source>Looking for the post on the other server…</source>
+        <translation>Der Beitrag wird auf dem anderen Server gesucht …</translation>
     </message>
     <message>
         <source>Posting…</source>
@@ -5948,6 +8803,38 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     <message>
         <source>A thread cannot be scheduled. Post it now, or schedule its parts one by one.</source>
         <translation>Ein Thread kann nicht geplant werden. Poste ihn jetzt oder plane seine Teile einzeln.</translation>
+    </message>
+    <message>
+        <source>A post as a team can&apos;t be scheduled. Post it now.</source>
+        <translation>Ein Beitrag als Team kann nicht geplant werden. Veröffentliche ihn jetzt.</translation>
+    </message>
+    <message>
+        <source>The post was not changed. Your new text is in your drafts.</source>
+        <translation>Der Beitrag wurde nicht geändert. Dein neuer Text liegt in deinen Entwürfen.</translation>
+    </message>
+    <message>
+        <source>What you were writing is in your drafts.</source>
+        <translation>Was du geschrieben hast, liegt in deinen Entwürfen.</translation>
+    </message>
+    <message>
+        <source>An edit stays with the account that posted it.</source>
+        <translation>Eine Bearbeitung bleibt bei dem Konto, das den Beitrag veröffentlicht hat.</translation>
+    </message>
+    <message>
+        <source>This post can&apos;t move to another account right now.</source>
+        <translation>Dieser Beitrag kann gerade nicht zu einem anderen Konto wechseln.</translation>
+    </message>
+    <message>
+        <source>Remove the media to post from another account.</source>
+        <translation>Entferne die Medien, um von einem anderen Konto zu posten.</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t switch accounts.</source>
+        <translation>Das Konto konnte nicht gewechselt werden.</translation>
+    </message>
+    <message>
+        <source>This post can&apos;t be found from %1.</source>
+        <translation>Dieser Beitrag ist von %1 aus nicht zu finden.</translation>
     </message>
 </context>
 <context>
@@ -6028,6 +8915,21 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     <message>
         <source>That did not work: %1</source>
         <translation>Das hat nicht geklappt: %1</translation>
+    </message>
+</context>
+<context>
+    <name>aloha::ui::DraftSync</name>
+    <message>
+        <source>Your Nextcloud connection has expired. Reconnect it in Settings.</source>
+        <translation>Deine Nextcloud-Verbindung ist abgelaufen. Verbinde sie in den Einstellungen neu.</translation>
+    </message>
+    <message>
+        <source>Drafts couldn&apos;t be synced with your Nextcloud. They&apos;ll be tried again.</source>
+        <translation>Die Entwürfe konnten nicht mit deiner Nextcloud abgeglichen werden. Es wird wieder versucht.</translation>
+    </message>
+    <message>
+        <source>Some drafts couldn&apos;t be synced. They&apos;ll be tried again.</source>
+        <translation>Einige Entwürfe konnten nicht abgeglichen werden. Es wird wieder versucht.</translation>
     </message>
 </context>
 <context>
@@ -6134,16 +9036,20 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <source>Loading…</source>
         <translation>Wird geladen …</translation>
     </message>
+    <message>
+        <source>Offline</source>
+        <translation>Offline</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t refresh: %1</source>
+        <translation>Aktualisieren fehlgeschlagen: %1</translation>
+    </message>
     <message numerus="yes">
         <source>%n post(s)</source>
         <translation>
             <numerusform>%n Beitrag</numerusform>
             <numerusform>%n Beiträge</numerusform>
         </translation>
-    </message>
-    <message>
-        <source>This server can&apos;t filter by media, so results may be sparse.</source>
-        <translation>Dieser Server kann nicht nach Medien filtern, daher können die Ergebnisse lückenhaft sein.</translation>
     </message>
 </context>
 <context>
@@ -6167,6 +9073,21 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     <message>
         <source>Couldn&apos;t create the filter</source>
         <translation>Der Filter konnte nicht erstellt werden</translation>
+    </message>
+</context>
+<context>
+    <name>aloha::ui::GettingStartedController</name>
+    <message>
+        <source>Couldn&apos;t follow #%1</source>
+        <translation>Konnte #%1 nicht folgen</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t unfollow #%1</source>
+        <translation>Konnte #%1 nicht entfolgen</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t follow this starter pack.</source>
+        <translation>Diesem Starterpaket konnte nicht gefolgt werden.</translation>
     </message>
 </context>
 <context>
@@ -6207,8 +9128,16 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Gib die Adresse deiner Nextcloud ein.</translation>
     </message>
     <message>
+        <source>Your Nextcloud&apos;s address has to start with https://.</source>
+        <translation>Die Adresse deiner Nextcloud muss mit https:// beginnen.</translation>
+    </message>
+    <message>
         <source>That address doesn&apos;t answer as a Nextcloud.</source>
         <translation>Unter dieser Adresse antwortet keine Nextcloud.</translation>
+    </message>
+    <message>
+        <source>That Nextcloud sent an address on another server, so the sign-in was stopped. Its administrator may need to check its own address settings.</source>
+        <translation>Diese Nextcloud hat eine Adresse auf einem anderen Server geschickt, deshalb wurde die Anmeldung gestoppt. Vielleicht muss die Administration die eigene Adresse in den Servereinstellungen prüfen.</translation>
     </message>
     <message>
         <source>The sign-in in the browser timed out.</source>
@@ -6265,6 +9194,61 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     <message>
         <source>Couldn&apos;t start a call. Is Talk installed on your Nextcloud?</source>
         <translation>Der Anruf konnte nicht gestartet werden. Ist Talk auf deiner Nextcloud installiert?</translation>
+    </message>
+</context>
+<context>
+    <name>aloha::ui::NotificationResponder</name>
+    <message>
+        <source>Mark as read</source>
+        <translation>Als gelesen markieren</translation>
+    </message>
+    <message>
+        <source>Reply</source>
+        <translation>Antworten</translation>
+    </message>
+    <message>
+        <source>Write a reply</source>
+        <translation>Antwort schreiben</translation>
+    </message>
+    <message>
+        <source>Send</source>
+        <translation>Senden</translation>
+    </message>
+    <message>
+        <source>Like</source>
+        <translation>Favorisieren</translation>
+    </message>
+    <message>
+        <source>Boost</source>
+        <translation>Teilen</translation>
+    </message>
+    <message>
+        <source>Your reply wasn&apos;t sent</source>
+        <translation>Deine Antwort wurde nicht gesendet</translation>
+    </message>
+    <message>
+        <source>That didn&apos;t work</source>
+        <translation>Das hat nicht geklappt</translation>
+    </message>
+    <message>
+        <source>Sign in again as @%1 first.</source>
+        <translation>Melde dich zuerst erneut als @%1 an.</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t mark this as read</source>
+        <translation>Das konnte nicht als gelesen markiert werden</translation>
+    </message>
+    <message>
+        <source>The post wasn&apos;t liked</source>
+        <translation>Der Beitrag wurde nicht favorisiert</translation>
+    </message>
+    <message>
+        <source>The post wasn&apos;t boosted</source>
+        <translation>Der Beitrag wurde nicht geteilt</translation>
+    </message>
+    <message>
+        <source>It is kept in your drafts: %1</source>
+        <translation>Sie liegt in deinen Entwürfen: %1</translation>
     </message>
 </context>
 <context>
@@ -6401,10 +9385,49 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     </message>
 </context>
 <context>
+    <name>aloha::ui::ServerPages</name>
+    <message>
+        <source>Place</source>
+        <translation>Ort</translation>
+    </message>
+    <message>
+        <source>Public posts made here.</source>
+        <translation>Öffentliche Beiträge, die hier entstanden sind.</translation>
+    </message>
+    <message>
+        <source>Your name is off this photo.</source>
+        <translation>Dein Name ist nicht mehr auf diesem Foto.</translation>
+    </message>
+    <message>
+        <source>Changed who can reply.</source>
+        <translation>Geändert, wer antworten darf.</translation>
+    </message>
+    <message>
+        <source>Changed who may quote this post.</source>
+        <translation>Geändert, wer diesen Beitrag zitieren darf.</translation>
+    </message>
+    <message>
+        <source>It is in your calendar already.</source>
+        <translation>Es steht schon in deinem Kalender.</translation>
+    </message>
+    <message>
+        <source>Added to your calendar.</source>
+        <translation>Zu deinem Kalender hinzugefügt.</translation>
+    </message>
+    <message>
+        <source>Added to your calendar “%1”.</source>
+        <translation>Zu deinem Kalender „%1“ hinzugefügt.</translation>
+    </message>
+</context>
+<context>
     <name>aloha::ui::SessionController</name>
     <message>
         <source>Translated by %1</source>
         <translation>Übersetzt von %1</translation>
+    </message>
+    <message>
+        <source>The account is deleted.</source>
+        <translation>Das Konto ist gelöscht.</translation>
     </message>
     <message>
         <source>Reported and blocked</source>
@@ -6421,6 +9444,10 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     <message>
         <source>Scheduled for %1.</source>
         <translation>Geplant für %1.</translation>
+    </message>
+    <message>
+        <source>Posted as %1</source>
+        <translation>Als %1 veröffentlicht</translation>
     </message>
     <message>
         <source>Post updated</source>
@@ -6463,6 +9490,14 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     <message>
         <source>Global</source>
         <translation>Global</translation>
+    </message>
+    <message>
+        <source>Your sign-in couldn&apos;t be saved in %1. You will be asked again the next time Aloha Social starts.</source>
+        <translation>Deine Anmeldung konnte nicht in %1 gespeichert werden. Beim nächsten Start von Aloha Social wirst du erneut gefragt.</translation>
+    </message>
+    <message>
+        <source>Your sign-in couldn&apos;t be read from %1</source>
+        <translation>Deine Anmeldung konnte nicht aus %1 gelesen werden</translation>
     </message>
     <message>
         <source>Your sign-in has expired</source>
@@ -6639,6 +9674,10 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Die Reaktion konnte nicht geändert werden</translation>
     </message>
     <message>
+        <source>Content warning: %1</source>
+        <translation>Inhaltswarnung: %1</translation>
+    </message>
+    <message>
         <source>Quotes of this post</source>
         <translation>Zitate dieses Beitrags</translation>
     </message>
@@ -6741,6 +9780,30 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     <message>
         <source>Follow request rejected</source>
         <translation>Follower-Anfrage abgelehnt</translation>
+    </message>
+    <message>
+        <source>The posts kept on this computer were damaged and are being loaded again. Your accounts and drafts are still here.</source>
+        <translation>Die auf diesem Computer gespeicherten Beiträge waren beschädigt und werden neu geladen. Deine Konten und Entwürfe sind noch da.</translation>
+    </message>
+    <message>
+        <source>The data kept on this computer was damaged and had to be started anew. Sign in again to get your account back.</source>
+        <translation>Die auf diesem Computer gespeicherten Daten waren beschädigt und mussten neu angelegt werden. Melde dich noch einmal an, um dein Konto zurückzubekommen.</translation>
+    </message>
+    <message>
+        <source>The posts kept on this computer are damaged. They are repaired the next time you start Aloha Social.</source>
+        <translation>Die auf diesem Computer gespeicherten Beiträge sind beschädigt. Sie werden beim nächsten Start von Aloha Social repariert.</translation>
+    </message>
+    <message>
+        <source>The data on this computer was written by a newer version of Aloha Social. It is left alone, and nothing new is kept until you update the app.</source>
+        <translation>Die Daten auf diesem Computer stammen von einer neueren Version von Aloha Social. Sie bleiben unverändert, und bis du die App aktualisierst, wird nichts Neues gespeichert.</translation>
+    </message>
+    <message>
+        <source>The disk is full. New posts and drafts can&apos;t be kept until there is space again.</source>
+        <translation>Die Festplatte ist voll. Neue Beiträge und Entwürfe können erst wieder gespeichert werden, wenn Platz frei ist.</translation>
+    </message>
+    <message>
+        <source>Aloha Social can&apos;t write to its folder on this computer. Accounts, posts and drafts are gone when you quit.</source>
+        <translation>Aloha Social kann nicht in seinen Ordner auf diesem Computer schreiben. Konten, Beiträge und Entwürfe sind weg, sobald du die App beendest.</translation>
     </message>
 </context>
 <context>
@@ -6946,67 +10009,28 @@ Die einzige Ausnahme ist Übersetzen. Wenn du darauf drückst, geht der Text die
 
 Wenn du deine Nextcloud verbindest und ihren Assistenten einschaltest, gilt dasselbe für Umschreiben, Beschreiben und Zusammenfassen: Wenn du darauf drückst, geht dieser Text oder dieses Bild an den Assistenten deiner eigenen Nextcloud – den KI-Anbieter, den ihre Administration gewählt hat – und nirgendwohin sonst. Nichts anderes, was du schreibst, wird irgendwohin gesendet außer an den Server, auf dem du es gepostet hast.</translation>
     </message>
+    <message>
+        <source>If you downloaded Aloha Social from its releases page, it asks GitHub once a day whether there is a newer version. It sends the version you have and nothing about you, and you can switch it off in Settings → About.</source>
+        <translation>Wenn du Aloha Social von der Release-Seite heruntergeladen hast, fragt es einmal am Tag bei GitHub nach, ob es eine neuere Version gibt. Gesendet wird die Version, die du hast, und nichts über dich. Ausschalten kannst du das unter Einstellungen → Über.</translation>
+    </message>
 </context>
 <context>
     <name>aloha::ui::SignInController</name>
     <message>
-        <source>the domain root</source>
-        <translation>das Stammverzeichnis der Domain</translation>
+        <source>That doesn&apos;t look like a server address.</source>
+        <translation>Das sieht nicht wie eine Serveradresse aus.</translation>
     </message>
     <message>
-        <source>Nextcloud Social, without the rewrite rules</source>
-        <translation>Nextcloud Social, ohne Rewrite-Regeln</translation>
-    </message>
-    <message>
-        <source>Nextcloud Social with pretty URLs, without the rewrite rules</source>
-        <translation>Nextcloud Social mit schönen URLs, ohne Rewrite-Regeln</translation>
-    </message>
-    <message>
-        <source>Nextcloud Social in a subdirectory</source>
-        <translation>Nextcloud Social in einem Unterverzeichnis</translation>
-    </message>
-    <message>
-        <source>the address you typed</source>
-        <translation>die eingegebene Adresse</translation>
-    </message>
-    <message>
-        <source>the API address you entered</source>
-        <translation>die eingegebene API-Adresse</translation>
-    </message>
-    <message numerus="yes">
-        <source>%Ln people</source>
-        <translation>
-            <numerusform>%Ln Person</numerusform>
-            <numerusform>%Ln Personen</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>Registrations open, approval required</source>
-        <translation>Registrierung offen, Bestätigung nötig</translation>
-    </message>
-    <message>
-        <source>Registrations open</source>
-        <translation>Registrierung offen</translation>
-    </message>
-    <message>
-        <source>That doesn&apos;t look like a server address. Try cloud.example.com or @you@cloud.example.com.</source>
-        <translation>Das sieht nicht wie eine Serveradresse aus. Versuche cloud.example.com oder @du@cloud.example.com.</translation>
-    </message>
-    <message>
-        <source>Couldn&apos;t find a Mastodon API at that address. If this is a Nextcloud, its administrator may still need to apply the web-server rules.</source>
-        <translation>Unter dieser Adresse wurde keine Mastodon-API gefunden. Falls es sich um eine Nextcloud handelt, muss die Administration eventuell noch die Webserver-Regeln einrichten.</translation>
+        <source>No Nextcloud or Mastodon server answered at that address.</source>
+        <translation>Unter dieser Adresse hat kein Nextcloud- oder Mastodon-Server geantwortet.</translation>
     </message>
     <message>
         <source>That address couldn&apos;t be understood.</source>
         <translation>Diese Adresse konnte nicht verstanden werden.</translation>
     </message>
     <message>
-        <source>No Mastodon API answered at that address.</source>
-        <translation>Unter dieser Adresse antwortet keine Mastodon-API.</translation>
-    </message>
-    <message>
-        <source>Found at %1.</source>
-        <translation>Gefunden auf %1.</translation>
+        <source>Nothing answered at that address.</source>
+        <translation>Unter dieser Adresse hat nichts geantwortet.</translation>
     </message>
 </context>
 <context>
@@ -7020,8 +10044,55 @@ Wenn du deine Nextcloud verbindest und ihren Assistenten einschaltest, gilt dass
         <translation>Die Story konnte nicht gepostet werden</translation>
     </message>
     <message>
+        <source>That story couldn&apos;t be ended.</source>
+        <translation>Diese Story konnte nicht beendet werden.</translation>
+    </message>
+    <message>
+        <source>The picture couldn&apos;t be made.</source>
+        <translation>Das Bild konnte nicht erstellt werden.</translation>
+    </message>
+    <message>
         <source>Couldn&apos;t upload the story: %1</source>
         <translation>Die Story konnte nicht hochgeladen werden: %1</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t post the story: %1</source>
+        <translation>Die Story konnte nicht veröffentlicht werden: %1</translation>
+    </message>
+</context>
+<context>
+    <name>aloha::ui::StoryAnswers</name>
+    <message>
+        <source>Reply sent</source>
+        <translation>Antwort gesendet</translation>
+    </message>
+    <message>
+        <source>Reaction sent</source>
+        <translation>Reaktion gesendet</translation>
+    </message>
+    <message>
+        <source>This story is no longer there.</source>
+        <translation>Diese Story gibt es nicht mehr.</translation>
+    </message>
+    <message>
+        <source>You have answered this story often enough.</source>
+        <translation>Du hast auf diese Story schon oft genug geantwortet.</translation>
+    </message>
+    <message>
+        <source>That reply didn&apos;t send.</source>
+        <translation>Diese Antwort wurde nicht gesendet.</translation>
+    </message>
+    <message>
+        <source>That reaction didn&apos;t send.</source>
+        <translation>Diese Reaktion wurde nicht gesendet.</translation>
+    </message>
+    <message>
+        <source>Reactions to this story could not be loaded.</source>
+        <translation>Die Reaktionen auf diese Story konnten nicht geladen werden.</translation>
+    </message>
+    <message>
+        <source>Who watched this story could not be loaded.</source>
+        <translation>Wer diese Story gesehen hat, konnte nicht geladen werden.</translation>
     </message>
 </context>
 <context>
@@ -7036,6 +10107,42 @@ Wenn du deine Nextcloud verbindest und ihren Assistenten einschaltest, gilt dass
 </context>
 <context>
     <name>aloha::ui::TimelineModel</name>
+    <message>
+        <source>Popular here</source>
+        <translation>Hier beliebt</translation>
+    </message>
+    <message>
+        <source>Because you follow its hashtags</source>
+        <translation>Weil du den Hashtags folgst</translation>
+    </message>
+    <message>
+        <source>Because you follow %1</source>
+        <translation>Weil du %1 folgst</translation>
+    </message>
+    <message>
+        <source>Because of what you read</source>
+        <translation>Wegen dem, was du liest</translation>
+    </message>
+    <message>
+        <source>Because you read about %1</source>
+        <translation>Weil du über %1 gelesen hast</translation>
+    </message>
+    <message>
+        <source>Close to what you read</source>
+        <translation>Ähnlich dem, was du liest</translation>
+    </message>
+    <message>
+        <source>Close to %1, which you read</source>
+        <translation>Ähnlich wie %1, worüber du liest</translation>
+    </message>
+    <message>
+        <source>Picked for you</source>
+        <translation>Für dich ausgesucht</translation>
+    </message>
+    <message>
+        <source>Picked for you: %1</source>
+        <translation>Für dich ausgesucht: %1</translation>
+    </message>
     <message>
         <source>Ends %1</source>
         <translation>Endet %1</translation>
