@@ -177,9 +177,10 @@ CREATE TABLE notification (
 *As built:* every column `TimelineRepository` writes is read back, a boost's
 target is reattached through `reblog_of_id`, and a deleted post takes the boosts
 of it with it; after a block or a mute the account's posts are removed by
-`author_json`'s id. Not stored, and not needed to be: the embedded quoted post
-(the row fetches it again from `quote_of_id`), the posting application (read
-again when a thread opens) and `reactions_json` (no reactions yet, G34).
+`author_json`'s id. Schema 3 added what used to get lost on the way through
+the cache — the quoted post and its state, reactions, a post's event and the
+app it was written with — and an index on `reblog_of_id`. A page is written
+and read with a handful of statements, not several per post.
 
 Plus, with the same shape and the same `account_id` cascade: `draft`
 ([07 §5](07-composer.md)), `marker`, `watch_position`
@@ -214,12 +215,20 @@ activating it pages `max_id`/`min_id` inward until the gap closes.
 *As built* (Batch 3, G14; `TimelineRepository`):
 - **Disjoint means "shares no post".** `merge()` checks the page against the
   cached entries before writing; a full head page with no post in common gets
-  the marker. Ids are not compared — `"100"` sorts before `"99"` as text, and
-  rule 4 forbids parsing them. A head asked for with `min_id` = the newest
-  cached post (the media modes still do) passes `anchored` and never gets one.
-- My Feed reads its head **cold** (no anchor, `limit=40`), as Apple does, so a
-  long absence shows the newest posts at once with a gap below them rather than
-  catching up oldest-first one page per poll.
+  the marker. Where a post belongs is decided by comparing ids by length and
+  then as text, which needs no parsing.
+- Every list reads its head **cold** (no anchor, `limit=40`), as Apple does,
+  the media modes too, so a long absence shows the newest posts at once with a
+  gap below them rather than catching up oldest-first one page per poll. (With
+  `min_id` the server answers with the *oldest* posts after it.)
+- A page also says what is no longer there: a cached post that lies within the
+  page's range but not in it was deleted, and goes.
+- A post from the stream goes in by its id. The first one after a start or a
+  reconnect gets a gap below it, because nobody knows what was missed; the
+  refresh that follows closes it.
+- A media mode has no gap rows: it shows its list down to the first gap, and
+  reading on fills it. Lists whose order is the server's own ("For you", a
+  profile) are replaced by their first page.
 - `entries()` returns the timeline with its gap rows; `TimelineModel` draws a
   gap as "Load the posts in between". `fillGap()` writes the page asked for
   with `max_id` = the post above and `since_id` = the post below into the hole
@@ -252,6 +261,11 @@ counter, `beginRemoveRows` for a deletion. A model that responds to a change by
 re-running its query and calling `beginResetModel` loses scroll position, and
 [05 §4](05-core-ui.md) forbids losing scroll position.
 
+*As built:* there is no signal from the store. The session keeps the rows it
+shows (`CachedEntries`), reads only the ids and the changed posts again, and
+`TimelineModel` applies the difference. With 1,000 rows shown, a streamed post
+costs 6 ms instead of 83 (debug build, `tst_SyncPerformance`).
+
 ## 4. Cache policy
 
 Unchanged from [Apple 04 §4](../../Apple/docs/04-data-model.md), with the disk
@@ -276,6 +290,13 @@ Sweeping runs on the store thread at launch and after each successful full
 refresh, never on the GUI thread, budgeted at 2000 deletions per pass so it
 cannot stall a launch. `VACUUM` runs at most monthly, on launch, only when the
 free-page count exceeds a quarter of the file.
+
+*As built* (`store::maintain`): a minute after the start, on a worker with its
+own connection, in transactions of 200 rows. It runs `PRAGMA quick_check`,
+trims lists to the figures above (never below what is on screen), drops lists
+nobody opened for 30 days, and removes orphaned posts after 7 days except the
+person's own, bookmarked ones and those a draft refers to. No `VACUUM`: the
+freed pages are used again.
 
 Settings offer "Clear cache" (media only) and "Clear all cached content"
 (everything except accounts and drafts), both with a size readout computed on a
@@ -304,6 +325,14 @@ worker.
   `fatalError("Could not create ModelContainer")` applies here to every
   `qFatal` in the store.
 
+*As built:* only a file SQLite itself calls damaged is replaced; one that is
+locked or can't be read is not. Damage found while the app runs is marked
+(`.damaged`) and repaired at the next start. Accounts, settings and drafts are
+copied out of the damaged file; where that fails the person signs in again. A
+file written by a newer version is left alone and the session runs in memory.
+These, a full disk and an unwritable folder are said in a banner above the
+timeline.
+
 ## 6. Client-side filtering
 
 Unchanged from [Apple 04 §6](../../Apple/docs/04-data-model.md). Server-side v2
@@ -324,6 +353,7 @@ content stays consistent after a filter changes and before the next refresh.
 
 Tokens, client secrets and code verifiers (those are the credential store's, and
 only the credential store's); the contents of the composer before it is saved as
-a draft; search queries beyond the explicit, clearable search history; and any
+a draft; search queries beyond the explicit, clearable search history, which
+each account has for itself; and any
 analytics of any kind — there are none. See
 [11 §3](11-safety-privacy-distribution.md).

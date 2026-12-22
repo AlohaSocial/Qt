@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/ui/SettingsController.h"
+
+#include "aloha/ui/SyncScheduler.h"
 #include <QJsonArray>
 #include <QJsonDocument>
 
@@ -701,7 +703,8 @@ QString SettingsController::syncSummary() const
     }
     if (streaming_ != nullptr && streaming_->connected()) {
         return tr("Connected for live updates. Aloha also checks every %n "
-                  "second(s) in case the connection drops.", nullptr, pollInterval_);
+                  "second(s) in case the connection drops.", nullptr,
+                  qMax(pollInterval_, SyncScheduler::kStreamingInterval));
     }
     return tr("This server offers live updates, but the connection is not up "
               "right now. Checking every %n second(s) instead.", nullptr,

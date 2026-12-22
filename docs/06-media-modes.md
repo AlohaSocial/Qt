@@ -48,7 +48,15 @@ Local (`/timelines/public?local=true`) or Global (`/timelines/public`) —
 chosen in the mode's toolbar, remembered per account and per mode as Android
 does, and cached under its own key. Shorts has no toolbar and keeps the
 default until G21. A guest gets Local and Global; a source the server switched
-off in Mastodon 4.4's `timelines_access.live_feeds` is not offered.
+off in Mastodon 4.4's `timelines_access.live_feeds` is not offered. "For you"
+is a source too where the server has it.
+
+A mode shows its cached posts first, reads the head cold and pages on by the
+`Link` cursor to the end ([04 §3](04-data-model.md)). Where the app picks the
+posts out itself, one search ends after 5 upstream pages or 20 matches; when it
+found none the empty state says so and offers "Look further back". Offline and
+failed are said as such, with "Try again". Grids and rows load the server's
+preview picture, the viewer the full one.
 
 ## 3. Video mode
 
