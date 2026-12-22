@@ -1320,7 +1320,7 @@ ApplicationWindow {
                         // a person who can see the difference will not report
                         // the second as the first.
                         text: window.app.connected ? window.app.serverName
-                                                : qsTr("Sample data — not connected")
+                                                : qsTr("Not connected")
                         color: Theme.tertiaryLabel
                         font.pointSize: Theme.caption
                     }
