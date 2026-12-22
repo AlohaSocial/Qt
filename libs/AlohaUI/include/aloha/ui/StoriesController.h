@@ -43,6 +43,11 @@ public:
     Q_INVOKABLE void post(const QUrl& localFile, const QString& caption, int durationSeconds,
                           const QString& description = {});
 
+    /// The same for a picture drawn here (a QImage): words on a ground, or a
+    /// photo with its stickers.
+    Q_INVOKABLE void postPicture(const QVariant& image, const QString& caption, int durationSeconds,
+                                 const QString& description);
+
     /// Pure: the carousel in either shape (a flat list of stories carrying
     /// their account, or Pixelfed's nodes) grouped by account, expired ones
     /// gone. Exposed for tests.

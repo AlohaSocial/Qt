@@ -142,6 +142,7 @@ set(ALOHA_QML
     PopOutPlayer.qml
     WatchPane.qml
     StoriesRail.qml
+    StoryComposer.qml
     StoryPlayer.qml
     NextcloudSettings.qml
     ComposerAuthor.qml

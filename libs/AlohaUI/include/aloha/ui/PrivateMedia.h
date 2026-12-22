@@ -18,7 +18,10 @@ namespace aloha::ui::privatemedia {
 /// Empty when it cannot be made.
 [[nodiscard]] QString newFile(const QString& suffix);
 [[nodiscard]] bool isOurs(const QUrl& file);
-/// Removes every file there except `keep` (absolute paths).
+/// Keeps a file through every sweep until it is released, which removes it.
+void hold(const QUrl& file);
+void release(const QUrl& file);
+/// Removes every file there except `keep` (absolute paths) and what is held.
 void sweep(const QSet<QString>& keep);
 
 }  // namespace aloha::ui::privatemedia
