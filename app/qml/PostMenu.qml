@@ -318,7 +318,7 @@ Menu {
     MenuItem {
         id: detachItem
         text: qsTr("Remove my post from this quote")
-        onTriggered: root.app.detachQuote(root.quotedOwnId, root.statusId)
+        onTriggered: root.app.requestDetachQuote(root.quotedOwnId, root.statusId)
     }
     // G79 — this one post out of sight, through a filter.
     MenuItem {

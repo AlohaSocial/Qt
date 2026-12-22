@@ -45,6 +45,13 @@ ApplicationWindow {
         })
     }
     function act(path, body) { call("POST", path, body || null, (ok, d, error) => { if (ok) load(); else session.toast(error) }) }
+    function askToLimit(account, reportId) {
+        const path = "api/v1/admin/accounts/" + account.id + "/action"
+        const body = reportId ? { type: "silence", report_id: reportId } : { type: "silence" }
+        confirm.ask(qsTr("Limit %1?").arg(root.handle(account)),
+                    qsTr("Their posts are only shown to people who follow them. You can lift it again."),
+                    qsTr("Limit"), () => root.act(path, body))
+    }
     function handle(a) { return a && a.account ? "@" + a.account.acct : (a && a.username ? "@" + a.username : "") }
 
     Shortcut { sequences: [StandardKey.Close]; onActivated: root.close() }
@@ -191,8 +198,7 @@ ApplicationWindow {
                                 Button { visible: report.modelData.action_taken; text: qsTr("Reopen"); flat: true
                                          onClicked: root.act("api/v1/admin/reports/" + report.modelData.id + "/reopen") }
                                 Button { visible: !report.modelData.action_taken && !!report.target; text: qsTr("Limit")
-                                         onClicked: root.act("api/v1/admin/accounts/" + report.target.id + "/action",
-                                                             { type: "silence", report_id: report.modelData.id }) }
+                                         onClicked: root.askToLimit(report.target, report.modelData.id) }
                                 Button { visible: !report.modelData.action_taken && !!report.target; text: qsTr("Suspend")
                                          onClicked: suspendConfirm.ask(report.target, report.modelData.id) }
                             }
@@ -230,7 +236,7 @@ ApplicationWindow {
                         Button { text: person.modelData.silenced ? qsTr("Unlimit") : qsTr("Limit"); flat: true
                                  onClicked: person.modelData.silenced
                                      ? root.act("api/v1/admin/accounts/" + person.modelData.id + "/unsilence")
-                                     : root.act("api/v1/admin/accounts/" + person.modelData.id + "/action", { type: "silence" }) }
+                                     : root.askToLimit(person.modelData, "") }
                         Button { text: person.modelData.suspended ? qsTr("Unsuspend") : qsTr("Suspend"); flat: true
                                  onClicked: person.modelData.suspended
                                      ? root.act("api/v1/admin/accounts/" + person.modelData.id + "/unsuspend")
@@ -242,6 +248,7 @@ ApplicationWindow {
         BusyIndicator { visible: root.loading; running: visible; Layout.alignment: Qt.AlignHCenter }
     }
 
+    ConfirmDialog { id: confirm }
     Dialog {
         id: suspendConfirm
         property var target: null

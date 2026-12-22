@@ -2591,6 +2591,13 @@ void SessionController::openQuotes(const QString& statusId)
     saved_.show(network::Endpoint::quotes::of(statusId), tr("Quotes of this post"));
 }
 
+void SessionController::requestDetachQuote(const QString& ownStatusId, const QString& quotingId)
+{
+    if (signedIn() && !ownStatusId.isEmpty() && !quotingId.isEmpty()) {
+        Q_EMIT detachConfirmationRequested(ownStatusId, quotingId);
+    }
+}
+
 void SessionController::detachQuote(const QString& ownStatusId, const QString& quotingId)
 {
     if (!signedIn()) {

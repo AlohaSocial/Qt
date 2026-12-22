@@ -193,6 +193,7 @@ set(ALOHA_QML
     StoryAnswersDialog.qml
     NextcloudSettings.qml
     ComposerAuthor.qml
+    ConfirmDialog.qml
     ComposerNextcloud.qml
     BarChart.qml
     CountedRows.qml

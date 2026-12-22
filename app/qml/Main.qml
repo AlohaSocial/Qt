@@ -632,6 +632,11 @@ ApplicationWindow {
             window.app.lists.loadMembership(accountId)
             listMembership.open()
         }
+        function onDetachConfirmationRequested(ownId, quotingId) {
+            confirm.ask(qsTr("Remove your post from this quote?"),
+                        qsTr("The quote stays, without your post in it. This can't be undone."),
+                        qsTr("Remove"), () => window.app.detachQuote(ownId, quotingId))
+        }
         function onRedraftConfirmationRequested(statusId) {
             redraftConfirm.statusId = statusId
             redraftConfirm.open()
@@ -671,6 +676,8 @@ ApplicationWindow {
             toast.show(qsTr("Aloha Social %1 is available. See Settings → About.").arg(version))
         }
     }
+
+    ConfirmDialog { id: confirm }
 
     // G31 — the web app's words.
     Dialog {

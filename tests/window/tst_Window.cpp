@@ -668,6 +668,42 @@ private slots:
         }
     }
 
+    /// Asked first: these cannot be taken back.
+    void whatCannotBeUndoneIsAskedFirst()
+    {
+        start();
+        app_->session->requestDetachQuote(QStringLiteral("7"), QStringLiteral("8"));
+        QTRY_VERIFY(app_->named(QStringLiteral("Remove"), QAccessible::Button) != nullptr);
+        QTest::qWait(300);
+        app_->shot(QStringLiteral("confirm"));
+        const auto asked = [this](const char* method) {
+            return app_->server.requestsTo(method, QStringLiteral("/revoke")).size();
+        };
+        QTest::keyClick(app_->window, Qt::Key_Escape);
+        QTRY_VERIFY(app_->named(QStringLiteral("Remove"), QAccessible::Button) == nullptr);
+        QCOMPARE(asked("POST"), 0);
+        app_->session->requestDetachQuote(QStringLiteral("7"), QStringLiteral("8"));
+        QTRY_VERIFY(app_->named(QStringLiteral("Remove"), QAccessible::Button) != nullptr);
+        QTest::qWait(300);
+        app_->click(app_->named(QStringLiteral("Remove"), QAccessible::Button));
+        QTRY_COMPARE(asked("POST"), 1);
+
+        // Blocking a whole server, in Settings.
+        app_->eval(QStringLiteral("settingsWindow.openPage('safety')"));
+        auto* settings = qobject_cast<QQuickWindow*>(app_->object(QStringLiteral("settingsWindow")));
+        QVERIFY(settings != nullptr);
+        QTRY_VERIFY(app_->named(QStringLiteral("example.social"), QAccessible::EditableText, settings) != nullptr);
+        app_->named(QStringLiteral("example.social"), QAccessible::EditableText, settings)
+            ->setProperty("text", QStringLiteral("bad.example"));
+        QQuickItem* block = app_->named(QStringLiteral("Block server"), QAccessible::Button, settings);
+        QVERIFY(block != nullptr);
+        QMetaObject::invokeMethod(block, "clicked");
+        QTRY_VERIFY(app_->named(QStringLiteral("Cancel"), QAccessible::Button, settings) != nullptr);
+        QTest::qWait(100);
+        QVERIFY(app_->server.requestsTo("POST", QStringLiteral("domain_blocks")).isEmpty());
+        settings->close();
+    }
+
     void theSettingsSectionsAreAList()
     {
         start();

@@ -1088,7 +1088,12 @@ Window {
                             Button { text: qsTr("Edit"); flat: true
                                      onClicked: filterEditor.openFor(filterRow.modelData) }
                             Button { text: qsTr("Delete"); flat: true
-                                     onClicked: session.filters.remove(filterRow.modelData.id) }
+                                     onClicked: {
+                                         const id = filterRow.modelData.id
+                                         confirm.ask(qsTr("Delete the filter “%1”?").arg(filterRow.modelData.title),
+                                                     qsTr("What it hid is shown again. The filter can't be brought back."),
+                                                     qsTr("Delete"), () => session.filters.remove(id))
+                                     } }
                         }
                     }
                     Button {
@@ -1173,8 +1178,13 @@ Window {
                                     Accessible.name: placeholderText
                                     placeholderText: qsTr("example.social") }
                         Button { text: qsTr("Block server"); enabled: domainField.text.trim().length > 0
-                                 onClicked: { session.moderation.blockDomain(domainField.text.trim())
-                                              domainField.clear() } }
+                                 onClicked: {
+                                     const host = domainField.text.trim()
+                                     confirm.ask(qsTr("Block everyone on %1?").arg(host),
+                                                 qsTr("Nothing from a blocked server reaches you, and your followers there are removed."),
+                                                 qsTr("Block server"),
+                                                 () => { session.moderation.blockDomain(host); domainField.clear() })
+                                 } }
                     }
                     SettingsHint {
                         text: qsTr("Nothing from a blocked server reaches you, and your "
@@ -1409,6 +1419,8 @@ Window {
             }
         }
     }
+
+    ConfirmDialog { id: confirm }
 
     // 03 §4 — the web app's words for signing out, asked here so the
     // question is in the window the person is looking at.

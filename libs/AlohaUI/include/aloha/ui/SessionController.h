@@ -492,6 +492,8 @@ public:
     /// G35 — the posts that quote this one, in the saved-feed pane.
     Q_INVOKABLE void openQuotes(const QString& statusId);
     /// G35 — the reader's post, taken out of someone's quote of it.
+    /// Asks first (detachConfirmationRequested): it cannot be undone.
+    Q_INVOKABLE void requestDetachQuote(const QString& ownStatusId, const QString& quotingId);
     Q_INVOKABLE void detachQuote(const QString& ownStatusId, const QString& quotingId);
     /// Batch 11 — one request to the account's server ("GET",
     /// "api/v1/memories/on_this_day", body or null); hear its finished().
@@ -698,6 +700,7 @@ Q_SIGNALS:
     void filterPostRequested(const QString& statusId);
     void listMembershipRequested(const QString& accountId, const QString& name);
     void tagsChanged();
+    void detachConfirmationRequested(const QString& ownStatusId, const QString& quotingId);
     void redraftConfirmationRequested(const QString& statusId);
     void stateChanged();
     void syncChanged();
