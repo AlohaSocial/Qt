@@ -815,7 +815,9 @@ ApplicationWindow {
             { title: qsTr("Next post"), keys: "J  ↓" }, { title: qsTr("Previous post"), keys: "K  ↑" },
             { title: qsTr("Open the post"), keys: "O  ↵" }, { title: qsTr("Like"), keys: "L" },
             { title: qsTr("Boost"), keys: "B" }, { title: qsTr("Reply"), keys: "R" },
-            { title: qsTr("Bookmark"), keys: "D" }]
+            { title: qsTr("Bookmark"), keys: "D" },
+            { title: qsTr("Show or hide what a warning covers"), keys: "X" },
+            { title: qsTr("Quick Look"), keys: qsTr("Space") }]
         contentItem: ListView {
             clip: true
             model: shortcutsSheet.listKeys.concat(chrome.shortcuts())
@@ -853,7 +855,7 @@ ApplicationWindow {
             for (const index of sidebar.order) {
                 const mode = sidebar.modes[index]
                 if (sidebar.shows(index) && (!mode.signedIn || window.app.signedIn)) {
-                    list.push({ title: mode.name, detail: qsTr("Go to"), run: () => { sidebar.currentMode = index } })
+                    list.push({ title: mode.name, detail: qsTr("Go to"), run: () => window.showMode(index) })
                 }
             }
             for (const name of window.actions.menus) {

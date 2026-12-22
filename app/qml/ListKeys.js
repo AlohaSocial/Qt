@@ -1,8 +1,9 @@
 .pragma library
+.import QtQuick as Quick
 // SPDX-License-Identifier: GPL-3.0-or-later
 // G02 — the keys of a list of posts, the same in every list: J/K (or the
 // arrows) move the selection, O or Return opens the post, L likes, B
-// boosts, R replies, D bookmarks. Returns true when the key was a list key.
+// boosts, R replies, D bookmarks, X shows what a content warning covers. Returns true when the key was a list key.
 
 function handle(view, event, app) {
     const key = event.key
@@ -45,6 +46,10 @@ function handle(view, event, app) {
     case Qt.Key_B: app.toggleBoost(id); return true
     case Qt.Key_R: app.reply(id); return true
     case Qt.Key_D: app.toggleBookmark(id); return true
+    case Qt.Key_X:
+        if (!item.hasContentWarning) return false
+        item.cwToggled = !item.cwToggled
+        return true
     // The context menu key, as a right-click would.
     case Qt.Key_Menu: if (item.openMenu) item.openMenu(false); return true
     // G41 — Quick Look.
@@ -70,7 +75,7 @@ function step(view, direction) {
         view.currentIndex = index
         const item = view.currentItem
         if (item && item.statusId !== undefined && item.statusId.length > 0 && item.visible) {
-            view.positionViewAtIndex(index, ListView.Contain)
+            view.positionViewAtIndex(index, Quick.ListView.Contain)
             return
         }
     }

@@ -473,6 +473,30 @@ private slots:
         QTRY_VERIFY(!WindowApp::accessibleName(row).contains(QStringLiteral("eight legs")));
         QTest::qWait(50);
         QVERIFY(app_->thread.focusedStatusId().isEmpty());
+
+        // And with X, on the post J is on; Post, Open is for it as well.
+        app_->item(QStringLiteral("timeline"))->forceActiveFocus();
+        QTest::keyClick(app_->window, Qt::Key_J);
+        QTest::keyClick(app_->window, Qt::Key_X);
+        QTRY_VERIFY(WindowApp::accessibleName(row).contains(QStringLiteral("eight legs")));
+        QVERIFY(app_->menu.isEnabled(QStringLiteral("post.open")));
+        app_->menu.trigger(QStringLiteral("post.open"));
+        QTRY_COMPARE(app_->thread.focusedStatusId(), QStringLiteral("1"));
+    }
+
+    void jAndKKeepThePostInView()
+    {
+        start({.size = {1180, 500}});
+        QQuickItem* list = app_->item(QStringLiteral("timeline"));
+        list->forceActiveFocus();
+        for (int i = 0; i < 9; ++i) {
+            QTest::keyClick(app_->window, Qt::Key_J);
+        }
+        QCOMPARE(list->property("currentIndex").toInt(), 8);
+        auto* row = list->property("currentItem").value<QQuickItem*>();
+        QVERIFY(row != nullptr);
+        const double top = row->mapToItem(list, QPointF()).y();
+        QVERIFY2(top >= 0 && top + row->height() <= list->height() + 1, qPrintable(QString::number(top)));
     }
 
     /// A click in a post is for what was clicked, not for the post too.

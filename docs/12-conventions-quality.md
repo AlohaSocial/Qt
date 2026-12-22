@@ -234,8 +234,10 @@ carefully rather than less.
   wrongly — Qt handles most of this and the image cache's target-size keys must
   include the device pixel ratio, which is the part that gets forgotten.
 
-Automated checks: `qmllint`'s accessibility rules, plus a tour that asserts
-every focusable element has a non-empty `Accessible.name`. These catch omissions,
+Automated checks: `qmllint`'s accessibility rules; `tools/check-keyboard.py`,
+which fails when something answers a click but not the keyboard, or has no role
+and name (`KeyboardPress` gives it all but the last two); and a tour that goes
+round every mode with Tab and asserts that each stop has an `Accessible.name`. These catch omissions,
 not quality; the manual pass in [13 Phase 8](13-implementation-plan.md) catches
 the rest.
 
@@ -299,6 +301,10 @@ Each build job runs every suite offscreen, then starts the app once with
 `--screenshot` and keeps the picture. Linux also runs the video suite on a real
 OpenGL under Xvfb, which the offscreen platform does not have. Warnings are
 errors on Linux and macOS; on Windows they are only shown so far.
+
+`tools/check-keyboard.py` (§3) and `tools/check-text-format.py` run as tests: the
+first fails on anything that only a pointer can press, the second on text from
+elsewhere that could be drawn as markup.
 
 `qmllint` cannot see the context properties `main.cpp` sets, so `unqualified`
 and a few categories that follow from it are counted and do not fail. Any other

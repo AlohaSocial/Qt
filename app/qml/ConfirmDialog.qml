@@ -5,7 +5,7 @@ import QtQuick.Controls
 // G31 — the question before something that cannot be taken back: what will
 // happen, Cancel, and a button named after the action.
 //
-//     confirm.ask(qsTr("Delete this draft?"), qsTr("…"), qsTr("Delete"), () => …)
+//     confirm.ask(title, message, "Delete", () => { … })
 Dialog {
     id: root
     property string message: ""

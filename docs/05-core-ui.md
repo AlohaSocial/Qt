@@ -463,9 +463,11 @@ confined it to the Mac.
 | Key | Action |
 |---|---|
 | `J` / `K` | Move a focus ring through the posts, scrolling it into view |
-| `L` or `F` | Favourite the focused post |
+| `L` | Favourite the focused post |
 | `B` | Boost |
 | `R` | Reply |
+| `D` | Bookmark |
+| `Space` | Quick Look |
 | `O` or `Return` | Open |
 | `X` | Toggle the content warning |
 | `?` | Show the shortcut list |
@@ -645,17 +647,17 @@ from the same state the corresponding control uses.
 
 **As built** (`ActionTable`, `MenuBar`, `Main.qml`'s `runAction`): an item
 whose feature does not exist yet is hidden and has no shortcut, rather than
-shown and dead. The table keeps it, marked with the gap that brings it back.
+shown and dead. None is left.
 
-| Menu | Items today | Hidden until |
-|---|---|---|
-| **File** | New Post · Open Link… · Close Window · Quit | New Window (G09) · Drafts… (G47) |
-| **Edit** | Undo · Redo · Cut · Copy · Paste · Select All (sent to the focused text field) · Find… · Settings… | |
-| **View** | My Feed · Photos · Videos · Shorts · News (`Ctrl/⌘1`–`5`; each enabled while its feed is in the sidebar) · Activities (`Ctrl/⌘0`) · Refresh (the list on screen) · Toggle Sidebar · Back (`Ctrl/⌘[`) | Audio (G22) |
-| **Post** | Reply · Boost · Like · Bookmark · Translate · Copy Link · Copy Text · Open in Browser · Delete Post… (own posts; asks first) · Report Post… — on the post open in the thread pane | Open (G02) |
-| **Account** | My Profile · Follow Requests (opens Activities, where they wait) · Add Account… · Sign Out… (asks first) | |
-| **Window** | Minimise · Zoom | |
-| **Help** | — (not shown) | Keyboard Shortcuts (G02) · About This Server, Report an Issue (G85) |
+| Menu | Items today |
+|---|---|
+| **File** | New Post · New Window · Open Link… · Drafts… · Scheduled Posts… · Close Window · Quit |
+| **Edit** | Undo · Redo · Cut · Copy · Paste · Select All (sent to the focused text field) · Find… · Settings… |
+| **View** | My Feed · Photos · Videos · Shorts · News · Audio (`Ctrl/⌘1`–`6`; each enabled while its feed is in the sidebar) · Activities (`Ctrl/⌘0`) · Refresh (the list on screen) · Toggle Sidebar · Show Columns · Show Trends · Focus · Catch Up · Back (`Ctrl/⌘[`) |
+| **Post** | Reply · Boost · Like · Bookmark · Open · Translate · Copy Link · Copy Text · Open in Browser · Edit Post · Delete & Redraft… · Delete Post… (own posts; asks first) · Report Post… — on the post `J`/`K` are on, else on the one open in the thread pane |
+| **Account** | My Profile · Follow Requests (opens Activities, where they wait) · Add Account… · Sign Out… (asks first) |
+| **Window** | Minimise · Mini Timeline · Zoom |
+| **Help** | Keyboard Shortcuts · Go to… (`Ctrl/⌘K`) · About This Server · Report an Issue · About Aloha Social |
 
 The detail column shows the most recently opened of a thread, a profile and a
 saved feed, with the others underneath; Back and `Esc` close the one on top.
@@ -663,7 +665,9 @@ A post opened from a profile therefore appears over it, and closing it returns
 to the profile.
 
 Off macOS the parentless `QMenuBar` is never shown, so the window draws the
-same menus from `MenuBar::entries()`. One owner per key: the keys the menu
+same menus from `MenuBar::entries()`: the menu bar, or GNOME's main menu, and
+only the one that shows is filled. With Plasma's global menu Qt hands the
+window's bar to the panel. One owner per key: the keys the menu
 carries are not also QML `Shortcut`s.
 
 The full design:
