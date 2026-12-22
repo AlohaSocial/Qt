@@ -79,7 +79,7 @@ def blocks(text):
     current = root
     for m in re.finditer(r"[{}]", text):
         if m.group() == "{":
-            before = re.search(r"([\w.]+)\s*$", text[:m.start()])
+            before = re.search(r"([\w.]+)\s*$", text[max(0, m.start() - 80):m.start()])
             b = Block(before.group(1) if before else "", m.start(), current)
             current.children.append(b)
             current = b

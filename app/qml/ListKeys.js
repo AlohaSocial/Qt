@@ -17,15 +17,18 @@ function handle(view, event, app) {
     }
     if (key === Qt.Key_J || key === Qt.Key_Down) {
         step(view, +1)
+        select(view, app)
         return true
     }
     if (key === Qt.Key_K || key === Qt.Key_Up) {
         step(view, -1)
+        select(view, app)
         return true
     }
     if (key === Qt.Key_Home) {
         view.currentIndex = 0
         view.positionViewAtBeginning()
+        select(view, app)
         return true
     }
     const item = view.currentItem
@@ -48,6 +51,12 @@ function handle(view, event, app) {
     case Qt.Key_Space: app.peek(id); return true
     }
     return false
+}
+
+// The Post menu acts on the row the keys are on.
+function select(view, app) {
+    const item = view.currentItem
+    app.selectPost(item && item.statusId !== undefined ? item.statusId : "")
 }
 
 // Skips rows that are not posts (gap rows) and posts a filter hides.

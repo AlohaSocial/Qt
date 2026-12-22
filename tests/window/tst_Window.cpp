@@ -608,6 +608,66 @@ private slots:
         QTRY_VERIFY(app_->eval(QStringLiteral("palette.opened")).toBool());
     }
 
+    /// Window → Mini Timeline and the others have no parent: something has to
+    /// hold them, or the garbage collector may take them while they are open.
+    void aSecondWindowStaysOpen()
+    {
+        start();
+        const auto open = [] {
+            int n = 0;
+            for (const QWindow* w : QGuiApplication::topLevelWindows()) {
+                n += w->isVisible() && w->title() == QLatin1String("Mini Timeline") ? 1 : 0;
+            }
+            return n;
+        };
+        QCOMPARE(open(), 0);
+        app_->eval(QStringLiteral("runAction('window.mini')"));
+        QTRY_COMPARE(open(), 1);
+        for (int i = 0; i < 3; ++i) {
+            app_->engine->collectGarbage();
+            QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+            QTest::qWait(20);
+        }
+        QCOMPARE(open(), 1);
+        QCOMPARE(app_->eval(QStringLiteral("besides.length")).toInt(), 1);
+        app_->eval(QStringLiteral("besides[0].close()"));
+        QTRY_COMPARE(open(), 0);
+        QCOMPARE(app_->eval(QStringLiteral("besides.length")).toInt(), 0);
+    }
+
+    void theAccountsComeAfterSettingsInTheirMenu()
+    {
+        start();
+        QQuickItem* sidebar = app_->item(QStringLiteral("sidebar"));
+        QMetaObject::invokeMethod(sidebar, "openAccountMenu");
+        QTRY_VERIFY(app_->named(QStringLiteral("Settings…"), QAccessible::MenuItem) != nullptr);
+        QTest::qWait(300);
+        app_->shot(QStringLiteral("account-menu"));
+        const auto y = [this](const QString& name) {
+            const QQuickItem* i = app_->named(name, QAccessible::MenuItem);
+            return i != nullptr ? i->mapToScene({}).y() : -1.0;
+        };
+        const double account = y(QStringLiteral("alice @alice@cloud.example"));
+        QVERIFY(account > y(QStringLiteral("Settings…")));
+        QVERIFY(account < y(QStringLiteral("Add account…")));
+    }
+
+    void beforeSignInThereIsNothingToOpen()
+    {
+        start({.signedIn = false});
+        for (const char* id : {"file.newWindow", "window.mini", "view.catchUp", "view.home", "edit.find",
+                               "file.newPost", "post.open"}) {
+            QVERIFY2(!app_->menu.isEnabled(QString::fromLatin1(id)), id);
+        }
+        for (const char* id : {"account.add", "app.settings", "help.shortcuts", "app.about", "help.issue"}) {
+            QVERIFY2(app_->menu.isEnabled(QString::fromLatin1(id)), id);
+        }
+        start();
+        for (const char* id : {"file.newWindow", "window.mini", "view.catchUp", "view.home", "edit.find"}) {
+            QVERIFY2(app_->menu.isEnabled(QString::fromLatin1(id)), id);
+        }
+    }
+
     void theSettingsSectionsAreAList()
     {
         start();

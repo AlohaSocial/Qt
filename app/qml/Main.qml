@@ -284,8 +284,7 @@ ApplicationWindow {
         case "view.trends":       settings.showTrends = !settings.showTrends; break
         case "view.focus":        desktop.focusMode = !desktop.focusMode; break
         case "view.catchUp":      if (window.app.signedIn) {
-                                      const c = catchUpComponent.createObject(null)
-                                      if (c) c.mediaRequested.connect((a, i, who) => { window.bringForward(); mediaViewer.show(a, i, who) })
+                                      window.keepWindow(catchUpComponent.createObject(null))
                                   }
                                   break
         case "file.newWindow":    window.openFeedWindow(false); break
@@ -443,8 +442,16 @@ ApplicationWindow {
         onWeekChanged: lookingBack.load()
     }
     function openFeedWindow(mini) {
-        const w = feedWindowComponent.createObject(null, { mini: mini })
-        if (w) w.mediaRequested.connect((a, i, who) => { window.bringForward(); mediaViewer.show(a, i, who) })
+        window.keepWindow(feedWindowComponent.createObject(null, { mini: mini }))
+    }
+    /// The windows opened beside this one: they have no parent, and the
+    /// garbage collector may take what nothing refers to, open or not.
+    property var besides: []
+    function keepWindow(w) {
+        if (!w) return
+        window.besides = window.besides.concat([w])
+        w.closing.connect(() => { window.besides = window.besides.filter((x) => x !== w) })
+        w.mediaRequested.connect((a, i, who) => { window.bringForward(); mediaViewer.show(a, i, who) })
     }
     // G42 — the note when a post goes out.
     Connections {
@@ -574,7 +581,7 @@ ApplicationWindow {
 
     Connections {
         target: sidebar
-        function onCurrentModeChanged() { window.ensureModeLoaded() }
+        function onCurrentModeChanged() { window.app.selectPost(""); window.ensureModeLoaded() }
     }
 
     // 10 §4 — the session replaces a translated body in place in every
@@ -602,8 +609,7 @@ ApplicationWindow {
         function onCollectionPickerRequested(id) { collectionPicker.openFor(id) }
         // G09 — a thread in a window of its own.
         function onThreadWindowRequested(id) {
-            const w = threadWindowComponent.createObject(null, { statusId: id })
-            if (w) w.mediaRequested.connect((a, i, who) => { window.bringForward(); mediaViewer.show(a, i, who) })
+            window.keepWindow(threadWindowComponent.createObject(null, { statusId: id }))
         }
         function onModeRequested(mode) {
             if (mode >= 0 && mode < sidebar.modes.length && sidebar.shows(mode)) window.showMode(mode)

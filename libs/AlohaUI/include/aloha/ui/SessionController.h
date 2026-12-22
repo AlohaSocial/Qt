@@ -612,6 +612,9 @@ public:
     /// menu acts on the post open in the thread pane. Returns false for an
     /// id this does not handle, which the shell then handles.
     Q_INVOKABLE bool performAction(const QString& actionId);
+    /// The post the keys J and K are on in a list: the Post menu acts on it,
+    /// and on the open thread's post without one. Empty for none.
+    Q_INVOKABLE void selectPost(const QString& statusId);
     /// Whether a menu item can do anything right now.
     Q_INVOKABLE [[nodiscard]] bool actionEnabled(const QString& actionId) const;
     /// 05 §7 — v2 grouped where the capability is present, v1 otherwise.
@@ -896,6 +899,7 @@ private:
     QVariantList serverRules_;
     bool fetching_ = false;
     bool expired_ = false;
+    std::optional<models::Status> selected_;   ///< see selectPost()
     /// The credential store could not be read, so the sign-in may be fine.
     bool tokenUnreadable_ = false;
     bool openingAddress_ = false;
