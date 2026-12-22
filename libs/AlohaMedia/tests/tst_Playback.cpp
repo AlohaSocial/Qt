@@ -63,6 +63,9 @@ class PlaybackTest : public QObject {
 private Q_SLOTS:
     void initTestCase()
     {
+        if (!MpvPlayer::isAvailable()) {
+            QSKIP("no libmpv here, as on Windows without a graphics driver");
+        }
         qputenv("ALOHA_MPV_AO", "null");
         QVERIFY(sounds_.listen(QHostAddress::LocalHost));
     }
