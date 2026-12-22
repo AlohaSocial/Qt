@@ -3,6 +3,7 @@
 
 #include "aloha/ui/FilterEvaluator.h"
 #include "aloha/ui/NotificationModel.h"
+#include "aloha/ui/NotificationResponder.h"
 
 #include <QCoreApplication>
 
@@ -124,6 +125,16 @@ platform::DesktopNotification DesktopNotifier::present(const models::Notificatio
     using K = models::NotificationKind;
     out.urgent = n.kind == K::Mention || n.kind == K::FollowRequest
               || n.kind == K::ModerationWarning;
+    out.actions = NotificationResponder::actionsFor(n.kind == K::Mention,
+                                                    n.status ? &*n.status : nullptr);
+    NotificationSubject subject;
+    subject.newestId = n.newestId;
+    if (n.status) {
+        subject.statusId = n.status->id;
+        subject.author = n.status->account.acct;
+        subject.visibility = n.status->visibilityRaw;
+    }
+    out.payload = subject.toPayload();
     return out;
 }
 
@@ -148,6 +159,14 @@ platform::DesktopNotification DesktopNotifier::summary(
     out.urgent = std::any_of(several.cbegin(), several.cend(), [](const auto& n) {
         return n.kind == models::NotificationKind::Mention;
     });
+    out.actions = NotificationResponder::actionsFor(false, nullptr);
+    NotificationSubject subject;
+    for (const models::Notification& n : several) {
+        if (models::isNewerId(n.newestId, subject.newestId)) {
+            subject.newestId = n.newestId;
+        }
+    }
+    out.payload = subject.toPayload();
     return out;
 }
 

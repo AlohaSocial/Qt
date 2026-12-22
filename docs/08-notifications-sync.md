@@ -261,7 +261,17 @@ Behaviour, following [Apple 08 §5](../../Apple/docs/08-notifications-sync.md):
   `annual_report`); Nextcloud Social names the kind only.
   The target names the account it was raised for; a click after a switch goes
   there first.
-- Not built: Reply / Like / Boost actions on the notification, the digest,
+- **Buttons** (`NotificationResponder`): Reply, Like, Boost and Mark as read on
+  a mention (no Boost where only its people can read the post), Mark as read
+  on everything else. They work without opening a window, and as the account
+  the notification came for, with a client of its own. A reply names the
+  people in the post, is never more public than it and keeps its content
+  warning; with nothing typed it opens the thread. One that cannot be sent is
+  kept in Drafts and handed back in a notification. macOS: a category per set
+  of buttons; Linux: `Notify`'s actions, with a text field where the daemon
+  advertises `inline-reply`; not yet on Windows (`NotificationService.h` says
+  what a toast has to do).
+- Not built: the digest,
   Android's "Get notifications from", the account's handle as a subtitle
   (only the showing account polls, so other accounts are not counted), following the system's Do Not Disturb, withdrawing
   a notification once read, and a filtered Activities list still decides only

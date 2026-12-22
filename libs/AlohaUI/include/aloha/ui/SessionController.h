@@ -370,6 +370,15 @@ public:
     [[nodiscard]] QDateTime accountAddedAt() const { return account_.addedAt; }
     /// The cache, or null where no store could be opened.
     [[nodiscard]] store::TimelineRepository* repository() const { return repo_.get(); }
+    [[nodiscard]] store::AccountRepository* accountRepository() const { return accounts_.get(); }
+    [[nodiscard]] store::DraftRepository* draftRepository() const { return drafts_.get(); }
+    /// What a button on a desktop notification did, shown here too when it
+    /// was this account's: the post, the answer, the activities read.
+    void adoptStatusOf(const QString& accountId, const models::Status& fresh);
+    void noteReplySent(const QString& accountId, const QString& parentId);
+    void noteNotificationsRead(const QString& accountId, const QString& newestId);
+    /// Whether that account has read up to there already, or further.
+    [[nodiscard]] bool readNotificationsUpTo(const QString& accountId, const QString& id) const;
     /// The post whose thread is open, or empty.
     [[nodiscard]] QString openThreadId() const;
 

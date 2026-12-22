@@ -187,6 +187,8 @@ public:
     void setAutoplayVideo(bool);
     [[nodiscard]] bool confirmBeforeBoosting() const { return confirmBoost_; }
     [[nodiscard]] QString defaultVisibility() const { return defaultVisibility_; }
+    /// The same for an account that is not the one shown.
+    [[nodiscard]] static QString storedDefaultVisibility(const QString& accountId);
     void setDefaultVisibility(const QString&);
     [[nodiscard]] QString defaultLanguage() const { return defaultLanguage_; }
     void setDefaultLanguage(const QString&);

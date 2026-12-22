@@ -31,11 +31,13 @@ class AutostartService;
 class BadgeService;
 class NotificationService;
 class TrayService;
+struct DesktopNotification;
 }  // namespace aloha::platform
 
 namespace aloha::ui {
 
 class NotificationModel;
+class NotificationResponder;
 class SessionController;
 
 class DesktopController : public QObject {
@@ -154,6 +156,9 @@ Q_SIGNALS:
 
 private:
     void evaluate(const QList<models::Notification>& page);
+    /// The buttons on a notification: what they do, and what comes of it.
+    void wireActions();
+    void postFor(const QString& accountId, platform::DesktopNotification n);
     void accountChanged();
     void updateBadge();
     void rebuildMenus();
@@ -163,6 +168,7 @@ private:
     SessionController* session_ = nullptr;
     NotificationModel* notes_ = nullptr;
     Services services_;
+    NotificationResponder* responder_ = nullptr;
     std::function<bool()> appActive_;
     std::function<QDateTime()> clock_;
     QString accountKey_;

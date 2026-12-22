@@ -106,6 +106,14 @@ void SettingsController::applyColourScheme()
     }
 }
 
+QString SettingsController::storedDefaultVisibility(const QString& accountId)
+{
+    return QSettings()
+        .value(QStringLiteral("accounts/%1/defaultVisibility").arg(accountId),
+               QStringLiteral("public"))
+        .toString();
+}
+
 QString SettingsController::scopedKey(const QString& key) const
 {
     // Appearance is the person's and follows them between accounts; reading,

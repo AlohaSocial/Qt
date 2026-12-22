@@ -10,7 +10,9 @@
 
 #include "aloha/platform/NotificationService.h"
 
+#include <QMap>
 #include <QPointer>
+#include <QStringList>
 
 #import <Foundation/Foundation.h>
 #import <UserNotifications/UserNotifications.h>
@@ -87,7 +89,18 @@ public:
             removePendingNotificationRequestsWithIdentifiers:@[ identifier ]];
     }
 
+    void prepare(const QList<QList<NotificationAction>>& actionSets) override
+    {
+        for (const auto& actions : actionSets) {
+            categoryFor(actions);
+        }
+    }
+
     void emitActivated(const QString& target) { Q_EMIT activated(target); }
+    void emitAction(const QString& id, const QString& payload, const QString& text)
+    {
+        Q_EMIT actionTriggered(id, payload, text);
+    }
 
     void setAuthorization(UNAuthorizationStatus status)
     {
@@ -130,7 +143,56 @@ private:
                           }];
     }
 
-    static void deliver(const DesktopNotification& n)
+    /// The category that carries these buttons, registered when it is new.
+    /// Registering replaces every category, so all of them go in each time.
+    NSString* categoryFor(const QList<NotificationAction>& actions)
+    {
+        if (actions.isEmpty()) {
+            return @"";
+        }
+        QStringList ids;
+        for (const NotificationAction& a : actions) {
+            ids.append(a.id);
+        }
+        const QString name = ids.join(u'+');
+        if (!categories_.contains(name)) {
+            categories_.insert(name, actions);
+            NSMutableSet<UNNotificationCategory*>* all = [NSMutableSet set];
+            for (auto it = categories_.cbegin(); it != categories_.cend(); ++it) {
+                NSMutableArray<UNNotificationAction*>* buttons = [NSMutableArray array];
+                for (const NotificationAction& a : it.value()) {
+                    [buttons addObject:button(a)];
+                }
+                [all addObject:[UNNotificationCategory
+                                   categoryWithIdentifier:it.key().toNSString()
+                                                  actions:buttons
+                                        intentIdentifiers:@[]
+                                                  options:UNNotificationCategoryOptionNone]];
+            }
+            [UNUserNotificationCenter.currentNotificationCenter setNotificationCategories:all];
+        }
+        return name.toNSString();
+    }
+
+    static UNNotificationAction* button(const NotificationAction& a)
+    {
+        if (a.textInput) {
+            // Open on the lock screen, as the system's own messaging is.
+            return [UNTextInputNotificationAction
+                actionWithIdentifier:a.id.toNSString()
+                               title:a.title.toNSString()
+                             options:UNNotificationActionOptionNone
+                textInputButtonTitle:a.sendTitle.toNSString()
+                textInputPlaceholder:a.placeholder.toNSString()];
+        }
+        // Acting in somebody's name asks for the Mac to be unlocked first.
+        return [UNNotificationAction
+            actionWithIdentifier:a.id.toNSString()
+                           title:a.title.toNSString()
+                         options:UNNotificationActionOptionAuthenticationRequired];
+    }
+
+    void deliver(const DesktopNotification& n)
     {
         UNMutableNotificationContent* content = [[UNMutableNotificationContent alloc] init];
         content.title = n.title.toNSString();
@@ -141,7 +203,9 @@ private:
         if (!n.threadId.isEmpty()) {
             content.threadIdentifier = n.threadId.toNSString();
         }
-        content.userInfo = @{@"target" : n.target.toNSString()};
+        content.userInfo =
+            @{@"target" : n.target.toNSString(), @"payload" : n.payload.toNSString()};
+        content.categoryIdentifier = categoryFor(n.actions);
         // 08 §5 — mentions interrupt and sound; likes, boosts and follows
         // arrive quietly in Notification Centre.
         if (n.urgent) {
@@ -162,6 +226,7 @@ private:
 
     AlohaNotificationDelegate* delegate_ = nil;
     QList<DesktopNotification> pending_;
+    QMap<QString, QList<NotificationAction>> categories_;
     bool authorised_ = false;
     bool denied_ = false;
     bool asking_ = false;
@@ -199,6 +264,27 @@ std::unique_ptr<NotificationService> createMacNotificationService()
     Q_UNUSED(center)
     NSString* target = response.notification.request.content.userInfo[@"target"];
     const QString value = target != nil ? QString::fromNSString(target) : QString();
+    if ([response.actionIdentifier isEqualToString:UNNotificationDismissActionIdentifier]) {
+        completionHandler();
+        return;
+    }
+    if (![response.actionIdentifier isEqualToString:UNNotificationDefaultActionIdentifier]) {
+        NSString* payload = response.notification.request.content.userInfo[@"payload"];
+        const QString id = QString::fromNSString(response.actionIdentifier);
+        const QString what = payload != nil ? QString::fromNSString(payload) : QString();
+        QString typed;
+        if ([response isKindOfClass:UNTextInputNotificationResponse.class]) {
+            typed = QString::fromNSString(
+                static_cast<UNTextInputNotificationResponse*>(response).userText);
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (self.owner != nullptr) {
+                self.owner->emitAction(id, what, typed);
+            }
+        });
+        completionHandler();
+        return;
+    }
     dispatch_async(dispatch_get_main_queue(), ^{
         if (self.owner != nullptr && !value.isEmpty()) {
             self.owner->emitActivated(value);

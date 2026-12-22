@@ -9,6 +9,7 @@
 #include "aloha/store/TimelineRepository.h"
 #include "aloha/ui/DesktopNotifier.h"
 #include "aloha/ui/NotificationModel.h"
+#include "aloha/ui/NotificationResponder.h"
 #include "aloha/ui/SessionController.h"
 #include "aloha/ui/SettingsController.h"
 
@@ -88,6 +89,7 @@ DesktopController::DesktopController(SessionController* session,
                 &DesktopController::activate);
         connect(services_.notifications, &platform::NotificationService::availabilityChanged,
                 this, &DesktopController::changed);
+        wireActions();
     }
     if (services_.tray != nullptr) {
         connect(services_.tray, &platform::TrayService::popoverRequested, this,
@@ -198,11 +200,59 @@ void DesktopController::evaluate(const QList<models::Notification>& page)
         }
     }
     if (services_.notifications != nullptr) {
-        for (platform::DesktopNotification n : decision.post) {
-            n.target = DesktopNotifier::forAccount(accountKey_, n.target);
-            services_.notifications->post(n);
+        for (const platform::DesktopNotification& n : decision.post) {
+            postFor(accountKey_, n);
         }
     }
+}
+
+void DesktopController::postFor(const QString& accountId, platform::DesktopNotification n)
+{
+    // The buttons act as the account it came for, whoever is shown by then.
+    NotificationSubject subject = NotificationSubject::fromPayload(n.payload);
+    n.target = DesktopNotifier::forAccount(accountId, n.target);
+    subject.accountId = accountId;
+    subject.target = n.target;
+    n.payload = subject.toPayload();
+    services_.notifications->post(n);
+}
+
+void DesktopController::wireActions()
+{
+    responder_ = new NotificationResponder(session_->accountRepository(),
+                                           session_->draftRepository(),
+                                           session_->networkAccessManager(), this);
+    services_.notifications->prepare(NotificationResponder::actionSets());
+    connect(services_.notifications, &platform::NotificationService::actionTriggered, this,
+            [this](const QString& id, const QString& payload, const QString& text) {
+                const NotificationSubject subject = NotificationSubject::fromPayload(payload);
+                // An old notification must not move the marker back to it.
+                if (id == QLatin1String(NotificationResponder::kRead)
+                    && session_->readNotificationsUpTo(subject.accountId, subject.newestId)) {
+                    return;
+                }
+                responder_->respond(id, subject, text);
+            });
+    connect(responder_, &NotificationResponder::openRequested, this,
+            &DesktopController::activate);
+    connect(responder_, &NotificationResponder::statusChanged, session_,
+            &SessionController::adoptStatusOf);
+    connect(responder_, &NotificationResponder::replied, session_,
+            &SessionController::noteReplySent);
+    connect(responder_, &NotificationResponder::markedRead, session_,
+            &SessionController::noteNotificationsRead);
+    connect(responder_, &NotificationResponder::failed, this,
+            [this](const NotificationSubject& subject, const QString& title,
+                   const QString& body) {
+                platform::DesktopNotification n;
+                n.key = QStringLiteral("unsent-") + subject.statusId;
+                n.title = title;
+                n.body = body;
+                n.threadId = n.key;
+                n.target = subject.target;
+                n.urgent = true;
+                services_.notifications->post(n);
+            });
 }
 
 void DesktopController::activate(const QString& address)

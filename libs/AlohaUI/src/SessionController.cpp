@@ -1741,6 +1741,56 @@ void SessionController::adoptFreshStatus(const models::Status& fresh)
     }
 }
 
+// ---- What the buttons on a desktop notification did. 08 §5. ---------------
+
+void SessionController::adoptStatusOf(const QString& accountId, const models::Status& fresh)
+{
+    if (!signedIn() || accountId != account_.id) {
+        return;
+    }
+    adoptFreshStatus(fresh);
+    if (notifications_ != nullptr) {
+        notifications_->modifyStatus(fresh.id, [&fresh](models::Status& s) { s = fresh; });
+    }
+}
+
+void SessionController::noteReplySent(const QString& accountId, const QString& parentId)
+{
+    if (!signedIn() || accountId != account_.id) {
+        return;
+    }
+    for (TimelineModel* m : timelineModels()) {
+        m->modifyStatus(parentId, [](models::Status& s) { ++s.repliesCount; });
+    }
+    if (openThreadId() == parentId) {
+        loadThread(parentId, true);
+    }
+}
+
+bool SessionController::readNotificationsUpTo(const QString& accountId, const QString& id) const
+{
+    if (signedIn() && accountId == account_.id) {
+        return !models::isNewerId(id, notificationsMarker_);
+    }
+    return repo_ && !models::isNewerId(id, repo_->marker(accountId, QStringLiteral("notifications")));
+}
+
+void SessionController::noteNotificationsRead(const QString& accountId, const QString& newestId)
+{
+    if (repo_ && !readNotificationsUpTo(accountId, newestId)) {
+        repo_->setMarker(accountId, QStringLiteral("notifications"), newestId);
+    }
+    if (!signedIn() || accountId != account_.id
+        || !models::isNewerId(newestId, notificationsMarker_)) {
+        return;
+    }
+    notificationsMarker_ = newestId;
+    if (notifications_ != nullptr) {
+        notifications_->setReadMarker(newestId);
+    }
+    refreshUnreadCount();
+}
+
 // ---- The thread's reply field. G30. ----------------------------------------
 
 QStringList SessionController::replyHandles(const models::Status& status,

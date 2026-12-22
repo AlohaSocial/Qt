@@ -26,12 +26,14 @@
 #include "aloha/platform/NotificationService.h"
 #include "aloha/platform/TrayService.h"
 #include "aloha/store/AccountRepository.h"
+#include "aloha/store/DraftRepository.h"
 #include "aloha/store/Database.h"
 #include "aloha/ui/AccountListModel.h"
 #include "aloha/ui/ComposerController.h"
 #include "aloha/ui/DesktopController.h"
 #include "aloha/ui/DesktopNotifier.h"
 #include "aloha/ui/NotificationModel.h"
+#include "aloha/ui/NotificationResponder.h"
 #include "aloha/ui/SessionController.h"
 #include "aloha/ui/SettingsController.h"
 #include "aloha/ui/ThreadModel.h"
@@ -53,9 +55,19 @@ public:
     void post(const platform::DesktopNotification& n) override { posted.append(n); }
     void withdraw(const QString& key) override { withdrawn.append(key); }
     void click(const QString& target) { Q_EMIT activated(target); }
+    void press(const platform::DesktopNotification& n, const char* action,
+               const QString& text = {})
+    {
+        Q_EMIT actionTriggered(QString::fromLatin1(action), n.payload, text);
+    }
+    void prepare(const QList<QList<platform::NotificationAction>>& sets) override
+    {
+        prepared = sets;
+    }
 
     QList<platform::DesktopNotification> posted;
     QStringList withdrawn;
+    QList<QList<platform::NotificationAction>> prepared;
 };
 
 /// The Linux kind: asked at once, answered later.
@@ -764,6 +776,183 @@ private slots:
         system_->click(address);
         QCOMPARE(session_->accountKey(), accountId_);
         QVERIFY(session_->openThreadId().isEmpty());
+    }
+
+    // ---- The buttons on a notification -----------------------------------
+
+    void theButtonsFitTheNotification()
+    {
+        const auto named = [](const platform::DesktopNotification& n) {
+            QStringList out;
+            for (const auto& a : n.actions) {
+                out.append(a.id);
+            }
+            return out;
+        };
+        models::Notification mention = note(QStringLiteral("12"), models::NotificationKind::Mention);
+        mention.status->visibilityRaw = QStringLiteral("public");
+        QCOMPARE(named(DesktopNotifier::present(mention, {})),
+                 (QStringList{QStringLiteral("reply"), QStringLiteral("favourite"),
+                              QStringLiteral("boost"), QStringLiteral("read")}));
+        QVERIFY(DesktopNotifier::present(mention, {}).actions.first().textInput);
+        // A post only its people can read cannot be boosted.
+        for (const char* closed : {"private", "direct"}) {
+            mention.status->visibilityRaw = QString::fromLatin1(closed);
+            QCOMPARE(named(DesktopNotifier::present(mention, {})),
+                     (QStringList{QStringLiteral("reply"), QStringLiteral("favourite"),
+                                  QStringLiteral("read")}));
+        }
+        const auto like = note(QStringLiteral("13"), models::NotificationKind::Favourite);
+        QCOMPARE(named(DesktopNotifier::present(like, {})), QStringList{QStringLiteral("read")});
+        const auto summary = DesktopNotifier::summary({mention, like}, {});
+        QCOMPARE(named(summary), QStringList{QStringLiteral("read")});
+        QCOMPARE(NotificationSubject::fromPayload(summary.payload).newestId, QStringLiteral("13"));
+
+        // Every set there is was announced to the system.
+        start();
+        for (const auto& n : {DesktopNotifier::present(mention, {}), summary}) {
+            QVERIFY(system_->prepared.contains(n.actions));
+        }
+    }
+
+    void aReplyKeepsToItsPost()
+    {
+        models::Status s = *note(QStringLiteral("12"), models::NotificationKind::Mention).status;
+        s.account = person(QStringLiteral("2"), QStringLiteral("bob"));
+        s.visibilityRaw = QStringLiteral("private");
+        s.spoilerText = QStringLiteral("Food");
+        s.sensitive = true;
+        models::Mention me;
+        me.id = QStringLiteral("1");
+        me.acct = QStringLiteral("alice");
+        models::Mention carol;
+        carol.id = QStringLiteral("3");
+        carol.acct = QStringLiteral("carol@c.example");
+        s.mentions = {me, carol};
+        QJsonObject p = NotificationResponder::replyPayload(QStringLiteral("  Yes! "), s,
+                                                            QStringLiteral("1"),
+                                                            QStringLiteral("public"));
+        QCOMPARE(p.value(u"status").toString(),
+                 QStringLiteral("@bob@other.example @carol@c.example Yes!"));
+        QCOMPARE(p.value(u"visibility").toString(), QStringLiteral("private"));
+        QCOMPARE(p.value(u"spoiler_text").toString(), QStringLiteral("Food"));
+        QCOMPARE(p.value(u"sensitive").toBool(), true);
+        QCOMPARE(p.value(u"in_reply_to_id").toString(), s.id);
+        // The account's own choice, where that is the more private one; and
+        // nobody twice.
+        s.visibilityRaw = QStringLiteral("public");
+        p = NotificationResponder::replyPayload(QStringLiteral("@Bob@other.example yes"), s,
+                                                QStringLiteral("1"), QStringLiteral("unlisted"));
+        QCOMPARE(p.value(u"visibility").toString(), QStringLiteral("unlisted"));
+        QCOMPARE(p.value(u"status").toString(),
+                 QStringLiteral("@carol@c.example @Bob@other.example yes"));
+    }
+
+    void theButtonsWorkWithoutAWindow()
+    {
+        server_->setMarker(QStringLiteral("notifications"), QStringLiteral("1"));
+        startSignedIn(2);   // 2 is a mention
+        QTRY_COMPARE(system_->posted.size(), 1);
+        const platform::DesktopNotification n = system_->posted.first();
+        const NotificationSubject subject = NotificationSubject::fromPayload(n.payload);
+        QCOMPARE(subject.accountId, accountId_);
+        QCOMPARE(subject.target, n.target);
+        QSignalSpy shown(desktop_.get(), &DesktopController::showWindowRequested);
+        server_->clearLog();
+
+        system_->press(n, "favourite");
+        QTRY_COMPARE(server_->requestsTo("POST", QStringLiteral("/%1/favourite").arg(subject.statusId)).size(), 1);
+        system_->press(n, "boost");
+        QTRY_COMPARE(server_->requestsTo("POST", QStringLiteral("/%1/reblog").arg(subject.statusId)).size(), 1);
+
+        system_->press(n, "reply", QStringLiteral("Thank you"));
+        QTRY_COMPARE(server_->requestsTo("POST", QStringLiteral("/api/v1/statuses")).size(), 1);
+        const auto sent = server_->requestsTo("POST", QStringLiteral("/api/v1/statuses")).first();
+        const QJsonObject body = QJsonDocument::fromJson(sent.body).object();
+        QVERIFY(body.value(u"status").toString().endsWith(QStringLiteral("Thank you")));
+        QCOMPARE(body.value(u"in_reply_to_id").toString(), subject.statusId);
+        QVERIFY(!sent.idempotencyKey.isEmpty());
+
+        system_->press(n, "read");
+        QTRY_COMPARE(server_->marker(QStringLiteral("notifications")), QStringLiteral("2"));
+        QTRY_COMPARE(session_->notificationsMarker(), QStringLiteral("2"));
+        // Pressed again, or on an older one: the marker never goes back.
+        server_->clearLog();
+        system_->press(n, "read");
+        QTest::qWait(50);
+        QVERIFY(server_->requestsTo("POST", QStringLiteral("/api/v1/markers")).isEmpty());
+        QCOMPARE(shown.count(), 0);
+        QCOMPARE(system_->posted.size(), 1);
+
+        // Nowhere to type: the thread opens instead.
+        system_->press(n, "reply");
+        QCOMPARE(shown.count(), 1);
+        QCOMPARE(thread_->focusedStatusId(), subject.statusId);
+    }
+
+    void aButtonActsAsTheAccountItsNotificationCameFor()
+    {
+        server_->setMarker(QStringLiteral("notifications"), QStringLiteral("1"));
+        startSignedIn(2);
+        QTRY_COMPARE(system_->posted.size(), 1);
+        platform::DesktopNotification n = system_->posted.first();
+        // The same notification, had it come for somebody else on this
+        // computer.
+        QString other;
+        {
+            store::StoredAccount b;
+            b.instanceHost = kHost;
+            b.apiBase = QUrl(QStringLiteral("https://cloud.example/"));
+            b.handle = QStringLiteral("bea@cloud.example");
+            b.serverAccountId = QStringLiteral("7");
+            b.capabilities.apiBase = b.apiBase;
+            other = session_->accountRepository()->upsert(b);
+        }
+        credentials_->store(QString::fromLatin1(platform::CredentialStore::kTokenService), other,
+                            QStringLiteral("bea-token"));
+        server_->setAccountForToken(QStringLiteral("bea-token"), QStringLiteral("7"),
+                                    QStringLiteral("bea"));
+        NotificationSubject subject = NotificationSubject::fromPayload(n.payload);
+        subject.accountId = other;
+        n.payload = subject.toPayload();
+        server_->clearLog();
+        system_->press(n, "favourite");
+        system_->press(n, "reply", QStringLiteral("Hi"));
+        QTRY_COMPARE(server_->requestsTo("POST", QStringLiteral("/api/v1/statuses")).size(), 1);
+        for (const QString& path : {QStringLiteral("/favourite"), QStringLiteral("/api/v1/statuses")}) {
+            QCOMPARE(server_->requestsTo("POST", path).first().authorization,
+                     QByteArray("Bearer bea-token"));
+        }
+        QCOMPARE(session_->accountKey(), accountId_);
+
+        // Signed out since: nothing is sent as whoever is left.
+        subject.accountId = QStringLiteral("gone");
+        n.payload = subject.toPayload();
+        server_->clearLog();
+        system_->press(n, "favourite");
+        QTest::qWait(50);
+        QVERIFY(server_->requestLog().isEmpty());
+    }
+
+    void anUnsentReplyIsHandedBackAndKept()
+    {
+        server_->setMarker(QStringLiteral("notifications"), QStringLiteral("1"));
+        startSignedIn(2);
+        QTRY_COMPARE(system_->posted.size(), 1);
+        const platform::DesktopNotification n = system_->posted.first();
+        server_->setFailPosting(true);
+        system_->press(n, "reply", QStringLiteral("Do not lose me"));
+        QTRY_COMPARE(system_->posted.size(), 2);
+        QCOMPARE(system_->posted.back().title, QStringLiteral("Your reply wasn't sent"));
+        QVERIFY(system_->posted.back().body.contains(QStringLiteral("Do not lose me")));
+        QCOMPARE(system_->posted.back().target, n.target);
+        const auto drafts = session_->draftRepository()->drafts(accountId_);
+        QCOMPARE(drafts.size(), 1);
+        QVERIFY(drafts.first().body.endsWith(QStringLiteral("Do not lose me")));
+        QCOMPARE(drafts.first().inReplyToId,
+                 NotificationSubject::fromPayload(n.payload).statusId);
+        QVERIFY(!drafts.first().queuedForSend);
+        QVERIFY(!drafts.first().idempotencyKey.isEmpty());
     }
 
     void switchingOffAKindIsRememberedPerAccount()
