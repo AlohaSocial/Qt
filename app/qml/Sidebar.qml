@@ -224,6 +224,7 @@ Rectangle {
                         }
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: modeRow.mode.name
                             color: Theme.label
                             font.pointSize: Theme.footnote
@@ -248,6 +249,7 @@ Rectangle {
                             Text {
                                 id: badgeText
                                 anchors.centerIn: parent
+                                textFormat: Text.PlainText
                                 text: parent.count
                                 color: Theme.dark ? "#241d19" : "#ffffff"
                                 font.pointSize: Theme.caption
@@ -307,6 +309,7 @@ Rectangle {
                     Layout.fillWidth: true
                     spacing: 0
                     Text {
+                        textFormat: Text.PlainText
                         text: root.hasAccount ? root.app.displayName
                                               : qsTr("Not signed in")
                         color: Theme.label
@@ -317,6 +320,7 @@ Rectangle {
                     }
                     Text {
                         // 03 §5 — an expired account is still this account.
+                        textFormat: Text.PlainText
                         text: root.app.signedIn ? root.app.handle
                             : root.app.sessionExpired ? qsTr("Needs a new sign-in")
                             : root.app.connected ? qsTr("Reading as a guest")
@@ -331,6 +335,7 @@ Rectangle {
                     // that never lights.
                     Text {
                         visible: root.app.syncText.length > 0
+                        textFormat: Text.PlainText
                         text: root.app.syncText
                         color: root.app.live ? Theme.boost : Theme.tertiaryLabel
                         font.pointSize: Theme.caption * 0.9
@@ -356,7 +361,7 @@ Rectangle {
             property var account: ({})
             checkable: true
             checked: accountItem.account.active === true
-            text: accountItem.account.displayName ?? ""
+            text: Theme.plain(accountItem.account.displayName ?? "")
             Accessible.name: (accountItem.account.displayName ?? "") + " "
                              + (accountItem.account.handle ?? "")
             onTriggered: {
@@ -371,6 +376,7 @@ Rectangle {
                     spacing: 0
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: accountItem.account.displayName ?? ""
                         color: Theme.label
                         font.pointSize: Theme.footnote
@@ -378,6 +384,7 @@ Rectangle {
                     }
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: accountItem.account.expired ? qsTr("Sign-in expired")
                                                           : (accountItem.account.handle ?? "")
                         color: accountItem.account.expired ? Theme.destructive
@@ -387,6 +394,7 @@ Rectangle {
                     }
                 }
                 Text {
+                    textFormat: Text.PlainText
                     text: accountItem.account.shortcut ?? ""
                     color: Theme.tertiaryLabel
                     font.pointSize: Theme.caption
@@ -399,7 +407,7 @@ Rectangle {
         MenuItem {
             id: againItem
             property var account: ({})
-            text: qsTr("Sign in again as %1").arg(againItem.account.displayName ?? "")
+            text: qsTr("Sign in again as %1").arg(Theme.plain(againItem.account.displayName ?? ""))
             onTriggered: root.app.signInAgain(againItem.account.accountId)
         }
     }

@@ -39,7 +39,7 @@ QVariant AnnouncementsModel::data(const QModelIndex& index, int role) const
     case IdRole:
         return a.id;
     case ContentStyledRole:
-        return html::Parser::parse(a.content).styled;
+        return html::Parser::parse(a.content).styledWithAddresses();
     case ReadRole:
         return a.read;
     case MetaRole:

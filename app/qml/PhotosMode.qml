@@ -38,6 +38,7 @@ ColumnLayout {
                     Text {
                         id: label
                         anchors.centerIn: parent
+                        textFormat: Text.PlainText
                         text: chip.modelData
                         color: (chip.index === 0) === root.gridLayout
                                ? Theme.accent : Theme.secondaryLabel

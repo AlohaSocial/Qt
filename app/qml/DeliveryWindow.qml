@@ -26,6 +26,7 @@ ServerPageWindow {
     }
 
     Text {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         visible: root.report !== null
         text: !root.report ? "" : root.report.total === 0 ? qsTr("No servers to deliver to yet.")

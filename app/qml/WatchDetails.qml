@@ -46,13 +46,14 @@ ColumnLayout {
                 required property var modelData
                 required property int index
                 Layout.fillWidth: true
-                text: chapter.modelData.title
+                text: Theme.plain(chapter.modelData.title)
                 Accessible.name: qsTr("%1, at %2").arg(chapter.modelData.title).arg(chapter.modelData.clock)
                 Accessible.description: qsTr("Jumps the video there")
                 onClicked: root.seek(chapter.modelData.start)
                 contentItem: RowLayout {
                     spacing: Theme.s3
                     Text {
+                        textFormat: Text.PlainText
                         Layout.preferredWidth: 52
                         text: chapter.modelData.clock
                         color: Theme.accent

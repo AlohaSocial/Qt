@@ -22,7 +22,7 @@ Dialog {
     modal: true
     closePolicy: Popup.CloseOnEscape
     visible: root.moderation.reportOpen
-    title: qsTr("Report %1").arg(root.moderation.reportHandle)
+    title: qsTr("Report %1").arg(Theme.plain(root.moderation.reportHandle))
 
     onRejected: root.moderation.cancelReport()
 
@@ -49,6 +49,7 @@ Dialog {
 
         Text {
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: qsTr("This goes to the moderators of %1. They will see the "
                        + "posts you select and anything you write here.")
                   .arg(session.serverName)
@@ -94,7 +95,7 @@ Dialog {
                 delegate: CheckBox {
                     required property var modelData
                     Layout.fillWidth: true
-                    text: modelData.text
+                    text: Theme.plain(modelData.text)
                     checked: root.moderation.selectedRuleIds.indexOf(modelData.id) >= 0
                     onToggled: root.moderation.toggleRule(modelData.id)
                 }
@@ -134,6 +135,7 @@ Dialog {
         Text {
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignRight
+            textFormat: Text.PlainText
             text: qsTr("%1 / %2").arg(root.moderation.reportComment.length)
                                  .arg(root.moderation.reportCommentLimit)
             color: Theme.tertiaryLabel

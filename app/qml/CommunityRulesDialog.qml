@@ -38,6 +38,7 @@ Dialog {
             spacing: 2
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: rule.title
                 color: Theme.label
                 font.pointSize: Theme.footnote
@@ -46,6 +47,7 @@ Dialog {
             }
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: rule.body
                 color: Theme.secondaryLabel
                 font.pointSize: Theme.caption

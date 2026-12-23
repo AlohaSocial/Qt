@@ -427,6 +427,7 @@ Dialog {
                         Accessible.name: qsTr("Text of the story")
                     }
                     Text {
+                        textFormat: Text.PlainText
                         text: words.length + "/" + root.textLimit
                         color: Theme.tertiaryLabel
                         font.pointSize: Theme.caption

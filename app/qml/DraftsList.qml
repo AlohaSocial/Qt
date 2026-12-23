@@ -89,6 +89,7 @@ ColumnLayout {
     Text {
         Layout.fillWidth: true
         visible: root.section === "drafts" && composer.outboxCount > 0
+        textFormat: Text.PlainText
         text: qsTr("%n post(s) will be sent when you're back online.", "", composer.outboxCount)
         color: Theme.secondaryLabel
         font.pointSize: Theme.caption
@@ -148,6 +149,7 @@ ColumnLayout {
             }
         }
         Text {
+            textFormat: Text.PlainText
             anchors.centerIn: parent
             visible: parent.count === 0 && root.error.length === 0
                      && (!root.reviewing || session.nextcloudLoginAvailable)
@@ -185,8 +187,8 @@ ColumnLayout {
                     spacing: 2
                     Text {
                         Layout.fillWidth: true
-                        text: root.section === "drafts" ? entry.modelData.excerpt : entry.modelData.text
                         textFormat: Text.PlainText
+                        text: root.section === "drafts" ? entry.modelData.excerpt : entry.modelData.text
                         color: Theme.label
                         font.pointSize: Theme.footnote
                         elide: Text.ElideRight
@@ -198,6 +200,7 @@ ColumnLayout {
                         color: entry.modelData.queued ? Theme.accent : Theme.tertiaryLabel
                         font.pointSize: Theme.caption
                         elide: Text.ElideRight
+                        textFormat: Text.PlainText
                         text: root.section === "scheduled"
                               ? qsTr("Goes out %1").arg(entry.modelData.whenText)
                               : entry.modelData.queued ? qsTr("Waiting to be sent")
@@ -253,6 +256,7 @@ ColumnLayout {
         Text {
             anchors.centerIn: parent
             visible: parent.count === 0
+            textFormat: Text.PlainText
             text: root.section === "drafts" ? qsTr("No drafts.")
                 : composer.scheduledLoading ? qsTr("Loading…") : qsTr("Nothing is scheduled.")
             color: Theme.tertiaryLabel
@@ -294,6 +298,7 @@ ColumnLayout {
                 elide: Text.ElideRight
             }
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 visible: confirm.action !== "now"
                 text: confirm.action === "delete" ? qsTr("It can't be brought back.")

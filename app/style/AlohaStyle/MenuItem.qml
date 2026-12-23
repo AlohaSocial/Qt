@@ -45,6 +45,7 @@ T.MenuItem {
             id: shortcutText
             anchors { right: parent.right; rightMargin: control.subMenu ? 16 : 0
                       verticalCenter: parent.verticalCenter }
+            textFormat: Text.PlainText
             text: control.action && control.action.shortcut
                   ? (typeof control.action.shortcut === "string"
                      ? control.action.shortcut : control.action.shortcut.toString())

@@ -78,6 +78,7 @@ ColumnLayout {
                     Text {
                         id: chipText
                         anchors.centerIn: parent
+                        textFormat: Text.PlainText
                         text: chips.labels[chip.modelData]
                         color: root.notes.filter === chip.modelData
                                ? Theme.accent : Theme.secondaryLabel
@@ -157,6 +158,7 @@ ColumnLayout {
                     Text {
                         id: filteredText
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: qsTr("Filtered notifications (%1)").arg(root.app.notificationPolicy.pendingCount)
                         color: Theme.label
                         font.pointSize: Theme.footnote
@@ -201,6 +203,7 @@ ColumnLayout {
                 id: dayText
                 anchors { left: parent.left; verticalCenter: parent.verticalCenter
                           leftMargin: Theme.s4 }
+                textFormat: Text.PlainText
                 text: dayHeader.section
                 color: Theme.tertiaryLabel
                 font.pointSize: Theme.caption
@@ -229,6 +232,7 @@ ColumnLayout {
             Text {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
+                textFormat: Text.PlainText
                 text: root.app.signedIn ? qsTr("Nothing here yet")
                                        : qsTr("Sign in to see your activities")
                 color: Theme.tertiaryLabel
@@ -265,6 +269,7 @@ ColumnLayout {
                     spacing: 0
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: request.modelData.name + "  " + request.modelData.handle
                         color: Theme.label
                         font.pointSize: Theme.footnote
@@ -272,6 +277,7 @@ ColumnLayout {
                     }
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: qsTr("%n notification(s)", "", request.modelData.count)
                               + (request.modelData.excerpt ? " · " + request.modelData.excerpt : "")
                         color: Theme.tertiaryLabel
@@ -293,6 +299,7 @@ ColumnLayout {
             Text {
                 anchors.centerIn: parent
                 visible: parent.count === 0
+                textFormat: Text.PlainText
                 text: root.app.notificationPolicy.loading ? qsTr("Loading…") : qsTr("Nothing is held back.")
                 color: Theme.tertiaryLabel
                 font.pointSize: Theme.footnote

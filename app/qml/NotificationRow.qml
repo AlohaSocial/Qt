@@ -122,6 +122,7 @@ Item {
             Layout.preferredWidth: 16
             horizontalAlignment: Text.AlignHCenter
             visible: !entry.compact
+            textFormat: Text.PlainText
             text: entry.glyph
             font.pointSize: Theme.footnote
             color: entry.tint === "favourite" ? Theme.favourite
@@ -155,6 +156,7 @@ Item {
                 spacing: Theme.s2
                 Text {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: entry.summary
                     color: Theme.label
                     font.pointSize: entry.compact ? Theme.caption : Theme.footnote
@@ -164,6 +166,7 @@ Item {
                     maximumLineCount: entry.compact ? 1 : 3
                 }
                 Text {
+                    textFormat: Text.PlainText
                     text: entry.timeAgo
                     color: Theme.tertiaryLabel
                     font.pointSize: Theme.caption
@@ -183,6 +186,7 @@ Item {
             Text {
                 Layout.fillWidth: true
                 visible: entry.statusExcerpt.length > 0
+                textFormat: Text.PlainText
                 text: entry.statusExcerpt
                 color: Theme.secondaryLabel
                 font.pointSize: Theme.caption
@@ -224,6 +228,7 @@ Item {
             }
             // G67 — Android's "Show all 4 others": everyone in the group.
             Text {
+                textFormat: Text.PlainText
                 visible: entry.groupKey.length > 0 && entry.others > 0 && !entry.compact
                 text: Theme.showCounts ? qsTr("Show all %n others", "", entry.others) : qsTr("Show everyone")
                 color: groupHover.hovered ? Theme.label : Theme.secondaryLabel

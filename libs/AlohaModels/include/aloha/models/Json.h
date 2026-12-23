@@ -50,6 +50,10 @@ using Decoded = std::expected<T, DecodeError>;
 /// a failure.
 [[nodiscard]] std::optional<QUrl> readUrl(const QJsonValue& v);
 
+/// The address of a picture, a video or an emoji: absent unless it is a web
+/// address (see SafeText.h).
+[[nodiscard]] std::optional<QUrl> readMediaUrl(const QJsonValue& v);
+
 [[nodiscard]] QString readString(const QJsonValue& v, QString fallback = {});
 [[nodiscard]] bool     readBool(const QJsonValue& v, bool fallback = false);
 [[nodiscard]] int      readInt(const QJsonValue& v, int fallback = 0);

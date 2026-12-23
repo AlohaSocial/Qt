@@ -32,6 +32,7 @@ Dialog {
     }
 
     component Section: Text {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         Layout.topMargin: Theme.s3
         color: Theme.label
@@ -277,6 +278,7 @@ Dialog {
                 Layout.fillWidth: true
                 Layout.topMargin: Theme.s2
                 visible: root.editor !== null && root.editor.error.length > 0
+                textFormat: Text.PlainText
                 text: root.editor ? root.editor.error : ""
                 color: Theme.destructive
                 font.pointSize: Theme.caption

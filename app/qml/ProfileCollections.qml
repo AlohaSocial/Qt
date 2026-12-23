@@ -60,7 +60,7 @@ ServerSection {
             padding: Theme.s1
             leftPadding: 0
             rightPadding: 0
-            text: cell.modelData.title
+            text: Theme.plain(cell.modelData.title)
             Accessible.name: qsTr("Collection %1, %n post(s)", "", cell.modelData.size || 0).arg(cell.modelData.title)
             onActiveFocusChanged: if (cell.activeFocus) row.positionViewAtIndex(cell.index, ListView.Contain)
             onClicked: session.pages.openCollection(cell.modelData.id, cell.modelData.title, cell.modelData.description || "")
@@ -87,6 +87,7 @@ ServerSection {
                     elide: Text.ElideRight
                 }
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: qsTr("%n post(s)", "", cell.modelData.size || 0)
                     color: Theme.secondaryLabel

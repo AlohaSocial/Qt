@@ -30,6 +30,7 @@ Rectangle {
             spacing: 2
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: root.modelData.provider || root.modelData.url.replace(/^https?:\/\//, "").split("/")[0]
                 color: Theme.tertiaryLabel
                 font.pointSize: Theme.caption
@@ -37,6 +38,7 @@ Rectangle {
             }
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: root.modelData.title
                 color: Theme.label
                 font.pointSize: Theme.footnote
@@ -57,6 +59,7 @@ Rectangle {
             Text {
                 Layout.fillWidth: true
                 visible: text.length > 0
+                textFormat: Text.PlainText
                 text: root.modelData.description
                 color: Theme.secondaryLabel
                 font.pointSize: Theme.caption

@@ -115,6 +115,7 @@ Item {
                         Text {
                             id: altText
                             anchors.centerIn: parent
+                            textFormat: Text.PlainText
                             text: cell.described ? qsTr("ALT") : qsTr("No ALT")
                             color: "white"
                             opacity: cell.described ? 1 : 0.8
@@ -147,6 +148,7 @@ Item {
                     color: Qt.rgba(0, 0, 0, 0.45)
                     Text {
                         anchors.centerIn: parent
+                        textFormat: Text.PlainText
                         text: "+" + (root.count - 4)
                         color: "white"
                         font.pointSize: Theme.title3

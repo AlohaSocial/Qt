@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/ui/RoundImageProvider.h"
 
+#include "aloha/models/SafeText.h"
+
 #include <QImageReader>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
@@ -17,7 +19,10 @@ class RoundResponse final : public QQuickImageResponse {
 public:
     RoundResponse(QNetworkAccessManager* nam, const QUrl& url, int side) : side_(side)
     {
-        if (nam == nullptr || !url.isValid()) {
+        // The web, or a picture on this computer; never a file: address that
+        // names another host.
+        if (nam == nullptr
+            || !(models::isWebUrl(url) || (url.isLocalFile() && url.host().isEmpty()))) {
             QMetaObject::invokeMethod(this, &QQuickImageResponse::finished, Qt::QueuedConnection);
             return;
         }

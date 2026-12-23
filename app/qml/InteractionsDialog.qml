@@ -82,6 +82,7 @@ Dialog {
                 width: list.width - Theme.s6
                 horizontalAlignment: Text.AlignHCenter
                 visible: list.count === 0 && !root.people.loading
+                textFormat: Text.PlainText
                 text: root.people.error.length > 0 ? root.people.error
                       : root.boosts ? qsTr("No boosts yet") : qsTr("No likes yet")
                 color: root.people.error.length > 0 ? Theme.destructive : Theme.tertiaryLabel

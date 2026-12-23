@@ -49,7 +49,7 @@ ApplicationWindow {
         Accessible.name: chip.label
         Accessible.checked: chip.selected
         Accessible.onPressAction: chip.picked()
-        Text { id: chipText; anchors.centerIn: parent; text: chip.label
+        Text { id: chipText; anchors.centerIn: parent; textFormat: Text.PlainText; text: chip.label
                color: chip.selected ? Theme.accent : Theme.secondaryLabel; font.pointSize: Theme.caption }
         HoverHandler { id: chipHover; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: chip.picked() }
@@ -64,6 +64,7 @@ ApplicationWindow {
             spacing: Theme.s2
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: root.summary.onHome === false
                       ? qsTr("Switch My Feed to your own feed to catch up on it.")
                       : root.summary.total === 0 ? qsTr("You're caught up.")

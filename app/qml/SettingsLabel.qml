@@ -2,6 +2,7 @@
 import QtQuick
 
 Text {
+    textFormat: Text.PlainText
     color: Theme.label
     font.pointSize: Theme.caption
     font.bold: true

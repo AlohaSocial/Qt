@@ -71,7 +71,7 @@ ServerPageWindow {
                 delegate: Button {
                     id: interest
                     required property var modelData
-                    text: "#" + interest.modelData.tag
+                    text: Theme.plain("#" + interest.modelData.tag)
                     flat: true
                     // Two sizes: a cloud of five reads as noise.
                     font.pointSize: interest.strong ? Theme.body : Theme.footnote
@@ -95,6 +95,7 @@ ServerPageWindow {
                 required property string modelData
                 Layout.fillWidth: true
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: root.languageName(spoken.modelData)
                     color: Theme.label

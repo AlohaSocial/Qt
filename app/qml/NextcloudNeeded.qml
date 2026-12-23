@@ -15,6 +15,7 @@ RowLayout {
     spacing: Theme.s2
 
     Text {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         text: root.reason
         color: Theme.secondaryLabel

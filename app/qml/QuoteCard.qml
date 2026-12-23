@@ -42,6 +42,7 @@ Rectangle {
                 size: 22
             }
             Text {
+                textFormat: Text.PlainText
                 text: root.quote.authorName
                 color: Theme.label
                 font.pointSize: Theme.footnote
@@ -51,12 +52,14 @@ Rectangle {
             }
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: root.quote.handle
                 color: Theme.tertiaryLabel
                 font.pointSize: Theme.caption
                 elide: Text.ElideMiddle
             }
             Text {
+                textFormat: Text.PlainText
                 text: root.quote.timeAgo
                 color: Theme.tertiaryLabel
                 font.pointSize: Theme.caption
@@ -66,6 +69,7 @@ Rectangle {
         Text {
             Layout.fillWidth: true
             visible: root.quote.hasContentWarning
+            textFormat: Text.PlainText
             text: root.quote.spoilerText
             color: Theme.label
             font.pointSize: Theme.footnote

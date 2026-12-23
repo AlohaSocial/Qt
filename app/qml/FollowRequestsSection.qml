@@ -24,6 +24,7 @@ ColumnLayout {
         Layout.rightMargin: Theme.s4
         Layout.topMargin: Theme.s3
         Layout.bottomMargin: Theme.s1
+        textFormat: Text.PlainText
         text: qsTr("%n people ask to follow you", "", root.requests.count)
         color: Theme.secondaryLabel
         font.pointSize: Theme.caption

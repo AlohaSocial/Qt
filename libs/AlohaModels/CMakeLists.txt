@@ -2,6 +2,7 @@
 aloha_library(AlohaModels
     SOURCES
         src/Json.cpp
+        src/SafeText.cpp
         src/Enums.cpp
         src/Account.cpp
         src/MediaAttachment.cpp
@@ -19,6 +20,7 @@ aloha_library(AlohaModels
         src/Preferences.cpp
     HEADERS
         include/aloha/models/Json.h
+        include/aloha/models/SafeText.h
         include/aloha/models/Enums.h
         include/aloha/models/Account.h
         include/aloha/models/MediaAttachment.h

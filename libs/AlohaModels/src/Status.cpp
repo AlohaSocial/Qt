@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/models/Status.h"
 
+#include "aloha/models/SafeText.h"
+
 namespace aloha::models {
 
 Decoded<Mention> Mention::fromJson(const QJsonObject& o)
 {
     Mention m;
     m.id = readId(o[u"id"]);
-    m.username = readString(o[u"username"]);
-    m.acct     = readString(o[u"acct"], m.username);
+    m.username = withoutBidiControls(readString(o[u"username"]), BidiScope::All);
+    m.acct     = withoutBidiControls(readString(o[u"acct"], m.username), BidiScope::All);
     m.url      = readUrl(o[u"url"]).value_or(QUrl{});
     if (m.acct.isEmpty()) {
         return std::unexpected(DecodeError{QStringLiteral("/acct"),
@@ -121,12 +123,12 @@ Decoded<Card> Card::fromJson(const QJsonObject& o)
                                            QStringLiteral("missing or invalid")});
     }
     c.url          = *url;
-    c.title        = readString(o[u"title"]);
+    c.title        = safeName(readString(o[u"title"]));
     c.description  = readString(o[u"description"]);
     c.kind         = readString(o[u"type"], QStringLiteral("link"));
-    c.authorName   = readString(o[u"author_name"]);
-    c.providerName = readString(o[u"provider_name"]);
-    c.image        = readUrl(o[u"image"]);
+    c.authorName   = safeName(readString(o[u"author_name"]));
+    c.providerName = safeName(readString(o[u"provider_name"]));
+    c.image        = readMediaUrl(o[u"image"]);
     c.blurhash     = readString(o[u"blurhash"]);
     c.width        = readInt(o[u"width"]);
     c.height       = readInt(o[u"height"]);
@@ -160,7 +162,7 @@ Decoded<Reaction> Reaction::fromJson(const QJsonObject& o)
     }
     r.count = readInt(o[u"count"]);
     r.me    = readBool(o[u"me"]);
-    r.url   = readUrl(o[u"url"]);
+    r.url   = readMediaUrl(o[u"url"]);
     return r;
 }
 
@@ -329,10 +331,10 @@ std::optional<StatusEvent> StatusEvent::fromJson(const QJsonValue& value)
     }
     const QJsonObject o = value.toObject();
     StatusEvent e;
-    e.name = readString(o[u"name"]);
+    e.name = safeName(readString(o[u"name"]));
     e.start = readDateTime(o[u"start_time"]);
     e.end = readDateTime(o[u"end_time"]);
-    e.location = readString(o[u"location"]);
+    e.location = safeName(readString(o[u"location"]));
     e.status = readString(o[u"status"]);
     e.participationUrl = readUrl(o[u"participation_url"]);
     if (!e.start) {

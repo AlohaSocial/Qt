@@ -120,6 +120,7 @@ Popup {
                     Text {
                         width: 64
                         horizontalAlignment: Text.AlignHCenter
+                        textFormat: Text.PlainText
                         text: root.names[choice.modelData.name] || choice.modelData.name
                         color: root.filter === choice.modelData.name ? Theme.accent : Theme.secondaryLabel
                         font.pointSize: Theme.caption

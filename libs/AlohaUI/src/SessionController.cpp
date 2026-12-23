@@ -2902,7 +2902,7 @@ QVariantMap SessionController::threadArticle()
             continue;
         }
         const html::RichText rich = html::Parser::parseStatus(*status);
-        paragraphs.append(rich.styled);
+        paragraphs.append(rich.styledWithAddresses());
         words += static_cast<int>(rich.plain.split(QRegularExpression(QStringLiteral("\\s+")),
                                                    Qt::SkipEmptyParts).size());
     }
@@ -3477,6 +3477,11 @@ void SessionController::activateStatusLink(const QString& statusId, const QStrin
         const QString url = target.value(QStringLiteral("url")).toString();
         openUrl(url.isEmpty() ? href : url);
     }
+}
+
+QString SessionController::styledContent(const QString& html) const
+{
+    return html::Parser::parse(html).styledWithAddresses();
 }
 
 void SessionController::activateLink(const QString& href, const QString& kind)

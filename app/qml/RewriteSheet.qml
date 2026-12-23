@@ -58,7 +58,7 @@ Popup {
                 model: root.nc.assistantCan("core:text2text:changetone") ? root.nc.toneChoices : []
                 delegate: Button {
                     required property var modelData
-                    text: modelData.name
+                    text: Theme.plain(modelData.name)
                     onClicked: root.ask("core:text2text:changetone", { tone: modelData.value })
                 }
             }

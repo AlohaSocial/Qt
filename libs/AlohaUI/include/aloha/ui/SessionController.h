@@ -516,6 +516,9 @@ public:
     /// asks first (externalLinkConfirmationRequested); the app's own scheme,
     /// file:, javascript: and data: never open.
     Q_INVOKABLE void openContentLink(const QString& address) { openExternally(QUrl(address)); }
+    /// A server's own page (about, privacy, terms) as the markup every text
+    /// here is drawn from: no pictures, no styles, links with their address.
+    Q_INVOKABLE [[nodiscard]] QString styledContent(const QString& html) const;
     /// The reader agreed to open a link another app handles.
     Q_INVOKABLE void confirmExternalLink(const QString& address);
     /// G84 — {posts, images} in bytes, and both cleared (accounts, drafts

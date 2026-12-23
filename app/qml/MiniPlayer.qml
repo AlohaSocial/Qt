@@ -61,6 +61,7 @@ Rectangle {
             spacing: 0
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: root.track ? root.track.title : ""
                 color: Theme.label
                 font.pointSize: Theme.footnote
@@ -72,6 +73,7 @@ Rectangle {
                 Layout.fillWidth: true
                 spacing: Theme.s2
                 Text {
+                    textFormat: Text.PlainText
                     text: root.track ? root.track.artist : ""
                     color: Theme.secondaryLabel
                     font.pointSize: Theme.caption
@@ -88,6 +90,7 @@ Rectangle {
                     Accessible.name: qsTr("Position")
                 }
                 Text {
+                    textFormat: Text.PlainText
                     text: root.clock(root.player.position) + " / " + root.clock(root.player.duration)
                     color: Theme.tertiaryLabel
                     font.pointSize: Theme.caption

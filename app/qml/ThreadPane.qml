@@ -48,6 +48,7 @@ Item {
                           rightMargin: Theme.s3 + root.trailingInset }
                 Text {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: root.thread.loading ? qsTr("Loading thread…")
                                               : qsTr("Thread")
                     color: Theme.secondaryLabel
@@ -57,6 +58,7 @@ Item {
                 component HeaderLink: Text {
                     id: link
                     signal activated()
+                    textFormat: Text.PlainText
                     color: Theme.accent
                     font.pointSize: Theme.caption
                     font.underline: linkHover.hovered
@@ -163,6 +165,7 @@ Item {
         Text {
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
+            textFormat: Text.PlainText
             text: root.thread.error.length > 0 ? root.thread.error
                   : root.thread.loading ? qsTr("Loading thread…")
                   : qsTr("Select a post to see the thread")

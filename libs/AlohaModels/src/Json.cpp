@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/models/Json.h"
 
+#include "aloha/models/SafeText.h"
+
 #include <QTimeZone>
 
 namespace aloha::models {
@@ -78,6 +80,12 @@ std::optional<QUrl> readUrl(const QJsonValue& v)
         return std::nullopt;
     }
     return url;
+}
+
+std::optional<QUrl> readMediaUrl(const QJsonValue& v)
+{
+    std::optional<QUrl> url = readUrl(v);
+    return url && isWebUrl(*url) ? url : std::nullopt;
 }
 
 QString readString(const QJsonValue& v, QString fallback)

@@ -118,6 +118,7 @@ Item {
             Text {
                 id: errorText
                 anchors { fill: parent; margins: Theme.s3 }
+                textFormat: Text.PlainText
                 text: root.search.error
                 color: Theme.label
                 font.pointSize: Theme.caption
@@ -157,7 +158,7 @@ Item {
                         model: root.search.showingDiscovery ? root.search.recentSearches : []
                         delegate: Button {
                             required property string modelData
-                            text: modelData
+                            text: Theme.plain(modelData)
                             flat: true
                             font.pointSize: Theme.footnote
                             onClicked: { field.text = modelData; root.search.query = modelData
@@ -299,6 +300,7 @@ Item {
                     horizontalAlignment: Text.AlignHCenter
                     visible: !root.search.showingDiscovery && !root.search.searching
                              && !root.search.hasResults && root.search.error.length === 0
+                    textFormat: Text.PlainText
                     text: qsTr("Nothing found for “%1”.").arg(root.search.query)
                     color: Theme.tertiaryLabel
                     font.pointSize: Theme.footnote

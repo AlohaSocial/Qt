@@ -39,6 +39,7 @@ Item {
         Text {
             Layout.alignment: Qt.AlignHCenter
             visible: root.label.length > 0
+            textFormat: Text.PlainText
             text: root.label
             color: "white"
             font.pointSize: Theme.caption

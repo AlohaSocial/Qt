@@ -32,7 +32,7 @@ Popup {
                 readonly property var account: session.accounts.get(index)
                 Layout.fillWidth: true
                 visible: !other.account.active
-                Text { Layout.fillWidth: true; text: other.account.handle; color: Theme.label
+                Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: other.account.handle; color: Theme.label
                        font.pointSize: Theme.body; elide: Text.ElideRight }
                 Button { text: qsTr("Like"); flat: true
                          onClicked: { session.actAs(session.accounts.idAt(other.index), root.statusId, "favourite"); root.close() } }

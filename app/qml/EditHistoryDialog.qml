@@ -34,6 +34,7 @@ Dialog {
             spacing: Theme.s2
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: root.history.error
                 color: Theme.destructive
                 font.pointSize: Theme.footnote
@@ -48,6 +49,7 @@ Dialog {
         Text {
             Layout.fillWidth: true
             visible: root.history.emptyText.length > 0
+            textFormat: Text.PlainText
             text: root.history.emptyText
             color: Theme.tertiaryLabel
             font.pointSize: Theme.footnote
@@ -80,6 +82,7 @@ Dialog {
                     Layout.fillWidth: true
                     spacing: Theme.s2
                     Text {
+                        textFormat: Text.PlainText
                         text: version.label
                         color: Theme.label
                         font.pointSize: Theme.footnote
@@ -87,6 +90,7 @@ Dialog {
                     }
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: version.timeText
                         color: Theme.tertiaryLabel
                         font.pointSize: Theme.caption
@@ -96,6 +100,7 @@ Dialog {
                 Text {
                     Layout.fillWidth: true
                     visible: version.spoilerText.length > 0
+                    textFormat: Text.PlainText
                     text: version.spoilerText
                     color: Theme.secondaryLabel
                     font.pointSize: Theme.footnote
@@ -116,6 +121,7 @@ Dialog {
                     delegate: Text {
                         required property string modelData
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: "○ " + modelData
                         color: Theme.secondaryLabel
                         font.pointSize: Theme.caption
@@ -127,6 +133,7 @@ Dialog {
                     delegate: Text {
                         required property string modelData
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: "▣ " + modelData
                         color: Theme.tertiaryLabel
                         font.pointSize: Theme.caption

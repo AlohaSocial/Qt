@@ -207,7 +207,7 @@ void ChatController::load(const QString& statusId)
                             {QStringLiteral("avatar"), s.account.avatarStatic ? s.account.avatarStatic->toString() : QString()},
                             {QStringLiteral("initials"), avatarInitials(s.account)},
                             {QStringLiteral("hue"), avatarHue(s.account)},
-                            {QStringLiteral("styled"), rich.styled},
+                            {QStringLiteral("styled"), rich.styledWithAddresses()},
                             {QStringLiteral("plain"), rich.plain},
                             {QStringLiteral("time"), s.createdAt ? relativeTime(*s.createdAt, now) : QString()},
                             {QStringLiteral("attachments"), attachmentMaps(s.attachments)},

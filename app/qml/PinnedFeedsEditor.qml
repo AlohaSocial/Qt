@@ -44,7 +44,7 @@ Popup {
                 required property var modelData
                 required property int index
                 Layout.fillWidth: true
-                Text { Layout.fillWidth: true; text: pinnedRow.modelData.title; color: Theme.label
+                Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: pinnedRow.modelData.title; color: Theme.label
                        font.pointSize: Theme.body; elide: Text.ElideRight }
                 ToolButton {
                     enabled: pinnedRow.index > 0
@@ -73,7 +73,7 @@ Popup {
                 delegate: Button {
                     required property string listId
                     required property string title
-                    text: title
+                    text: Theme.plain(title)
                     onClicked: root.pin({ kind: "list", id: listId, title: title })
                 }
             }

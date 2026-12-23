@@ -19,6 +19,7 @@ Rectangle {
 
     Text {
         anchors.centerIn: parent
+        textFormat: Text.PlainText
         text: root.initials
         color: Theme.dark ? "#f6efea" : "#3a2b22"
         font.pointSize: Theme.footnote

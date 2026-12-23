@@ -43,6 +43,7 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     spacing: 2
                     Text {
+                        textFormat: Text.PlainText
                         text: root.article.author || ""
                         color: Theme.label
                         font.pointSize: Theme.title1
@@ -50,6 +51,7 @@ ApplicationWindow {
                         font.family: root.serif ? Theme.serifFamily : Qt.application.font.family
                     }
                     Text {
+                        textFormat: Text.PlainText
                         text: [root.article.handle,
                                root.article.minutes ? qsTr("%n min read", "", root.article.minutes) : "",
                                root.article.count > 1 ? qsTr("%n posts", "", root.article.count) : ""]

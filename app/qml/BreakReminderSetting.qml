@@ -50,6 +50,7 @@ ColumnLayout {
     Text {
         Layout.fillWidth: true
         visible: root.preference.errorText.length > 0
+        textFormat: Text.PlainText
         text: root.preference.errorText
         color: Theme.secondaryLabel
         font.pointSize: Theme.caption

@@ -36,6 +36,7 @@ Item {
     Text {
         anchors.centerIn: parent
         visible: picture.status !== Image.Ready
+        textFormat: Text.PlainText
         text: root.fallback
         color: root.color
         font.pixelSize: root.size * 0.9

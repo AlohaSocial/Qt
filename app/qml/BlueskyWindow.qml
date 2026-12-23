@@ -46,6 +46,7 @@ ServerPageWindow {
     function openOwnProfile() { if (root.identity && root.identity.url) session.openContentLink(root.identity.url) }
 
     component Hint: Text {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         color: Theme.secondaryLabel
         font.pointSize: Theme.caption
@@ -150,7 +151,7 @@ ServerPageWindow {
             }
             Button {
                 visible: root.identity !== null && !!root.identity.custom_handle
-                text: qsTr("Back to %1").arg(root.identity ? root.identity.assigned_handle || "" : "")
+                text: qsTr("Back to %1").arg(Theme.plain(root.identity ? root.identity.assigned_handle || "" : ""))
                 flat: true
                 onClicked: root.ask(session.pages.removeBlueskyHandle(), () => root.reload())
             }
@@ -195,7 +196,7 @@ ServerPageWindow {
                 model: root.trends
                 delegate: Button {
                     required property var modelData
-                    text: modelData.label || modelData.topic
+                    text: Theme.plain(modelData.label || modelData.topic)
                     flat: true
                     enabled: (modelData.feed || "").length > 0
                     onClicked: root.openFeed(modelData.feed, modelData.label || modelData.topic)
@@ -219,7 +220,7 @@ ServerPageWindow {
                     Text { text: person.modelData.display_name || person.modelData.username; color: Theme.label
                            textFormat: Text.PlainText
                            font.pointSize: Theme.body; elide: Text.ElideRight; Layout.fillWidth: true }
-                    Text { text: "@" + person.modelData.acct; color: Theme.secondaryLabel
+                    Text { textFormat: Text.PlainText; text: "@" + person.modelData.acct; color: Theme.secondaryLabel
                            font.pointSize: Theme.caption; elide: Text.ElideRight; Layout.fillWidth: true }
                 }
                 Button { text: qsTr("Profile"); flat: true; onClicked: root.openProfile(person.modelData.id) }

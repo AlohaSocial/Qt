@@ -41,6 +41,7 @@ Rectangle {
             Accessible.name: text
         }
         Text {
+            textFormat: Text.PlainText
             text: root.clock(root.player.position)
             color: root.ink
             font.pointSize: Theme.caption
@@ -54,6 +55,7 @@ Rectangle {
             Accessible.name: qsTr("Position")
         }
         Text {
+            textFormat: Text.PlainText
             text: root.clock(root.player.duration)
             color: root.ink
             font.pointSize: Theme.caption
@@ -98,7 +100,7 @@ Rectangle {
                         model: root.subtitleTracks
                         delegate: MenuItem {
                             required property var modelData
-                            text: modelData.title || modelData.lang || qsTr("Track %1").arg(modelData.id)
+                            text: Theme.plain(modelData.title || modelData.lang || qsTr("Track %1").arg(modelData.id))
                             checkable: true
                             checked: modelData.selected === true
                             onTriggered: root.player.selectTrack("sub", modelData.id)
@@ -112,7 +114,7 @@ Rectangle {
                         model: root.audioTracks
                         delegate: MenuItem {
                             required property var modelData
-                            text: modelData.title || modelData.lang || qsTr("Track %1").arg(modelData.id)
+                            text: Theme.plain(modelData.title || modelData.lang || qsTr("Track %1").arg(modelData.id))
                             checkable: true
                             checked: modelData.selected === true
                             onTriggered: root.player.selectTrack("audio", modelData.id)

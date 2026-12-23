@@ -119,6 +119,7 @@ ServerSection {
                     elide: Text.ElideRight
                 }
                 Text {
+                    textFormat: Text.PlainText
                     text: ({ queued: qsTr("Waiting"), running: qsTr("Running"), done: qsTr("Done"),
                              failed: qsTr("Failed") })[job.modelData.status] || ""
                     color: job.modelData.status === "failed" ? Theme.destructive : Theme.secondaryLabel

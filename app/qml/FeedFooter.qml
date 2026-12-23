@@ -12,7 +12,9 @@ Item {
     required property var view
     readonly property bool asks: root.feed.canLookFurther
         || (!root.feed.exhausted && !root.feed.loading && !root.feed.offline
-            && root.view.contentHeight - root.height < root.view.height)
+            // Where it stands, not how high the content is: that counts it in,
+            // and showing it would ask again whether to.
+            && root.y - root.view.originY < root.view.height)
     readonly property bool shown: root.view.count > 0
                                   && (root.asks || root.feed.loading)
     width: root.view.width

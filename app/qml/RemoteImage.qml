@@ -58,7 +58,9 @@ Item {
         Image {
             id: real
             anchors.fill: parent
-            source: root.chosen
+            // Only from the web: what a server names may be a file: address,
+            // which would make Windows sign in to the host in it.
+            source: /^https?:\/\//i.test(root.chosen.toString()) ? root.chosen : ""
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             cache: true

@@ -43,6 +43,7 @@ Rectangle {
             Layout.fillWidth: true
             spacing: 2
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 visible: !!root.recap.enabled
                 text: visible ? recapText.headline + " " + recapText.compared : ""
@@ -51,6 +52,7 @@ Rectangle {
                 wrapMode: Text.Wrap
             }
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 visible: root.onThisDay > 0
                 text: qsTr("On this day: %n post(s) from earlier years", "", root.onThisDay)

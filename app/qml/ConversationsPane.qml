@@ -171,7 +171,7 @@ Item {
                             id: measure
                             visible: false
                             text: bubble.modelData.styled
-                            textFormat: Text.RichText
+                            textFormat: Text.StyledText
                             font.pointSize: Theme.body
                         }
                         implicitHeight: bubbleColumn.implicitHeight + Theme.s2 * 2
@@ -197,7 +197,7 @@ Item {
                                 Layout.fillWidth: true
                                 visible: bubble.modelData.plain.trim().length > 0
                                 text: bubble.modelData.styled
-                                textFormat: Text.RichText
+                                textFormat: Text.StyledText
                                 wrapMode: Text.Wrap
                                 color: bubble.modelData.mine ? palette.highlightedText : Theme.label
                                 linkColor: bubble.modelData.mine ? palette.highlightedText : Theme.accent
@@ -206,9 +206,9 @@ Item {
                             }
                             Text {
                                 id: meta
+                                textFormat: Text.PlainText
                                 text: (bubble.modelData.mine ? "" : bubble.modelData.author + " · ")
                                       + bubble.modelData.time
-                                textFormat: Text.PlainText
                                 color: bubble.modelData.mine ? Qt.alpha(palette.highlightedText, 0.8) : Theme.tertiaryLabel
                                 font.pointSize: Theme.caption
                             }
@@ -224,8 +224,8 @@ Item {
                 Layout.fillWidth: true
                 Layout.leftMargin: Theme.s3
                 visible: root.chat.error.length > 0
-                text: root.chat.error
                 textFormat: Text.PlainText
+                text: root.chat.error
                 color: Theme.destructive
                 font.pointSize: Theme.caption
                 wrapMode: Text.Wrap
@@ -381,6 +381,7 @@ Item {
                             spacing: Theme.s2
                             Text {
                                 Layout.fillWidth: true
+                                textFormat: Text.PlainText
                                 text: row.participants
                                 color: Theme.label
                                 font.pointSize: Theme.footnote
@@ -388,6 +389,7 @@ Item {
                                 elide: Text.ElideRight
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 text: row.timeAgo
                                 color: Theme.tertiaryLabel
                                 font.pointSize: Theme.caption
@@ -395,6 +397,7 @@ Item {
                         }
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: row.lastMessage
                             color: Theme.secondaryLabel
                             font.pointSize: Theme.caption
@@ -421,6 +424,7 @@ Item {
                 Text {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
+                    textFormat: Text.PlainText
                     text: root.conversations.loading ? qsTr("Loading…")
                         : root.conversations.error.length > 0
                           ? root.conversations.error
@@ -481,7 +485,7 @@ Item {
                     delegate: Button {
                         required property var modelData
                         required property int index
-                        text: modelData.name + "  ✕"
+                        text: Theme.plain(modelData.name + "  ✕")
                         flat: true
                         onClicked: { const c = newMessage.chosen.slice(); c.splice(index, 1)
                                      newMessage.chosen = c }
@@ -502,7 +506,7 @@ Item {
                 delegate: ItemDelegate {
                     required property var modelData
                     Layout.fillWidth: true
-                    text: modelData.name + "  " + modelData.handle
+                    text: Theme.plain(modelData.name + "  " + modelData.handle)
                     onClicked: { newMessage.chosen = newMessage.chosen.concat([modelData])
                                  recipientField.clear() }
                 }

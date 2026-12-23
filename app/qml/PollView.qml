@@ -72,6 +72,7 @@ ColumnLayout {
                     }
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: option.modelData.title
                         color: Theme.label
                         font.pointSize: Theme.caption
@@ -81,6 +82,7 @@ ColumnLayout {
                     Text {
                         // No count from the server means no percentage here.
                         visible: option.modelData.hasCounts
+                        textFormat: Text.PlainText
                         text: Math.round(option.modelData.share * 100) + "%"
                         color: Theme.secondaryLabel
                         font.pointSize: Theme.caption
@@ -125,12 +127,14 @@ ColumnLayout {
                               rightMargin: Theme.s2 }
                     spacing: Theme.s2
                     Text {
+                        textFormat: Text.PlainText
                         text: root.poll.multiple ? "▢" : "○"
                         color: Theme.tertiaryLabel
                         font.pointSize: Theme.caption
                     }
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: option.modelData.title
                         color: Theme.label
                         font.pointSize: Theme.caption
@@ -158,6 +162,7 @@ ColumnLayout {
         }
         // The web app's words: "%n votes · Closed" or "· Ends {date}".
         Text {
+            textFormat: Text.PlainText
             text: !root.hasPoll ? ""
                   : qsTr("%n vote(s)", "", root.poll.votersCount >= 0 ? root.poll.votersCount
                                                                       : root.poll.votesCount)

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/models/Account.h"
 
+#include "aloha/models/SafeText.h"
+
 namespace aloha::models {
 
 Decoded<CustomEmoji> CustomEmoji::fromJson(const QJsonObject& o)
@@ -11,11 +13,11 @@ Decoded<CustomEmoji> CustomEmoji::fromJson(const QJsonObject& o)
         return std::unexpected(DecodeError{QStringLiteral("/shortcode"),
                                            QStringLiteral("missing or empty")});
     }
-    e.url = readUrl(o[u"url"]).value_or(QUrl{});
+    e.url = readMediaUrl(o[u"url"]).value_or(QUrl{});
     // 14 §4 item 5: a server that serves no distinct static_url leaves a
     // Reduce Motion reader with an animated emoji. Fall back to url so the
     // emoji at least renders.
-    e.staticUrl = readUrl(o[u"static_url"]).value_or(e.url);
+    e.staticUrl = readMediaUrl(o[u"static_url"]).value_or(e.url);
     e.visibleInPicker = readBool(o[u"visible_in_picker"], true);
     e.category = readString(o[u"category"]);
     return e;
@@ -54,16 +56,16 @@ Decoded<Account> Account::fromJson(const QJsonObject& o)
         return std::unexpected(DecodeError{QStringLiteral("/id"),
                                            QStringLiteral("missing")});
     }
-    a.username    = readString(o[u"username"]);
-    a.acct        = readString(o[u"acct"], a.username);
-    a.displayName = readString(o[u"display_name"]);
+    a.username    = withoutBidiControls(readString(o[u"username"]), BidiScope::All);
+    a.acct        = withoutBidiControls(readString(o[u"acct"], a.username), BidiScope::All);
+    a.displayName = safeName(readString(o[u"display_name"]));
     a.note        = readString(o[u"note"]);
     a.url         = readUrl(o[u"url"]).value_or(QUrl{});
 
-    a.avatar       = readUrl(o[u"avatar"]);
-    a.avatarStatic = readUrl(o[u"avatar_static"]).or_else([&] { return a.avatar; });
-    a.header       = readUrl(o[u"header"]);
-    a.headerStatic = readUrl(o[u"header_static"]).or_else([&] { return a.header; });
+    a.avatar       = readMediaUrl(o[u"avatar"]);
+    a.avatarStatic = readMediaUrl(o[u"avatar_static"]).or_else([&] { return a.avatar; });
+    a.header       = readMediaUrl(o[u"header"]);
+    a.headerStatic = readMediaUrl(o[u"header_static"]).or_else([&] { return a.header; });
 
     a.locked       = readBool(o[u"locked"]);
     a.bot          = readBool(o[u"bot"]);

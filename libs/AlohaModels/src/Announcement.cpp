@@ -23,7 +23,7 @@ Decoded<Announcement> Announcement::fromJson(const QJsonObject& o)
         reaction.name  = readString(r[u"name"]);
         reaction.count = readInt(r[u"count"]);
         reaction.me    = readBool(r[u"me"]);
-        reaction.url   = readUrl(r[u"url"]);
+        reaction.url   = readMediaUrl(r[u"url"]);
         if (!reaction.name.isEmpty()) {
             a.reactions.append(reaction);
         }

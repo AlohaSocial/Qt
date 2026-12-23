@@ -40,6 +40,7 @@ ServerSection {
                     elide: Text.ElideRight
                 }
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: {
                         const parts = []
@@ -75,7 +76,7 @@ ServerSection {
         anchors.centerIn: parent
         width: 380
         modal: true
-        title: qsTr("Sign %1 out?").arg(confirm.name)
+        title: Theme.plain(qsTr("Sign %1 out?").arg(confirm.name))
         contentItem: Text {
             text: qsTr("This app will lose access to your account. You can authorize it again by signing in.")
             color: Theme.secondaryLabel

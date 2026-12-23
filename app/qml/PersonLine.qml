@@ -15,7 +15,7 @@ ItemDelegate {
     default property alias actions: trailing.data
     readonly property string name: root.person.display_name || root.person.username || root.person.acct || ""
     Layout.fillWidth: true
-    text: root.name
+    text: Theme.plain(root.name)
     Accessible.name: root.name + ", @" + root.person.acct
 
     contentItem: RowLayout {

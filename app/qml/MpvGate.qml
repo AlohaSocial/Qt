@@ -33,6 +33,7 @@ Item {
                 border.color: Qt.rgba(1, 1, 1, 0.25)
                 Text {
                     anchors.centerIn: parent
+                    textFormat: Text.PlainText
                     text: parent.modelData
                     color: "white"
                     font.pointSize: 18
@@ -66,6 +67,7 @@ Item {
             anchors.centerIn: parent
             color: "white"
             font.pointSize: 13
+            textFormat: Text.PlainText
             text: "QML over libmpv — " + player.videoWidth + "×"
                   + player.videoHeight
                   + (player.ready ? "  ready" : "  loading")

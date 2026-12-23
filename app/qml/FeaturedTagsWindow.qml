@@ -69,6 +69,7 @@ ServerPageWindow {
                     elide: Text.ElideRight
                 }
                 Text {
+                    textFormat: Text.PlainText
                     text: qsTr("%n post(s)", "", Number(row.modelData.statuses_count) || 0)
                     color: Theme.secondaryLabel
                     font.pointSize: Theme.caption
@@ -124,7 +125,7 @@ ServerPageWindow {
                 delegate: Button {
                     id: suggestion
                     required property var modelData
-                    text: "#" + suggestion.modelData.name
+                    text: Theme.plain("#" + suggestion.modelData.name)
                     Accessible.name: qsTr("Feature #%1").arg(suggestion.modelData.name)
                     enabled: root.pending === 0
                     onClicked: root.add(suggestion.modelData.name)

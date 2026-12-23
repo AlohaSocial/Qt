@@ -274,13 +274,9 @@ private slots:
             "<p><a href=\"https://e.example/tags/nextcloud\" class=\"mention hashtag\">"
             "#<span>NextCloud</span></a></p>"), ctx);
         QCOMPARE(r.links.size(), 1);
-        // "mention hashtag" is Mastodon's own class pairing; hashtag wins only
-        // because the classifier checks mention first — assert the real
-        // behaviour rather than the hoped-for one.
-        const LinkTarget& t = r.links[0];
-        if (t.kind == LinkKind::Hashtag) {
-            QCOMPARE(t.tag, QStringLiteral("nextcloud"));
-        }
+        // "mention hashtag" is Mastodon's own class pairing for a hashtag.
+        QCOMPARE(r.links[0].kind, LinkKind::Hashtag);
+        QCOMPARE(r.links[0].tag, QStringLiteral("nextcloud"));
         QCOMPARE(r.plain, QStringLiteral("#NextCloud"));
     }
 
@@ -298,6 +294,128 @@ private slots:
         const RichText r = Parser::parse(QStringLiteral(
             "<p><a href=\"https://e.example/tags/thing\">#thing</a></p>"));
         QCOMPARE(r.links[0].kind, LinkKind::Hashtag);
+    }
+
+    // ---- What a link shows against where it goes ------------------------
+
+    void aMentionThatNamesSomeoneElseIsOnlyAWebLink()
+    {
+        // The text says bob, the address and the class say alice.
+        Parser::Context ctx;
+        ctx.mentions = {mention(QStringLiteral("7"), QStringLiteral("alice@evil.test"),
+                                QStringLiteral("https://evil.test/@alice"))};
+        const RichText r = Parser::parse(QStringLiteral(
+            "<p><a href=\"https://evil.test/@alice\" class=\"u-url mention\">"
+            "@bob@trusted.test</a></p>"), ctx);
+        QCOMPARE(r.links.size(), 1);
+        QCOMPARE(r.links[0].kind, LinkKind::Url);
+        QVERIFY(r.links[0].accountId.isEmpty());
+        QCOMPARE(r.links[0].url.toString(), QStringLiteral("https://evil.test/@alice"));
+        // The real host is spelled out next to the claim, inside the link.
+        QCOMPARE(r.plain, QStringLiteral("@bob@trusted.test (evil.test)"));
+        QVERIFY(r.styled.endsWith(QLatin1String("(evil.test)</a>")));
+    }
+
+    void honestMentionsStayMentions()
+    {
+        Parser::Context ctx;
+        ctx.mentions = {mention(QStringLiteral("9"), QStringLiteral("carol@example.test"),
+                                QStringLiteral("https://social.example.test/users/carol"))};
+        const RichText misskey = Parser::parse(QStringLiteral(
+            "<p><a href=\"https://social.example.test/users/carol\" class=\"u-url mention\">"
+            "@carol@example.test</a></p>"), ctx);
+        QCOMPARE(misskey.links[0].kind, LinkKind::Mention);
+        QCOMPARE(misskey.links[0].accountId, QStringLiteral("9"));
+        QCOMPARE(misskey.plain, QStringLiteral("@carol@example.test"));
+
+        const RichText mastodon = Parser::parse(QStringLiteral(
+            "<p><a href=\"https://social.example.test/@carol\" class=\"u-url mention\">"
+            "@<span>carol</span></a></p>"), ctx);
+        QCOMPARE(mastodon.links[0].kind, LinkKind::Mention);
+    }
+
+    void aMentionTheServerDidNotListIsStillFoundByItsHandle()
+    {
+        const RichText r = Parser::parse(QStringLiteral(
+            "<p><a href=\"https://x.example/users/nobody\" class=\"mention\">@nobody</a></p>"));
+        QCOMPARE(r.links[0].kind, LinkKind::Mention);
+        QCOMPARE(r.links[0].acct, QStringLiteral("nobody@x.example"));
+    }
+
+    void aLinkShowingAnotherAddressSaysWhereItGoes()
+    {
+        const RichText r = Parser::parse(QStringLiteral(
+            "<p>Log in at <a href=\"https://evil.test/login\">https://bank.example/login</a></p>"));
+        QCOMPARE(r.plain, QStringLiteral("Log in at https://bank.example/login (evil.test)"));
+        // Never closed: checked all the same.
+        QCOMPARE(Parser::parse(QStringLiteral(
+                     "<a href=\"https://evil.test/\">bank.example")).plain,
+                 QStringLiteral("bank.example (evil.test)"));
+    }
+
+    void honestLinksGainNothing()
+    {
+        QCOMPARE(Parser::parse(QStringLiteral(
+                     "<p><a href=\"https://www.example.com/a/long/path\">"
+                     "<span class=\"invisible\">https://www.</span>"
+                     "<span class=\"ellipsis\">example.com/a/lo</span>"
+                     "<span class=\"invisible\">ng/path</span></a></p>")).plain,
+                 QStringLiteral("https://www.example.com/a/long/path"));
+        QCOMPARE(Parser::parse(QStringLiteral(
+                     "<p><a href=\"https://evil.test/x\">this article</a></p>")).plain,
+                 QStringLiteral("this article"));
+    }
+
+    void aLinkInsideALinkIsPartOfTheOuterOne()
+    {
+        const RichText r = Parser::parse(QStringLiteral(
+            "<a href=\"https://a.test/\">one <a href=\"https://b.test/\">two</a> three</a> four"));
+        QCOMPARE(r.links.size(), 1);
+        QCOMPARE(r.styled.count(QLatin1String("<a ")), 1);
+        QCOMPARE(r.styled.count(QLatin1String("</a>")), 1);
+        QVERIFY(r.styled.endsWith(QLatin1String("three</a> four")));
+    }
+
+    void invisibleReorderingIsTakenOut()
+    {
+        const RichText r = Parser::parse(QStringLiteral(
+            "<p>a&#x202E;b <a href=\"https://evil.test/\">&#x202E;moc.live&#x2066;&#x200F;</a></p>"));
+        for (const char16_t c : {0x202E, 0x2066, 0x200F}) {
+            QVERIFY(!r.plain.contains(QChar(c)));
+            QVERIFY(!r.styled.contains(QChar(c)));
+        }
+        QVERIFY(r.plain.startsWith(QLatin1String("ab moc.live")));
+        // An isolate in ordinary text is somebody's right-to-left writing.
+        QVERIFY(Parser::parse(QStringLiteral("<p>&#x2067;x&#x2069;</p>")).plain
+                    .contains(QChar(0x2067)));
+    }
+
+    void aTextOutsideAPostCarriesItsAddresses()
+    {
+        const RichText r = Parser::parse(QStringLiteral(
+            "<p><a href=\"https://a.example/?q=1&amp;x=%22&gt;\">one</a> &lt;a href=\"aloha:0\"&gt; "
+            "<a href=\"https://b.example/\">two</a></p>"));
+        const QString s = r.styledWithAddresses();
+        QVERIFY2(s.contains(QLatin1String("<a href=\"https://a.example/?q=1&x=%22%3E\">one</a>")),
+                 qPrintable(s));
+        QVERIFY(s.contains(QLatin1String("<a href=\"https://b.example/\">two</a>")));
+        QCOMPARE(s.count(QLatin1String("<a ")), 2);
+    }
+
+    void headingsStandOut()
+    {
+        const RichText r = Parser::parse(QStringLiteral("<h2>Rules</h2><p>Be kind.</p>"));
+        QCOMPARE(r.plain, QStringLiteral("Rules\n\nBe kind."));
+        QVERIFY(r.styled.startsWith(QLatin1String("<b>Rules</b>")));
+    }
+
+    void anEmojiOnlyLoadsFromTheWeb()
+    {
+        Parser::Context ctx;
+        ctx.emojis = {emoji(QStringLiteral("x"), QStringLiteral("file://fileserver/share/x.png"), {})};
+        const RichText r = Parser::parse(QStringLiteral("<p>:x:</p>"), ctx);
+        QVERIFY(!r.styled.contains(QLatin1String("<img")));
+        QCOMPARE(r.plain, QStringLiteral(":x:"));
     }
 
     void anchorWithoutHrefIsNotALinkButKeepsItsText()

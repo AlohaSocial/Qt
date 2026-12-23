@@ -38,6 +38,7 @@ Rectangle {
         Item { Layout.fillWidth: true }
 
         Text {
+            textFormat: Text.PlainText
             text: root.feed.statusText
             color: Theme.tertiaryLabel
             font.pointSize: Theme.caption

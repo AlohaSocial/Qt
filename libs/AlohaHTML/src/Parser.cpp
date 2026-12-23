@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/html/Parser.h"
 
+#include "aloha/html/LinkSafety.h"
+#include "aloha/models/SafeText.h"
+
 #include <QCryptographicHash>
 #include <QRegularExpression>
 
@@ -140,12 +143,13 @@ bool isOneOf(QStringView name, std::initializer_list<QLatin1StringView> set)
 LinkKind classifyAnchor(const TagToken& tag, const QString& href)
 {
     const QString cls = tag.attribute(QLatin1StringView("class"));
+    // Before mentions: Mastodon marks a hashtag class="mention hashtag".
+    if (cls.contains(QLatin1String("hashtag"), Qt::CaseInsensitive)) {
+        return LinkKind::Hashtag;
+    }
     if (cls.contains(QLatin1String("mention"), Qt::CaseInsensitive)) {
         // "u-url mention" is the microformats pairing Mastodon emits.
         return LinkKind::Mention;
-    }
-    if (cls.contains(QLatin1String("hashtag"), Qt::CaseInsensitive)) {
-        return LinkKind::Hashtag;
     }
     // Some servers omit the class. Fall back to the URL shape.
     if (href.contains(QLatin1String("/tags/"))) {
@@ -274,21 +278,62 @@ RichText Parser::parse(const QString& html, const Context& context)
     QList<ListState> lists;
     int blockquoteDepth = 0;
     int anchorDepth     = 0;
+    // The depth at which the current link opened. An <a> inside it is read as
+    // part of its text, so what a link shows is all checked against one href.
+    int linkDepth       = 0;
     // The text inside the current anchor, needed because a hashtag's name
     // lives in the link text rather than in an attribute.
     QString  anchorText;
-    LinkKind anchorKind = LinkKind::Url;
-    QString  anchorHref;
     qsizetype anchorLinkIndex = -1;
 
     qsizetype pos = 0;
     const QStringView view{html};
 
     auto emitText = [&](QStringView decoded) {
-        if (anchorDepth > 0) {
-            anchorText += decoded;
+        // A link's text loses every character that reorders text, the rest of
+        // the post the overrides, since one left open runs on into a link.
+        const QString text = models::withoutBidiControls(
+            decoded.toString(), anchorLinkIndex >= 0 ? models::BidiScope::All
+                                                     : models::BidiScope::Overrides);
+        if (anchorLinkIndex >= 0) {
+            anchorText += text;
         }
-        b.text(decoded);
+        b.text(text);
+    };
+
+    // Checks a link against the text it showed, then closes it.
+    auto closeLink = [&] {
+        LinkTarget& target = b.links[anchorLinkIndex];
+        if (target.kind == LinkKind::Hashtag) {
+            // A hashtag's name is its link text, which is only known now.
+            target.tag = normaliseTag(anchorText);
+            if (const auto it = tagsByName.constFind(target.tag);
+                it != tagsByName.constEnd() && !(*it)->url.isEmpty()) {
+                target.url = (*it)->url;
+            }
+        } else {
+            // The class attribute is the sender's to write: a mention whose
+            // text names somebody other than its href is only a web link.
+            if (target.kind == LinkKind::Mention
+                && !textNamesAccount(anchorText, target.acct, target.url)) {
+                target.kind = LinkKind::Url;
+                target.accountId.clear();
+                target.acct.clear();
+            }
+            // A web link whose text reads as an address on another host shows
+            // the real one after it, in its ASCII form where letters could
+            // be look-alikes.
+            const QString actual = target.url.host(QUrl::FullyEncoded);
+            if (target.kind == LinkKind::Url && !actual.isEmpty()) {
+                const std::optional<QString> claimed = claimedHost(anchorText);
+                if (claimed && !hostMatches(actual, *claimed)) {
+                    b.text(QStringLiteral(" (%1)").arg(actual));
+                }
+            }
+        }
+        b.rawStyled(QLatin1String("</a>"));
+        anchorText.clear();
+        anchorLinkIndex = -1;
     };
 
     while (pos < view.size()) {
@@ -387,49 +432,38 @@ RichText Parser::parse(const QString& html, const Context& context)
             }
         } else if (isOneOf(name, {QLatin1StringView("a")})) {
             if (tag.closing) {
-                if (anchorDepth > 0 && --anchorDepth == 0) {
-                    b.rawStyled(QLatin1String("</a>"));
-                    // A hashtag's name is its link text, which is only known
-                    // now that the anchor has closed.
-                    if (anchorLinkIndex >= 0 && anchorKind == LinkKind::Hashtag) {
-                        const QString normalised = normaliseTag(anchorText);
-                        LinkTarget& target = b.links[anchorLinkIndex];
-                        target.tag = normalised;
-                        if (const auto it = tagsByName.constFind(normalised);
-                            it != tagsByName.constEnd() && !(*it)->url.isEmpty()) {
-                            target.url = (*it)->url;
-                        }
+                if (anchorDepth > 0) {
+                    if (anchorLinkIndex >= 0 && anchorDepth == linkDepth) {
+                        closeLink();
                     }
-                    anchorText.clear();
-                    anchorLinkIndex = -1;
+                    --anchorDepth;
                 }
             } else {
-                anchorHref = tag.attribute(QLatin1StringView("href"));
-                if (anchorHref.isEmpty()) {
-                    // An anchor with no href is not a link; its text still
-                    // belongs in the output.
-                    ++anchorDepth;
-                    anchorLinkIndex = -1;
-                } else {
-                    anchorKind = classifyAnchor(tag, anchorHref);
+                ++anchorDepth;
+                const QString href = tag.attribute(QLatin1StringView("href"));
+                // An anchor with no href is not a link; its text still
+                // belongs in the output.
+                if (!href.isEmpty() && anchorLinkIndex < 0) {
                     LinkTarget target;
-                    target.kind = anchorKind;
-                    target.url  = QUrl(anchorHref);
-
-                    if (anchorKind == LinkKind::Mention) {
+                    target.kind = classifyAnchor(tag, href);
+                    target.url  = QUrl(href);
+                    if (target.kind == LinkKind::Mention) {
                         // Resolve against the status's own mentions array so
-                        // the click routes in-app rather than to a browser.
-                        if (const auto it = mentionsByUrl.constFind(anchorHref);
-                            it != mentionsByUrl.constEnd()) {
-                            target.accountId = (*it)->id;
-                            target.acct      = (*it)->acct;
+                        // the click routes in-app rather than to a browser;
+                        // then by the handle the address spells.
+                        const models::Mention* known = mentionsByUrl.value(href);
+                        const QString handle = handleFromProfileUrl(target.url);
+                        if (known == nullptr) {
+                            known = mentionsByAcct.value(handle.toLower());
                         }
+                        target.accountId = known != nullptr ? known->id : QString();
+                        target.acct      = known != nullptr ? known->acct : handle;
                     }
+                    linkDepth       = anchorDepth;
                     anchorLinkIndex = b.addLink(std::move(target));
                     b.rawStyled(QStringLiteral(R"(<a href="%1">)")
                                     .arg(RichText::hrefForIndex(
                                         static_cast<int>(anchorLinkIndex))));
-                    ++anchorDepth;
                 }
             }
         } else if (isOneOf(name, {QLatin1StringView("span"), QLatin1StringView("div"),
@@ -441,13 +475,19 @@ RichText Parser::parse(const QString& html, const Context& context)
             // Stripped to their text content, per 01 §3. Headings and divs
             // still break the line.
             if (name.startsWith(u'h') && name.size() == 2) {
-                b.lineBreak(tag.closing ? 2 : 1);
+                b.lineBreak(tag.closing ? 0 : 2);
+                b.rawStyled(tag.closing ? QLatin1String("</b>") : QLatin1String("<b>"));
+                b.lineBreak(tag.closing ? 2 : 0);
             } else if (name.compare(QLatin1StringView("div"), Qt::CaseInsensitive) == 0) {
                 b.lineBreak(1);
             }
         }
         // Everything else is dropped, keeping its text content — which the
         // loop already emits, since only the tags are consumed here.
+    }
+    // A link left open still owes its check.
+    if (anchorLinkIndex >= 0) {
+        closeLink();
     }
 
     // A mention whose anchor the server did not mark can still be matched
@@ -477,7 +517,9 @@ RichText Parser::parse(const QString& html, const Context& context)
             // shortcode alone would not do as a key — :blobcat: on one server
             // is not :blobcat: on another. An emoji without a usable address
             // stays as its shortcode.
-            if (!url.isValid() || url.scheme().isEmpty()) {
+            // Only a web address: a file: one would make Windows sign in to
+            // whatever server it names.
+            if (!models::isWebUrl(url)) {
                 replacedStyled += m.captured(0);
             } else {
                 replacedStyled += QStringLiteral(

@@ -87,6 +87,7 @@ Rectangle {
                 // (finding 6).
                 Text {
                     id: nameText
+                    textFormat: Text.PlainText
                     text: root.displayName
                     color: Theme.label
                     font.pointSize: Theme.footnote
@@ -130,6 +131,7 @@ Rectangle {
 
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: root.handle
                 color: Theme.tertiaryLabel
                 font.pointSize: Theme.caption
@@ -148,6 +150,7 @@ Rectangle {
             Text {
                 Layout.fillWidth: true
                 visible: root.notePlain.length > 0
+                textFormat: Text.PlainText
                 text: root.notePlain
                 color: Theme.secondaryLabel
                 font.pointSize: Theme.caption

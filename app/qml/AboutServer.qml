@@ -49,15 +49,16 @@ ApplicationWindow {
         peers = []; activity = []; blocks = []
         fetch("api/v2/instance", d => { root.instance = d; root.loading = false })
         fetch("api/v1/instance/rules", d => root.rules = list(d))
-        fetch("api/v1/instance/extended_description", d => root.about = d.content || "")
-        fetch("api/v1/instance/privacy_policy", d => root.privacy = d.content || "")
-        fetch("api/v1/instance/terms_of_service", d => root.terms = d.content || "")
+        fetch("api/v1/instance/extended_description", d => root.about = session.styledContent(d.content || ""))
+        fetch("api/v1/instance/privacy_policy", d => root.privacy = session.styledContent(d.content || ""))
+        fetch("api/v1/instance/terms_of_service", d => root.terms = session.styledContent(d.content || ""))
         fetch("api/v1/instance/peers", d => root.peers = list(d))
         fetch("api/v1/instance/activity", d => root.activity = list(d).slice(0, 4))
         fetch("api/v1/instance/domain_blocks", d => root.blocks = list(d))
     }
 
     component Heading: Text {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         Layout.topMargin: Theme.s3
         color: Theme.label
@@ -67,7 +68,7 @@ ApplicationWindow {
     }
     component Html: Text {
         Layout.fillWidth: true
-        textFormat: Text.RichText
+        textFormat: Text.StyledText
         wrapMode: Text.Wrap
         color: Theme.label
         linkColor: Theme.accent
@@ -103,6 +104,7 @@ ApplicationWindow {
 
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: root.instance.title || session.serverName || ""
                 color: Theme.label
                 font.pointSize: Theme.title1
@@ -111,6 +113,7 @@ ApplicationWindow {
             }
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: [root.instance.domain, root.instance.version ? qsTr("version %1").arg(root.instance.version) : ""]
                       .filter(s => s).join("  ·  ")
                 color: Theme.secondaryLabel
@@ -119,6 +122,7 @@ ApplicationWindow {
             Text {
                 Layout.fillWidth: true
                 visible: text.length > 0
+                textFormat: Text.PlainText
                 text: root.instance.description || ""
                 color: Theme.label
                 font.pointSize: Theme.body
@@ -128,7 +132,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 visible: !!(root.instance.contact && root.instance.contact.email)
                 text: qsTr("Contact: <a href=\"mailto:%1\">%1</a>")
-                      .arg(root.instance.contact ? root.instance.contact.email || "" : "")
+                      .arg(String(root.instance.contact ? root.instance.contact.email || "" : "").replace(/[<>"&]/g, ""))
                 textFormat: Text.StyledText
                 linkColor: Theme.accent
                 color: Theme.secondaryLabel
@@ -148,6 +152,7 @@ ApplicationWindow {
                     spacing: Theme.s2
                     Text {
                         Layout.alignment: Qt.AlignTop
+                        textFormat: Text.PlainText
                         text: (rule.index + 1) + "."
                         color: Theme.secondaryLabel
                         font.pointSize: Theme.body
@@ -155,9 +160,9 @@ ApplicationWindow {
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 0
-                        Text { Layout.fillWidth: true; text: rule.modelData.text; wrapMode: Text.Wrap
+                        Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: rule.modelData.text; wrapMode: Text.Wrap
                                color: Theme.label; font.pointSize: Theme.body }
-                        Text { Layout.fillWidth: true; visible: !!rule.modelData.hint; text: rule.modelData.hint || ""
+                        Text { Layout.fillWidth: true; visible: !!rule.modelData.hint; textFormat: Text.PlainText; text: rule.modelData.hint || ""
                                wrapMode: Text.Wrap; color: Theme.secondaryLabel; font.pointSize: Theme.caption }
                     }
                 }
@@ -175,6 +180,7 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     Text {
                         Layout.preferredWidth: 140
+                        textFormat: Text.PlainText
                         text: qsTr("Week of %1").arg(new Date(Number(week.modelData.week) * 1000)
                                                      .toLocaleDateString(Qt.locale(), Locale.ShortFormat))
                         color: Theme.secondaryLabel
@@ -182,6 +188,7 @@ ApplicationWindow {
                     }
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: qsTr("%1 posts · %2 people active · %3 new")
                               .arg(Number(week.modelData.statuses).toLocaleString(Qt.locale(), "f", 0))
                               .arg(Number(week.modelData.logins).toLocaleString(Qt.locale(), "f", 0))
@@ -205,6 +212,7 @@ ApplicationWindow {
             Text {
                 Layout.fillWidth: true
                 visible: root.peers.length > 0
+                textFormat: Text.PlainText
                 text: qsTr("%1 servers").arg(root.peers.length.toLocaleString(Qt.locale(), "f", 0))
                 color: Theme.secondaryLabel
                 font.pointSize: Theme.footnote
@@ -220,6 +228,7 @@ ApplicationWindow {
                 visible: root.peers.length > 0
                 readonly property var shown: root.peers.filter(p => peerFilter.text.length === 0
                                                                || p.indexOf(peerFilter.text.toLowerCase()) >= 0)
+                textFormat: Text.PlainText
                 text: shown.slice(0, 60).join(", ") + (shown.length > 60 ? " …" : "")
                 color: Theme.label
                 font.pointSize: Theme.caption
@@ -239,6 +248,7 @@ ApplicationWindow {
                     spacing: 0
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: block.modelData.domain + "  ·  "
                               + (block.modelData.severity === "suspend" ? qsTr("Suspended")
                                  : block.modelData.severity === "silence" ? qsTr("Limited")
@@ -249,6 +259,7 @@ ApplicationWindow {
                     Text {
                         Layout.fillWidth: true
                         visible: !!block.modelData.comment
+                        textFormat: Text.PlainText
                         text: block.modelData.comment || ""
                         color: Theme.secondaryLabel
                         font.pointSize: Theme.caption
