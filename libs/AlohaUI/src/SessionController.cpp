@@ -14,6 +14,7 @@
 #include <QFile>
 #include <QQmlEngine>
 #include "aloha/ui/ApiCall.h"
+#include "aloha/ui/ForYou.h"
 
 #include "aloha/design/DesignTokens.h"
 #include "aloha/html/Parser.h"
@@ -170,9 +171,18 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
     saved_.setClient(client_);
     pinned_.setClient(client_);
     connect(&backup_, &AccountBackup::failed, this, &SessionController::toast);
+    pages_.forYou()->setModel(model_);
     connect(&pages_, &ServerPages::message, this, &SessionController::toast);
     connect(&pages_, &ServerPages::feedRequested, this,
-            [this](const network::Endpoint& endpoint, const QString& title) { saved_.show(endpoint, title); });
+            [this](const network::Endpoint& endpoint, const QString& title, const QString& subtitle) {
+                saved_.show(endpoint, title, subtitle);
+            });
+    connect(&pages_, &ServerPages::postAmended, this, &SessionController::amendPost);
+    connect(&pages_, &ServerPages::ownProfileChanged, this, [this] {
+        if (profile_.isSelf()) {
+            profile_.reload();
+        }
+    });
     conversations_.setClient(client_);
     lists_.setClient(client_);
     filters_.setClient(client_);
@@ -1654,6 +1664,7 @@ void SessionController::openThread(const QString& statusId)
         return;
     }
     openThreadId_ = statusId;
+    pages_.forYou()->opened(statusId);
     loadThread(statusId, false);
 }
 
@@ -1674,7 +1685,7 @@ void SessionController::loadThread(const QString& statusId, bool refresh)
     }
     thread_->setLoading(true);
 
-    client_->send(network::Endpoint::statuses::context(statusId))
+    client_->send(network::Endpoint::statuses::context(statusId, isNextcloud()))
         .then(this, [this, statusId, focused](const network::Result<network::Response>& r) {
             if (openThreadId_ != statusId) {
                 return;   // closed, or another thread opened since
@@ -1741,6 +1752,28 @@ void SessionController::loadThread(const QString& statusId, bool refresh)
                     }
                 });
         });
+}
+
+void SessionController::amendPost(const QString& statusId, const QJsonObject& social)
+{
+    const auto amend = [&social](models::Status& s) {
+        for (auto it = social.begin(); it != social.end(); ++it) {
+            if (it.value().isNull() || (it.value().isArray() && it.value().toArray().isEmpty())) {
+                s.social.remove(it.key());
+            } else {
+                s.social.insert(it.key(), it.value());
+            }
+        }
+    };
+    for (TimelineModel* m : timelineModels()) {
+        m->modifyStatus(statusId, amend);
+    }
+    if (repo_) {
+        if (auto cached = repo_->status(accountId_, statusId)) {
+            amend(*cached);
+            repo_->updateStatus(accountId_, *cached);
+        }
+    }
 }
 
 void SessionController::adoptFreshStatus(const models::Status& fresh)
@@ -2785,7 +2818,7 @@ void SessionController::loadThreadInto(QObject* model, const QString& statusId)
         thread->setThread(*known, {}, {});
     }
     thread->setLoading(true);
-    client_->send(network::Endpoint::statuses::context(statusId))
+    client_->send(network::Endpoint::statuses::context(statusId, isNextcloud()))
         .then(this, forThisAccount([this, thread, statusId](const network::Result<network::Response>& r) {
             if (thread == nullptr) {
                 return;   // the window closed

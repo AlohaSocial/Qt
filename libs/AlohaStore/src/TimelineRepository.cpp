@@ -50,8 +50,8 @@ bool TimelineRepository::writeStatus(QSqlDatabase& db, const QString& accountId,
         " quote_of_id, author_json, attachments_json, tags_json, mentions_json, "
         " emojis_json, card_json, poll_json, content_kind, primary_media_aspect, "
         " primary_media_duration, cached_at, in_reply_to_account_id, "
-        " reactions_json, event_json, application_json, quote_state, dislikes_count) "
-        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
+        " reactions_json, event_json, application_json, quote_state, dislikes_count, social_json) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
         "ON CONFLICT(account_id, server_id) DO UPDATE SET "
         " uri=excluded.uri, url=excluded.url, created_at=excluded.created_at, "
         " visibility=excluded.visibility, language=excluded.language, "
@@ -76,7 +76,7 @@ bool TimelineRepository::writeStatus(QSqlDatabase& db, const QString& accountId,
         " sensitive=excluded.sensitive, attachments_json=excluded.attachments_json, "
         " mentions_json=excluded.mentions_json, emojis_json=excluded.emojis_json, "
         " poll_json=excluded.poll_json, card_json=excluded.card_json, "
-        " cached_at=excluded.cached_at"));
+        " social_json=excluded.social_json, cached_at=excluded.cached_at"));
 
     // 04 §1 — the plain-text projection is derived here, at write time.
     // Deriving it anywhere else would mean two parsers that can disagree.
@@ -160,6 +160,7 @@ bool TimelineRepository::writeStatus(QSqlDatabase& db, const QString& accountId,
     q.addBindValue(application);
     q.addBindValue(notNull(s.quoteState));
     q.addBindValue(s.dislikesCount ? QVariant(*s.dislikesCount) : QVariant());
+    q.addBindValue(s.social.isEmpty() ? QVariant() : QVariant(encode(s.social)));
 
     if (!q.exec()) {
         qWarning("status write failed: %s", qPrintable(q.lastError().text()));
@@ -713,7 +714,7 @@ constexpr auto kStatusColumns =
     "tags_json, edited_at, language, pinned, muted, in_reply_to_id, "
     "in_reply_to_account_id, reblog_of_id, quote_of_id, mentions_json, "
     "emojis_json, card_json, poll_json, reactions_json, event_json, "
-    "application_json, quote_state, dislikes_count";
+    "application_json, quote_state, dislikes_count, social_json";
 
 QJsonObject objectAt(const QSqlQuery& q, int column)
 {
@@ -802,6 +803,7 @@ StoredStatus readRow(const QSqlQuery& q)
     if (!q.value(33).isNull()) {
         s.dislikesCount = q.value(33).toInt();
     }
+    s.social = objectAt(q, 34);
     return row;
 }
 

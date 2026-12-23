@@ -13,9 +13,19 @@
 
 #include "aloha/network/Endpoint.h"
 
+#include <QJsonArray>
 #include <QVariantMap>
 
 namespace aloha::network::social {
+
+// -- For you. InterestsController.php ----------------------------------------------
+[[nodiscard]] Endpoint interests();                                      // :56
+[[nodiscard]] Endpoint resetInterests();                                 // :64
+/// learning, paused, languages, noticeAcknowledged: only what is named changes.
+[[nodiscard]] Endpoint setInterestSettings(const QVariantMap& changes);  // :75
+[[nodiscard]] Endpoint interestSignals(const QJsonArray& events);        // :101
+[[nodiscard]] Endpoint lessLikeThis(const QString& statusId);            // :124
+[[nodiscard]] Endpoint undoLessLikeThis(const QString& statusId);        // :136
 
 // -- Bluesky. Nextcloud login, all of it. AtprotoAccountController.php,
 //    AtprotoFeedsController.php, BlueskyFollowFromController.php ------------
@@ -38,6 +48,43 @@ namespace aloha::network::social {
 [[nodiscard]] Endpoint blueskyTrends();                                  // Feeds :140
 [[nodiscard]] Endpoint blueskySuggestions();                             // Feeds :149
 
+// -- Discover. DiscoveryController.php. No route makes a starter pack. -----------
+/// kind: "image" or "video". Pages by `offset`.
+[[nodiscard]] Endpoint popularMedia(const QString& kind, int offset);    // :331
+[[nodiscard]] Endpoint starterPacks();                                   // :358
+/// {id, name, description, source, curator, url, topic, language, size,
+/// accounts: [Account], unresolved: [handle]}
+[[nodiscard]] Endpoint starterPack(const QString& slug);                 // :373
+/// Answers {followed: [handle]}.
+[[nodiscard]] Endpoint followStarterPack(const QString& slug);           // :391
+
+// -- The top of one's profile. DiscoveryController.php. ---------------------------
+/// [{id, name, url, statuses_count, last_status_at}], ten at most.
+[[nodiscard]] Endpoint featuredTags();                                   // :463
+/// A 422 for what is not a hashtag, and for an eleventh.
+[[nodiscard]] Endpoint featureTag(const QString& name);                  // :482
+[[nodiscard]] Endpoint unfeatureTag(const QString& id);                  // :498
+[[nodiscard]] Endpoint featuredTagSuggestions();                         // :518
+
+// -- Collections. CollectionController.php. ---------------------------------------
+/// Those of an account the reader may see: [{id, title, description,
+/// visibility, size, account, posts: the first few}].
+[[nodiscard]] Endpoint collectionsOf(const QString& accountId);          // :221
+/// In the owner's order, so it pages by `offset`.
+[[nodiscard]] Endpoint collectionItems(const QString& id);               // :157
+
+// -- About one post -----------------------------------------------------------------
+/// Pages by `max_id`, without a Link header.
+[[nodiscard]] Endpoint placeTimeline(const QString& placeId);            // PlaceController :84
+/// The whole list each time. Answers {tagged_people: [Account]}.
+[[nodiscard]] Endpoint tagPeople(const QString& statusId, const QStringList& accounts);  // PixelfedController :321
+[[nodiscard]] Endpoint takeMyNameOff(const QString& statusId);           // PixelfedController :343
+/// A reply in a conversation the person began, put away or shown again.
+[[nodiscard]] Endpoint setReplyHidden(const QString& statusId, bool hidden);  // StatusApiController :1029
+/// field: reply_policy (everyone, followers, following, mentioned, nobody) or
+/// quote_approval_policy (public, followers, nobody). Answers the post.
+[[nodiscard]] Endpoint setInteractionPolicy(const QString& statusId, const QString& field, const QString& value);  // StatusApiController :1130
+
 // -- Held posts. Nextcloud login. ReviewController.php --------------------------
 [[nodiscard]] Endpoint heldPosts();                                      // :46
 [[nodiscard]] Endpoint withdrawHeldPost(const QString& id);              // :78
@@ -55,6 +102,9 @@ namespace aloha::network::social {
 [[nodiscard]] Endpoint setDirectMessages(const QString& from);           // DirectMessageSettingsController :61
 [[nodiscard]] Endpoint notificationDelivery();                           // NotificationController :373
 [[nodiscard]] Endpoint setNotificationDelivery(const QVariantMap& changes);  // NotificationController :391
+/// Whom the notification policy always lets through: [Account].
+[[nodiscard]] Endpoint allowedSenders();                                 // NotificationController :505
+[[nodiscard]] Endpoint stopAllowing(const QString& accountId);           // NotificationController :528
 
 // -- Apps with access. Listing takes the token; revoking another app takes
 //    the Nextcloud login. AuthorizedAppsController.php ---------------------------
@@ -82,5 +132,6 @@ namespace aloha::network::social {
 [[nodiscard]] Endpoint markAnnualReportRead(int year);                   // AnnualReportApiController :138
 [[nodiscard]] Endpoint onThisDay();                                      // MemoriesController :58
 [[nodiscard]] Endpoint recap();                                          // MemoriesController :89
+[[nodiscard]] Endpoint setRecap(bool enabled);                           // MemoriesController :114
 
 }  // namespace aloha::network::social

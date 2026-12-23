@@ -357,7 +357,7 @@ ApplicationWindow {
     CollectionsWindow {
         id: collectionsWindow
         visible: false
-        onOpenCollection: (id, title) => { window.bringForward(); window.app.openFeed("api/v1/collections/" + id + "/items", title) }
+        onOpenCollection: (id, title) => { window.bringForward(); window.app.pages.openCollection(id, title, "") }
     }
     CollectionPicker { id: collectionPicker }
     ActAsPopup { id: actAsPopup }
@@ -373,6 +373,7 @@ ApplicationWindow {
         id: serverPages
         onSettingsPageRequested: (page) => settingsWindow.openPage(page)
         onForwardRequested: window.bringForward()
+        onWeekChanged: lookingBack.load()
     }
     function openFeedWindow(mini) {
         const w = feedWindowComponent.createObject(null, { mini: mini })
@@ -1688,8 +1689,16 @@ ApplicationWindow {
             // G18 — what you posted on this day, and the week in review.
 
             LookingBack {
+                id: lookingBack
                 Layout.fillWidth: true
-                visible: sidebar.currentMode === 0 && wanted
+                visible: sidebar.currentMode === 0 && window.pinnedKey.length === 0
+                         && window.app.source === "home" && wanted
+            }
+
+            ForYouBanner {
+                Layout.fillWidth: true
+                visible: sidebar.currentMode === 0 && window.pinnedKey.length === 0
+                         && window.app.source === "interests" && wanted
             }
 
             // G26 — a pinned feed, in place of My Feed while it is chosen.
@@ -1735,6 +1744,10 @@ ApplicationWindow {
                     // rows in view where they are and leaves contentY alone.
                     timeline.wasAtTop = timeline.atTop
                     markerTimer.restart()
+                    // What For you learns from: posts scrolled straight past.
+                    window.app.pages.forYou.onScreen(indexAt(contentX, contentY + 1),
+                                                     indexAt(contentX, contentY + height - 1),
+                                                     window.app.source)
                     if (!window.app.connected || count === 0) {
                         return
                     }
@@ -1846,6 +1859,10 @@ ApplicationWindow {
                     rightPadding: Theme.s4
                     Accessible.name: newPostsPill.text
                 }
+                ForYouUndo {
+                    anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter
+                              bottomMargin: Theme.s4 }
+                }
                 Connections {
                     target: window.app
                     function onNewPostsShown() {
@@ -1891,6 +1908,8 @@ ApplicationWindow {
                               ? qsTr("Posts show up here as soon as the server answers again.")
                               : window.app.source === "home"
                               ? qsTr("Follow people and their posts show up here.")
+                              : window.app.source === "interests"
+                              ? qsTr("For you ranks posts from the people you follow, what you read and what is popular. Follow a few people, or read a little.")
                               : qsTr("No posts here yet.")
                         color: Theme.tertiaryLabel
                         font.pointSize: Theme.footnote

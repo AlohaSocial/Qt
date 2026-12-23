@@ -174,6 +174,31 @@ QJsonObject Reaction::toJson() const
     return o;
 }
 
+namespace {
+
+const QStringList kSocialKeys{
+    QStringLiteral("place"),        QStringLiteral("tagged_people"),    QStringLiteral("interest"),
+    QStringLiteral("quote_approval"), QStringLiteral("reply_policy"),   QStringLiteral("hidden_by_author"),
+    QStringLiteral("can_hide"),     QStringLiteral("video")};
+
+/// The keys of `kSocialKeys` that say something: most posts have none.
+QJsonObject readSocial(const QJsonObject& o)
+{
+    QJsonObject out;
+    for (const QString& key : kSocialKeys) {
+        const QJsonValue v = o.value(key);
+        if (v.isUndefined() || v.isNull() || (v.isBool() && !v.toBool())
+            || (v.isArray() && v.toArray().isEmpty()) || (v.isObject() && v.toObject().isEmpty())
+            || (v.isString() && v.toString().isEmpty())) {
+            continue;
+        }
+        out.insert(key, v);
+    }
+    return out;
+}
+
+}  // namespace
+
 Decoded<Status> Status::fromJson(const QJsonObject& o)
 {
     Status s;
@@ -199,6 +224,7 @@ Decoded<Status> Status::fromJson(const QJsonObject& o)
     s.sensitive     = readBool(o[u"sensitive"]);
     s.language      = readString(o[u"language"]);
     s.event         = StatusEvent::fromJson(o[u"event"]);
+    s.social        = readSocial(o);
 
     s.repliesCount    = readInt(o[u"replies_count"]);
     s.reblogsCount    = readInt(o[u"reblogs_count"]);
@@ -360,6 +386,7 @@ QJsonObject Status::toJson() const
         for (const Reaction& r : reactions) { list.append(r.toJson()); }
         o[u"reactions"] = list;
     }
+    for (auto it = social.begin(); it != social.end(); ++it) { o[it.key()] = it.value(); }
     o[u"muted"] = muted;
     if (inReplyToId) { o[u"in_reply_to_id"] = *inReplyToId; }
     if (inReplyToAccountId) { o[u"in_reply_to_account_id"] = *inReplyToAccountId; }

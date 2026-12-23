@@ -784,6 +784,7 @@ private:
     void loadThread(const QString& statusId, bool refresh);
     /// The post as the server has it now, written into every list and the
     /// cache — fresh counts, the posting app, a later edit.
+    void amendPost(const QString& statusId, const QJsonObject& social);
     void adoptFreshStatus(const models::Status&);
     void moderateAccount(const QString& accountId, bool block, int durationSeconds = 0,
                          bool notifications = true);

@@ -1544,6 +1544,18 @@ MockServer::Route MockServer::statusRoute(const QString& path, Operation op,
             "<p>Read <a href=\"https://news.example/story\">this</a></p>");
     }
 
+    if (n == 13 && flavour_ != Flavour::Mastodon43) {
+        // A video as PeerTubeService::videoMeta() keeps it.
+        s[u"video"] = QJsonObject{
+            {QStringLiteral("title"), QStringLiteral("Building a boat")}, {QStringLiteral("category"), QStringLiteral("How-To")},
+            {QStringLiteral("licence"), QStringLiteral("Attribution")}, {QStringLiteral("language"), QStringLiteral("de")},
+            {QStringLiteral("support"), QStringLiteral("Buy me a <b>coffee</b>: https://pay.example/me.")},
+            {QStringLiteral("views"), 128}, {QStringLiteral("duration"), 754},
+            {QStringLiteral("chapters"), QJsonArray{
+                QJsonObject{{QStringLiteral("title"), QStringLiteral("The wood")}, {QStringLiteral("start"), 0}},
+                QJsonObject{{QStringLiteral("title"), QStringLiteral("The keel")}, {QStringLiteral("start"), 62}}}}};
+    }
+
     if (action.isEmpty() && op == GetOperation) {
         return {200, toJson(s)};
     }

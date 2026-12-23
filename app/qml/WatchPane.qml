@@ -10,10 +10,23 @@ import Aloha.Media
 // Where it was left is remembered for Continue watching.
 Item {
     id: root
-    /// {statusId, url, title, author, accountId, preview, description}
+    /// {statusId, url, title, author, accountId, preview, description}; from
+    /// Continue watching without the last.
     required property var video
     signal closeRequested()
     signal popOutRequested(string url, real position, string title, bool muted)
+
+    /// What the server says about it: {title, description, facts, chapters, support}.
+    property var details: ({})
+    readonly property string title: root.details.title || root.video.title
+    onVideoChanged: root.describe()
+    function describe() {
+        const id = root.video.statusId
+        root.details = {}
+        session.pages.videoDetails(id).finished.connect((ok, said) => {
+            if (ok && root.video.statusId === id) root.details = said
+        })
+    }
 
     function remember() {
         if (player.duration > 0) {
@@ -40,7 +53,8 @@ Item {
             }
             Text {
                 Layout.fillWidth: true
-                text: root.video.title
+                text: root.title
+                textFormat: Text.PlainText
                 color: Theme.label
                 font.pointSize: Theme.body
                 font.bold: true
@@ -104,20 +118,29 @@ Item {
                     Button { text: qsTr("Copy link"); flat: true
                              onClicked: session.copyLink(root.video.statusId) }
                 }
+                WatchDetails {
+                    Layout.leftMargin: Theme.s3
+                    Layout.rightMargin: Theme.s3
+                    facts: root.details.facts || []
+                    chapters: root.details.chapters || []
+                    support: root.details.support || ""
+                    position: player.position
+                    onSeek: (seconds) => player.seek(seconds)
+                }
                 Text {
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.s3
                     Layout.rightMargin: Theme.s3
-                    text: root.video.description
+                    text: root.details.description || root.video.description || ""
                     textFormat: Text.StyledText
                     wrapMode: Text.Wrap
                     color: Theme.label
                     linkColor: Theme.accent
                     font.pointSize: Theme.body
-                    onLinkActivated: (link) => session.activateLink(link, "url")
+                    onLinkActivated: (link) => session.activateStatusLink(root.video.statusId, link)
                 }
             }
         }
     }
-    Component.onCompleted: session.openThread(root.video.statusId)
+    Component.onCompleted: { root.describe(); session.openThread(root.video.statusId) }
 }

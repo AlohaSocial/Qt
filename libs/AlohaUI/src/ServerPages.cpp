@@ -3,9 +3,13 @@
 
 #include "aloha/html/Parser.h"
 #include "aloha/network/SocialEndpoints.h"
+#include "aloha/ui/ForYou.h"
+#include "aloha/ui/VideoDetails.h"
 
+#include <QRegularExpression>
 #include <QDate>
 #include <QDir>
+#include <QJsonArray>
 #include <QQmlEngine>
 #include <QStandardPaths>
 
@@ -16,7 +20,7 @@ namespace aloha::ui {
 
 namespace social = network::social;
 
-ServerPages::ServerPages(QObject* parent) : QObject(parent), calls_(new QObject(this)) {}
+ServerPages::ServerPages(QObject* parent) : QObject(parent), calls_(new QObject(this)), forYou_(new ForYou(this)) {}
 
 void ServerPages::setAccount(network::ApiClient* client, const QString& accountId, const QString& username)
 {
@@ -34,6 +38,8 @@ void ServerPages::setAccount(network::ApiClient* client, const QString& accountI
         disconnect(c, &ApiCall::finished, nullptr, nullptr);
     }
     calls_ = new QObject(this);
+    forYou_->reset();
+    forYou_->refresh();
     Q_EMIT accountChanged();
 }
 
@@ -44,13 +50,13 @@ void ServerPages::open(const QString& page, const QVariantMap& about)
     }
 }
 
-QObject* ServerPages::forQml(ApiCall* c)
+ApiCall* ServerPages::forQml(ApiCall* c)
 {
     QQmlEngine::setObjectOwnership(c, QQmlEngine::CppOwnership);
     return c;
 }
 
-QObject* ServerPages::call(const network::Endpoint& endpoint, ApiCall::Shape shape)
+ApiCall* ServerPages::call(const network::Endpoint& endpoint, ApiCall::Shape shape)
 {
     return forQml(new ApiCall(client_, endpoint, calls_, std::move(shape)));
 }
@@ -64,6 +70,15 @@ ApiCall::Shape ServerPages::listUnder(const QString& key)
 {
     return [key](const QVariant& answer) -> QVariant { return answer.toMap().value(key).toList(); };
 }
+
+// -- For you ------------------------------------------------------------------------
+
+QObject* ServerPages::interests() { return call(social::interests()); }
+QObject* ServerPages::setInterestSettings(const QVariantMap& changes)
+{
+    return call(social::setInterestSettings(changes));
+}
+QObject* ServerPages::resetInterests() { return call(social::resetInterests()); }
 
 // -- Bluesky ------------------------------------------------------------------------
 
@@ -94,8 +109,138 @@ QObject* ServerPages::blueskySuggestions()
 void ServerPages::openBlueskyFeed(const QString& uri, const QString& title)
 {
     if (available()) {
-        Q_EMIT feedRequested(social::blueskyTimeline(uri), title);
+        Q_EMIT feedRequested(social::blueskyTimeline(uri), title, {});
     }
+}
+
+// -- Discover ------------------------------------------------------------------------------
+
+QObject* ServerPages::popularMedia(const QString& kind, int offset) { return call(social::popularMedia(kind, offset)); }
+QObject* ServerPages::starterPacks() { return call(social::starterPacks()); }
+QObject* ServerPages::starterPack(const QString& slug) { return call(social::starterPack(slug)); }
+QObject* ServerPages::followStarterPack(const QString& slug)
+{
+    return call(social::followStarterPack(slug), listUnder(QStringLiteral("followed")));
+}
+
+// -- The top of one's profile ------------------------------------------------------------
+
+QObject* ServerPages::featuredTags() { return call(social::featuredTags()); }
+QObject* ServerPages::featuredTagSuggestions() { return call(social::featuredTagSuggestions()); }
+
+QObject* ServerPages::featureTag(const QString& name)
+{
+    ApiCall* c = call(social::featureTag(name));
+    connect(c, &ApiCall::finished, this, [this](bool ok) { if (ok) Q_EMIT ownProfileChanged(); });
+    return c;
+}
+
+QString ServerPages::hashtagIn(const QString& typed)
+{
+    // FeaturedTagsRequest::normaliseHashtag(), except that a name too long is
+    // refused here where the server would cut it.
+    static const QRegularExpression tag(QStringLiteral("^#*([\\p{L}\\p{N}_]{1,127})$"),
+                                        QRegularExpression::UseUnicodePropertiesOption);
+    return tag.match(typed.trimmed()).captured(1).toLower();
+}
+
+QObject* ServerPages::unfeatureTag(const QString& id)
+{
+    ApiCall* c = call(social::unfeatureTag(id));
+    connect(c, &ApiCall::finished, this, [this](bool ok) { if (ok) Q_EMIT ownProfileChanged(); });
+    return c;
+}
+
+// -- Collections ---------------------------------------------------------------------------
+
+QObject* ServerPages::collectionsOf(const QString& accountId) { return call(social::collectionsOf(accountId)); }
+void ServerPages::openCollection(const QString& id, const QString& title, const QString& description)
+{
+    if (available() && !id.isEmpty()) {
+        Q_EMIT feedRequested(social::collectionItems(id), title, description);
+    }
+}
+
+// -- Video ---------------------------------------------------------------------------------
+
+QObject* ServerPages::videoDetails(const QString& statusId)
+{
+    return call(network::Endpoint::statuses::fetch(statusId), [](const QVariant& answer) -> QVariant {
+        const auto post = models::Status::fromJson(QJsonObject::fromVariantMap(answer.toMap()));
+        return post ? video::details(*post) : QVariantMap{};
+    });
+}
+
+// -- About one post ------------------------------------------------------------------------
+
+ApiCall* ServerPages::amend(ApiCall* c, const QString& statusId, std::function<QJsonObject(const QVariant&)> read)
+{
+    connect(c, &ApiCall::finished, this, [this, statusId, read = std::move(read)](bool ok, const QVariant& data) {
+        if (ok) {
+            Q_EMIT postAmended(statusId, read(data));
+        }
+    });
+    return c;
+}
+
+void ServerPages::openPlace(const QVariantMap& place)
+{
+    const QString id = place.value(QStringLiteral("id")).toString();
+    if (!available() || id.isEmpty()) {
+        return;
+    }
+    const QString name = place.value(QStringLiteral("name")).toString();
+    const QString country = place.value(QStringLiteral("country")).toString();
+    Q_EMIT feedRequested(social::placeTimeline(id),
+                         name.isEmpty() ? tr("Place") : country.isEmpty() ? name : name + QStringLiteral(", ") + country,
+                         tr("Public posts made here."));
+}
+
+QObject* ServerPages::tagPeople(const QString& statusId, const QStringList& accounts)
+{
+    const QString key = QStringLiteral("tagged_people");
+    return amend(call(social::tagPeople(statusId, accounts), listUnder(key)), statusId,
+                 [key](const QVariant& people) { return QJsonObject{{key, QJsonArray::fromVariantList(people.toList())}}; });
+}
+
+void ServerPages::takeMyNameOff(const QString& statusId, const QVariantList& others)
+{
+    ApiCall* c = amend(call(social::takeMyNameOff(statusId)), statusId, [others](const QVariant&) {
+        return QJsonObject{{QStringLiteral("tagged_people"), QJsonArray::fromVariantList(others)}};
+    });
+    connect(c, &ApiCall::finished, this, [this](bool ok, const QVariant&, const QString& error) {
+        Q_EMIT message(ok ? tr("Your name is off this photo.") : error);
+    });
+}
+
+void ServerPages::setReplyHidden(const QString& statusId, bool hidden)
+{
+    const auto marked = [](bool on) {
+        return QJsonObject{{QStringLiteral("hidden_by_author"), on ? QJsonValue(true) : QJsonValue()}};
+    };
+    Q_EMIT postAmended(statusId, marked(hidden));
+    connect(call(social::setReplyHidden(statusId, hidden)), &ApiCall::finished, this,
+            [this, statusId, hidden, marked](bool ok, const QVariant&, const QString& error) {
+                if (!ok) {
+                    Q_EMIT postAmended(statusId, marked(!hidden));
+                    Q_EMIT message(error);
+                }
+            });
+}
+
+void ServerPages::setInteractionPolicy(const QString& statusId, const QString& field, const QString& value)
+{
+    ApiCall* c = amend(call(social::setInteractionPolicy(statusId, field, value)), statusId, [](const QVariant& post) {
+        QJsonObject now;
+        for (const char* key : {"reply_policy", "quote_approval"}) {
+            now.insert(QLatin1String(key), QJsonValue::fromVariant(post.toMap().value(QLatin1String(key))));
+        }
+        return now;
+    });
+    const bool replies = field == QLatin1String("reply_policy");
+    connect(c, &ApiCall::finished, this, [this, replies](bool ok, const QVariant&, const QString& error) {
+        Q_EMIT message(!ok ? error : replies ? tr("Changed who can reply.") : tr("Changed who may quote this post."));
+    });
 }
 
 // -- Held posts, calendar ---------------------------------------------------------------
@@ -146,6 +291,9 @@ QObject* ServerPages::setNotificationDelivery(const QVariantMap& changes)
 {
     return call(social::setNotificationDelivery(changes));
 }
+
+QObject* ServerPages::allowedSenders() { return call(social::allowedSenders()); }
+QObject* ServerPages::stopAllowing(const QString& accountId) { return call(social::stopAllowing(accountId)); }
 
 // -- Apps, channels -------------------------------------------------------------------------
 
@@ -244,5 +392,6 @@ QObject* ServerPages::annualReports() { return call(social::annualReports(), &Se
 void ServerPages::markAnnualReportRead(int year) { call(social::markAnnualReportRead(year)); }
 QObject* ServerPages::onThisDay() { return call(social::onThisDay()); }
 QObject* ServerPages::recap() { return call(social::recap()); }
+QObject* ServerPages::setRecap(bool enabled) { return call(social::setRecap(enabled)); }
 
 }  // namespace aloha::ui

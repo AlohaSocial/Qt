@@ -449,7 +449,8 @@ Item {
                         Layout.leftMargin: Theme.s4
                         Layout.rightMargin: Theme.s4
                         Layout.topMargin: Theme.s2
-                        visible: root.profile.featuredTags.length > 0
+                        readonly property bool editable: root.profile.isSelf && session.pages.available
+                        visible: root.profile.featuredTags.length > 0 || editable
                         spacing: Theme.s1
                         Repeater {
                             model: root.profile.featuredTags
@@ -474,6 +475,14 @@ Item {
                                     font.pointSize: Theme.caption
                                 }
                             }
+                        }
+                        Button {
+                            visible: parent.editable
+                            text: root.profile.featuredTags.length > 0 ? qsTr("Edit…") : qsTr("Feature hashtags…")
+                            Accessible.name: qsTr("Featured hashtags")
+                            flat: true
+                            font.pointSize: Theme.caption
+                            onClicked: session.pages.open("featured-tags")
                         }
                     }
 
@@ -514,6 +523,13 @@ Item {
                                 }
                             }
                         }
+                    }
+
+                    ProfileCollections {
+                        Layout.leftMargin: Theme.s4
+                        Layout.rightMargin: Theme.s4
+                        Layout.topMargin: Theme.s3
+                        accountId: root.profile.accountId
                     }
 
                     // G61 — the web app's tabs.

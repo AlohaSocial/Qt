@@ -88,7 +88,8 @@ public:
         /// The conversation is muted: the menu says Unmute.
         MutedRole,
         /// 05 §4 — one context line: boost, else pinned, else reply.
-        /// "boost" | "pinned" | "reply" | "" and its words.
+        /// "boost" | "pinned" | "reply" | "interest" (why For you shows it) |
+        /// "" and its words.
         ContextKindRole,
         ContextTextRole,
         /// The link card as {url, title, description, host, image, blurHash,
@@ -122,6 +123,9 @@ public:
         VideoUrlRole,
         /// G34 — [{name, count, me, url}] (url for a custom emoji).
         ReactionsRole,
+        /// What only Nextcloud Social says of the post (Status::social), as
+        /// a map: place, tagged_people, interest, quote_approval, ….
+        SocialRole,
     };
 
     /// G14 — one row as a list with gaps draws it: a post, or (gapId set)
@@ -232,6 +236,11 @@ public:
     /// 08 §8 rule 3 — a deleted post leaves every list, with the boosts of
     /// it. Returns the rows removed.
     int removeStatus(const QString& statusId);
+    /// Why For you shows a post, from the server's `interest`: {reason, tags}.
+    [[nodiscard]] static QString interestReason(const QJsonObject& interest);
+    /// The post a row holds, and one taken out put back where it was.
+    [[nodiscard]] std::optional<models::Status> statusAt(int row) const;
+    void restoreStatus(int row, const models::Status& status) { insertStatuses(row, {status}); }
     /// 11 §1 — after a block or a mute: the account's posts and the boosts
     /// it made leave the list at once.
     int removeAuthor(const QString& accountId);

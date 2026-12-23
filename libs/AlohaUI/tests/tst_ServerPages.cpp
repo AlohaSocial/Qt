@@ -15,7 +15,10 @@
 #include "aloha/network/SocialEndpoints.h"
 #include "aloha/network/testing/MockServer.h"
 #include "aloha/ui/EndpointFeed.h"
+#include "aloha/ui/ForYou.h"
 #include "aloha/ui/ServerPages.h"
+#include "aloha/ui/VideoDetails.h"
+#include "aloha/ui/TimelineModel.h"
 
 using namespace aloha;
 using namespace aloha::ui;
@@ -89,6 +92,270 @@ private Q_SLOTS:
         server_.reset();
     }
 
+    // -- For you ---------------------------------------------------------------------
+
+    void theSwitchesOfForYouChangeOnlyWhatTheyName()
+    {
+        QCOMPARE(ask(pages_->interests()).map().value(QStringLiteral("interests")).toList().size(), 4);
+        QCOMPARE(lastAuth(), kBearer);
+        const Answer paused = ask(pages_->setInterestSettings({{QStringLiteral("paused"), true}}));
+        QCOMPARE(lastBody(), (QJsonObject{{QStringLiteral("paused"), true}}));
+        const QVariantMap settings = paused.map().value(QStringLiteral("settings")).toMap();
+        QVERIFY(settings.value(QStringLiteral("paused")).toBool());
+        QVERIFY(settings.value(QStringLiteral("learning")).toBool());
+        const Answer reset = ask(pages_->resetInterests());
+        QVERIFY(reset.map().value(QStringLiteral("interests")).toList().isEmpty());
+        QVERIFY(reset.map().value(QStringLiteral("thin")).toBool());
+    }
+
+    void theNoticeIsAnsweredOnce()
+    {
+        server_->setSocial(QStringLiteral("interests"), QJsonObject{{QStringLiteral("learning"), true}, {QStringLiteral("paused"), false},
+                           {QStringLiteral("languages"), QJsonArray{}}, {QStringLiteral("noticeAcknowledged"), false}});
+        ForYou* forYou = pages_->forYou();
+        forYou->refresh();
+        QTRY_VERIFY(forYou->noticeWanted());
+        // Before the reader has been told, nothing is collected.
+        forYou->opened(QStringLiteral("5"));
+        QCOMPARE(forYou->collected(), 0);
+        forYou->acknowledge(true);
+        QTRY_VERIFY(!forYou->noticeWanted());
+        QCOMPARE(lastBody(), (QJsonObject{{QStringLiteral("noticeAcknowledged"), true}}));
+        QVERIFY(!forYou->learningOff());
+        forYou->acknowledge(false);
+        QTRY_VERIFY(forYou->learningOff());
+        QCOMPARE(lastBody().value(u"learning"), QJsonValue(false));
+    }
+
+    void whatIsReadIsSentInOneGo()
+    {
+        ForYou* forYou = pages_->forYou();
+        QTRY_VERIFY(forYou->settings().value(QStringLiteral("active")).toBool());
+        TimelineModel list;
+        QList<models::Status> posts;
+        for (int n = 1; n <= 6; ++n) {
+            models::Status s;
+            s.id = QString::number(n);
+            posts.append(s);
+        }
+        list.setStatuses(posts);
+        forYou->setModel(&list);
+        forYou->onScreen(0, 0, QStringLiteral("home"));   // stood there before the first scroll
+        forYou->onScreen(1, 3, QStringLiteral("home"));
+        QCOMPARE(forYou->collected(), 0);
+        forYou->onScreen(3, 4, QStringLiteral("home"));   // 2 and 3 went by at once
+        QCOMPARE(forYou->collected(), 2);
+        QTest::qWait(ForYou::kSkipBelowMs + 50);
+        forYou->onScreen(5, 5, QStringLiteral("home"));   // the others were looked at
+        QCOMPARE(forYou->collected(), 2);
+        forYou->opened(QStringLiteral("4"));
+        const qsizetype before = server_->requests().size();
+        forYou->flush();
+        QTRY_COMPARE(server_->requests().size(), before + 1);
+        const QJsonArray events = lastBody().value(u"events").toArray();
+        QCOMPARE(events.size(), 3);
+        QCOMPARE(events.at(2).toObject(), (QJsonObject{{QStringLiteral("status_id"), QStringLiteral("4")},
+                 {QStringLiteral("kind"), QStringLiteral("open")}, {QStringLiteral("context"), QStringLiteral("detail")}}));
+        QCOMPARE(events.at(0).toObject().value(u"kind").toString(), QStringLiteral("skip"));
+        QCOMPARE(events.at(0).toObject().value(u"context").toString(), QStringLiteral("home"));
+        forYou->setModel(nullptr);
+    }
+
+    void whereLearningIsOffNothingIsCollected()
+    {
+        server_->setSocial(QStringLiteral("interests"), QJsonObject{{QStringLiteral("learning"), false}, {QStringLiteral("noticeAcknowledged"), true}});
+        ForYou* forYou = pages_->forYou();
+        forYou->refresh();
+        QTRY_VERIFY(forYou->learningOff());
+        forYou->opened(QStringLiteral("5"));
+        forYou->flush();
+        QVERIFY(server_->requestsTo("POST", QStringLiteral("/api/v1/interests/signals")).isEmpty());
+    }
+
+    void fewerLikeThisCanBeTakenBack()
+    {
+        TimelineModel list;
+        QList<models::Status> posts;
+        for (int n = 1; n <= 3; ++n) {
+            models::Status s;
+            s.id = QString::number(n);
+            posts.append(s);
+        }
+        list.setStatuses(posts);
+        ForYou* forYou = pages_->forYou();
+        forYou->setModel(&list);
+        forYou->showFewer(QStringLiteral("2"));
+        QTRY_VERIFY(forYou->canUndo());
+        QCOMPARE(list.rowCount(), 2);
+        QCOMPARE(server_->social(QStringLiteral("less")).toArray(), QJsonArray{QStringLiteral("2")});
+        forYou->undo();
+        QTRY_COMPARE(list.rowCount(), 3);
+        QCOMPARE(list.statusIdAt(1), QStringLiteral("2"));
+        QVERIFY(server_->social(QStringLiteral("less")).toArray().isEmpty());
+        QVERIFY(!forYou->canUndo());
+        forYou->setModel(nullptr);
+    }
+
+    // -- Discover ----------------------------------------------------------------------
+
+    void aStarterPackIsFollowedWhole()
+    {
+        QCOMPARE(ask(pages_->starterPacks()).list().size(), 2);
+        const QVariantMap pack = ask(pages_->starterPack(QStringLiteral("photographers"))).map();
+        QCOMPARE(pack.value(QStringLiteral("accounts")).toList().size(), 2);
+        QCOMPARE(pack.value(QStringLiteral("unresolved")).toList().size(), 1);
+        QCOMPARE(ask(pages_->followStarterPack(QStringLiteral("photographers"))).list().size(), 2);
+        QCOMPARE(ask(pages_->starterPack(QStringLiteral("gone"))).status, 404);
+    }
+
+    void popularPhotosGoOnFromWhereTheyStopped()
+    {
+        QCOMPARE(ask(pages_->popularMedia(QStringLiteral("image"), 0)).list().size(), 4);
+        QCOMPARE(QUrlQuery(server_->requests().last().url).queryItemValue(QStringLiteral("media")), QStringLiteral("image"));
+        QCOMPARE(ask(pages_->popularMedia(QStringLiteral("image"), 4)).list().size(), 2);
+        QCOMPARE(QUrlQuery(server_->requests().last().url).queryItemValue(QStringLiteral("offset")), QStringLiteral("4"));
+    }
+
+    void hashtagsAreFeaturedAndPutBack()
+    {
+        QCOMPARE(ServerPages::hashtagIn(QStringLiteral(" #Straße_24 ")), QStringLiteral("straße_24"));
+        QCOMPARE(ServerPages::hashtagIn(QStringLiteral("写真")), QStringLiteral("写真"));
+        QVERIFY(ServerPages::hashtagIn(QStringLiteral("not a tag")).isEmpty());
+        QVERIFY(ServerPages::hashtagIn(QStringLiteral("#")).isEmpty());
+        QSignalSpy changed(pages_.get(), &ServerPages::ownProfileChanged);
+        QCOMPARE(ask(pages_->featuredTagSuggestions()).list().size(), 2);
+        const QVariantMap tag = ask(pages_->featureTag(QStringLiteral("cycling"))).map();
+        QCOMPARE(tag.value(QStringLiteral("name")).toString(), QStringLiteral("cycling"));
+        QCOMPARE(lastBody().value(u"name").toString(), QStringLiteral("cycling"));
+        QCOMPARE(ask(pages_->featuredTags()).list().size(), 1);
+        QVERIFY(ask(pages_->unfeatureTag(tag.value(QStringLiteral("id")).toString())).ok);
+        QCOMPARE(ask(pages_->featuredTags()).list().size(), 0);
+        QCOMPARE(changed.count(), 2);
+
+        server_->setFeaturedTags(QStringList(10, QStringLiteral("x")));
+        const Answer full = ask(pages_->featureTag(QStringLiteral("eleventh")));
+        QVERIFY(!full.ok);
+        QCOMPARE(full.error, QStringLiteral("Limit of 10 featured tags reached"));
+    }
+
+    void collectionsOfSomebodyElse()
+    {
+        const QVariantList theirs = ask(pages_->collectionsOf(QStringLiteral("7"))).list();
+        QCOMPARE(theirs.size(), 2);
+        QSignalSpy feed(pages_.get(), &ServerPages::feedRequested);
+        pages_->openCollection(QStringLiteral("31"), QStringLiteral("Harbours"), QStringLiteral("Boats"));
+        QCOMPARE(feed.count(), 1);
+        const auto items = feed.first().first().value<network::Endpoint>();
+        QCOMPARE(items.path, QStringLiteral("api/v1/collections/31/items"));
+        QCOMPARE(items.paging, network::Endpoint::Paging::Offset);   // its order is not that of the ids
+    }
+
+    void whatAWatchPageSays()
+    {
+        const QVariantMap said = ask(pages_->videoDetails(QStringLiteral("13"))).map();
+        QCOMPARE(said.value(QStringLiteral("title")).toString(), QStringLiteral("Building a boat"));
+        QCOMPARE(said.value(QStringLiteral("chapters")).toList().at(1).toMap().value(QStringLiteral("clock")).toString(),
+                 QStringLiteral("1:02"));
+        QCOMPARE(said.value(QStringLiteral("facts")).toStringList().mid(1),
+                 (QStringList{QStringLiteral("How-To"), QStringLiteral("German"), QStringLiteral("Attribution")}));
+        QCOMPARE(said.value(QStringLiteral("support")).toString(),
+                 QStringLiteral("Buy me a &lt;b&gt;coffee&lt;/b&gt;: <a href=\"https://pay.example/me\">https://pay.example/me</a>."));
+        // A post on a server that says none of it.
+        QVERIFY(ask(pages_->videoDetails(QStringLiteral("14"))).map().value(QStringLiteral("facts")).toStringList().isEmpty());
+    }
+
+    void chaptersWrittenIntoADescription()
+    {
+        const auto titles = [](const QString& text) {
+            QStringList out;
+            for (const QVariant& c : video::chaptersIn(text)) {
+                out << c.toMap().value(QStringLiteral("clock")).toString() + u' ' + c.toMap().value(QStringLiteral("title")).toString();
+            }
+            return out;
+        };
+        QCOMPARE(titles(QStringLiteral("A film\n0:00 Intro\n1:02 - The first\n1:01 stray\n01:02:03: Later")),
+                 (QStringList{QStringLiteral("0:00 Intro"), QStringLiteral("1:02 The first"), QStringLiteral("1:02:03 Later")}));
+        QVERIFY(titles(QStringLiteral("See 1:02 for that\n2:00 only one")).isEmpty());
+        QVERIFY(!video::secondsIn(QStringLiteral("1:75")));
+        QVERIFY(!video::secondsIn(QStringLiteral("999999:00")));
+        QCOMPARE(video::secondsIn(QStringLiteral("90:05")), 5405.0);
+        QCOMPARE(video::clock(-4), QStringLiteral("0:00"));
+    }
+
+    // -- About one post ---------------------------------------------------------------
+
+    void whoIsInAPictureIsTheWholeListEachTime()
+    {
+        QSignalSpy amended(pages_.get(), &ServerPages::postAmended);
+        const Answer a = ask(pages_->tagPeople(QStringLiteral("5"), {QStringLiteral("bob@other.example"), QStringLiteral("nobody@x")}));
+        QCOMPARE(lastBody(), (QJsonObject{{QStringLiteral("status_id"), QStringLiteral("5")},
+                 {QStringLiteral("accounts"), QJsonArray{QStringLiteral("bob@other.example"), QStringLiteral("nobody@x")}}}));
+        QCOMPARE(a.list().size(), 1);
+        QCOMPARE(amended.count(), 1);
+        QCOMPARE(amended.first().at(1).toJsonObject().value(u"tagged_people").toArray().size(), 1);
+        QSignalSpy said(pages_.get(), &ServerPages::message);
+        pages_->takeMyNameOff(QStringLiteral("5"), {});
+        QTRY_COMPARE(said.count(), 1);
+        QCOMPARE(amended.count(), 2);
+        QCOMPARE(lastPath(), QStringLiteral("/api/v1.1/compose/tag/untagme"));
+    }
+
+    void aReplyIsHiddenAtOnceAndComesBackWhenRefused()
+    {
+        QSignalSpy amended(pages_.get(), &ServerPages::postAmended);
+        QSignalSpy said(pages_.get(), &ServerPages::message);
+        pages_->setReplyHidden(QStringLiteral("801"), true);
+        QCOMPARE(amended.count(), 1);
+        QTRY_COMPARE(server_->requestsTo("POST", QStringLiteral("/api/v1/statuses/801/hide_reply")).size(), 1);
+        pages_->setReplyHidden(QStringLiteral("9"), true);
+        QTRY_COMPARE(said.count(), 1);
+        QCOMPARE(amended.count(), 3);
+        QVERIFY(amended.last().at(1).toJsonObject().value(u"hidden_by_author").isNull());
+    }
+
+    void whoMayReplyAndQuoteChangesOneAtATime()
+    {
+        QSignalSpy amended(pages_.get(), &ServerPages::postAmended);
+        QSignalSpy said(pages_.get(), &ServerPages::message);
+        pages_->setInteractionPolicy(QStringLiteral("5"), QStringLiteral("quote_approval_policy"), QStringLiteral("nobody"));
+        QTRY_COMPARE(amended.count(), 1);
+        QCOMPARE(lastBody(), (QJsonObject{{QStringLiteral("quote_approval_policy"), QStringLiteral("nobody")}}));
+        const QJsonObject now = amended.first().at(1).toJsonObject();
+        QVERIFY(now.value(u"quote_approval").toObject().value(u"automatic").toArray().isEmpty());
+        QCOMPARE(now.value(u"reply_policy").toString(), QStringLiteral("everyone"));
+        pages_->setInteractionPolicy(QStringLiteral("9"), QStringLiteral("reply_policy"), QStringLiteral("nobody"));
+        QTRY_COMPARE(said.count(), 2);
+        QCOMPARE(said.last().first().toString(), QStringLiteral("Record not found"));
+        QCOMPARE(amended.count(), 1);
+    }
+
+    void aSenderAlwaysLetThroughIsFilteredAgain()
+    {
+        QCOMPARE(ask(pages_->allowedSenders()).list().size(), 2);
+        QVERIFY(ask(pages_->stopAllowing(QStringLiteral("61"))).ok);
+        QCOMPARE(server_->requests().last().method, QByteArray("DELETE"));
+        const QVariantList left = ask(pages_->allowedSenders()).list();
+        QCOMPARE(left.size(), 1);
+        QCOMPARE(left.first().toMap().value(QStringLiteral("id")).toString(), QStringLiteral("62"));
+    }
+
+    void aPlaceIsReadToItsLastPost()
+    {
+        EndpointFeed feed;
+        feed.setClient(client_.get());
+        connect(pages_.get(), &ServerPages::feedRequested, &feed,
+                [&feed](const network::Endpoint& e, const QString& title, const QString& subtitle) { feed.show(e, title, subtitle); });
+        pages_->openPlace({{QStringLiteral("name"), QStringLiteral("Nowhere")}});   // without an id: nothing to open
+        QVERIFY(!feed.open());
+        pages_->openPlace({{QStringLiteral("id"), QStringLiteral("12")}, {QStringLiteral("name"), QStringLiteral("Lisbon")}});
+        QTRY_COMPARE(feed.model()->rowCount(), 2);
+        QCOMPARE(feed.title(), QStringLiteral("Lisbon"));
+        feed.loadOlder();
+        QTRY_COMPARE(feed.model()->rowCount(), 3);
+        QCOMPARE(QUrlQuery(server_->requests().last().url).queryItemValue(QStringLiteral("max_id")), QStringLiteral("702"));
+        QCOMPARE(lastAuth(), kBearer);
+    }
+
     // -- Who is asking ---------------------------------------------------------------
 
     void withoutTheNextcloudLoginNothingIsSentAndItSaysWhatToDo()
@@ -100,7 +367,9 @@ private Q_SLOTS:
             QVERIFY(a.needsNextcloud);
             QVERIFY(a.error.contains(QStringLiteral("Connect your Nextcloud")));
         }
-        QCOMPARE(server_->requests().size(), 0);
+        for (const auto& r : server_->requests()) {
+            QCOMPARE(r.url.path(), QStringLiteral("/api/v1/interests"));   // asked at sign-in
+        }
     }
 
     void theMockRefusesTheTokenWhereTheServerDoes()
@@ -391,6 +660,8 @@ private Q_SLOTS:
         QCOMPARE(week.value(QStringLiteral("this_week")).toInt(), 4);
         QCOMPARE(week.value(QStringLiteral("last_week")).toInt(), 7);
         QCOMPARE(ask(pages_->onThisDay()).list().size(), 2);
+        QCOMPARE(ask(pages_->setRecap(true)).map(), (QVariantMap{{QStringLiteral("enabled"), true}}));
+        QVERIFY(ask(pages_->recap()).map().value(QStringLiteral("enabled")).toBool());
     }
 };
 

@@ -15,6 +15,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QQmlApplicationEngine>
+#include <QQmlComponent>
 #include <QQmlContext>
 #include <QQuickItem>
 #include <QQuickStyle>
@@ -38,6 +39,7 @@
 #include "aloha/ui/ChromeBridge.h"
 #include "aloha/ui/ComposerController.h"
 #include "aloha/ui/DesktopController.h"
+#include "aloha/ui/ForYou.h"
 #include "aloha/ui/IconProvider.h"
 #include "aloha/ui/MediaActions.h"
 #include "aloha/ui/NotificationModel.h"
@@ -338,7 +340,9 @@ private Q_SLOTS:
         removeCache();
         warnings = nullptr;
         qInstallMessageHandler(previous);
-        const QStringList seen = std::exchange(warnings_, {});
+        QStringList seen = std::exchange(warnings_, {});
+        // A profile's header is a picture on a server that isn't there.
+        seen.removeIf([](const QString& line) { return line.contains(QLatin1String("QML QQuickImage")); });
         QVERIFY2(seen.isEmpty(), qPrintable(seen.join(u'\n')));
     }
 
@@ -394,6 +398,38 @@ private Q_SLOTS:
         QVERIFY(!find(w, QStringLiteral("Next"), true)->isEnabled());
     }
 
+    void forYouSaysWhyAndTakesFewer()
+    {
+        server_->setSocial(QStringLiteral("reasons"), true);
+        server_->setSocial(QStringLiteral("interests"), QJsonObject{{QStringLiteral("learning"), true}, {QStringLiteral("paused"), false},
+                           {QStringLiteral("languages"), QJsonArray{QStringLiteral("de")}}, {QStringLiteral("noticeAcknowledged"), false},
+                           {QStringLiteral("tags"), true}});
+        start();
+        app_->session->setSource(QStringLiteral("interests"));
+        QTRY_VERIFY(shows(window(), QStringLiteral("Because you read about #photography")));
+        QTRY_VERIFY(shows(window(), QStringLiteral("About For you")));
+        picture(window(), QStringLiteral("for-you"));
+        press(window(), QStringLiteral("Got it"));
+        QTRY_VERIFY(!shows(window(), QStringLiteral("About For you")));
+        pages()->forYou()->showFewer(QStringLiteral("302"));
+        QTRY_VERIFY(shows(window(), QStringLiteral("You'll see fewer posts like that.")));
+        // Asked of the list: it keeps a removed row, unseen, to use again.
+        QTRY_COMPARE(app_->timeline.indexOfStatus(QStringLiteral("302")), -1);
+        picture(window(), QStringLiteral("for-you-undo"));
+        press(window(), QStringLiteral("Undo"));
+        QTRY_COMPARE(app_->timeline.indexOfStatus(QStringLiteral("302")), 1);
+
+        QQuickWindow* w = open(QStringLiteral("interests"), QStringLiteral("For you"));
+        QTRY_VERIFY(find(w, QStringLiteral("#nextcloud"), true) != nullptr);
+        picture(w, QStringLiteral("interests"));
+        press(w, QStringLiteral("Remove"));
+        QTRY_COMPARE(sent("PUT", QStringLiteral("/api/v1/interests/settings")),
+                     (QJsonObject{{QStringLiteral("languages"), QJsonArray{}}}));
+        press(w, QStringLiteral("Learn from my reading"));
+        QTRY_VERIFY(pages()->forYou()->learningOff());
+        QTRY_VERIFY(shows(window(), QStringLiteral("Learning is off")));
+    }
+
     void whereAPostWent()
     {
         start();
@@ -411,6 +447,197 @@ private Q_SLOTS:
         start();
         QTRY_VERIFY(shows(window(), QStringLiteral("4 post(s) this week. Down from 7 post(s) last week.")));
         picture(window(), QStringLiteral("looking-back"));
+    }
+
+    void onThisDayAndTheWeek()
+    {
+        start();
+        press(window(), QStringLiteral("Look back"));
+        QQuickWindow* w = nullptr;
+        QTRY_VERIFY((w = titled(QStringLiteral("On this day"))) != nullptr);
+        QTRY_VERIFY(shows(w, QStringLiteral("1 year(s) ago")) || shows(w, QStringLiteral("1 year ago")));
+        QVERIFY(!shows(window(), QStringLiteral("this week.")));
+        press(w, QStringLiteral("Weekly recap"));
+        QTRY_COMPARE(sent("POST", QStringLiteral("/api/v1/memories/recap")),
+                     (QJsonObject{{QStringLiteral("enabled"), true}}));
+        QTRY_VERIFY(shows(w, QStringLiteral("this week.")));
+        QTRY_VERIFY(shows(window(), QStringLiteral("this week.")));
+        picture(w, QStringLiteral("memories"));
+    }
+
+    void peopleAreNamedInAPicture()
+    {
+        start();
+        QTRY_VERIFY(app_->timeline.rowCount() > 0);
+        const QString id = app_->timeline.statusIdAt(0);
+        QQuickWindow* w = open(QStringLiteral("tag-people"), QStringLiteral("Tag people"), {{QStringLiteral("status"), id}});
+        type(w, QStringLiteral("alice@cloud.example, bob"), QStringLiteral("@carol@other.example, nobody@x"));
+        press(w, QStringLiteral("Save"));
+        QTRY_VERIFY(shows(w, QStringLiteral("couldn't find nobody@x")));
+        picture(w, QStringLiteral("tag-people"));
+        QTRY_VERIFY(shows(window(), QStringLiteral("With carol")));
+        type(w, QStringLiteral("alice@cloud.example, bob"), QString());
+        press(w, QStringLiteral("Save"));
+        QTRY_VERIFY(!w->isVisible());
+        QTRY_VERIFY(!shows(window(), QStringLiteral("With carol")));
+    }
+
+    void aPlaceOpensThePostsMadeThere()
+    {
+        start();
+        pages()->openPlace({{QStringLiteral("id"), QStringLiteral("12")}, {QStringLiteral("name"), QStringLiteral("Lisbon")},
+                            {QStringLiteral("country"), QStringLiteral("Portugal")}});
+        QTRY_VERIFY(shows(window(), QStringLiteral("From the harbour 703")));
+        QVERIFY(shows(window(), QStringLiteral("Public posts made here.")));
+        // The title, and the place under each post.
+        QTRY_VERIFY(shows(window(), QStringLiteral("Lisbon, Portugal")));
+        picture(window(), QStringLiteral("place"));
+    }
+
+    void aReplyIsPutAwayAndShownAgain()
+    {
+        server_->setSocial(QStringLiteral("put_away"), 802);
+        start();
+        QTRY_VERIFY(app_->timeline.rowCount() > 0);
+        app_->session->openThread(app_->timeline.statusIdAt(0));
+        QTRY_VERIFY(shows(window(), QStringLiteral("Reply hidden by the author")));
+        QVERIFY(shows(window(), QStringLiteral("Reply 801")));
+        QVERIFY(!shows(window(), QStringLiteral("Reply 802")));
+        picture(window(), QStringLiteral("hidden-reply"));
+        press(window(), QStringLiteral("Unhide"));
+        QTRY_VERIFY(shows(window(), QStringLiteral("Reply 802")));
+        QTRY_VERIFY(!server_->requestsTo("POST", QStringLiteral("/api/v1/statuses/802/unhide_reply")).isEmpty());
+        pages()->setReplyHidden(QStringLiteral("801"), true);
+        QTRY_VERIFY(!shows(window(), QStringLiteral("Reply 801")));
+    }
+
+    /// The item of an open menu, by its words.
+    static QObject* menuItem(QObject* menu, const QString& text)
+    {
+        for (int i = 0; i < menu->property("count").toInt(); ++i) {
+            QQuickItem* item = nullptr;
+            QMetaObject::invokeMethod(menu, "itemAt", Q_RETURN_ARG(QQuickItem*, item), Q_ARG(int, i));
+            if (item != nullptr && item->property("text").toString() == text) {
+                return item;
+            }
+        }
+        return nullptr;
+    }
+
+    void whoMayReplyAndQuoteIsInTheMenuOfOnesOwnPost()
+    {
+        start();
+        QTRY_VERIFY(app_->timeline.rowCount() > 0);
+        QQmlComponent component(app_->engine.get());
+        component.setData("import QtQuick\nimport Aloha\n"
+                          "PostMenu { app: session; media: mediaActions; statusId: \"5\"; accountId: \"1\"; authorName: \"Alice\";"
+                          " statusUrl: \"\"; language: \"\"; translated: false; edited: false; muted: false; pinned: false;"
+                          " own: true; links: []; hasMedia: true; shareAnchor: Item {}"
+                          " social: ({ reply_policy: \"followers\", quote_approval: { automatic: [], manual: [] } }) }", QUrl());
+        std::unique_ptr<QObject> menu(component.create(app_->engine->rootContext()));
+        QVERIFY2(menu != nullptr, qPrintable(component.errorString()));
+        for (const char* text : {"Tag people…", "Who can reply", "Who may quote this", "Archive"}) {
+            QVERIFY2(menuItem(menu.get(), QString::fromUtf8(text)) != nullptr, text);
+        }
+        QVERIFY(menuItem(menu.get(), QStringLiteral("Show fewer like this")) == nullptr);
+        QVERIFY(menuItem(menu.get(), QStringLiteral("Hide reply")) == nullptr);
+        QObject* quotes = menuItem(menu.get(), QStringLiteral("Who may quote this"))->property("subMenu").value<QObject*>();
+        QVERIFY(quotes != nullptr);
+        QCOMPARE(menuItem(quotes, QStringLiteral("Nobody but me"))->property("checked").toBool(), true);
+        QObject* replies = menuItem(menu.get(), QStringLiteral("Who can reply"))->property("subMenu").value<QObject*>();
+        QCOMPARE(menuItem(replies, QStringLiteral("Your followers"))->property("checked").toBool(), true);
+        QVERIFY(QMetaObject::invokeMethod(menuItem(quotes, QStringLiteral("Anybody")), "triggered"));
+        QTRY_COMPARE(sent("PUT", QStringLiteral("/api/v1/statuses/5/interaction_policy")),
+                     (QJsonObject{{QStringLiteral("quote_approval_policy"), QStringLiteral("public")}}));
+    }
+
+    void whoIsAlwaysLetThrough()
+    {
+        start();
+        QQuickWindow* w = settings(QStringLiteral("safety"));
+        QTRY_VERIFY(shows(w, QStringLiteral("@erin@other.example")));
+        w->setHeight(1300);
+        picture(w, QStringLiteral("settings-allowed"));
+        press(w, QStringLiteral("Filter again"));
+        QTRY_VERIFY(!shows(w, QStringLiteral("@erin@other.example")));
+        QVERIFY(shows(w, QStringLiteral("@dana")));
+    }
+
+    void discoverHasStarterPacksAndPictures()
+    {
+        start();
+        Q_EMIT app_->session->modeRequested(10);
+        QTRY_VERIFY(shows(window(), QStringLiteral("Nextcloud people")));
+        picture(window(), QStringLiteral("discover"));
+        press(window(), QStringLiteral("Photographers"));
+        QQuickWindow* w = nullptr;
+        QTRY_VERIFY((w = titled(QStringLiteral("Photographers"))) != nullptr);
+        QTRY_VERIFY(shows(w, QStringLiteral("@frida@other.example")));
+        QVERIFY(shows(w, QStringLiteral("late@slow.example")));
+        press(w, QStringLiteral("Follow everyone"));
+        QTRY_VERIFY(shows(w, QStringLiteral("Now following 2")));
+        picture(w, QStringLiteral("starter-pack"));
+        press(w, QStringLiteral("All starter packs"));
+        QTRY_VERIFY(titled(QStringLiteral("Starter packs")) == w);
+        QTRY_VERIFY(shows(w, QStringLiteral("Nextcloud people")));
+
+        press(window(), QStringLiteral("Videos"));   // the tab, not the feed beside it
+        // Two pages of a grid that the first did not fill, and the empty one that ends it.
+        QTRY_COMPARE(server_->requestsTo("GET", QStringLiteral("/api/v2/discover/posts")).size(), 3);
+        picture(window(), QStringLiteral("discover-videos"));
+    }
+
+    void hashtagsAreFeaturedOnOnesOwnProfile()
+    {
+        start();
+        app_->session->openProfile(QStringLiteral("1"));
+        press(window(), QStringLiteral("Feature hashtags…"));
+        QQuickWindow* w = nullptr;
+        QTRY_VERIFY((w = titled(QStringLiteral("Featured hashtags"))) != nullptr);
+        QTRY_VERIFY(shows(w, QStringLiteral("Featured hashtags appear")));
+        type(w, QStringLiteral("hashtag"), QStringLiteral("not a tag"));
+        QTRY_VERIFY(shows(w, QStringLiteral("That isn't a hashtag.")));
+        type(w, QStringLiteral("hashtag"), QStringLiteral("#Straße"));
+        press(w, QStringLiteral("Feature this hashtag"));
+        QTRY_VERIFY(shows(w, QStringLiteral("#straße")));
+        press(w, QStringLiteral("#cycling"));
+        QTRY_VERIFY(find(w, QStringLiteral("#cycling"), true) == nullptr);   // no longer offered
+        // The profile behind the window follows.
+        QTRY_COMPARE(app_->session->profile()->featuredTags().size(), 2);
+        picture(w, QStringLiteral("featured-tags"));
+        picture(window(), QStringLiteral("own-profile"));
+        press(w, QStringLiteral("Remove"));
+        QTRY_COMPARE(app_->session->profile()->featuredTags().size(), 1);
+    }
+
+    void collectionsOnSomebodysProfile()
+    {
+        start();
+        app_->session->openProfile(QStringLiteral("7"));
+        QTRY_VERIFY(shows(window(), QStringLiteral("Bridges")));
+        picture(window(), QStringLiteral("profile-collections"));
+        press(window(), QStringLiteral("Harbours"));
+        QTRY_VERIFY(shows(window(), QStringLiteral("Harbour 0")));
+        QVERIFY(shows(window(), QStringLiteral("Boats and light")));
+        app_->session->saved()->loadOlder();
+        QTRY_VERIFY(std::ranges::any_of(server_->requestsTo("GET", QStringLiteral("/api/v1/collections/31/items")),
+                                        [](const auto& r) { return r.url.toString().contains(QLatin1String("offset=40")); }));
+    }
+
+    void aVideosChaptersAndHowToSupportItsMaker()
+    {
+        start();
+        Q_EMIT app_->session->modeRequested(3);
+        // As Continue watching opens it: without a description.
+        window()->setProperty("watching", QVariantMap{{QStringLiteral("statusId"), QStringLiteral("13")}, {QStringLiteral("url"), QString()},
+                                                      {QStringLiteral("title"), QStringLiteral("video 13")}, {QStringLiteral("author"), QStringLiteral("Alice")},
+                                                      {QStringLiteral("accountId"), QStringLiteral("1")}, {QStringLiteral("preview"), QString()}});
+        QTRY_VERIFY(shows(window(), QStringLiteral("Building a boat")));
+        QVERIFY(shows(window(), QStringLiteral("How-To · German · Attribution")));
+        QVERIFY(shows(window(), QStringLiteral("Support the author")));
+        QVERIFY(shows(window(), QStringLiteral("Status number 13")));
+        press(window(), QStringLiteral("The keel"));
+        picture(window(), QStringLiteral("watch"));
     }
 
     void theSwitchesOnTheServer()

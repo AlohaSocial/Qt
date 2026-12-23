@@ -11,18 +11,25 @@
 #include "aloha/network/ApiClient.h"
 #include "aloha/ui/ApiCall.h"
 
+#include <QJsonObject>
 #include <QObject>
 #include <QStringList>
 #include <QUrl>
 #include <QVariantMap>
 
+#include <functional>
+
 namespace aloha::ui {
+
+class ForYou;
 
 class ServerPages : public QObject {
     Q_OBJECT
     /// The account's server is a Nextcloud Social. Elsewhere none of these
     /// pages is offered.
     Q_PROPERTY(bool available READ available NOTIFY accountChanged)
+    /// What shapes the "For you" feed.
+    Q_PROPERTY(aloha::ui::ForYou* forYou READ forYou CONSTANT)
 
 public:
     explicit ServerPages(QObject* parent = nullptr);
@@ -31,10 +38,17 @@ public:
     /// their way belong to the account before and are dropped.
     void setAccount(network::ApiClient* client, const QString& accountId, const QString& username);
     [[nodiscard]] bool available() const { return client_ != nullptr; }
+    [[nodiscard]] ForYou* forYou() const { return forYou_; }
 
     /// Brings up a page by name, from a menu, the palette or another page:
     /// "statistics", "year", "week", "delivery", … (ServerPagesHost.qml).
     Q_INVOKABLE void open(const QString& page, const QVariantMap& about = {});
+
+    // -- For you -------------------------------------------------------------------
+    /// {settings, interests: [{tag, score, …}], candidates, thin, cap}
+    Q_INVOKABLE QObject* interests();
+    Q_INVOKABLE QObject* setInterestSettings(const QVariantMap& changes);
+    Q_INVOKABLE QObject* resetInterests();
 
     // -- Bluesky -------------------------------------------------------------------
     Q_INVOKABLE QObject* blueskyIdentity();
@@ -50,6 +64,45 @@ public:
     Q_INVOKABLE QObject* blueskyTrends();
     Q_INVOKABLE QObject* blueskySuggestions();
     Q_INVOKABLE void openBlueskyFeed(const QString& uri, const QString& title);
+
+    // -- Discover -----------------------------------------------------------------------
+    Q_INVOKABLE QObject* popularMedia(const QString& kind, int offset);
+    Q_INVOKABLE QObject* starterPacks();
+    Q_INVOKABLE QObject* starterPack(const QString& slug);
+    /// Answers with the handles now followed.
+    Q_INVOKABLE QObject* followStarterPack(const QString& slug);
+
+    // -- The top of one's profile -------------------------------------------------------
+    Q_INVOKABLE QObject* featuredTags();
+    Q_INVOKABLE QObject* featureTag(const QString& name);
+    Q_INVOKABLE QObject* unfeatureTag(const QString& id);
+    Q_INVOKABLE QObject* featuredTagSuggestions();
+    /// The hashtag someone typed as the server keeps it; empty for what is none.
+    Q_INVOKABLE static QString hashtagIn(const QString& typed);
+
+    // -- Collections --------------------------------------------------------------------
+    Q_INVOKABLE QObject* collectionsOf(const QString& accountId);
+    Q_INVOKABLE void openCollection(const QString& id, const QString& title, const QString& description);
+
+    // -- Video --------------------------------------------------------------------------
+    /// What a watch page says about a post's video; see VideoDetails.h. On any server.
+    Q_INVOKABLE QObject* videoDetails(const QString& statusId);
+
+    // -- About one post -----------------------------------------------------------------
+    /// The public posts made at a place: {id, name, country}.
+    Q_INVOKABLE void openPlace(const QVariantMap& place);
+    /// Names the people in one of the person's own pictures: the whole list,
+    /// so whoever is left out is taken off. Answers with those the server
+    /// found.
+    Q_INVOKABLE QObject* tagPeople(const QString& statusId, const QStringList& accounts);
+    /// Takes the person's own name off somebody's picture; `others` stay.
+    Q_INVOKABLE void takeMyNameOff(const QString& statusId, const QVariantList& others);
+    /// Puts a reply in the person's own conversation away for everybody, or
+    /// shows it again. At once here, and back if the server refuses.
+    Q_INVOKABLE void setReplyHidden(const QString& statusId, bool hidden);
+    /// Who may reply to (field "reply_policy") or quote
+    /// ("quote_approval_policy") the person's own post from now on.
+    Q_INVOKABLE void setInteractionPolicy(const QString& statusId, const QString& field, const QString& value);
 
     // -- Held posts, calendar ----------------------------------------------------------
     /// The posts waiting, each with the server's own words for why.
@@ -67,6 +120,10 @@ public:
     Q_INVOKABLE QObject* setDirectMessages(const QString& from);
     Q_INVOKABLE QObject* notificationDelivery();
     Q_INVOKABLE QObject* setNotificationDelivery(const QVariantMap& changes);
+
+    /// Whom the notification policy always lets through.
+    Q_INVOKABLE QObject* allowedSenders();
+    Q_INVOKABLE QObject* stopAllowing(const QString& accountId);
 
     // -- Apps, channels --------------------------------------------------------------------
     Q_INVOKABLE QObject* authorizedApps();
@@ -96,6 +153,7 @@ public:
     Q_INVOKABLE void markAnnualReportRead(int year);
     Q_INVOKABLE QObject* onThisDay();
     Q_INVOKABLE QObject* recap();
+    Q_INVOKABLE QObject* setRecap(bool enabled);
 
     /// The beginning of what a post says, without its markup.
     Q_INVOKABLE static QString excerpt(const QVariantMap& status);
@@ -111,13 +169,22 @@ Q_SIGNALS:
     void accountChanged();
     void openRequested(const QString& page, const QVariantMap& about);
     /// A list of posts behind a route, for the saved-feed pane.
-    void feedRequested(const aloha::network::Endpoint& endpoint, const QString& title);
+    void feedRequested(const aloha::network::Endpoint& endpoint, const QString& title, const QString& subtitle);
     void message(const QString& text);
+    /// What Nextcloud Social says of a post has changed; every list showing
+    /// it follows. A null value takes the key out (Status::social).
+    /// The signed-in person's profile shows something else now.
+    void ownProfileChanged();
+    void postAmended(const QString& statusId, const QJsonObject& social);
 
 private:
-    QObject* call(const network::Endpoint& endpoint, ApiCall::Shape shape = {});
+    friend class ForYou;
+    ApiCall* call(const network::Endpoint& endpoint, ApiCall::Shape shape = {});
     QObject* download(const network::Endpoint& endpoint, const QUrl& file);
-    static QObject* forQml(ApiCall* call);
+    static ApiCall* forQml(ApiCall* call);
+    /// The call, with its answer handed on as postAmended().
+    ApiCall* amend(ApiCall* call, const QString& statusId,
+                   std::function<QJsonObject(const QVariant& answer)> read);
 
     network::ApiClient* client_ = nullptr;
     QString accountId_;
@@ -125,6 +192,7 @@ private:
     /// The calls of the account now shown are children of this; it goes, and
     /// they with it, when another account comes.
     QObject* calls_ = nullptr;
+    ForYou* forYou_;
 };
 
 }  // namespace aloha::ui

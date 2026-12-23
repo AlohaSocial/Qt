@@ -46,6 +46,34 @@ QString segment(const QString& value)
 
 }  // namespace
 
+// -- For you ----------------------------------------------------------------------
+
+Endpoint interests() { return route(Method::Get, QStringLiteral("api/v1/interests")); }
+
+Endpoint resetInterests() { return route(Method::Post, QStringLiteral("api/v1/interests/reset")); }
+
+Endpoint setInterestSettings(const QVariantMap& changes)
+{
+    return withBody(route(Method::Put, QStringLiteral("api/v1/interests/settings")),
+                    QJsonObject::fromVariantMap(changes));
+}
+
+Endpoint interestSignals(const QJsonArray& events)
+{
+    return withBody(route(Method::Post, QStringLiteral("api/v1/interests/signals")),
+                    {{QStringLiteral("events"), events}});
+}
+
+Endpoint lessLikeThis(const QString& statusId)
+{
+    return route(Method::Post, QStringLiteral("api/v1/interests/less/") + segment(statusId));
+}
+
+Endpoint undoLessLikeThis(const QString& statusId)
+{
+    return route(Method::Delete, QStringLiteral("api/v1/interests/less/") + segment(statusId));
+}
+
 // -- Bluesky ----------------------------------------------------------------------
 
 Endpoint blueskyIdentity() { return login(Method::Get, QStringLiteral("api/v1/social/bluesky/identity")); }
@@ -125,6 +153,97 @@ Endpoint blueskyTrends() { return login(Method::Get, QStringLiteral("api/v1/soci
 
 Endpoint blueskySuggestions() { return login(Method::Get, QStringLiteral("api/v1/social/bluesky/suggestions")); }
 
+// -- Discover -----------------------------------------------------------------------------
+
+Endpoint popularMedia(const QString& kind, int offset)
+{
+    Endpoint e = route(Method::Get, QStringLiteral("api/v2/discover/posts"));
+    e.withQuery(QStringLiteral("media"), kind);
+    e.withQuery(QStringLiteral("limit"), QStringLiteral("30"));
+    e.withQueryIf(offset > 0, QStringLiteral("offset"), QString::number(offset));
+    return e;
+}
+
+Endpoint starterPacks() { return route(Method::Get, QStringLiteral("api/v1/starter_packs")); }
+
+Endpoint starterPack(const QString& slug)
+{
+    return route(Method::Get, QStringLiteral("api/v1/starter_packs/") + segment(slug));
+}
+
+Endpoint followStarterPack(const QString& slug)
+{
+    Endpoint e = route(Method::Post, QStringLiteral("api/v1/starter_packs/%1/follow").arg(segment(slug)));
+    // Members the server does not know yet are fetched while it waits.
+    e.timeoutMs = kCountingTimeoutMs;
+    return e;
+}
+
+// -- The top of one's profile ------------------------------------------------------------
+
+Endpoint featuredTags() { return route(Method::Get, QStringLiteral("api/v1/featured_tags")); }
+
+Endpoint featureTag(const QString& name)
+{
+    return withBody(route(Method::Post, QStringLiteral("api/v1/featured_tags")), {{QStringLiteral("name"), name}});
+}
+
+Endpoint unfeatureTag(const QString& id)
+{
+    return route(Method::Delete, QStringLiteral("api/v1/featured_tags/") + segment(id));
+}
+
+Endpoint featuredTagSuggestions() { return route(Method::Get, QStringLiteral("api/v1/featured_tags/suggestions")); }
+
+// -- Collections ---------------------------------------------------------------------------
+
+Endpoint collectionsOf(const QString& accountId)
+{
+    return route(Method::Get, QStringLiteral("api/v1/accounts/%1/collections").arg(segment(accountId)));
+}
+
+Endpoint collectionItems(const QString& id)
+{
+    Endpoint e = route(Method::Get, QStringLiteral("api/v1/collections/%1/items").arg(segment(id)));
+    e.paging = Endpoint::Paging::Offset;
+    return e;
+}
+
+// -- About one post --------------------------------------------------------------------
+
+Endpoint placeTimeline(const QString& placeId)
+{
+    Endpoint e = route(Method::Get, QStringLiteral("api/v1/places/%1/statuses").arg(segment(placeId)));
+    e.paging = Endpoint::Paging::MaxId;
+    return e;
+}
+
+Endpoint tagPeople(const QString& statusId, const QStringList& accounts)
+{
+    return withBody(route(Method::Post, QStringLiteral("api/v1.1/compose/tag")),
+                    {{QStringLiteral("status_id"), statusId},
+                     {QStringLiteral("accounts"), QJsonArray::fromStringList(accounts)}});
+}
+
+Endpoint takeMyNameOff(const QString& statusId)
+{
+    return withBody(route(Method::Post, QStringLiteral("api/v1.1/compose/tag/untagme")),
+                    {{QStringLiteral("status_id"), statusId}});
+}
+
+Endpoint setReplyHidden(const QString& statusId, bool hidden)
+{
+    return route(Method::Post, QStringLiteral("api/v1/statuses/%1/%2")
+                                   .arg(segment(statusId), hidden ? QStringLiteral("hide_reply")
+                                                                  : QStringLiteral("unhide_reply")));
+}
+
+Endpoint setInteractionPolicy(const QString& statusId, const QString& field, const QString& value)
+{
+    return withBody(route(Method::Put, QStringLiteral("api/v1/statuses/%1/interaction_policy").arg(segment(statusId))),
+                    {{field, value}});
+}
+
 // -- Held posts, calendar ------------------------------------------------------------
 
 Endpoint heldPosts() { return login(Method::Get, QStringLiteral("api/v1/review")); }
@@ -174,6 +293,13 @@ Endpoint setNotificationDelivery(const QVariantMap& changes)
 {
     return withBody(route(Method::Patch, QStringLiteral("api/v1/social/notification_delivery")),
                     QJsonObject::fromVariantMap(changes));
+}
+
+Endpoint allowedSenders() { return route(Method::Get, QStringLiteral("api/v1/social/notifications/allowed")); }
+
+Endpoint stopAllowing(const QString& accountId)
+{
+    return route(Method::Delete, QStringLiteral("api/v1/social/notifications/allowed/") + segment(accountId));
 }
 
 // -- Apps, channels -----------------------------------------------------------------------
@@ -266,5 +392,11 @@ Endpoint markAnnualReportRead(int year)
 Endpoint onThisDay() { return route(Method::Get, QStringLiteral("api/v1/memories/on_this_day")); }
 
 Endpoint recap() { return route(Method::Get, QStringLiteral("api/v1/memories/recap")); }
+
+Endpoint setRecap(bool enabled)
+{
+    return withBody(route(Method::Post, QStringLiteral("api/v1/memories/recap")),
+                    {{QStringLiteral("enabled"), enabled}});
+}
 
 }  // namespace aloha::network::social

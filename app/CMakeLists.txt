@@ -105,7 +105,22 @@ set(ALOHA_QML
     NotificationDeliverySettings.qml
     PauseWhenHidden.qml
     NotificationEventDialog.qml
+    FeaturedTagsWindow.qml
     FollowRequestsSection.qml
+    AllowedSenders.qml
+    ForYouBanner.qml
+    ForYouUndo.qml
+    InterestsWindow.qml
+    MemoriesWindow.qml
+    PersonLine.qml
+    PostExtras.qml
+    PostLine.qml
+    PopularMedia.qml
+    ProfileCollections.qml
+    StarterPacks.qml
+    StarterPacksWindow.qml
+    TagPeopleWindow.qml
+    WatchDetails.qml
     TrayPopover.qml
     BreakReminderSetting.qml
     SignInView.qml

@@ -312,6 +312,22 @@ bool Database::migrate(QSqlDatabase& db, QSqlError* errorOut)
             return false;
         }
     }
+    // What only Nextcloud Social says of a post (Status::social). A column
+    // more, so an older app reading the file is none the worse for it.
+    {
+        QSqlQuery columns(db);
+        bool hasSocial = false;
+        if (columns.exec(QStringLiteral("PRAGMA table_info(status)"))) {
+            while (columns.next()) {
+                hasSocial = hasSocial || columns.value(1).toString() == QLatin1String("social_json");
+            }
+        }
+        if (!hasSocial
+            && !exec(db, QStringLiteral("ALTER TABLE status ADD COLUMN social_json TEXT"), errorOut)) {
+            db.rollback();
+            return false;
+        }
+    }
     // Version 2 — the draft keeps what the composer holds beyond the
     // columns above (language, sensitive, a thread's further parts).
     // Version 3 — a post keeps everything its row draws: the event, the

@@ -49,6 +49,9 @@ Item {
     required property string language
     /// G44 — {name, when, location, status, participationUrl, …}, or {}.
     required property var event
+    /// What only Nextcloud Social says of the post: {place, tagged_people,
+    /// interest, …}, each only where it says something.
+    required property var social
     required property var    poll
     required property string translationAttribution
     required property bool   edited
@@ -113,7 +116,9 @@ Item {
     ListView.onReused: { root.cwToggled = false; root.mediaRevealed = false; root.filterRevealed = false }
 
     property bool filterRevealed: false
-    readonly property bool filterFolded: root.filterAction === "warn" && !root.filterRevealed
+    /// Put away by the author of the conversation: collapsed, not gone.
+    readonly property bool putAway: !!root.social && !!root.social.hidden_by_author
+    readonly property bool filterFolded: (root.filterAction === "warn" || root.putAway) && !root.filterRevealed
     visible: root.filterAction !== "hide"
 
     readonly property int indentStep: 14
@@ -160,18 +165,26 @@ Item {
                   verticalCenterOffset: root.dividerHeight / 2
                   leftMargin: Theme.s4; rightMargin: Theme.s4 }
         spacing: Theme.s2
-        Icon { name: "filter"; fallback: "⧩"; size: 14; color: Theme.tertiaryLabel }
+        Icon { name: root.putAway ? "eye-off" : "filter"; fallback: "⧩"; size: 14; color: Theme.tertiaryLabel }
         Text {
             Layout.fillWidth: true
-            text: qsTr("Filtered: %1").arg(root.filterTitle)
+            text: root.putAway ? qsTr("Reply hidden by the author") : qsTr("Filtered: %1").arg(root.filterTitle)
+            textFormat: Text.PlainText
             color: Theme.secondaryLabel
             font.pointSize: Theme.footnote
             elide: Text.ElideRight
         }
         Button {
-            text: qsTr("Show anyway")
+            text: root.putAway ? qsTr("Show") : qsTr("Show anyway")
             flat: true
             onClicked: root.filterRevealed = true
+        }
+        Button {
+            visible: root.putAway && !!root.social.can_hide
+            text: qsTr("Unhide")
+            Accessible.name: qsTr("Show this reply to everybody again")
+            flat: true
+            onClicked: root.app.pages.setReplyHidden(root.statusId, false)
         }
     }
 
@@ -261,15 +274,18 @@ Item {
             spacing: Theme.s2
             Icon {
                 name: root.contextKind === "boost" ? "boost"
-                    : root.contextKind === "reply" ? "reply" : "pin"
+                    : root.contextKind === "reply" ? "reply"
+                    : root.contextKind === "interest" ? "search" : "pin"
                 fallback: root.contextKind === "boost" ? "↻"
-                        : root.contextKind === "reply" ? "↩" : "▴"
+                        : root.contextKind === "reply" ? "↩"
+                        : root.contextKind === "interest" ? "⌕" : "▴"
                 color: root.contextKind === "boost" ? Theme.boost : Theme.tertiaryLabel
                 size: 13
             }
             Text {
                 Layout.fillWidth: true
                 text: root.contextText
+                textFormat: Text.PlainText
                 color: Theme.secondaryLabel
                 font.pointSize: Theme.caption
                 elide: Text.ElideRight
@@ -468,6 +484,15 @@ Item {
                     }
                 }
 
+                // Where it was made and who is in the picture, on Nextcloud
+                // Social.
+                Loader {
+                    Layout.fillWidth: true
+                    active: !!root.social && (!!root.social.tagged_people || !!root.social.place) && root.bodyShown
+                    visible: active
+                    sourceComponent: PostExtras { social: root.social }
+                }
+
                 // G32 — the page the post links to, where it has no media.
                 Loader {
                     Layout.fillWidth: true
@@ -647,6 +672,8 @@ Item {
                             pinned: root.pinned
                             own: root.own
                             links: root.links
+                            social: root.social || ({})
+                            hasMedia: root.attachmentCount > 0
                             hasEvent: root.event !== undefined && root.event !== null
                                       && root.event.name !== undefined
                             quotedOwnId: root.quote && root.quote.accountId !== undefined

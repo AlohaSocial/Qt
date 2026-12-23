@@ -6,6 +6,7 @@
 
 #include "aloha/models/ContentClassifier.h"
 
+#include <QJsonArray>
 #include <QLocale>
 #include <QRegularExpression>
 #include <QSet>
@@ -34,6 +35,30 @@ QVariantList attachmentMaps(const QList<models::MediaAttachment>& attachments)
         out.append(item);
     }
     return out;
+}
+
+QString TimelineModel::interestReason(const QJsonObject& interest)
+{
+    QStringList named;
+    const QJsonArray all = interest.value(u"tags").toArray();
+    for (qsizetype i = 0; i < std::min<qsizetype>(3, all.size()); ++i) {
+        named.append(QLatin1Char('#') + all.at(i).toString());
+    }
+    const QString tags = QLocale().createSeparatedList(named);
+    const QString reason = interest.value(u"reason").toString();
+    if (reason == QLatin1String("popular")) {
+        return tr("Popular here");
+    }
+    if (reason == QLatin1String("followed")) {
+        return tags.isEmpty() ? tr("Because you follow its hashtags") : tr("Because you follow %1").arg(tags);
+    }
+    if (reason == QLatin1String("interest")) {
+        return tags.isEmpty() ? tr("Because of what you read") : tr("Because you read about %1").arg(tags);
+    }
+    if (reason == QLatin1String("related")) {
+        return tags.isEmpty() ? tr("Close to what you read") : tr("Close to %1, which you read").arg(tags);
+    }
+    return tags.isEmpty() ? tr("Picked for you") : tr("Picked for you: %1").arg(tags);
 }
 
 QString relativeTime(const QDateTime& when, const QDateTime& now)
@@ -149,6 +174,7 @@ QHash<int, QByteArray> TimelineModel::roleNames() const
         {StatusUrlRole,         "statusUrl"},
         {LanguageRole,          "language"},
         {EventRole,             "event"},
+        {SocialRole,            "social"},
         {PollRole,              "poll"},
         {TranslationAttributionRole, "translationAttribution"},
         {AuthorNameStyledRole,  "authorNameStyled"},
@@ -274,6 +300,7 @@ QVariant TimelineModel::data(const QModelIndex& index, int role) const
     case AccountIdRole:      return s.account.id;
     case StatusUrlRole:      return s.url ? s.url->toString() : QString{};
     case LanguageRole:       return s.language;
+    case SocialRole:         return s.social.toVariantMap();
     case EventRole: {
         // G44 — the card's facts, dates already in the reader's words.
         if (!s.event) {
@@ -433,6 +460,9 @@ QVariant TimelineModel::data(const QModelIndex& index, int role) const
         } else if (s.pinned) {
             kind = QStringLiteral("pinned");
             text = tr("Pinned");
+        } else if (const QJsonObject why = s.social.value(u"interest").toObject(); !why.isEmpty()) {
+            kind = QStringLiteral("interest");
+            text = interestReason(why);
         } else if (s.inReplyToAccountId || s.inReplyToId) {
             kind = QStringLiteral("reply");
             const QString to = s.inReplyToAccountId.value_or(QString());
@@ -1327,6 +1357,14 @@ bool TimelineModel::replaceStatus(const models::Status& fresh)
             s.quote = keptQuote;
         }
     });
+}
+
+std::optional<models::Status> TimelineModel::statusAt(int row) const
+{
+    if (row < 0 || row >= rows_.size() || !rows_.at(row).gapId.isEmpty()) {
+        return std::nullopt;
+    }
+    return rows_.at(row).status;
 }
 
 int TimelineModel::removeStatus(const QString& statusId)

@@ -617,6 +617,12 @@ Window {
                         text: qsTr("Each feed is its own screen. Only what this server "
                                    + "can source is offered.")
                     }
+                    Button {
+                        visible: session.pages.available
+                        text: qsTr("For you settings")
+                        flat: true
+                        onClicked: session.pages.open("interests")
+                    }
 
                     SettingsSeparator {}
 
@@ -1174,6 +1180,9 @@ Window {
                         visible: session.notificationPolicy.available
                         text: qsTr("Filtered notifications wait under Activities. On Nextcloud "
                                    + "Social, Ignore works as Filter.")
+                    }
+                    AllowedSenders {
+                        visible: session.pages.available && session.notificationPolicy.available
                     }
                 }
             }

@@ -144,7 +144,9 @@ struct Endpoint {
     // -- Statuses -----------------------------------------------------------
     struct statuses {
         static Endpoint fetch(const QString& id);
-        static Endpoint context(const QString& id);
+        /// `withHidden`: with the replies the author of the conversation put
+        /// away, each marked so (Nextcloud Social only).
+        static Endpoint context(const QString& id, bool withHidden = false);
         static Endpoint source(const QString& id);
         static Endpoint history(const QString& id);
         static Endpoint create(const QJsonObject& payload, const QString& idempotencyKey);
