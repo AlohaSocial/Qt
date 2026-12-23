@@ -269,8 +269,8 @@ Behaviour, following [Apple 08 §5](../../Apple/docs/08-notifications-sync.md):
   warning; with nothing typed it opens the thread. One that cannot be sent is
   kept in Drafts and handed back in a notification. macOS: a category per set
   of buttons; Linux: `Notify`'s actions, with a text field where the daemon
-  advertises `inline-reply`; not yet on Windows (`NotificationService.h` says
-  what a toast has to do).
+  advertises `inline-reply`; Windows: a toast's `<actions>` with an `<input>`
+  for the reply. A copy run from the zip gets the tray balloon, without buttons.
 - **Delivery** (`NotificationDelivery`), per account: as they arrive; likes,
   boosts and follows as one notification an hour; or everything but mentions
   in a digest at up to four hours of the day. What waits is not settled, so it

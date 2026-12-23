@@ -20,6 +20,8 @@
 #include <QHash>
 #include <QPointer>
 
+#include <utility>
+
 namespace aloha::platform {
 namespace {
 
@@ -30,6 +32,27 @@ constexpr auto kGroup = L"aloha";
 winrt::hstring wide(const QString& text)
 {
     return winrt::hstring(text.toStdWString());
+}
+
+/// Which button was pressed ("" for the toast itself), and what was typed in
+/// its field.
+std::pair<QString, QString> pressed(const winrt::Windows::Foundation::IInspectable& arguments)
+{
+    try {
+        const auto args = arguments.try_as<toasts::ToastActivatedEventArgs>();
+        if (!args) {
+            return {};
+        }
+        const winrt::hstring id = args.Arguments();
+        winrt::hstring text;
+        if (const auto typed = args.UserInput(); typed && !id.empty() && typed.HasKey(id)) {
+            text = winrt::unbox_value_or<winrt::hstring>(typed.Lookup(id), L"");
+        }
+        return {QString::fromWCharArray(id.c_str(), static_cast<qsizetype>(id.size())),
+                QString::fromWCharArray(text.c_str(), static_cast<qsizetype>(text.size()))};
+    } catch (const winrt::hresult_error&) {
+        return {};
+    }
 }
 
 class WindowsNotificationService final : public NotificationService {
@@ -71,14 +94,21 @@ public:
             toast.Tag(wide(tag));
             toast.Group(kGroup);
             // Comes on a thread of the system's.
-            toast.Activated([self = QPointer<WindowsNotificationService>(this),
-                             target = n.target](const auto&, const auto&) {
+            toast.Activated([self = QPointer<WindowsNotificationService>(this), target = n.target,
+                             payload = n.payload](const auto&, const auto& arguments) {
+                const auto [action, text] = pressed(arguments);
                 if (QCoreApplication* app = QCoreApplication::instance()) {
                     QMetaObject::invokeMethod(
                         app,
-                        [self, target] {
-                            if (self) {
+                        [self, target, payload, action, text] {
+                            if (!self) {
+                                return;
+                            }
+                            // The toast itself has no argument, a button has.
+                            if (action.isEmpty()) {
                                 Q_EMIT self->activated(target);
+                            } else {
+                                Q_EMIT self->actionTriggered(action, payload, text);
                             }
                         },
                         Qt::QueuedConnection);

@@ -29,6 +29,33 @@ QString xmlText(const QString& text)
     return out.toHtmlEscaped();
 }
 
+/// The buttons, and the field of the one that takes text with its Send button
+/// beside it. A press comes back with the action's id as its argument.
+QString actionsXml(const QList<NotificationAction>& actions)
+{
+    QString inputs;
+    QString buttons;
+    // Windows draws five and refuses a toast with more.
+    for (const NotificationAction& a : actions.first(qMin(actions.size(), qsizetype(5)))) {
+        const QString id = xmlText(a.id);
+        QString title = a.title;
+        QString field;
+        if (a.textInput) {
+            inputs += QStringLiteral("<input id=\"") + id
+                + QStringLiteral("\" type=\"text\" placeHolderContent=\"") + xmlText(a.placeholder)
+                + QStringLiteral("\"/>");
+            field = QStringLiteral(" hint-inputId=\"") + id + u'"';
+            if (!a.sendTitle.isEmpty()) {
+                title = a.sendTitle;
+            }
+        }
+        buttons += QStringLiteral("<action content=\"") + xmlText(title)
+            + QStringLiteral("\" arguments=\"") + id + u'"' + field + QStringLiteral("/>");
+    }
+    return buttons.isEmpty() ? QString()
+                             : QStringLiteral("<actions>") + inputs + buttons + QStringLiteral("</actions>");
+}
+
 }  // namespace
 
 QString toastXml(const DesktopNotification& n)
@@ -42,7 +69,7 @@ QString toastXml(const DesktopNotification& n)
             + QStringLiteral("</text>");
     }
     return QStringLiteral("<toast><visual><binding template=\"ToastGeneric\">") + text
-        + QStringLiteral("</binding></visual>")
+        + QStringLiteral("</binding></visual>") + actionsXml(n.actions)
         + (n.urgent ? QString() : QStringLiteral("<audio silent=\"true\"/>"))
         + QStringLiteral("</toast>");
 }
