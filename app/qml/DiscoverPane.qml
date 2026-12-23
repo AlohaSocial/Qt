@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "ListKeys.js" as ListKeys
 
 // G74 — Discover: people to follow (the server's suggestions and its
 // profile directory), the hashtags, posts and links being shared now.
@@ -118,6 +119,7 @@ Item {
                         SearchSection { Layout.fillWidth: true; title: qsTr("Profile directory") }
                         ComboBox {
                             id: directoryOrder
+                            Accessible.name: qsTr("Order")
                             model: [qsTr("Recently active"), qsTr("New here")]
                             onActivated: (i) => root.search.loadDirectory(i === 1 ? "new" : "active",
                                                                          localOnly.checked)
@@ -170,6 +172,11 @@ Item {
 
             // Posts being shared.
             ListView {
+                id: posts
+                // G02 — J/K, O, L, B, R, D: the same keys in every list of posts.
+                activeFocusOnTab: true
+                currentIndex: -1
+                Keys.onPressed: (event) => { if (ListKeys.handle(posts, event, session)) event.accepted = true }
                 clip: true
                 model: desktop.focusMode ? null : root.search.trendingStatuses
                 reuseItems: true

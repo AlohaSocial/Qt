@@ -102,11 +102,11 @@ ServerPageWindow {
             color: Theme.accent
             Accessible.role: Accessible.Link
             Accessible.name: qsTr("See your profile on Bluesky")
-            Accessible.onPressAction: root.openOwnProfile()
             font.pointSize: Theme.body
             font.underline: handleHover.hovered
             HoverHandler { id: handleHover; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: root.openOwnProfile() }
+            KeyboardPress { onPressed: root.openOwnProfile() }
         }
         ServerSwitch {
             id: presence

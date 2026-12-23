@@ -88,6 +88,7 @@ ApplicationWindow {
                     border.color: Theme.separator
                     HoverHandler { id: cellHover; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: root.openCollection(cell.modelData.id, cell.modelData.title) }
+                    KeyboardPress { onPressed: root.openCollection(cell.modelData.id, cell.modelData.title) }
                     Accessible.role: Accessible.Button
                     Accessible.name: cell.modelData.title
                     ColumnLayout {
@@ -114,10 +115,14 @@ ApplicationWindow {
                             spacing: Theme.s2
                             Text { text: qsTr("Edit"); color: Theme.accent; font.pointSize: Theme.caption
                                    HoverHandler { cursorShape: Qt.PointingHandCursor }
-                                   TapHandler { onTapped: editor.edit(cell.modelData) } }
+                                   Accessible.role: Accessible.Button
+                                   Accessible.name: qsTr("Edit %1").arg(cell.modelData.title)
+                                   KeyboardPress { clicks: true; onPressed: editor.edit(cell.modelData) } }
                             Text { text: qsTr("Delete"); color: Theme.destructive; font.pointSize: Theme.caption
                                    HoverHandler { cursorShape: Qt.PointingHandCursor }
-                                   TapHandler { onTapped: { confirmDelete.target = cell.modelData; confirmDelete.open() } } }
+                                   Accessible.role: Accessible.Button
+                                   Accessible.name: qsTr("Delete %1").arg(cell.modelData.title)
+                                   KeyboardPress { clicks: true; onPressed: { confirmDelete.target = cell.modelData; confirmDelete.open() } } }
                         }
                     }
                 }
@@ -146,9 +151,9 @@ ApplicationWindow {
         ColumnLayout {
             anchors.fill: parent
             spacing: Theme.s2
-            TextField { id: titleField; Layout.fillWidth: true; placeholderText: qsTr("Title"); maximumLength: 255 }
-            TextField { id: descriptionField; Layout.fillWidth: true; placeholderText: qsTr("Description (optional)") }
-            ComboBox { id: visibilityBox; Layout.fillWidth: true; model: [qsTr("Public"), qsTr("Followers only")] }
+            TextField { id: titleField; Layout.fillWidth: true; Accessible.name: placeholderText; placeholderText: qsTr("Title"); maximumLength: 255 }
+            TextField { id: descriptionField; Layout.fillWidth: true; Accessible.name: placeholderText; placeholderText: qsTr("Description (optional)") }
+            ComboBox { id: visibilityBox; Accessible.name: qsTr("Who sees it"); Layout.fillWidth: true; model: [qsTr("Public"), qsTr("Followers only")] }
         }
     }
     Dialog {

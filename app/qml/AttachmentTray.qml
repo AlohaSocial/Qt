@@ -152,9 +152,10 @@ Rectangle {
                         color: Theme.accent
                         font.pointSize: Theme.caption
                         Accessible.role: Accessible.Link
-                        Accessible.onPressAction: editor.edit(row.index, row.localPath)
                         HoverHandler { cursorShape: Qt.PointingHandCursor }
+                        Accessible.name: text
                         TapHandler { onTapped: editor.edit(row.index, row.localPath) }
+                        KeyboardPress { onPressed: editor.edit(row.index, row.localPath) }
                     }
                     // G98 — asked only when pressed; the text is a draft to check.
                     Text {
@@ -171,9 +172,15 @@ Rectangle {
                         wrapMode: Text.Wrap
                         Accessible.role: row.drafted ? Accessible.StaticText : Accessible.Link
                         HoverHandler { cursorShape: !row.drafted && row.describing === 0 ? Qt.PointingHandCursor : Qt.ArrowCursor }
+                        Accessible.name: text
+                        KeyboardPress {
+                            id: press
+                            enabled: !row.drafted && row.describing === 0
+                            onPressed: row.describing = session.nextcloud.describeImage(row.localPath)
+                        }
                         TapHandler {
                             enabled: !row.drafted && row.describing === 0
-                            onTapped: row.describing = session.nextcloud.describeImage(row.localPath)
+                            onTapped: press.pressed()
                         }
                     }
                 }

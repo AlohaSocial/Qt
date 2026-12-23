@@ -123,6 +123,7 @@ Dialog {
                 text: root.moderation.reportComment
                 onTextChanged: root.moderation.reportComment = text
                 wrapMode: TextArea.Wrap
+                Accessible.name: qsTr("Anything else the moderators should know?")
                 placeholderText: qsTr("Optional")
                 color: Theme.label
                 font.pointSize: Theme.footnote

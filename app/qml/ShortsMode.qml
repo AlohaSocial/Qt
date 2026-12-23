@@ -91,6 +91,8 @@ Item {
 
             width: pager.width
             height: pager.height
+            // Tab stays with the short on screen.
+            enabled: page.current
 
             // Only the visible page and its immediate neighbours get a
             // player; the rest show the poster frame.
@@ -233,6 +235,7 @@ Item {
                     size: 40
                     // G21 — whose short it is.
                     TapHandler { onTapped: root.app.openProfile(page.accountId) }
+                    KeyboardPress { onPressed: root.app.openProfile(page.accountId) }
                     HoverHandler { cursorShape: Qt.PointingHandCursor }
                     Accessible.role: Accessible.Button
                     Accessible.name: qsTr("Open %1's profile").arg(page.authorName)

@@ -12,9 +12,9 @@ Rectangle {
     color: hover.hovered ? Theme.controlFill : "transparent"
     Accessible.role: Accessible.Link
     Accessible.name: root.modelData.title
-    Accessible.onPressAction: session.activateLink(root.modelData.url, "url")
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
     TapHandler { onTapped: session.activateLink(root.modelData.url, "url") }
+    KeyboardPress { onPressed: session.activateLink(root.modelData.url, "url") }
     RowLayout {
         anchors { fill: parent; margins: Theme.s3 }
         spacing: Theme.s3

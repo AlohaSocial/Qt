@@ -16,10 +16,10 @@ Rectangle {
 
     Accessible.role: Accessible.Link
     Accessible.name: root.tagName
-    Accessible.onPressAction: root.activated()
 
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
     TapHandler { onTapped: root.activated() }
+    KeyboardPress { onPressed: root.activated() }
 
     Rectangle {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }

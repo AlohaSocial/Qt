@@ -64,6 +64,7 @@ ColumnLayout {
                     elide: Text.ElideRight
                 }
                 TapHandler { onTapped: root.openVideo(resume.modelData) }
+                KeyboardPress { onPressed: root.openVideo(resume.modelData) }
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                 Accessible.role: Accessible.Button
                 Accessible.name: qsTr("Continue %1").arg(resume.modelData.title)
@@ -161,11 +162,17 @@ ColumnLayout {
                     }
                 }
             }
-            TapHandler {
-                onTapped: root.openVideo({ statusId: card.statusId, url: card.videoUrl,
+            Accessible.role: Accessible.Button
+            Accessible.name: (card.contentPlain.split("\n")[0] || qsTr("Video")) + ", " + card.authorName
+            KeyboardPress {
+                id: press
+                onPressed: root.openVideo({ statusId: card.statusId, url: card.videoUrl,
                                            title: card.contentPlain.split("\n")[0] || qsTr("Video"),
                                            author: card.authorName, accountId: card.accountId,
                                            preview: card.attachmentUrl, description: card.contentStyled })
+            }
+            TapHandler {
+                onTapped: press.pressed()
             }
             HoverHandler { cursorShape: Qt.PointingHandCursor }
         }

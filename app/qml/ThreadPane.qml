@@ -80,9 +80,9 @@ Item {
                     font.underline: linkHover.hovered
                     Accessible.role: Accessible.Link
                     Accessible.name: link.text
-                    Accessible.onPressAction: link.activated()
                     HoverHandler { id: linkHover; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: link.activated() }
+                    KeyboardPress { onPressed: link.activated() }
                 }
                 property bool threadTranslated: false
                 HeaderLink {
@@ -116,8 +116,8 @@ Item {
                     color: Theme.tertiaryLabel
                     Accessible.role: Accessible.Button
                     Accessible.name: qsTr("Close thread")
-                    Accessible.onPressAction: root.inWindow ? root.closeRequested() : root.app.closeThread()
                     TapHandler { onTapped: root.inWindow ? root.closeRequested() : root.app.closeThread() }
+                    KeyboardPress { outset: 4; onPressed: root.inWindow ? root.closeRequested() : root.app.closeThread() }
                     HoverHandler { cursorShape: Qt.PointingHandCursor }
                 }
             }

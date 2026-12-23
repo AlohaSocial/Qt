@@ -8,7 +8,7 @@ import Aloha.Media
 // 06 §8 — one component, used from every mode and from the thread view. It
 // takes a list of attachments and a start index, and knows nothing about
 // which mode opened it.
-Item {
+FocusScope {
     id: root
     anchors.fill: parent
     visible: open
@@ -31,11 +31,19 @@ Item {
         attachments = list || []
         index = startIndex || 0
         authorName = author || ""
+        if (!open) before = root.Window.activeFocusItem
         open = attachments.length > 0
         reset()
-        forceActiveFocus()
+        stage.forceActiveFocus()
     }
-    function close() { open = false; altVisible = false }
+    /// Where the keyboard was before, and goes back to.
+    property Item before: null
+    function close() {
+        if (!open) return
+        open = false
+        altVisible = false
+        Qt.callLater(() => { if (root.before) root.before.forceActiveFocus(); root.before = null })
+    }
     function next() { if (index < attachments.length - 1) { index++; reset() } }
     function previous() { if (index > 0) { index--; reset() } }
     function fit() { zoom = 1; panX = 0; panY = 0 }
@@ -265,6 +273,7 @@ Item {
     ViewerButton {
         anchors { left: parent.left; verticalCenter: parent.verticalCenter
                   margins: Theme.s4 }
+        Accessible.name: qsTr("Previous")
         visible: root.index > 0
         icon: "back"
         label: "‹"
@@ -273,6 +282,7 @@ Item {
     ViewerButton {
         anchors { right: parent.right; verticalCenter: parent.verticalCenter
                   margins: Theme.s4 }
+        Accessible.name: qsTr("Next")
         visible: root.index < root.attachments.length - 1
         icon: "forward"
         label: "›"

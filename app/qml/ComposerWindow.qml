@@ -138,6 +138,7 @@ ApplicationWindow {
         TextField {
             Layout.fillWidth: true
             visible: composer.contentWarning
+            Accessible.name: placeholderText
             placeholderText: qsTr("Content warning")
             text: composer.spoilerText
             onTextChanged: composer.spoilerText = text
@@ -173,6 +174,7 @@ ApplicationWindow {
                 anchors { fill: parent; margins: Theme.s2 }
                 TextArea {
                     id: editor
+                    Accessible.name: placeholderText
                     placeholderText: qsTr("What's happening?")
                     verticalAlignment: TextEdit.AlignTop
                     text: composer.body

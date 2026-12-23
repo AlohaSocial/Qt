@@ -9,6 +9,8 @@ Rectangle {
     /// SessionController::statusCard()
     property var card: ({})
     property bool branded: false
+    /// Only the warning, not what it warns of.
+    property bool folded: false
     implicitHeight: column.implicitHeight + Theme.s4 * 2
     radius: 14
     color: Theme.surface
@@ -36,8 +38,21 @@ Rectangle {
                 Text { textFormat: Text.PlainText; text: root.card.handle || ""; color: Theme.secondaryLabel; font.pointSize: Theme.footnote }
             }
         }
+        // A content warning stands first; Quick Look leaves the rest to the
+        // post itself.
         Text {
             Layout.fillWidth: true
+            visible: (root.card.warning || "").length > 0
+            textFormat: Text.PlainText
+            text: root.card.warning || ""
+            wrapMode: Text.Wrap
+            color: Theme.label
+            font.pointSize: Theme.body
+            font.weight: Font.DemiBold
+        }
+        Text {
+            Layout.fillWidth: true
+            visible: !root.folded
             text: root.card.styled || ""
             textFormat: Text.StyledText
             wrapMode: Text.Wrap

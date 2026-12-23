@@ -2,6 +2,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "ListKeys.js" as ListKeys
 
 // G09, G113 — File → New Window: another window onto a feed of your choice,
 // beside the main one. Window → Mini Timeline: the same, small and kept
@@ -53,6 +54,11 @@ ApplicationWindow {
         }
         ListView {
             id: list
+            focus: true
+            // G02 — J/K, O, L, B, R, D: the same keys in every list of posts.
+            activeFocusOnTab: true
+            currentIndex: -1
+            Keys.onPressed: (event) => { if (ListKeys.handle(list, event, session)) event.accepted = true }
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true

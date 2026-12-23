@@ -31,6 +31,7 @@ ColumnLayout {
         TextField {
             id: serverField
             Layout.preferredWidth: 280
+            Accessible.name: placeholderText
             placeholderText: session.apiBase.length > 0 ? session.apiBase : qsTr("cloud.example.com")
         }
         Button {

@@ -147,7 +147,15 @@ Window {
                     { title: qsTr("Storage"), icon: "download" },
                     { title: qsTr("About"), icon: "info" }
                 ]
-                keyNavigationEnabled: true
+                activeFocusOnTab: true
+                // Up and Down go past the sections the search left out.
+                function step(by) {
+                    for (let i = tabs.currentIndex + by; i >= 0 && i < tabs.count; i += by) {
+                        if (root.pageMatches(i, settingsSearch.text.trim())) { tabs.currentIndex = i; return }
+                    }
+                }
+                Keys.onUpPressed: tabs.step(-1)
+                Keys.onDownPressed: tabs.step(1)
                 Accessible.role: Accessible.PageTabList
                 delegate: Rectangle {
                     id: section
@@ -171,6 +179,16 @@ Window {
                     }
                     HoverHandler { id: sectionHover }
                     TapHandler { onTapped: tabs.currentIndex = section.index }
+                    Accessible.onPressAction: tabs.currentIndex = section.index
+                    // The list has the keyboard, and the arrows choose.
+                    Rectangle {
+                        anchors.fill: parent
+                        visible: section.selected && tabs.activeFocus
+                        radius: section.radius
+                        color: "transparent"
+                        border.width: 2
+                        border.color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.6)
+                    }
                     Accessible.role: Accessible.PageTab
                     Accessible.name: section.modelData.title
                     Accessible.checked: section.selected
@@ -353,6 +371,7 @@ Window {
 
                     SettingsLabel { text: qsTr("Colour scheme") }
                     ComboBox {
+                        Accessible.name: qsTr("Colour scheme")
                         Layout.fillWidth: true
                         model: [qsTr("Follow the system"), qsTr("Light"),
                                 qsTr("Dark")]
@@ -685,6 +704,7 @@ Window {
 
                     SettingsLabel { text: qsTr("Check for new posts every") }
                     ComboBox {
+                        Accessible.name: qsTr("Check for new posts every")
                         Layout.fillWidth: true
                         textRole: "label"
                         valueRole: "seconds"
@@ -1150,6 +1170,7 @@ Window {
                     RowLayout {
                         Layout.fillWidth: true
                         TextField { id: domainField; Layout.fillWidth: true
+                                    Accessible.name: placeholderText
                                     placeholderText: qsTr("example.social") }
                         Button { text: qsTr("Block server"); enabled: domainField.text.trim().length > 0
                                  onClicked: { session.moderation.blockDomain(domainField.text.trim())
@@ -1365,9 +1386,9 @@ Window {
                                 font.underline: licenceHover.hovered
                                 Accessible.role: Accessible.Link
                                 Accessible.name: qsTr("Show the %1 licence").arg(component.modelData.licence)
-                                Accessible.onPressAction: aboutPage.licence = aboutApp.licenceText(component.modelData.file)
                                 HoverHandler { id: licenceHover; cursorShape: Qt.PointingHandCursor }
                                 TapHandler { onTapped: aboutPage.licence = aboutApp.licenceText(component.modelData.file) }
+                                KeyboardPress { onPressed: aboutPage.licence = aboutApp.licenceText(component.modelData.file) }
                             }
                         }
                     }
@@ -1447,7 +1468,7 @@ Window {
         ColumnLayout {
             width: filterEditor.availableWidth
             spacing: Theme.s2
-            TextField { id: filterTitle; Layout.fillWidth: true; placeholderText: qsTr("Name") }
+            TextField { id: filterTitle; Layout.fillWidth: true; Accessible.name: placeholderText; placeholderText: qsTr("Name") }
             Text { text: qsTr("Applies in"); color: Theme.secondaryLabel; font.pointSize: Theme.caption }
             Flow {
                 Layout.fillWidth: true
@@ -1488,7 +1509,7 @@ Window {
             }
             RowLayout {
                 Layout.fillWidth: true
-                TextField { id: newWord; Layout.fillWidth: true; placeholderText: qsTr("Add a word or phrase")
+                TextField { id: newWord; Layout.fillWidth: true; Accessible.name: placeholderText; placeholderText: qsTr("Add a word or phrase")
                             onAccepted: addWord.clicked() }
                 CheckBox { id: newWhole; text: qsTr("Whole word") }
                 Button {

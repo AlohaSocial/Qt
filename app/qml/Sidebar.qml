@@ -74,6 +74,14 @@ Rectangle {
         if (row) row.forceActiveFocus(Qt.TabFocusReason)
     }
 
+    /// Up and Down between the rows that are listed.
+    function moveFocus(from, by) {
+        for (let i = from + by; i >= 0 && i < modeRows.count; i += by) {
+            const row = modeRows.itemAt(i)
+            if (row && row.visible) { row.forceActiveFocus(Qt.TabFocusReason); return }
+        }
+    }
+
     readonly property var enabledFeeds: root.app.settings.enabledFeeds
     /// Whether a mode is listed: not a feed, or a feed switched on.
     function shows(mode) {
@@ -156,9 +164,9 @@ Rectangle {
             // search pane now.
             Accessible.role: Accessible.Button
             Accessible.name: qsTr("Search")
-            Accessible.onPressAction: root.choose(root.searchMode)
             HoverHandler { cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: root.choose(root.searchMode) }
+            KeyboardPress { onPressed: root.choose(root.searchMode) }
 
             RowLayout {
                 anchors { fill: parent; leftMargin: 6; rightMargin: 6 }
@@ -188,6 +196,7 @@ Rectangle {
                 delegate: Rectangle {
                     id: modeRow
                     required property int modelData
+                    required property int index
                     readonly property int modeIndex: modeRow.modelData
                     readonly property var mode: root.modes[modeRow.modelData]
                     visible: root.shows(modeRow.modeIndex)
@@ -200,6 +209,11 @@ Rectangle {
                     // with an accent pill, Breeze's highlight-framed fill.
                     radius: Theme.sidebarRowRadius
                     readonly property bool selected: modeRow.modeIndex === root.currentMode
+                    // G70 — Direct messages counts its unread conversations.
+                    readonly property int unread: !modeRow.mode.badge ? 0
+                                                : modeRow.modeIndex === root.messagesMode
+                                                  ? session.conversations.unreadCount
+                                                  : notificationModel.unread
                     color: modeRow.selected ? Theme.sidebarSelected
                          : itemHover.hovered ? Theme.sidebarHover : "transparent"
                     border.width: Theme.breeze && (modeRow.selected || itemHover.hovered) ? 1 : 0
@@ -218,8 +232,14 @@ Rectangle {
                     TapHandler {
                         onTapped: root.choose(modeRow.modeIndex)
                     }
+                    KeyboardPress {
+                        arrows: true
+                        onPressed: root.choose(modeRow.modeIndex)
+                        onMoved: (by) => root.moveFocus(modeRow.index, by)
+                    }
                     Accessible.role: Accessible.Button
-                    Accessible.name: modeRow.mode.name
+                    Accessible.name: modeRow.unread > 0 ? qsTr("%1, %n unread", "", modeRow.unread).arg(modeRow.mode.name) : modeRow.mode.name
+                    Accessible.checked: modeRow.selected
                     Accessible.description: modeRow.mode.signedIn && !session.signedIn
                                             ? qsTr("Sign in to use this") : ""
 
@@ -250,11 +270,7 @@ Rectangle {
                         // 05 §7 — the unread count, capped at 99 by the
                         // server, sits on the row it belongs to.
                         Rectangle {
-                            // G70 — Direct messages counts its unread conversations.
-                            readonly property int count: modeRow.modeIndex === root.messagesMode
-                                                         ? session.conversations.unreadCount
-                                                         : notificationModel.unread
-                            visible: (modeRow.mode.badge === true) && count > 0
+                            visible: modeRow.unread > 0
                             implicitWidth: Math.max(16, badgeText.implicitWidth + 8)
                             implicitHeight: 16
                             radius: 8
@@ -263,7 +279,7 @@ Rectangle {
                                 id: badgeText
                                 anchors.centerIn: parent
                                 textFormat: Text.PlainText
-                                text: parent.count
+                                text: modeRow.unread
                                 color: Theme.dark ? "#241d19" : "#ffffff"
                                 font.pointSize: Theme.caption
                                 font.bold: true
@@ -298,11 +314,11 @@ Rectangle {
             Accessible.role: Accessible.ButtonMenu
             Accessible.name: root.hasAccount ? qsTr("%1, account menu").arg(root.app.displayName)
                                              : qsTr("Account menu")
-            Accessible.onPressAction: root.openAccountMenu()
             HoverHandler { id: accountHover; cursorShape: Qt.PointingHandCursor }
             TapHandler {
                 onTapped: accountMenu.visible ? accountMenu.close() : root.openAccountMenu()
             }
+            KeyboardPress { onPressed: accountMenu.visible ? accountMenu.close() : root.openAccountMenu() }
             ToolTip.visible: accountHover.hovered && !accountMenu.visible
             ToolTip.delay: 800
             ToolTip.text: qsTr("Account")

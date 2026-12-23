@@ -31,9 +31,8 @@ Rectangle {
         font.underline: actionHover.hovered
         Accessible.role: Accessible.Link
         Accessible.name: action.text
-        Accessible.onPressAction: action.activated()
         HoverHandler { id: actionHover; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: action.activated() }
+        KeyboardPress { clicks: true; onPressed: action.activated() }
     }
 
     RowLayout {

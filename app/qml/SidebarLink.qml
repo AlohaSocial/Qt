@@ -22,10 +22,10 @@ Rectangle {
 
     Accessible.role: Accessible.Button
     Accessible.name: root.label
-    Accessible.onPressAction: root.activated()
 
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
     TapHandler { onTapped: root.activated() }
+    KeyboardPress { onPressed: root.activated() }
 
     RowLayout {
         anchors { fill: parent; leftMargin: Theme.s2; rightMargin: Theme.s2 }

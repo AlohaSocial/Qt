@@ -85,13 +85,13 @@ Popup {
             columnSpacing: Theme.s2
             rowSpacing: Theme.s1
             Text { text: qsTr("Hashtag"); color: Theme.secondaryLabel; font.pointSize: Theme.footnote }
-            TextField { id: tagField; Layout.fillWidth: true; placeholderText: qsTr("photography") }
+            TextField { id: tagField; Layout.fillWidth: true; Accessible.name: qsTr("Hashtag"); placeholderText: qsTr("photography") }
             Text { text: qsTr("Or any of"); color: Theme.secondaryLabel; font.pointSize: Theme.footnote }
-            TextField { id: anyField; Layout.fillWidth: true; placeholderText: qsTr("film, analog") }
+            TextField { id: anyField; Layout.fillWidth: true; Accessible.name: qsTr("Or any of"); placeholderText: qsTr("film, analog") }
             Text { text: qsTr("And all of"); color: Theme.secondaryLabel; font.pointSize: Theme.footnote }
-            TextField { id: allField; Layout.fillWidth: true }
+            TextField { id: allField; Layout.fillWidth: true; Accessible.name: qsTr("And all of") }
             Text { text: qsTr("But none of"); color: Theme.secondaryLabel; font.pointSize: Theme.footnote }
-            TextField { id: noneField; Layout.fillWidth: true }
+            TextField { id: noneField; Layout.fillWidth: true; Accessible.name: qsTr("But none of") }
         }
         RowLayout {
             Layout.fillWidth: true

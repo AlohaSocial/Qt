@@ -24,7 +24,6 @@ Rectangle {
 
     Accessible.role: Accessible.Button
     Accessible.name: qsTr("Quoted post by %1").arg(root.quote.authorName)
-    Accessible.onPressAction: root.openRequested(root.quote.statusId)
 
     ColumnLayout {
         id: column
@@ -103,5 +102,6 @@ Rectangle {
     }
 
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-    TapHandler { onTapped: root.openRequested(root.quote.statusId) }
+    TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: root.openRequested(root.quote.statusId) }
+    KeyboardPress { onPressed: root.openRequested(root.quote.statusId) }
 }

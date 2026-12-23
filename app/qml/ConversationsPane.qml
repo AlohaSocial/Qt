@@ -328,13 +328,17 @@ Item {
                 Accessible.name: row.participants + ", " + row.lastMessage
 
                 HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-                TapHandler {
-                    // G70 — the conversation opens as a chat.
-                    onTapped: {
+                KeyboardPress {
+                    id: press
+                    onPressed: {
                         root.conversations.markRead(row.index)
                         root.chat.openConversation(row.participants, row.participantHandles,
                                                    row.lastStatusId)
                     }
+                }
+                TapHandler {
+                    // G70 — the conversation opens as a chat.
+                    onTapped: press.pressed()
                 }
 
                 Rectangle {

@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "ListKeys.js" as ListKeys
 
 // 06 §5 — grid by default, feed as the alternative. The toggle lives in the
 // mode's toolbar and is remembered.
@@ -11,6 +12,7 @@ ColumnLayout {
     required property var feed
     signal openStatus(string id)
     signal openMedia(var attachments, int index, string author)
+    function focusContent() { (root.gridLayout ? grid : feedList).forceActiveFocus() }
     spacing: 0
 
     property bool gridLayout: true
@@ -44,7 +46,10 @@ ColumnLayout {
                                ? Theme.accent : Theme.secondaryLabel
                         font.pointSize: Theme.caption
                     }
+                    Accessible.role: Accessible.RadioButton
+                    Accessible.name: chip.modelData
                     TapHandler { onTapped: root.gridLayout = (chip.index === 0) }
+                    KeyboardPress { onPressed: root.gridLayout = (chip.index === 0) }
                     HoverHandler { cursorShape: Qt.PointingHandCursor }
                 }
             }
@@ -141,9 +146,13 @@ ColumnLayout {
                 opacity: 0
                 NumberAnimation on opacity { id: burst; from: 1; to: 0; duration: 700; running: false }
             }
-            TapHandler {
-                onSingleTapped: cell.covered ? cell.revealed = true
+            KeyboardPress {
+                id: press
+                onPressed: cell.covered ? cell.revealed = true
                                              : root.openMedia(cell.attachments, 0, cell.authorName)
+            }
+            TapHandler {
+                onSingleTapped: press.pressed()
                 onDoubleTapped: {
                     if (!cell.favourited) {
                         session.toggleFavourite(cell.statusId)
@@ -166,6 +175,10 @@ ColumnLayout {
     // The single-column large-image feed people expect from a photo app.
     ListView {
         id: feedList
+        // G02 — J/K, O, L, B, R, D: the same keys in every list of posts.
+        activeFocusOnTab: true
+        currentIndex: -1
+        Keys.onPressed: (event) => { if (ListKeys.handle(feedList, event, session)) event.accepted = true }
         Layout.fillWidth: true
         Layout.fillHeight: true
         visible: !root.gridLayout

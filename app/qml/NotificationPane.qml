@@ -85,11 +85,17 @@ ColumnLayout {
                         font.pointSize: Theme.caption
                     }
                     HoverHandler { id: chipHover; cursorShape: Qt.PointingHandCursor }
-                    TapHandler {
-                        onTapped: {
+                    Accessible.role: Accessible.RadioButton
+                    Accessible.name: chipText.text
+                    KeyboardPress {
+                        id: press
+                        onPressed: {
                             root.notes.filter = chip.modelData
                             root.app.refreshNotifications()
                         }
+                    }
+                    TapHandler {
+                        onTapped: press.pressed()
                     }
                 }
             }
@@ -149,6 +155,7 @@ ColumnLayout {
                 color: filteredHover.hovered ? Theme.controlFill : "transparent"
                 HoverHandler { id: filteredHover; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: filteredDialog.openList() }
+                KeyboardPress { onPressed: filteredDialog.openList() }
                 Accessible.role: Accessible.Button
                 Accessible.name: filteredText.text
                 RowLayout {

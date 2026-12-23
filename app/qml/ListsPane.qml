@@ -24,6 +24,7 @@ Item {
             TextField {
                 id: newListField
                 Layout.fillWidth: true
+                Accessible.name: placeholderText
                 placeholderText: qsTr("New list name")
                 onAccepted: if (text.trim().length > 0) {
                     root.lists.create(text)
@@ -68,6 +69,7 @@ Item {
 
                 HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: root.openList(row.listId, row.title) }
+                KeyboardPress { onPressed: root.openList(row.listId, row.title) }
 
                 Rectangle {
                     anchors { left: parent.left; right: parent.right
@@ -216,10 +218,11 @@ Item {
         ColumnLayout {
             width: editList.availableWidth
             spacing: Theme.s2
-            TextField { id: titleField; Layout.fillWidth: true; placeholderText: qsTr("Name") }
+            TextField { id: titleField; Layout.fillWidth: true; Accessible.name: placeholderText; placeholderText: qsTr("Name") }
             Text { text: qsTr("Show replies"); color: Theme.secondaryLabel; font.pointSize: Theme.caption }
             ComboBox {
                 id: policyBox
+                Accessible.name: qsTr("Show replies")
                 Layout.fillWidth: true
                 readonly property var codes: ["followed", "list", "none"]
                 model: [qsTr("To anyone you follow"), qsTr("To members of the list"), qsTr("To no one")]
@@ -232,6 +235,7 @@ Item {
             TextField {
                 id: memberSearch
                 Layout.fillWidth: true
+                Accessible.name: placeholderText
                 placeholderText: qsTr("Add someone you follow…")
                 onTextEdited: searchTimer.restart()
                 Timer { id: searchTimer; interval: 250; onTriggered: root.lists.searchFollowing(memberSearch.text) }

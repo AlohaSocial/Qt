@@ -104,8 +104,9 @@ ColumnLayout {
                 Accessible.checked: option.picked
 
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
-                TapHandler {
-                    onTapped: {
+                KeyboardPress {
+                    id: press
+                    onPressed: {
                         let next = root.pendingChoices.slice()
                         const at = next.indexOf(option.index)
                         if (at >= 0) {
@@ -120,6 +121,10 @@ ColumnLayout {
                         }
                         root.pendingChoices = next
                     }
+                }
+                TapHandler {
+                    gesturePolicy: TapHandler.ReleaseWithinBounds
+                    onTapped: press.pressed()
                 }
 
                 RowLayout {
@@ -162,6 +167,9 @@ ColumnLayout {
         }
         // The web app's words: "%n votes · Closed" or "· Ends {date}".
         Text {
+            // Never wider than its room: it would push the whole post out of it.
+            Layout.fillWidth: true
+            elide: Text.ElideRight
             textFormat: Text.PlainText
             text: !root.hasPoll ? ""
                   : qsTr("%n vote(s)", "", root.poll.votersCount >= 0 ? root.poll.votersCount
@@ -171,7 +179,6 @@ ColumnLayout {
             color: Theme.tertiaryLabel
             font.pointSize: Theme.caption
         }
-        Item { Layout.fillWidth: true }
         // G36 — an open poll is read again on request.
         Icon {
             visible: root.hasPoll && !root.poll.expired && root.canRefresh
@@ -181,11 +188,11 @@ ColumnLayout {
             size: 14
             Accessible.role: Accessible.Button
             Accessible.name: qsTr("Refresh results")
-            Accessible.onPressAction: root.refreshRequested(root.poll.id)
             HoverHandler { id: refreshHover; cursorShape: Qt.PointingHandCursor }
             ToolTip.visible: refreshHover.hovered
             ToolTip.text: qsTr("Refresh results")
-            TapHandler { onTapped: root.refreshRequested(root.poll.id) }
+            TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: root.refreshRequested(root.poll.id) }
+            KeyboardPress { outset: 4; onPressed: root.refreshRequested(root.poll.id) }
         }
     }
 }

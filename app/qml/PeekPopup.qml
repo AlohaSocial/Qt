@@ -25,6 +25,10 @@ Popup {
 
     contentItem: PostCard {
         card: root.card
+        folded: (root.card.warning || "").length > 0 && !settings.alwaysExpandContentWarnings
+        Accessible.role: Accessible.Dialog
+        Accessible.name: root.card.author === undefined ? "" : [root.card.author, root.card.warning,
+                         folded ? "" : root.card.plain, root.card.date].filter((s) => s).join(", ")
         border.color: Theme.separator
         Keys.onPressed: (event) => {
             if (event.key === Qt.Key_Space || event.key === Qt.Key_Escape) { root.close(); event.accepted = true }

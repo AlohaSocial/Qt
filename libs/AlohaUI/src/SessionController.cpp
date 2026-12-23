@@ -2874,6 +2874,7 @@ QVariantMap SessionController::statusCard(const QString& statusId)
             {QStringLiteral("avatar"), s.account.avatar ? s.account.avatar->toString() : QString()},
             {QStringLiteral("styled"), rich.styled},
             {QStringLiteral("plain"), rich.plain},
+            {QStringLiteral("warning"), s.spoilerText},
             {QStringLiteral("date"), s.createdAt
                                          ? QLocale().toString(s.createdAt->toLocalTime().date(), QLocale::LongFormat)
                                                + QStringLiteral(", ")

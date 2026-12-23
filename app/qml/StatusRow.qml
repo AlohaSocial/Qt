@@ -131,7 +131,18 @@ Item {
     // One accessibility element for the whole row, as 12 §3 requires: the
     // action row is exposed through named actions, not six focusable children.
     Accessible.role: Accessible.ListItem
-    Accessible.name: root.authorName + ", " + root.timeAgo + ", " + root.contentPlain
+    // What is folded away is not read out either, only why it is.
+    readonly property string spokenText: {
+        if (root.filterFolded) return qsTr("Filtered: %1").arg(root.filterTitle)
+        const parts = []
+        if (root.hasContentWarning) parts.push(qsTr("Content warning: %1").arg(root.spoilerText))
+        if (root.bodyShown) {
+            parts.push(root.contentPlain)
+            if (root.attachmentCount > 0 && root.mediaCovered) parts.push(qsTr("Sensitive media, covered"))
+        }
+        return parts.filter((s) => s.length > 0).join(", ")
+    }
+    Accessible.name: root.authorName + ", " + root.timeAgo + ", " + root.spokenText
     Accessible.onPressAction: root.openRequested(root.statusId)
     Accessible.focused: root.keyboardCurrent
 
@@ -359,11 +370,11 @@ Item {
                         Accessible.role: Accessible.Button
                         Accessible.name: qsTr("Edited")
                         Accessible.description: qsTr("Shows the edit history")
-                        Accessible.onPressAction: root.app.openEditHistory(root.statusId)
                         HoverHandler { id: editedHover; cursorShape: Qt.PointingHandCursor }
                         ToolTip.visible: editedHover.hovered
                         ToolTip.text: qsTr("Edited — show the edit history")
-                        TapHandler { onTapped: root.app.openEditHistory(root.statusId) }
+                        TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: root.app.openEditHistory(root.statusId) }
+                        KeyboardPress { outset: 4; onPressed: root.app.openEditHistory(root.statusId) }
                     }
                 }
 
@@ -394,7 +405,9 @@ Item {
                                 color: Theme.accent
                                 font.pointSize: Theme.caption
                                 font.bold: true
-                                TapHandler { onTapped: root.cwToggled = !root.cwToggled }
+                                Accessible.role: Accessible.Button
+                                Accessible.name: text
+                                KeyboardPress { clicks: true; onPressed: root.cwToggled = !root.cwToggled }
                                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                             }
                         }
@@ -459,9 +472,9 @@ Item {
                         text: qsTr("Show original")
                         color: Theme.accent
                         font.pointSize: Theme.caption
-                        TapHandler {
-                            onTapped: root.app.undoTranslation(root.statusId)
-                        }
+                        Accessible.role: Accessible.Button
+                        Accessible.name: text
+                        KeyboardPress { clicks: true; onPressed: root.app.undoTranslation(root.statusId) }
                         HoverHandler { cursorShape: Qt.PointingHandCursor }
                     }
                     Item { Layout.fillWidth: true }
@@ -593,7 +606,8 @@ Item {
                                 }
                             }
                             HoverHandler { cursorShape: Qt.PointingHandCursor }
-                            TapHandler { onTapped: root.app.toggleReaction(root.statusId, chip.modelData.name) }
+                            TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: root.app.toggleReaction(root.statusId, chip.modelData.name) }
+                            KeyboardPress { onPressed: root.app.toggleReaction(root.statusId, chip.modelData.name) }
                             Accessible.role: Accessible.Button
                             Accessible.name: qsTr("%1, %2").arg(chip.modelData.name).arg(chip.modelData.count)
                             Accessible.checked: chip.modelData.me
@@ -731,9 +745,8 @@ Item {
                 font.pointSize: Theme.footnote
                 Accessible.role: Accessible.Button
                 Accessible.name: fold.text
-                Accessible.onPressAction: root.foldRequested(fold.modelData.key)
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: root.foldRequested(fold.modelData.key) }
+                KeyboardPress { clicks: true; onPressed: root.foldRequested(fold.modelData.key) }
             }
         }
     }
