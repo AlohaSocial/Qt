@@ -75,7 +75,7 @@
   <!-- The newest release comes first and has to be the CMake project's
        version (tst_AlohaRelease checks it). -->
   <releases>
-    <release version="0.1.0" date="2026-12-22">
+    <release version="1.0.0" date="2026-12-23">
       <url type="details">https://github.com/AlohaSocial/Qt/releases</url>
       <description>
         <p>The first public release of Aloha Social for the desktop.</p>

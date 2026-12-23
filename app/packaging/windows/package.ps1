@@ -2,7 +2,7 @@
 # 11 §7 — the Windows installer and the zip: the built app with Qt, libmpv and
 # the Visual C++ runtime beside it.
 #
-#   package.ps1 -Build build -Output dist -Version 0.1.0 [-Installer]
+#   package.ps1 -Build build -Output dist -Version 1.0.0 [-Installer]
 #
 # Needs windeployqt on the path, MPV_ROOT as fetch-libmpv.ps1 left it, a
 # Visual Studio prompt, and Inno Setup 6.3 for -Installer. With
