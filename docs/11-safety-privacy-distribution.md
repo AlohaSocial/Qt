@@ -220,7 +220,7 @@ whole section rather than showing empty lists to everybody else.
 
 | Platform | Primary | Secondary |
 |---|---|---|
-| macOS | A disk image for Apple silicon and one for Intel, macOS 15 or later | — |
+| macOS | A disk image for Apple Silicon, macOS 15 or later | — |
 | Windows | An installer (Inno Setup), for one person by default | A portable zip |
 | Linux | A Flatpak bundle | An AppImage, and a source build for distribution packagers |
 
@@ -232,11 +232,12 @@ set up.
 
 The scripts are in `app/packaging/`, and each fails rather than ship a package
 that needs something from the machine it was built on. macOS 15 is the floor
-because Homebrew's libmpv is built for the runner's system.
+because Homebrew's libmpv is built for the runner's system. There is no package for
+Intel Macs: Homebrew no longer supports them, so there is no libmpv to ship.
 
 ### Signing
 
-*As built:* a tag signs and notarises the disk images when the repository has
+*As built:* a tag signs and notarises the disk image when the repository has
 the secrets `MACOS_CERTIFICATE` (a .p12 in base64), `MACOS_CERTIFICATE_PASSWORD`,
 `MACOS_SIGNING_IDENTITY`, `MACOS_NOTARY_KEY` (a .p8 in base64),
 `MACOS_NOTARY_KEY_ID` and `MACOS_NOTARY_ISSUER`, and signs the Windows app and

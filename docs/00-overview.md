@@ -35,7 +35,7 @@ one-tap sign-in targets. See [03 §9](03-auth-and-accounts.md).
 
 | Platform | Minimum | Role |
 |---|---|---|
-| macOS | 15.0 (Sequoia), one disk image for Apple silicon and one for Intel | Full feature set. Native menu bar, multi-window. |
+| macOS | 15.0 (Sequoia), on Apple Silicon | Full feature set. Native menu bar, multi-window. |
 | Windows | 11 (22H2) | Full feature set. |
 | Linux | the Flatpak anywhere; the AppImage from glibc 2.39 (Ubuntu 24.04, Debian 13, Fedora 40) | Full feature set. X11 and Wayland. |
 

@@ -170,7 +170,8 @@ nobody has used it on a real Windows or Linux desktop yet. There the sign-in goe
 Windows Credential Manager and the Secret Service (GNOME Keyring, KDE Wallet,
 KeePassXC); the Secret Service one is tested only against a stand-in service.
 There are no downloads yet. The packages (disk image, Windows installer and zip,
-Flatpak, AppImage) are built by CI and are not signed.
+Flatpak, AppImage) are built by CI and are not signed. The Mac one needs an Apple
+Silicon Mac with macOS 15 or later; Intel Macs are not supported.
 [docs/14](docs/14-open-questions.md) lists what live servers and real desktops still
 have to settle.
 
