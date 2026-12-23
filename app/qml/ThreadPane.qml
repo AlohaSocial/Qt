@@ -17,6 +17,12 @@ Item {
     id: root
     /// GNOME: room for the window buttons at the header's end.
     property int trailingInset: 0
+    /// Room for them at its start, where no sidebar is beside it.
+    property int leadingInset: 0
+    /// Pushed over the content: the way back stands at the start.
+    property bool showsBack: false
+    signal backRequested()
+    function focusList() { list.forceActiveFocus() }
 
     /// The session's thread, or (G09) a window's own.
     property var thread: threadModel
@@ -36,7 +42,7 @@ Item {
             implicitHeight: Theme.headerHeight
             color: Theme.background
             // On GNOME the header is the title bar and is always there.
-            visible: root.thread.count > 0 || Theme.headerBar
+            visible: root.thread.count > 0 || Theme.headerBar || root.showsBack
             HeaderBarArea { anchors.fill: parent }
             Rectangle {
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
@@ -44,8 +50,18 @@ Item {
                 color: Theme.separator
             }
             RowLayout {
-                anchors { fill: parent; leftMargin: Theme.s3
+                anchors { fill: parent; leftMargin: Theme.s3 + root.leadingInset
                           rightMargin: Theme.s3 + root.trailingInset }
+                ToolButton {
+                    visible: root.showsBack
+                    text: "‹"
+                    contentItem: Icon { name: "back"; fallback: "‹"; size: 16; color: Theme.label }
+                    onClicked: root.backRequested()
+                    Accessible.name: qsTr("Back")
+                    ToolTip.visible: hovered
+                    ToolTip.delay: 800
+                    ToolTip.text: qsTr("Back")
+                }
                 Text {
                     Layout.fillWidth: true
                     textFormat: Text.PlainText
@@ -93,6 +109,7 @@ Item {
                     onActivated: root.app.readThreadAsArticle()
                 }
                 Icon {
+                    visible: !root.showsBack
                     name: "close"
                     fallback: "✕"
                     size: 14

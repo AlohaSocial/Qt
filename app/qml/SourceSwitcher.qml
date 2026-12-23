@@ -37,6 +37,22 @@ Item {
         border.color: Theme.separator
     }
 
+    // Pinned feeds add up: where they do not fit, they scroll, and the
+    // chosen one is brought into view.
+    Flickable {
+        id: strip
+        anchors.fill: parent
+        contentWidth: root.implicitWidth
+        contentHeight: height
+        clip: contentWidth > width
+        interactive: contentWidth > width
+        boundsBehavior: Flickable.StopAtBounds
+        function reveal(segment) {
+            const at = row.x + segment.x
+            if (at < contentX) contentX = Math.max(0, at - row.x)
+            else if (at + segment.width > contentX + width) contentX = at + segment.width + row.x - width
+        }
+
     Row {
         id: row
         x: Theme.adwaita ? 3 : 0
@@ -50,6 +66,7 @@ Item {
             required property var modelData
             required property int index
             readonly property bool selected: segment.modelData.key === root.current
+            onSelectedChanged: if (segment.selected) strip.reveal(segment)
             width: label.implicitWidth + (Theme.fluent ? Theme.s3 * 2 : Theme.adwaita ? 24 : Theme.s4)
             height: Theme.adwaita ? root.height - 6 : root.height
             radius: Theme.adwaita ? 6 : Theme.fluent ? 4 : Theme.breeze ? 4 : 6
@@ -108,7 +125,15 @@ Item {
             Accessible.description: segment.modelData.description
             Accessible.checked: segment.selected
             Accessible.onPressAction: root.chosen(segment.modelData.key)
+            Accessible.focusable: true
+            activeFocusOnTab: true
+            onActiveFocusChanged: if (segment.activeFocus) strip.reveal(segment)
+            Keys.onSpacePressed: root.chosen(segment.modelData.key)
+            Keys.onReturnPressed: root.chosen(segment.modelData.key)
+            Keys.onEnterPressed: root.chosen(segment.modelData.key)
+            KeyboardRing { radius: segment.radius }
         }
+    }
     }
     }
 }

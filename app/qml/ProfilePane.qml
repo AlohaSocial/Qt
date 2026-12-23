@@ -15,6 +15,9 @@ Item {
     id: root
     /// GNOME: room for the window buttons at the header's end.
     property int trailingInset: 0
+    /// Room for them at its start, where no sidebar is beside it.
+    property int leadingInset: 0
+    function focusList() { list.forceActiveFocus() }
 
     readonly property var app: session
     readonly property var profile: root.app.profile
@@ -61,7 +64,7 @@ Item {
                 color: Theme.background
                 HeaderBarArea { anchors.fill: parent }
                 RowLayout {
-                    anchors { fill: parent; leftMargin: Theme.s3
+                    anchors { fill: parent; leftMargin: Theme.s3 + root.leadingInset
                               rightMargin: Theme.s3 + root.trailingInset }
                     spacing: Theme.s2
                     ToolButton {
@@ -680,10 +683,12 @@ Item {
 
         Rectangle {
             Layout.fillWidth: true
-            implicitHeight: 40
+            implicitHeight: Theme.headerHeight
             color: Theme.background
+            HeaderBarArea { anchors.fill: parent }
             RowLayout {
-                anchors { fill: parent; leftMargin: Theme.s3; rightMargin: Theme.s3 }
+                anchors { fill: parent; leftMargin: Theme.s3 + root.leadingInset
+                          rightMargin: Theme.s3 + root.trailingInset }
                 spacing: Theme.s2
                 ToolButton {
                     text: "‹"

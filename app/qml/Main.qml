@@ -9,8 +9,9 @@ import "ListKeys.js" as ListKeys
 import Qt.labs.qmlmodels
 
 // 05 §1 — every window is a three-column split: sidebar, content, detail.
-// There is no compact variant; a window narrower than the threshold collapses
-// the detail column, and narrower still hides the sidebar.
+// Narrower than `wide`, what the detail column shows is pushed over the
+// content instead, with a way back; narrower than `medium`, the sidebar is
+// opened over the window by a button in the toolbar.
 ApplicationWindow {
     id: window
     // G108 — right-to-left languages (and `-reverse`) mirror the layout.
@@ -30,6 +31,15 @@ ApplicationWindow {
 
     readonly property bool wide:   width >= 1000
     readonly property bool medium: width >= 700
+    /// The sidebar as a column of its own; else it opens over the window.
+    readonly property bool sidebarDocked: window.medium && !window.sidebarHidden
+    /// No room beside the content: a thread, a profile or a saved feed
+    /// takes the content's place until it is closed.
+    readonly property bool detailPushed: !window.wide && !window.showSignIn && window.detailTop !== ""
+    /// Room for the system's window buttons, which lie over the window's
+    /// start where it runs under the title bar and no sidebar is there (macOS).
+    readonly property int startInset: !window.sidebarDocked && window.look.titleBarInset > 0
+                                      && window.visibility !== Window.FullScreen ? 70 : 0
     // G26 — the pinned feeds as switcher choices, and the one showing.
     property string pinnedKey: ""
     readonly property var pinnedChoices: window.app.signedIn
@@ -106,6 +116,30 @@ ApplicationWindow {
         const rest = window.detailStack.filter((k) => k !== kind)
         window.detailStack = open ? rest.concat([kind]) : rest
     }
+    /// Shows a mode, wherever the request came from: what is pushed over
+    /// the content, and the sidebar over the window, make way for it.
+    function showMode(mode) {
+        sidebar.currentMode = mode
+        window.revealContent()
+    }
+    function revealContent() {
+        sidebarSheet.close()
+        if (!window.wide) window.closeDetail()
+    }
+    function closeDetail() {
+        for (const kind of window.detailStack) {
+            if (kind === "thread") window.app.closeThread()
+            else if (kind === "profile") window.app.profile.close()
+            else if (kind === "saved") window.app.saved.close()
+        }
+    }
+    onDetailTopChanged: sidebarSheet.close()
+    // The keyboard goes where the eye does: into what was pushed over the
+    // content, and back to the list when it is closed.
+    onDetailPushedChanged: {
+        if (window.detailPushed) detailColumn.focusTop()
+        else if (timeline.visible) timeline.forceActiveFocus()
+    }
     function goBack() {
         if (window.detailTop === "thread") {
             window.app.closeThread()
@@ -128,6 +162,13 @@ ApplicationWindow {
                 window.setDetailOpen("thread", id.length > 0)
                 if (window.placeRestored) settings.setPlace("thread", id)
             }
+        }
+        // A post that is not here yet is on its way, or could not be
+        // loaded: both are said where the post would be.
+        function onLoadingChanged() {
+            const open = threadModel.loading || threadModel.error.length > 0
+                         || threadModel.focusedStatusId.length > 0
+            if (open !== window.detailStack.includes("thread")) window.setDetailOpen("thread", open)
         }
     }
 
@@ -195,32 +236,32 @@ ApplicationWindow {
         case "app.about":         settingsWindow.openPage("about"); break
         case "file.drafts":       draftsWindow.section = "drafts"; draftsWindow.open(); break
         case "file.scheduled":    draftsWindow.section = "scheduled"; draftsWindow.open(); break
-        case "edit.find":         sidebar.currentMode = sidebar.searchMode; break
+        case "edit.find":         window.showMode(sidebar.searchMode); break
         case "app.settings":      settingsWindow.open(); break
         case "view.notifications":
-            if (window.app.signedIn) sidebar.currentMode = sidebar.notificationsMode
+            if (window.app.signedIn) window.showMode(sidebar.notificationsMode)
             break
         // G83 — only a feed that is in the sidebar.
         case "view.home":
-            if (window.app.actionEnabled(id)) sidebar.currentMode = sidebar.homeMode
+            if (window.app.actionEnabled(id)) window.showMode(sidebar.homeMode)
             break
         case "view.photos":
-            if (window.app.actionEnabled(id)) sidebar.currentMode = 2
+            if (window.app.actionEnabled(id)) window.showMode(2)
             break
         case "view.video":
-            if (window.app.actionEnabled(id)) sidebar.currentMode = 3
+            if (window.app.actionEnabled(id)) window.showMode(3)
             break
         case "view.shorts":
-            if (window.app.actionEnabled(id)) sidebar.currentMode = 4
+            if (window.app.actionEnabled(id)) window.showMode(4)
             break
         case "view.news":
-            if (window.app.actionEnabled(id)) sidebar.currentMode = sidebar.newsMode
+            if (window.app.actionEnabled(id)) window.showMode(sidebar.newsMode)
             break
         case "view.audio":
-            if (window.app.actionEnabled(id)) sidebar.currentMode = 5
+            if (window.app.actionEnabled(id)) window.showMode(5)
             break
         case "view.refresh":      window.refreshCurrentMode(); break
-        case "view.sidebar":      window.sidebarHidden = !window.sidebarHidden; break
+        case "view.sidebar":      window.toggleSidebar(); break
         case "view.columns":      settings.showColumns = !settings.showColumns; break
         case "view.trends":       settings.showTrends = !settings.showTrends; break
         case "view.focus":        desktop.focusMode = !desktop.focusMode; break
@@ -249,7 +290,14 @@ ApplicationWindow {
             window.notes.filter = "All"
             window.app.refreshNotifications()
         }
-        sidebar.currentMode = sidebar.notificationsMode
+        window.showMode(sidebar.notificationsMode)
+    }
+    /// A column of its own is hidden and shown; without room for one, it
+    /// opens over the window.
+    function toggleSidebar() {
+        if (window.medium) window.sidebarHidden = !window.sidebarHidden
+        else if (sidebarSheet.opened) sidebarSheet.close()
+        else sidebarSheet.open()
     }
 
     function bringForward() {
@@ -295,7 +343,7 @@ ApplicationWindow {
         onShowActivities: { window.bringForward(); window.showActivities() }
         onShowMessages: {
             window.bringForward()
-            if (window.app.signedIn) sidebar.currentMode = sidebar.messagesMode
+            if (window.app.signedIn) window.showMode(sidebar.messagesMode)
         }
         onCompose: { window.bringForward(); composerWindow.open() }
     }
@@ -439,7 +487,7 @@ ApplicationWindow {
         anchors.centerIn: parent
     }
     function openNotificationEvent(kind, event) {
-        if (kind === "year") ncExtras.openYear()
+        if (kind === "year") window.app.pages.open("year")
         else if (kind === "report") window.app.showModeration()
         else notificationEvent.show(kind, event)
     }
@@ -539,7 +587,7 @@ ApplicationWindow {
             if (w) w.mediaRequested.connect((a, i, who) => { window.bringForward(); mediaViewer.show(a, i, who) })
         }
         function onModeRequested(mode) {
-            if (mode >= 0 && mode < sidebar.modes.length && sidebar.shows(mode)) sidebar.currentMode = mode
+            if (mode >= 0 && mode < sidebar.modes.length && sidebar.shows(mode)) window.showMode(mode)
         }
         function onSettingsRequested() { settingsWindow.open() }
         function onBoostConfirmationRequested(statusId, authorName) {
@@ -1212,8 +1260,44 @@ ApplicationWindow {
         // ambiguous and neither fires.
         sequence: "Esc"
         enabled: !window.app.breakReminder.showing
+        onActivated: window.closeTopLayer()
+    }
+    Shortcut {
+        // Back, as every browser and file manager has it; ⌘[ or Ctrl+[ is
+        // the menu's.
+        sequence: "Alt+Left"
+        enabled: window.detailTop !== "" && !mediaViewer.open
         onActivated: window.goBack()
     }
+    function closeTopLayer() {
+        if (mediaViewer.open) mediaViewer.close()
+        else if (peek.opened) peek.close()
+        else window.goBack()
+    }
+
+    // The sidebar where there is no room for its column.
+    Popup {
+        id: sidebarSheet
+        parent: Overlay.overlay
+        x: window.LayoutMirroring.enabled ? window.width - width : 0
+        width: 260
+        height: window.height
+        padding: 0
+        modal: true
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        contentItem: Item {
+            LayoutMirroring.enabled: window.LayoutMirroring.enabled
+            LayoutMirroring.childrenInherit: true
+        }
+        background: Rectangle {
+            color: Theme.background
+            topRightRadius: Theme.radius
+            bottomRightRadius: Theme.radius
+        }
+        onOpened: sidebar.focusCurrent()
+    }
+    onMediumChanged: if (window.medium) sidebarSheet.close()
 
     // 05 §2 — GNOME: the window draws its own frame. Rounded corners clip
     // the whole content while the window is neither maximised nor full
@@ -1254,23 +1338,31 @@ ApplicationWindow {
         layer.enabled: window.roundedCorners
         layer.effect: cornerMask
 
-        Sidebar {
-            id: sidebar
-            leadingButtons: window.leadingButtons
+        Item {
+            id: sidebarColumn
             Layout.preferredWidth: 216
             Layout.fillHeight: true
-            visible: window.medium && !window.sidebarHidden
-            onSearchRequested: sidebar.currentMode = sidebar.searchMode
-            onSettingsRequested: settingsWindow.open()
-            onStatisticsRequested: window.app.pages.open("statistics")
-            onYearRequested: window.app.pages.open("year")
-            onFollowRequestsRequested: window.showActivities()
-            onSignOutRequested: signOutConfirm.open()
+            visible: window.sidebarDocked
+            // One sidebar, in its column or in the sheet over the window.
+            Sidebar {
+                id: sidebar
+                parent: window.sidebarDocked ? sidebarColumn : sidebarSheet.contentItem
+                anchors.fill: parent
+                leadingButtons: window.sidebarDocked ? window.leadingButtons : []
+                raised: !window.sidebarDocked
+                onModeChosen: window.revealContent()
+                onSettingsRequested: { sidebarSheet.close(); settingsWindow.open() }
+                onStatisticsRequested: { sidebarSheet.close(); window.app.pages.open("statistics") }
+                onYearRequested: { sidebarSheet.close(); window.app.pages.open("year") }
+                onFollowRequestsRequested: window.showActivities()
+                onSignOutRequested: { sidebarSheet.close(); signOutConfirm.open() }
+            }
         }
 
         Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
+            visible: !window.detailPushed
             color: Theme.background
             Rectangle {
                 anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
@@ -1285,9 +1377,15 @@ ApplicationWindow {
             // Toolbar. On macOS this merges into the unified title bar; on
             // GNOME it is a header bar, the title bar itself; the three
             // chromes differ here and nowhere below — 05 §2.
+            // Before anything is signed in it carries only the window's own
+            // buttons and menu, and only where nothing else does (GNOME).
             Rectangle {
+                id: toolbar
                 Layout.fillWidth: true
                 implicitHeight: Theme.headerHeight
+                visible: !window.showSignIn || Theme.headerBar
+                /// Room for words, or only for signs.
+                readonly property bool roomy: toolbar.width - window.startInset >= 560
                 color: Theme.background
                 Rectangle {
                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
@@ -1298,18 +1396,24 @@ ApplicationWindow {
                 RowLayout {
                     anchors {
                         fill: parent
-                        leftMargin: sidebar.visible ? Theme.s4
-                                                    : window.look.titleBarInset + Theme.s4
+                        leftMargin: window.startInset + Theme.s4
                         rightMargin: Theme.s4
-                        topMargin: window.look.contentUnderTitleBar ? Theme.s2 : 0
+                        topMargin: window.look.contentUnderTitleBar && !Theme.headerBar ? Theme.s2 : 0
                     }
                     spacing: Theme.s3
                     WindowControls {
-                        buttons: sidebar.visible ? [] : window.leadingButtons
+                        buttons: window.sidebarDocked ? [] : window.leadingButtons
+                    }
+                    SidebarButton {
+                        visible: !window.medium && !window.showSignIn
+                        onClicked: sidebarSheet.open()
                     }
                     Text {
                         // The switcher names the source itself.
-                        visible: !sourceSwitcher.visible
+                        visible: !sourceSwitcher.visible && !window.showSignIn
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: implicitWidth
+                        elide: Text.ElideRight
                         textFormat: Text.PlainText
                         text: window.app.connected && sidebar.currentMode === 0
                               ? window.app.timelineName
@@ -1322,6 +1426,8 @@ ApplicationWindow {
                     // shows. Hidden when there is nothing to choose.
                     SourceSwitcher {
                         id: sourceSwitcher
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: implicitWidth
                         visible: window.app.connected && sidebar.currentMode === 0
                                  && (window.app.sourceChoices.length > 1 || window.pinnedChoices.length > 0)
                         // G26 — the pinned feeds follow My Feed, Local, Global.
@@ -1338,7 +1444,7 @@ ApplicationWindow {
                         }
                     }
                     ToolButton {
-                        visible: window.app.signedIn && sidebar.currentMode === 0
+                        visible: window.app.signedIn && sidebar.currentMode === 0 && !window.showSignIn
                         contentItem: Icon { name: "add"; fallback: "+"; size: 14; color: Theme.secondaryLabel }
                         Accessible.name: qsTr("Pin a feed")
                         ToolTip.text: qsTr("Pin a list, a hashtag or your bookmarks beside My Feed")
@@ -1347,7 +1453,17 @@ ApplicationWindow {
                     }
                     Item { Layout.fillWidth: true }
 
+                    ToolButton {
+                        visible: !toolbar.roomy && !window.showSignIn
+                        enabled: window.app.signedIn
+                        contentItem: Icon { name: "edit"; fallback: "✎"; size: 16; color: Theme.accent }
+                        Accessible.name: qsTr("New post")
+                        ToolTip.text: window.app.signedIn ? qsTr("New post") : qsTr("Sign in to post")
+                        ToolTip.visible: hovered
+                        onClicked: composerWindow.open()
+                    }
                     Button {
+                        visible: toolbar.roomy && !window.showSignIn
                         text: qsTr("New post")
                         // The window's one primary action, drawn as each
                         // platform draws one (WinUI's accent button,
@@ -1363,6 +1479,9 @@ ApplicationWindow {
                         // 05 §11 — disconnected is distinct from offline, and
                         // a person who can see the difference will not report
                         // the second as the first.
+                        visible: toolbar.roomy && !window.showSignIn
+                        Layout.maximumWidth: 200
+                        elide: Text.ElideRight
                         textFormat: Text.PlainText
                         text: window.app.connected ? window.app.serverName
                                                 : qsTr("Not connected")
@@ -1377,6 +1496,62 @@ ApplicationWindow {
                     }
                 }
             }
+
+            // 04 §5 — the posts kept on this computer were damaged, can't be
+            // kept, or belong to a newer version.
+            Rectangle {
+                id: storeBanner
+                Layout.fillWidth: true
+                visible: window.app.storeNotice.length > 0
+                implicitHeight: storeRow.implicitHeight + Theme.s1 * 2
+                color: Theme.surface
+                Accessible.role: Accessible.AlertMessage
+                Accessible.name: window.app.storeNotice
+                RowLayout {
+                    id: storeRow
+                    anchors { fill: parent; margins: Theme.s1
+                              leftMargin: Theme.s4; rightMargin: Theme.s4 }
+                    spacing: Theme.s2
+                    Text {
+                        Layout.fillWidth: true
+                        textFormat: Text.PlainText
+                        text: window.app.storeNotice
+                        color: Theme.secondaryLabel
+                        font.pointSize: Theme.caption
+                        wrapMode: Text.Wrap
+                    }
+                    Button {
+                        flat: true
+                        text: qsTr("OK")
+                        font.pointSize: Theme.caption
+                        onClicked: window.app.dismissStoreNotice()
+                    }
+                }
+                Rectangle {
+                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                    height: 1
+                    color: Theme.separator
+                }
+            }
+
+            // G06 — nothing signed in: the sign-in screen, in place of the
+            // content, until an account or a server is there.
+            SignInView {
+                id: inlineSignIn
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                visible: window.showSignIn
+                flow: window.app.signInFlow
+                pledge: window.app.pledge
+                standalone: true
+            }
+
+        // Everything a server or an account shows.
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            visible: !window.showSignIn
+            spacing: 0
 
             // 03 §5 — a sign-in the server no longer accepts. The account,
             // its posts and its cache are all still here; only signing in
@@ -1419,43 +1594,6 @@ ApplicationWindow {
                         onClicked: window.app.signIn()
                         Accessible.description: qsTr("Opens your server's sign-in page")
                     }
-                }
-            }
-
-            // 04 §5 — the posts kept on this computer were damaged, can't be
-            // kept, or belong to a newer version.
-            Rectangle {
-                id: storeBanner
-                Layout.fillWidth: true
-                visible: window.app.storeNotice.length > 0
-                implicitHeight: storeRow.implicitHeight + Theme.s1 * 2
-                color: Theme.surface
-                Accessible.role: Accessible.AlertMessage
-                Accessible.name: window.app.storeNotice
-                RowLayout {
-                    id: storeRow
-                    anchors { fill: parent; margins: Theme.s1
-                              leftMargin: Theme.s4; rightMargin: Theme.s4 }
-                    spacing: Theme.s2
-                    Text {
-                        Layout.fillWidth: true
-                        textFormat: Text.PlainText
-                        text: window.app.storeNotice
-                        color: Theme.secondaryLabel
-                        font.pointSize: Theme.caption
-                        wrapMode: Text.Wrap
-                    }
-                    Button {
-                        flat: true
-                        text: qsTr("OK")
-                        font.pointSize: Theme.caption
-                        onClicked: window.app.dismissStoreNotice()
-                    }
-                }
-                Rectangle {
-                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                    height: 1
-                    color: Theme.separator
                 }
             }
 
@@ -1972,22 +2110,7 @@ ApplicationWindow {
                 onOpenRequested: if (window.audioTrack) window.app.openThread(window.audioTrack.statusId)
             }
         }
-
-            // G06 — nothing signed in: the sign-in screen, over the content
-            // column, until an account or a server is there.
-            Rectangle {
-                anchors { fill: parent
-                          topMargin: storeBanner.visible ? storeBanner.y + storeBanner.height : 0 }
-                visible: window.showSignIn
-                color: Theme.background
-                SignInView {
-                    id: inlineSignIn
-                    anchors.fill: parent
-                    flow: window.app.signInFlow
-                    pledge: window.app.pledge
-                    standalone: true
-                }
-            }
+        }
         }
 
         // G113 — Show Columns: Activities beside My Feed, on a wide window.
@@ -2019,13 +2142,19 @@ ApplicationWindow {
             // field; it needs the room a profile has.
             // G113 — the reading column grows to the person's chosen width;
             // the room past it goes to the thread or profile beside it.
-            Layout.preferredWidth: Math.max(380, columns.width - (sidebar.visible ? sidebar.width : 0)
+            Layout.preferredWidth: Math.max(380, columns.width - (window.sidebarDocked ? sidebarColumn.width : 0)
                                                  - window.readingMax - window.extraColumnsWidth)
+            Layout.fillWidth: window.detailPushed
             Layout.fillHeight: true
-            visible: !window.showSignIn
-                     && (window.wide || window.detailTop === "profile"
-                         || window.detailTop === "saved")
+            visible: !window.showSignIn && (window.wide || window.detailPushed)
             color: Theme.background
+            readonly property int startInset: !window.detailPushed ? 0
+                : window.startInset + (detailStartControls.visible ? detailStartControls.width + Theme.s2 : 0)
+            function focusTop() {
+                const pane = window.detailTop === "profile" ? profilePane
+                           : window.detailTop === "saved" ? savedPane : threadPane
+                pane.focusList()
+            }
             Rectangle {
                 anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
                 width: 1
@@ -2043,14 +2172,27 @@ ApplicationWindow {
                           topMargin: (Theme.headerHeight - height) / 2 }
                 buttons: window.trailingButtons
             }
+            WindowControls {
+                id: detailStartControls
+                z: 2
+                anchors { left: parent.left; leftMargin: Theme.s3; top: parent.top
+                          topMargin: (Theme.headerHeight - height) / 2 }
+                buttons: window.detailPushed && !window.sidebarDocked ? window.leadingButtons : []
+            }
             ThreadPane {
+                id: threadPane
                 anchors.fill: parent
+                showsBack: window.detailPushed
+                onBackRequested: window.goBack()
+                leadingInset: detailColumn.startInset
                 trailingInset: detailControls.visible ? detailControls.width + Theme.s2 : 0
                 visible: window.detailTop === "thread" || window.detailTop === ""
                 onMediaRequested: (a, i, who) => mediaViewer.show(a, i, who)
             }
             ProfilePane {
+                id: profilePane
                 anchors.fill: parent
+                leadingInset: detailColumn.startInset
                 trailingInset: detailControls.visible ? detailControls.width + Theme.s2 : 0
                 visible: window.detailTop === "profile"
                 onOpenStatus: (id) => window.app.openThread(id)
@@ -2063,7 +2205,9 @@ ApplicationWindow {
                 onMessageRequested: (handle) => window.draft.compose(handle + " ", "direct")
             }
             SavedFeedPane {
+                id: savedPane
                 anchors.fill: parent
+                leadingInset: detailColumn.startInset
                 trailingInset: detailControls.visible ? detailControls.width + Theme.s2 : 0
                 visible: window.detailTop === "saved"
                 onOpenStatus: (id) => window.app.openThread(id)

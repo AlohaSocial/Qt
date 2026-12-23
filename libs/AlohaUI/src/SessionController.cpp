@@ -157,6 +157,8 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
     if (thread_ != nullptr) {
         connect(thread_, &ThreadModel::countChanged, this,
                 &SessionController::actionsChanged);
+        connect(thread_, &ThreadModel::loadingChanged, this,
+                &SessionController::actionsChanged);
     }
     connect(&profile_, &ProfileController::changed, this,
             &SessionController::actionsChanged);
@@ -718,6 +720,7 @@ void SessionController::leaveAccount()
     openThreadId_.clear();
     if (thread_ != nullptr) {
         thread_->clear();
+        thread_->setError({});
     }
     // The windows close; until they have, and if one does not, they hold
     // nothing of the account that left.
@@ -1987,7 +1990,10 @@ void SessionController::closeThread()
 {
     openThreadId_.clear();
     if (thread_ != nullptr) {
+        // Closed while it was loading, or after it failed: neither stays
+        // behind in the empty pane.
         thread_->clear();
+        thread_->setError({});
     }
 }
 
@@ -3253,7 +3259,9 @@ bool SessionController::actionEnabled(const QString& actionId) const
     if (actionId == QLatin1String("view.back")) {
         // Something in the detail column to go back from.
         return profile_.open() || saved_.open()
-            || (thread_ != nullptr && !thread_->focusedStatusId().isEmpty());
+            || (thread_ != nullptr
+                && (!thread_->focusedStatusId().isEmpty() || thread_->loading()
+                    || !thread_->error().isEmpty()));
     }
     if (actionId == QLatin1String("view.notifications")
         || actionId == QLatin1String("account.requests")) {

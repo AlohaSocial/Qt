@@ -10,13 +10,16 @@ Rectangle {
     id: root
     /// GNOME: the window buttons on the left, if the person has any there.
     property var leadingButtons: []
+    /// Over the window rather than in it: no material is behind it there.
+    property bool raised: false
     // Transparent where the platform draws a material behind the window.
-    color: Theme.sidebarFill
+    color: root.raised ? tokens.sidebarFill : Theme.sidebarFill
 
     property int currentMode: 0
     readonly property var app: session
     readonly property bool hasAccount: root.app.signedIn || root.app.sessionExpired
-    signal searchRequested()
+    /// The person picked a mode here, maybe the one already showing.
+    signal modeChosen(int mode)
     signal settingsRequested()
     signal statisticsRequested()
     signal yearRequested()
@@ -60,6 +63,17 @@ Rectangle {
     readonly property int newsMode: 9
     readonly property int discoverMode: 10
 
+    function choose(mode) {
+        if (root.modes[mode].signedIn && !root.app.signedIn) return
+        root.currentMode = mode
+        root.modeChosen(mode)
+    }
+    /// Puts the keyboard on the mode showing (the sidebar just opened).
+    function focusCurrent() {
+        const row = modeRows.itemAt(root.order.indexOf(root.currentMode))
+        if (row) row.forceActiveFocus(Qt.TabFocusReason)
+    }
+
     readonly property var enabledFeeds: root.app.settings.enabledFeeds
     /// Whether a mode is listed: not a feed, or a feed switched on.
     function shows(mode) {
@@ -84,7 +98,7 @@ Rectangle {
     Rectangle {
         anchors.fill: parent
         color: Theme.sidebarScrim
-        visible: chrome.vibrantSidebar
+        visible: chrome.vibrantSidebar && !root.raised
     }
 
     Rectangle {
@@ -142,9 +156,9 @@ Rectangle {
             // search pane now.
             Accessible.role: Accessible.Button
             Accessible.name: qsTr("Search")
-            Accessible.onPressAction: root.searchRequested()
+            Accessible.onPressAction: root.choose(root.searchMode)
             HoverHandler { cursorShape: Qt.PointingHandCursor }
-            TapHandler { onTapped: root.searchRequested() }
+            TapHandler { onTapped: root.choose(root.searchMode) }
 
             RowLayout {
                 anchors { fill: parent; leftMargin: 6; rightMargin: 6 }
@@ -169,6 +183,7 @@ Rectangle {
             Layout.fillWidth: true
             spacing: 2
             Repeater {
+                id: modeRows
                 model: root.order
                 delegate: Rectangle {
                     id: modeRow
@@ -201,9 +216,7 @@ Rectangle {
                     opacity: modeRow.mode.signedIn && !session.signedIn ? 0.45 : 1.0
                     HoverHandler { id: itemHover; cursorShape: Qt.PointingHandCursor }
                     TapHandler {
-                        onTapped: if (!modeRow.mode.signedIn || session.signedIn) {
-                            root.currentMode = modeRow.modeIndex
-                        }
+                        onTapped: root.choose(modeRow.modeIndex)
                     }
                     Accessible.role: Accessible.Button
                     Accessible.name: modeRow.mode.name
@@ -429,7 +442,7 @@ Rectangle {
         MenuItem {
             text: qsTr("Your lists")
             enabled: root.app.signedIn
-            onTriggered: root.currentMode = root.listsMode
+            onTriggered: root.choose(root.listsMode)
         }
         // G62, G63 — Nextcloud Social's own.
         MenuItem {

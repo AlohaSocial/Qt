@@ -482,7 +482,9 @@ private:
                 return hit;
             }
         }
-        const bool solid = root->flags().testFlag(QQuickItem::ItemHasContents);
+        const QVariant colour = root->property("color");   // an outline is not a cover
+        const bool solid = root->flags().testFlag(QQuickItem::ItemHasContents)
+                        && !(root->inherits("QQuickRectangle") && colour.value<QColor>().alpha() == 0);
         return solid && root->contains(root->mapFromScene(at)) ? root : nullptr;
     }
     static void removeCache()
