@@ -65,9 +65,12 @@ Item {
     }
 
     readonly property bool active: root.parent !== null && root.parent.activeFocus
-    onActiveChanged: if (root.active) root.reveal()
+    // Not at once: a list that scrolls may take the item for another post,
+    // and the focus with it, while it is still being given.
+    onActiveChanged: if (root.active) Qt.callLater(root.reveal)
     /// Brings the item into view, in whatever list or page scrolls it.
     function reveal() {
+        if (!root.active) return
         for (let p = root.parent.parent; p; p = p.parent) {
             if (!(p instanceof Flickable) || p.contentHeight <= p.height) continue
             const top = root.mapToItem(p, 0, 0).y
