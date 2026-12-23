@@ -167,6 +167,9 @@ ColumnLayout {
         }
         // The web app's words: "%n votes · Closed" or "· Ends {date}".
         Text {
+            // Never wider than its room: it would push the whole post out of it.
+            Layout.fillWidth: true
+            elide: Text.ElideRight
             textFormat: Text.PlainText
             text: !root.hasPoll ? ""
                   : qsTr("%n vote(s)", "", root.poll.votersCount >= 0 ? root.poll.votersCount
@@ -176,7 +179,6 @@ ColumnLayout {
             color: Theme.tertiaryLabel
             font.pointSize: Theme.caption
         }
-        Item { Layout.fillWidth: true }
         // G36 — an open poll is read again on request.
         Icon {
             visible: root.hasPoll && !root.poll.expired && root.canRefresh

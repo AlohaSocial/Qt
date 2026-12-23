@@ -511,7 +511,10 @@ private slots:
         }
         // The body opens the post.
         QQuickItem* row = app_->ofType(QStringLiteral("StatusRow"), app_->item(QStringLiteral("timeline")));
-        QTest::mouseClick(app_->window, Qt::LeftButton, {}, row->mapToScene(QPointF(row->width() - 20, 60)).toPoint());
+        QQuickItem* tea = app_->named(QStringLiteral("Tea"));   // the text ends just above it, in any font
+        QVERIFY(tea != nullptr);
+        const double y = row->mapFromItem(tea, QPointF()).y() - 8;
+        QTest::mouseClick(app_->window, Qt::LeftButton, {}, row->mapToScene(QPointF(row->width() - 20, y)).toPoint());
         QTRY_COMPARE(app_->thread.focusedStatusId(), QStringLiteral("1"));
     }
 
