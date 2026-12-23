@@ -192,13 +192,17 @@ bool takesOnlyTheNextcloudLogin(const QString& path, const QByteArray& method)
     return path.startsWith(QLatin1String("/api/v1/social/bluesky/"))
         || path == QLatin1String("/api/v1/timelines/bluesky")
         || path.startsWith(QLatin1String("/api/v1/review"))
+        || path == QLatin1String("/api/v1/migration/move") || path == QLatin1String("/api/v1/migration/aliases")
+        || path == QLatin1String("/api/v1/migration/announcement") || path == QLatin1String("/api/v1/account/delete")
+        || path.startsWith(QLatin1String("/api/v1/migration/people"))
         || (path.endsWith(QLatin1String("/calendar/import")) && method == "POST");
 }
 
 /// `#[PasswordConfirmationRequired]`.
 bool wantsThePasswordConfirmed(const QString& path, const QByteArray& method)
 {
-    return path == QLatin1String("/api/v1/social/bluesky/handle") && method == "POST";
+    return (path == QLatin1String("/api/v1/social/bluesky/handle") && method == "POST")
+        || (path == QLatin1String("/api/v1/migration/move") && method != "GET");
 }
 
 }  // namespace
@@ -527,6 +531,187 @@ std::optional<MockServer::Route> MockServer::socialRoute(const QString& rawPath,
             page.append(aPost(900 + (n * 7) % 53, QStringLiteral("Harbour %1").arg(n)));
         }
         return Route{200, json(page)};
+    }
+
+    if (path == QLatin1String("/api/v1/account/delete") && isPost) {
+        QString typed = body.value(u"confirm").toString().trimmed().toLower();
+        if (typed.startsWith(u'@')) {
+            typed.remove(0, 1);
+        }
+        if (typed != QLatin1String("alice") && typed != QLatin1String("alice@cloud.example")) {
+            return Route{422, json(QJsonObject{{QStringLiteral("status"), -1},
+                                               {QStringLiteral("error"), QStringLiteral("type alice@cloud.example to confirm that this is the account to delete")}})};
+        }
+        return Route{200, json(QJsonObject{{QStringLiteral("result"), QJsonObject{{QStringLiteral("deleted"), true}}}, {QStringLiteral("status"), 1}})};
+    }
+
+    // ---- Moving -------------------------------------------------------------------
+    const auto refusal = [](const QString& sentence, const char* code) {
+        return Route{422, json(QJsonObject{{QStringLiteral("error"), sentence}, {QStringLiteral("code"), QLatin1String(code)}})};
+    };
+    if (path.startsWith(QLatin1String("/api/v1/migration/move-in"))) {
+        const QString handle = body.value(u"handle").toString();
+        if (get) {
+            const QJsonObject none{{QStringLiteral("status"), QStringLiteral("none")}, {QStringLiteral("acct"), QString()}, {QStringLiteral("at"), 0},
+                                   {QStringLiteral("code"), QString()}, {QStringLiteral("error"), QString()}};
+            const QJsonObject now = state.value(u"finish").toObject(none);
+            QJsonObject next = now;
+            if (next.value(u"status") == QLatin1String("pending")) {
+                next[u"status"] = QStringLiteral("done");   // confirmed in the browser meanwhile
+                state[u"finish"] = next;
+            }
+            return Route{200, json(now)};
+        }
+        if (!handle.contains(u'@')) {
+            return refusal(QStringLiteral("this is not an account address"), "account-address-invalid");
+        }
+        if (path.endsWith(QLatin1String("/inspect"))) {
+            const auto readable = [](int total, bool yes) { return QJsonObject{{QStringLiteral("total"), total}, {QStringLiteral("readable"), yes}}; };
+            return Route{200, json(QJsonObject{{QStringLiteral("account"), QJsonObject{
+                {QStringLiteral("id"), QStringLiteral("https://old.example/@alice")}, {QStringLiteral("acct"), QStringLiteral("alice@old.example")},
+                {QStringLiteral("name"), QStringLiteral("Alice of old")}, {QStringLiteral("url"), QStringLiteral("https://old.example/@alice")},
+                {QStringLiteral("avatar"), QString()}, {QStringLiteral("following"), readable(12, false)}, {QStringLiteral("posts"), readable(340, true)},
+                {QStringLiteral("finishable"), true}}}})};
+        }
+        if (path.endsWith(QLatin1String("/finish"))) {
+            state[u"finish"] = QJsonObject{{QStringLiteral("status"), QStringLiteral("pending")}, {QStringLiteral("acct"), handle}, {QStringLiteral("at"), 0},
+                                           {QStringLiteral("code"), QString()}, {QStringLiteral("error"), QString()}};
+            return Route{200, json(QJsonObject{{QStringLiteral("authorize_url"), QStringLiteral("https://old.example/oauth/authorize?state=1")}})};
+        }
+        return Route{202, json(QJsonObject{{QStringLiteral("import"), QJsonObject{{QStringLiteral("id"), 60}, {QStringLiteral("kind"), QStringLiteral("move_in")}}}})};
+    }
+    if (path == QLatin1String("/api/v1/migration/move")) {
+        QJsonObject status = state.value(u"move").toObject({{QStringLiteral("moved_to"), QString()}, {QStringLiteral("moved_at"), QJsonValue()}, {QStringLiteral("can_move_at"), 0}});
+        if (isPost) {
+            const QString confirm = body.value(u"confirm").toString();
+            if ((confirm.startsWith(u'@') ? confirm.sliced(1) : confirm).toLower() != QLatin1String("alice@cloud.example")) {
+                return refusal(QStringLiteral("type your own handle, alice@cloud.example, to confirm the move"), "confirm-handle");
+            }
+            if (body.value(u"target").toString().contains(QLatin1String("noalias"))) {
+                return refusal(QStringLiteral("the new account does not list this one"), "alias-missing");
+            }
+            status = {{QStringLiteral("moved_to"), QStringLiteral("https://new.example/@alice")}, {QStringLiteral("moved_at"), 1766000000},
+                      {QStringLiteral("can_move_at"), 1766000000 + 30 * 86400}};
+        } else if (method == "DELETE") {
+            status[u"moved_to"] = QString();
+        }
+        state[u"move"] = status;
+        if (isPost) {
+            status[u"target"] = QJsonObject{{QStringLiteral("acct"), QStringLiteral("alice@new.example")}, {QStringLiteral("url"), QStringLiteral("https://new.example/@alice")}};
+        }
+        return Route{200, json(status)};
+    }
+    if (path == QLatin1String("/api/v1/migration/aliases")) {
+        QJsonArray aliases = state.value(u"aliases").toArray();
+        const QString alias = isPost ? body.value(u"alias").toString() : query.queryItemValue(QStringLiteral("alias"), QUrl::FullyDecoded);
+        if (isPost) {
+            if (!alias.contains(u'@')) {
+                return refusal(QStringLiteral("this is not an account address"), "account-address-invalid");
+            }
+            aliases.append(QStringLiteral("https://%1/@%2").arg(alias.section(u'@', -1), alias.section(u'@', -2, -2)));   // kept as the actor's id
+        } else if (method == "DELETE") {
+            const auto gone = std::ranges::find(aliases, QJsonValue(alias));
+            if (gone != aliases.end()) {
+                aliases.erase(gone);
+            }
+        }
+        state[u"aliases"] = aliases;
+        return Route{200, json(QJsonObject{{QStringLiteral("aliases"), aliases}})};
+    }
+    if (path == QLatin1String("/api/v1/migration/announcement") && get) {
+        return Route{200, json(QJsonObject{{QStringLiteral("handle"), QStringLiteral("@alice@cloud.example")}, {QStringLiteral("url"), QStringLiteral("https://cloud.example/@alice")},
+                                           {QStringLiteral("text"), QStringLiteral("I've moved to the fediverse.")}})};
+    }
+    if (path == QLatin1String("/api/v1/migration/people") && isPost) {
+        QJsonArray handles;
+        for (int n = 0; n < 30; ++n) {
+            handles.append(QStringLiteral("person%1@threads.net").arg(n));
+        }
+        return Route{200, json(QJsonObject{{QStringLiteral("handles"), handles}})};
+    }
+    if (path == QLatin1String("/api/v1/migration/people/find") && isPost) {
+        const QJsonArray batch = body.value(u"handles").toArray();
+        QJsonArray found;
+        if (!batch.isEmpty()) {
+            found.append(QJsonObject{{QStringLiteral("handle"), batch.first()}, {QStringLiteral("name"), QStringLiteral("Somebody")},
+                                     {QStringLiteral("url"), QStringLiteral("https://threads.net/x")}, {QStringLiteral("avatar"), QString()}});
+        }
+        return Route{200, json(QJsonObject{{QStringLiteral("checked"), std::min<qsizetype>(batch.size(), 25)}, {QStringLiteral("found"), found}})};
+    }
+
+    // ---- Bringing things here -----------------------------------------------------
+    if (path == QLatin1String("/api/v1/migration/video") && isPost) {
+        const QString url = body.value(u"url").toString();
+        const auto refuse = [](const char* sentence, const char* code) {
+            return Route{422, json(QJsonObject{{QStringLiteral("error"), QLatin1String(sentence)}, {QStringLiteral("code"), QLatin1String(code)}})};
+        };
+        if (!url.startsWith(QLatin1String("http"))) {
+            return refuse("that is not a video address", "video-address-invalid");
+        }
+        return Route{200, json(QJsonObject{{QStringLiteral("imported"), url.endsWith(QLatin1String("again")) ? 0 : 1}, {QStringLiteral("skipped"), 0},
+                                           {QStringLiteral("already"), url.endsWith(QLatin1String("again")) ? 1 : 0}, {QStringLiteral("media"), 1},
+                                           {QStringLiteral("failed"), 0}, {QStringLiteral("failures"), QJsonArray{}}, {QStringLiteral("total"), 1}})};
+    }
+    if (path.startsWith(QLatin1String("/api/v1/migration/imports"))) {
+        QJsonArray jobs = state.value(u"imports").toArray();
+        if (method == "DELETE") {
+            const int id = path.section(u'/', -1).toInt();
+            const auto gone = std::ranges::find_if(jobs, [&](const QJsonValue& job) {
+                return job[u"id"].toInt() == id && (job[u"status"] == QLatin1String("done") || job[u"status"] == QLatin1String("failed"));
+            });
+            if (gone == jobs.end()) {
+                return Route{404, json(QJsonObject{{QStringLiteral("error"), QStringLiteral("no finished import of yours has that id")},
+                                                   {QStringLiteral("code"), QStringLiteral("import-not-found")}})};
+            }
+            jobs.erase(gone);
+            state[u"imports"] = jobs;
+        } else {
+            // The background job is done by the time it is asked about again.
+            QJsonArray later;
+            for (QJsonValue each : std::as_const(jobs)) {
+                QJsonObject job = each.toObject();
+                if (job.value(u"status") == QLatin1String("queued")) {
+                    job[u"status"] = QStringLiteral("running");
+                    job[u"total"] = 4;
+                    job[u"done"] = 1;
+                } else if (job.value(u"status") == QLatin1String("running")) {
+                    job[u"status"] = QStringLiteral("done");
+                    job[u"done"] = 2;
+                    job[u"skipped"] = 1;
+                    job[u"failed"] = 1;
+                    job[u"report"] = QJsonObject{{QStringLiteral("failed"), QJsonObject{{QStringLiteral("gone@old.example"), QStringLiteral("not found")}}}};
+                }
+                later.append(job);
+            }
+            state[u"imports"] = later;
+        }
+        return Route{200, json(QJsonObject{{QStringLiteral("imports"), jobs}})};
+    }
+    static const QStringList imported{QStringLiteral("import"), QStringLiteral("follows"), QStringLiteral("blocks"), QStringLiteral("bookmarks"),
+                                      QStringLiteral("domain_blocks"), QStringLiteral("mutes"), QStringLiteral("lists"), QStringLiteral("posts")};
+    if (path.startsWith(QLatin1String("/api/v1/migration/")) && imported.contains(path.section(u'/', 4)) && isPost) {
+        if (!request.body.contains("name=\"file\"; filename=\"")) {
+            return Route{400, json(QJsonObject{{QStringLiteral("error"), QStringLiteral("no file was uploaded")}, {QStringLiteral("code"), QStringLiteral("no-file")}})};
+        }
+        const QString kind = path.section(u'/', 4) == QLatin1String("import") ? QStringLiteral("archive") : path.section(u'/', 4);
+        if (kind == QLatin1String("archive") && !request.body.contains("PK")) {
+            return Route{400, json(QJsonObject{{QStringLiteral("error"), QStringLiteral("this is not a zip archive")},
+                                               {QStringLiteral("code"), QStringLiteral("archive-unreadable")}})};
+        }
+        QJsonArray jobs = state.value(u"imports").toArray();
+        for (const QJsonValue& job : std::as_const(jobs)) {
+            if (job[u"kind"] == kind && (job[u"status"] == QLatin1String("queued") || job[u"status"] == QLatin1String("running"))) {
+                return Route{409, json(QJsonObject{{QStringLiteral("error"), QStringLiteral("an import of this kind is already running; wait for it to finish")},
+                                                   {QStringLiteral("code"), QStringLiteral("import-running")}})};
+            }
+        }
+        const QJsonObject job{{QStringLiteral("id"), 40 + jobs.size()}, {QStringLiteral("kind"), kind}, {QStringLiteral("status"), QStringLiteral("queued")},
+                              {QStringLiteral("total"), 0}, {QStringLiteral("done"), 0}, {QStringLiteral("skipped"), 0}, {QStringLiteral("failed"), 0},
+                              {QStringLiteral("report"), QJsonObject{}}, {QStringLiteral("options"), QJsonObject{}},
+                              {QStringLiteral("created_at"), QStringLiteral("2026-12-22T10:00:00Z")}, {QStringLiteral("updated_at"), QStringLiteral("2026-12-22T10:00:00Z")}};
+        jobs.prepend(job);
+        state[u"imports"] = jobs;
+        return Route{202, json(QJsonObject{{QStringLiteral("import"), job}})};
     }
 
     // ---- About one post ---------------------------------------------------------

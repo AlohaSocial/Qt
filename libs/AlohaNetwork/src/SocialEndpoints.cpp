@@ -4,6 +4,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QUrl>
+#include <QUuid>
 
 namespace aloha::network::social {
 namespace {
@@ -14,6 +15,9 @@ using Method = Endpoint::Method;
 constexpr int kExportTimeoutMs = 10 * 60 * 1000;
 /// Counting statistics afresh walks up to 2,000 posts.
 constexpr int kCountingTimeoutMs = 2 * 60 * 1000;
+
+/// A server checks the archive it was sent before it answers.
+constexpr int kUploadTimeoutMs = 10 * 60 * 1000;
 
 Endpoint route(Method method, const QString& path)
 {
@@ -35,6 +39,23 @@ Endpoint login(Method method, const QString& path)
 Endpoint withBody(Endpoint e, const QJsonObject& body)
 {
     e.withJsonBody(body);
+    return e;
+}
+
+/// One file as the multipart part `file`. The boundary is random, so nothing in
+/// the file can carry it.
+Endpoint withFile(Endpoint e, const QByteArray& content, const QString& name)
+{
+    const QByteArray boundary = "AlohaBoundary" + QUuid::createUuid().toByteArray(QUuid::Id128);
+    QString safe = name;
+    safe.removeIf([](QChar c) { return c == u'"' || c == u'\r' || c == u'\n' || c == u'\\'; });
+    e.body.reserve(content.size() + 256);
+    e.body += "--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"" + safe.toUtf8()
+            + "\"\r\nContent-Type: application/octet-stream\r\n\r\n";
+    e.body += content;
+    e.body += "\r\n--" + boundary + "--\r\n";
+    e.contentType = "multipart/form-data; boundary=" + boundary;
+    e.timeoutMs = kUploadTimeoutMs;
     return e;
 }
 
@@ -206,6 +227,121 @@ Endpoint collectionItems(const QString& id)
 {
     Endpoint e = route(Method::Get, QStringLiteral("api/v1/collections/%1/items").arg(segment(id)));
     e.paging = Endpoint::Paging::Offset;
+    return e;
+}
+
+// -- Bringing things here -----------------------------------------------------------------
+
+Endpoint importFile(const QString& kind, const QByteArray& content, const QString& name, bool fetchMedia)
+{
+    const QString last = kind == QLatin1String("archive") ? QStringLiteral("import") : kind;
+    Endpoint e = withFile(route(Method::Post, QStringLiteral("api/v1/migration/") + segment(last)), content, name);
+    // The server fetches the pictures of the posts unless told not to.
+    e.withQueryIf(kind == QLatin1String("posts") && !fetchMedia, QStringLiteral("fetch_media"), QStringLiteral("0"));
+    return e;
+}
+
+Endpoint importVideo(const QString& url, bool fetchMedia)
+{
+    Endpoint e = withBody(route(Method::Post, QStringLiteral("api/v1/migration/video")),
+                          {{QStringLiteral("url"), url},
+                           {QStringLiteral("fetch_media"), fetchMedia ? QStringLiteral("1") : QStringLiteral("0")}});
+    e.timeoutMs = kUploadTimeoutMs;   // it fetches the film while it waits
+    return e;
+}
+
+Endpoint imports() { return route(Method::Get, QStringLiteral("api/v1/migration/imports")); }
+
+Endpoint dismissImport(const QString& id)
+{
+    return route(Method::Delete, QStringLiteral("api/v1/migration/imports/") + segment(id));
+}
+
+// -- Moving --------------------------------------------------------------------------------
+
+Endpoint inspectOldAccount(const QString& handle)
+{
+    Endpoint e = withBody(route(Method::Post, QStringLiteral("api/v1/migration/move-in/inspect")),
+                          {{QStringLiteral("handle"), handle}});
+    e.timeoutMs = kCountingTimeoutMs;   // it asks the other server
+    return e;
+}
+
+Endpoint moveIn(const QString& handle, bool follows, bool posts, bool fetchMedia)
+{
+    const auto flag = [](bool on) { return on ? QStringLiteral("1") : QStringLiteral("0"); };
+    Endpoint e = withBody(route(Method::Post, QStringLiteral("api/v1/migration/move-in")),
+                          {{QStringLiteral("handle"), handle},
+                           {QStringLiteral("follows"), flag(follows)},
+                           {QStringLiteral("posts"), flag(posts)},
+                           {QStringLiteral("fetch_media"), flag(fetchMedia)}});
+    e.timeoutMs = kCountingTimeoutMs;
+    return e;
+}
+
+Endpoint finishMoveIn(const QString& handle)
+{
+    Endpoint e = withBody(route(Method::Post, QStringLiteral("api/v1/migration/move-in/finish")),
+                          {{QStringLiteral("handle"), handle}});
+    e.timeoutMs = kCountingTimeoutMs;
+    return e;
+}
+
+Endpoint finishMoveInStatus() { return route(Method::Get, QStringLiteral("api/v1/migration/move-in/finish")); }
+
+Endpoint moveStatus() { return login(Method::Get, QStringLiteral("api/v1/migration/move")); }
+
+Endpoint moveAway(const QString& target, const QString& confirm, const QString& bluesky, const QString& password)
+{
+    Endpoint e = withBody(login(Method::Post, QStringLiteral("api/v1/migration/move")),
+                          {{QStringLiteral("target"), target},
+                           {QStringLiteral("confirm"), confirm},
+                           {QStringLiteral("bluesky"), bluesky}});
+    e.password = password;
+    e.timeoutMs = kCountingTimeoutMs;
+    return e;
+}
+
+Endpoint undoMove(const QString& password)
+{
+    Endpoint e = login(Method::Delete, QStringLiteral("api/v1/migration/move"));
+    e.password = password;
+    return e;
+}
+
+Endpoint aliases() { return login(Method::Get, QStringLiteral("api/v1/migration/aliases")); }
+
+Endpoint addAlias(const QString& alias)
+{
+    return withBody(login(Method::Post, QStringLiteral("api/v1/migration/aliases")), {{QStringLiteral("alias"), alias}});
+}
+
+Endpoint removeAlias(const QString& alias)
+{
+    Endpoint e = login(Method::Delete, QStringLiteral("api/v1/migration/aliases"));
+    e.withQuery(QStringLiteral("alias"), alias);
+    return e;
+}
+
+Endpoint peopleInArchive(const QByteArray& content, const QString& name)
+{
+    return withFile(login(Method::Post, QStringLiteral("api/v1/migration/people")), content, name);
+}
+
+Endpoint findPeople(const QStringList& handles)
+{
+    Endpoint e = withBody(login(Method::Post, QStringLiteral("api/v1/migration/people/find")),
+                          {{QStringLiteral("handles"), QJsonArray::fromStringList(handles)}});
+    e.timeoutMs = kCountingTimeoutMs;   // each is a question to another server
+    return e;
+}
+
+Endpoint announcement() { return login(Method::Get, QStringLiteral("api/v1/migration/announcement")); }
+
+Endpoint deleteAccount(const QString& confirm)
+{
+    Endpoint e = withBody(login(Method::Post, QStringLiteral("api/v1/account/delete")), {{QStringLiteral("confirm"), confirm}});
+    e.timeoutMs = kCountingTimeoutMs;
     return e;
 }
 

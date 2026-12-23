@@ -21,6 +21,7 @@
 
 namespace aloha::ui {
 
+class AccountMoving;
 class ForYou;
 
 class ServerPages : public QObject {
@@ -30,6 +31,8 @@ class ServerPages : public QObject {
     Q_PROPERTY(bool available READ available NOTIFY accountChanged)
     /// What shapes the "For you" feed.
     Q_PROPERTY(aloha::ui::ForYou* forYou READ forYou CONSTANT)
+    /// Imports from elsewhere.
+    Q_PROPERTY(aloha::ui::AccountMoving* moving READ moving CONSTANT)
 
 public:
     explicit ServerPages(QObject* parent = nullptr);
@@ -39,6 +42,7 @@ public:
     void setAccount(network::ApiClient* client, const QString& accountId, const QString& username);
     [[nodiscard]] bool available() const { return client_ != nullptr; }
     [[nodiscard]] ForYou* forYou() const { return forYou_; }
+    [[nodiscard]] AccountMoving* moving() const { return moving_; }
 
     /// Brings up a page by name, from a menu, the palette or another page:
     /// "statistics", "year", "week", "delivery", … (ServerPagesHost.qml).
@@ -175,11 +179,15 @@ Q_SIGNALS:
     /// it follows. A null value takes the key out (Status::social).
     /// The signed-in person's profile shows something else now.
     void ownProfileChanged();
+    /// The account with this local id is gone from its server.
+    void accountDeleted(const QString& accountId);
     void postAmended(const QString& statusId, const QJsonObject& social);
 
 private:
     friend class ForYou;
+    friend class AccountMoving;
     ApiCall* call(const network::Endpoint& endpoint, ApiCall::Shape shape = {});
+    ApiCall* prepared(ApiCall::Prepare prepare, ApiCall::Shape shape = {});
     QObject* download(const network::Endpoint& endpoint, const QUrl& file);
     static ApiCall* forQml(ApiCall* call);
     /// The call, with its answer handed on as postAmended().
@@ -193,6 +201,7 @@ private:
     /// they with it, when another account comes.
     QObject* calls_ = nullptr;
     ForYou* forYou_;
+    AccountMoving* moving_;
 };
 
 }  // namespace aloha::ui

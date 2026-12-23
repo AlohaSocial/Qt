@@ -16,7 +16,8 @@ Item {
     readonly property var kinds: ({
         "bluesky": blueskyPage, "statistics": statisticsPage, "year": yearPage, "delivery": deliveryPage,
         "interests": interestsPage, "memories": memoriesPage, "tag-people": tagPeoplePage,
-        "starter-packs": starterPacksPage, "featured-tags": featuredTagsPage
+        "starter-packs": starterPacksPage, "featured-tags": featuredTagsPage,
+        "moving": movingPage, "delete-account": deleteAccountPage
     })
 
     /// What Ctrl+K offers: [{page, title}].
@@ -27,7 +28,9 @@ Item {
         { page: "year", title: qsTr("Your year") },
         { page: "memories", title: qsTr("On this day") },
         { page: "starter-packs", title: qsTr("Starter packs") },
-        { page: "featured-tags", title: qsTr("Featured hashtags") }
+        { page: "featured-tags", title: qsTr("Featured hashtags") },
+        { page: "moving", title: qsTr("Moving your account") },
+        { page: "delete-account", title: qsTr("Delete account") }
     ]
 
     function open(page, about) {
@@ -59,5 +62,7 @@ Item {
     Component { id: tagPeoplePage; TagPeopleWindow {} }
     Component { id: starterPacksPage; StarterPacksWindow { onOpenProfile: (id) => root.showProfile(id) } }
     Component { id: featuredTagsPage; FeaturedTagsWindow {} }
+    Component { id: movingPage; MovingWindow {} }
+    Component { id: deleteAccountPage; DeleteAccountWindow {} }
     Component { id: interestsPage; InterestsWindow { onOpenTag: (name) => root.showTag(name) } }
 }

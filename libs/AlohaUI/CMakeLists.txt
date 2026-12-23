@@ -23,6 +23,7 @@ aloha_library(AlohaUI
         src/StoriesController.cpp
         src/GettingStartedController.cpp
         src/ApiCall.cpp
+        src/AccountMoving.cpp
         src/ForYou.cpp
         src/ServerPages.cpp
         src/VideoDetails.cpp
@@ -85,6 +86,7 @@ aloha_library(AlohaUI
         include/aloha/ui/StoriesController.h
         include/aloha/ui/GettingStartedController.h
         include/aloha/ui/ApiCall.h
+        include/aloha/ui/AccountMoving.h
         include/aloha/ui/ForYou.h
         include/aloha/ui/ServerPages.h
         include/aloha/ui/VideoDetails.h

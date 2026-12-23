@@ -112,6 +112,13 @@ set(ALOHA_QML
     ForYouUndo.qml
     InterestsWindow.qml
     MemoriesWindow.qml
+    MovingWindow.qml
+    DeleteAccountWindow.qml
+    MovingHere.qml
+    MovingAway.qml
+    AccountAliases.qml
+    PeopleElsewhere.qml
+    BringThingsHere.qml
     PersonLine.qml
     PostExtras.qml
     PostLine.qml

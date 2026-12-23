@@ -9,6 +9,7 @@
 #include <QJsonObject>
 #include <QSignalSpy>
 #include <QTemporaryDir>
+#include <QTemporaryFile>
 #include <QTest>
 #include <QUrlQuery>
 
@@ -18,6 +19,7 @@
 #include "aloha/ui/ForYou.h"
 #include "aloha/ui/ServerPages.h"
 #include "aloha/ui/VideoDetails.h"
+#include "aloha/ui/AccountMoving.h"
 #include "aloha/ui/TimelineModel.h"
 
 using namespace aloha;
@@ -32,6 +34,7 @@ struct Answer {
     QString error;
     int status = 0;
     bool needsNextcloud = false;
+    QString code;
     [[nodiscard]] QVariantMap map() const { return data.toMap(); }
     [[nodiscard]] QVariantList list() const { return data.toList(); }
 };
@@ -55,7 +58,7 @@ private:
         Answer a;
         bool done = false;
         connect(call, &ApiCall::finished, call, [&](bool ok, const QVariant& data, const QString& error) {
-            a = {ok, data, error, call->status(), call->needsNextcloud()};
+            a = {ok, data, error, call->status(), call->needsNextcloud(), call->code()};
             done = true;
         });
         [&] { QTRY_VERIFY(done); }();
@@ -280,6 +283,165 @@ private Q_SLOTS:
         QVERIFY(!video::secondsIn(QStringLiteral("999999:00")));
         QCOMPARE(video::secondsIn(QStringLiteral("90:05")), 5405.0);
         QCOMPARE(video::clock(-4), QStringLiteral("0:00"));
+    }
+
+    // -- Bringing things here ----------------------------------------------------------
+
+    void aListIsSentAsItsFileAndWatched()
+    {
+        QTemporaryDir dir;
+        const auto file = [&](const QString& name, const QByteArray& content) {
+            QFile out(dir.filePath(name));
+            [&] { QVERIFY(out.open(QIODevice::WriteOnly)); }();
+            out.write(content);
+            return QUrl::fromLocalFile(out.fileName());
+        };
+        AccountMoving* moving = pages_->moving();
+        // Quotes would end the name early in the request. Windows has no such files.
+#ifdef Q_OS_WIN
+        const QString name = QStringLiteral("following accounts.csv");
+#else
+        const QString name = QStringLiteral("following \"accounts\".csv");
+#endif
+        const QUrl follows = file(name, "Account address\nbob@old.example\n");
+        const Answer sent = ask(moving->bring(QStringLiteral("follows"), follows, true));
+        QVERIFY2(sent.ok, qPrintable(sent.error));
+        QCOMPARE(sent.status, 202);
+        QVERIFY(lastPath().endsWith(QLatin1String("/api/v1/migration/follows")));
+        QCOMPARE(lastAuth(), kBearer);
+        QVERIFY(server_->requests().last().body.contains("bob@old.example\n"));
+        QVERIFY(server_->requests().last().body.contains("filename=\"following accounts.csv\""));
+
+        const Answer again = ask(moving->bring(QStringLiteral("follows"), follows, true));
+        QCOMPARE(again.status, 409);
+        QCOMPARE(again.code, QStringLiteral("import-running"));
+        QVERIFY(AccountMoving::reason(again.code, again.error) != again.error);
+        QCOMPARE(AccountMoving::reason(QStringLiteral("something-new"), again.error), again.error);
+
+        QVERIFY(ask(moving->imports()).list().first().toMap().value(QStringLiteral("active")).toBool());
+        ask(moving->imports());
+        const QVariantMap done = ask(moving->imports()).list().first().toMap();
+        QVERIFY(!done.value(QStringLiteral("active")).toBool());
+        QCOMPARE(done.value(QStringLiteral("title")).toString(), QStringLiteral("People you follow"));
+        QCOMPARE(done.value(QStringLiteral("lines")).toStringList(), QStringList{QStringLiteral("gone@old.example: not found")});
+        QVERIFY(ask(moving->dismissImport(done.value(QStringLiteral("id")).toString())).list().isEmpty());
+    }
+
+    void whatCannotBeSentIsSaidHere()
+    {
+        const qsizetype before = server_->requests().size();
+        const Answer missing = ask(pages_->moving()->bring(QStringLiteral("blocks"), QUrl::fromLocalFile(QStringLiteral("/nowhere/at/all.csv")), true));
+        QVERIFY(!missing.ok);
+        QTemporaryFile large;
+        QVERIFY(large.open());
+        QVERIFY(large.resize(11 * 1024 * 1024));
+        const Answer tooLarge = ask(pages_->moving()->bring(QStringLiteral("blocks"), QUrl::fromLocalFile(large.fileName()), true));
+        QVERIFY(tooLarge.error.contains(QStringLiteral("10 MB")));
+        QCOMPARE(server_->requests().size(), before);
+        // An archive may be ten times that; this one is no ZIP.
+        const Answer archive = ask(pages_->moving()->bring(QStringLiteral("archive"), QUrl::fromLocalFile(large.fileName()), true));
+        QCOMPARE(archive.code, QStringLiteral("archive-unreadable"));
+        QVERIFY(lastPath().endsWith(QLatin1String("/migration/import")));
+        // Pictures of posts are the only ones there is a choice about.
+        QVERIFY(ask(pages_->moving()->bring(QStringLiteral("posts"), QUrl::fromLocalFile(large.fileName()), false)).ok);
+        QCOMPARE(server_->requests().last().url.query(), QStringLiteral("fetch_media=0"));
+    }
+
+    void aVideoIsBroughtByItsAddress()
+    {
+        const Answer brought = ask(pages_->moving()->bringVideo(QStringLiteral(" https://tube.example/w/1 "), false));
+        QCOMPARE(brought.map().value(QStringLiteral("imported")).toInt(), 1);
+        QCOMPARE(lastBody(), (QJsonObject{{QStringLiteral("url"), QStringLiteral("https://tube.example/w/1")}, {QStringLiteral("fetch_media"), QStringLiteral("0")}}));
+        QCOMPARE(ask(pages_->moving()->bringVideo(QStringLiteral("tube"), true)).code, QStringLiteral("video-address-invalid"));
+    }
+
+    // -- Moving ------------------------------------------------------------------------
+
+    void movingHereFromAnOldAccount()
+    {
+        AccountMoving* moving = pages_->moving();
+        QCOMPARE(ask(moving->inspect(QStringLiteral("nobody"))).code, QStringLiteral("account-address-invalid"));
+        const QVariantMap old = ask(moving->inspect(QStringLiteral(" alice@old.example "))).map();
+        QCOMPARE(lastBody().value(u"handle").toString(), QStringLiteral("alice@old.example"));
+        QCOMPARE(old.value(QStringLiteral("acct")).toString(), QStringLiteral("alice@old.example"));
+        QCOMPARE(ask(moving->moveHere(QStringLiteral("alice@old.example"), false, true, true)).status, 202);
+        QCOMPARE(lastBody(), (QJsonObject{{QStringLiteral("handle"), QStringLiteral("alice@old.example")}, {QStringLiteral("follows"), QStringLiteral("0")},
+                                          {QStringLiteral("posts"), QStringLiteral("1")}, {QStringLiteral("fetch_media"), QStringLiteral("1")}}));
+        QCOMPARE(lastAuth(), kBearer);
+        QCOMPARE(ask(moving->finishStatus()).map().value(QStringLiteral("status")).toString(), QStringLiteral("none"));
+        QVERIFY(ask(moving->finishMoveHere(QStringLiteral("alice@old.example"))).data.toString().startsWith(QLatin1String("https://old.example/oauth/")));
+        QCOMPARE(ask(moving->finishStatus()).map().value(QStringLiteral("status")).toString(), QStringLiteral("pending"));
+    }
+
+    void aliasesTakeTheNextcloudLogin()
+    {
+        AccountMoving* moving = pages_->moving();
+        QVERIFY(ask(moving->aliases()).needsNextcloud);
+        connectNextcloud();
+        QCOMPARE(ask(moving->addAlias(QStringLiteral("alice@old.example"))).list(), QVariantList{QStringLiteral("https://old.example/@alice")});
+        QCOMPARE(lastAuth(), kAppPassword);
+        QVERIFY(ask(moving->removeAlias(QStringLiteral("https://old.example/@alice"))).list().isEmpty());
+    }
+
+    void movingAwayWantsTheHandleAndThePassword()
+    {
+        AccountMoving* moving = pages_->moving();
+        connectNextcloud();
+        QCOMPARE(ask(moving->ownHandle()).data.toString(), QStringLiteral("alice@cloud.example"));
+        QVERIFY(AccountMoving::isHandle(QStringLiteral(" @Alice@Cloud.example "), QStringLiteral("alice@cloud.example")));
+        QVERIFY(!AccountMoving::isHandle(QStringLiteral("alice"), QStringLiteral("alice@cloud.example")));
+        QVERIFY(!AccountMoving::isHandle({}, {}));
+        QVERIFY(ask(moving->moveStatus()).map().value(QStringLiteral("mayMove")).toBool());
+
+        const QString target = QStringLiteral("alice@new.example");
+        const QString own = QStringLiteral("alice@cloud.example");
+        const QString password = QStringLiteral("nextcloud-password");
+        QVERIFY(!ask(moving->moveAway(target, own, QStringLiteral("keep"), QStringLiteral("wrong"))).ok);
+        QCOMPARE(ask(moving->moveAway(target, QStringLiteral("alice"), QStringLiteral("keep"), password)).code, QStringLiteral("confirm-handle"));
+        QCOMPARE(ask(moving->moveAway(QStringLiteral("alice@noalias.example"), own, QStringLiteral("keep"), password)).code, QStringLiteral("alias-missing"));
+        QSignalSpy changed(pages_.get(), &ServerPages::ownProfileChanged);
+        const Answer moved = ask(moving->moveAway(target, own, QStringLiteral("keep"), password));
+        QCOMPARE(moved.map().value(QStringLiteral("movedTo")).toString(), QStringLiteral("https://new.example/@alice"));
+        QCOMPARE(lastBody(), (QJsonObject{{QStringLiteral("target"), target}, {QStringLiteral("confirm"), own}, {QStringLiteral("bluesky"), QStringLiteral("keep")}}));
+        QCOMPARE(changed.count(), 1);
+        QVERIFY(ask(moving->undoMove(password)).map().value(QStringLiteral("movedTo")).toString().isEmpty());
+        // Once only: what follows goes out with the app password again.
+        ask(moving->moveStatus());
+        QCOMPARE(lastAuth(), kAppPassword);
+    }
+
+    void peopleOfAnArchiveAreLookedUpAndFollowed()
+    {
+        QTemporaryFile archive;
+        QVERIFY(archive.open());
+        archive.write("PK");
+        archive.flush();
+        AccountMoving* moving = pages_->moving();
+        const QUrl file = QUrl::fromLocalFile(archive.fileName());
+        QVERIFY(ask(moving->peopleIn(file)).needsNextcloud);
+        connectNextcloud();
+        const QStringList handles = ask(moving->peopleIn(file)).data.toStringList();
+        QCOMPARE(handles.size(), 30);
+        QCOMPARE(ask(moving->findPeople(handles)).map().value(QStringLiteral("checked")).toInt(), 25);
+        QVERIFY(ask(moving->follow({QStringLiteral("person0@threads.net"), QStringLiteral("a\"b,c")})).ok);
+        QVERIFY(server_->requests().last().body.contains("\r\n\r\nAccount address\nperson0@threads.net\n\r\n"));
+    }
+
+    void anAccountIsDeletedByItsHandle()
+    {
+        AccountMoving* moving = pages_->moving();
+        QSignalSpy deleted(pages_.get(), &ServerPages::accountDeleted);
+        QVERIFY(ask(moving->deleteAccount(QStringLiteral("alice@cloud.example"))).needsNextcloud);
+        connectNextcloud();
+        const Answer wrong = ask(moving->deleteAccount(QStringLiteral("bob")));
+        QCOMPARE(wrong.status, 422);
+        QVERIFY(wrong.error.contains(QStringLiteral("alice@cloud.example")));
+        QCOMPARE(deleted.count(), 0);
+        // Another account is shown before the answer comes: it still counts.
+        moving->deleteAccount(QStringLiteral("@alice@cloud.example"));
+        pages_->setAccount(client_.get(), QStringLiteral("2"), QStringLiteral("bob"));
+        QTRY_COMPARE(deleted.count(), 1);
+        QCOMPARE(deleted.first().first().toString(), QStringLiteral("1"));
     }
 
     // -- About one post ---------------------------------------------------------------

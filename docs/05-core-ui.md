@@ -540,7 +540,7 @@ profile asks first, like one from a post. Edit profile (`ProfileEditor`) reads
 `verify_credentials`' source, sends only what changed as multipart, re-encodes
 pictures from pixels (no EXIF or GPS) and can remove the picture and banner;
 when the server owns the name and picture the rest still saves. **Not built:**
-Posts & Replies, Collections and Stories tabs; Add to list and Mention from the
+Posts & Replies and Stories tabs; Add to list and Mention from the
 menu wait for G76 and G46.
 
 ## 7. Notifications
@@ -937,6 +937,28 @@ here; GAPS.md numbers name each part.
 - **Nextcloud Social's own pages.** Each is a `ServerPageWindow` made by
   `ServerPagesHost`, opened by name (`session.pages.open("statistics")`) from a
   menu, Settings or Ctrl+K. It closes when another account is shown.
+- **For you (2026-12-22).** Each post says why it is there. "For you settings"
+  (sliders beside the feeds, Ctrl+K) pauses the learning, shows and removes
+  what was learned, and starts over; a post's menu has "Show fewer like this"
+  with an undo. `ForYou` tells the server what was opened and what was scrolled
+  past, in batches, and nothing before the person has seen the notice. How long
+  a short was watched is not sent.
+- **About a post, on Nextcloud Social only (2026-12-22).** `Status::social`
+  keeps the keys only this server has, and the store with it: the place (opens
+  what else was posted there), who is named in a picture, a reply its author's
+  thread put away, who may reply and quote. All of them change from the post's
+  menu.
+- **Discover and profiles (2026-12-22).** Starter packs, and the popular photos
+  and videos as a grid; on a profile its collections, and on your own the
+  featured hashtags with "Edit…". The server has no route to make a pack.
+- **Watch page (2026-12-22).** Title, facts, chapters and the maker's support
+  line from the post's `video`; chapters written into a description work on any
+  server (`VideoDetails`).
+- **Moving (2026-12-22).** `MovingWindow`: a copy, imports with their progress,
+  moving here by the old handle, aliases, moving away, people from an Instagram
+  archive. `DeleteAccountWindow` deletes the Social account. `AccountMoving`
+  asks for both and says the server's refusals by their code. Moving the
+  Bluesky identity along is not offered.
 - **Catch up (G27).** View → Catch Up: My Feed since the visit began, by
   person and kind, newest or most talked about.
 - **Pinned feeds (G26).** Lists, hashtag groups (any / all / none, local),

@@ -168,9 +168,16 @@ ColumnLayout {
     VideoChannels { visible: root.social }
     SettingsLabel { visible: root.social; text: qsTr("Take a copy") }
     YourData { visible: root.social }
-    SettingsHint {
+    Button {
         visible: root.social
-        text: qsTr("Moving to or from another server, and deleting the account, are done on "
-                   + "the web, where your server can ask who you are.")
+        text: qsTr("Moving your account…")
+        flat: true
+        onClicked: session.pages.open("moving")
+    }
+    Button {
+        visible: root.social
+        text: qsTr("Delete this Social account…")
+        flat: true
+        onClicked: session.pages.open("delete-account")
     }
 }

@@ -640,6 +640,98 @@ private Q_SLOTS:
         picture(window(), QStringLiteral("watch"));
     }
 
+    void importsAreWatchedUntilTheyAreDone()
+    {
+        const auto job = [](int id, const char* kind, const char* status, const QJsonObject& report) {
+            return QJsonObject{{QStringLiteral("id"), id}, {QStringLiteral("kind"), QLatin1String(kind)}, {QStringLiteral("status"), QLatin1String(status)},
+                               {QStringLiteral("total"), 4}, {QStringLiteral("done"), 3}, {QStringLiteral("skipped"), 0}, {QStringLiteral("failed"), 1},
+                               {QStringLiteral("report"), report}};
+        };
+        server_->setSocial(QStringLiteral("imports"),
+                           QJsonArray{job(9, "follows", "running", {}),
+                                      job(8, "posts", "failed", {{QStringLiteral("code"), QStringLiteral("export-instagram-html")}, {QStringLiteral("error"), QStringLiteral("this is the HTML download")}})});
+        start();
+        QQuickWindow* w = open(QStringLiteral("moving"), QStringLiteral("Moving your account"));
+        QTRY_VERIFY(shows(w, QStringLiteral("Instagram made this as web pages")));
+        QVERIFY(shows(w, QStringLiteral("Running")));
+        picture(w, QStringLiteral("moving"));
+        QTRY_VERIFY(shows(w, QStringLiteral("gone@old.example: not found")));   // asked again by itself
+        press(w, QStringLiteral("Clear"));
+        QTRY_VERIFY(!shows(w, QStringLiteral("gone@old.example: not found")));
+        type(w, QStringLiteral("Address of a video elsewhere"), QStringLiteral("https://tube.example/w/1"));
+        press(w, QStringLiteral("Bring it here"));
+        QTRY_VERIFY(shows(w, QStringLiteral("The video is among your posts now.")));
+    }
+
+    void movingHereAndAwayAgain()
+    {
+        start();
+        QQuickWindow* w = open(QStringLiteral("moving"), QStringLiteral("Moving your account"));
+        type(w, QStringLiteral("old@server.example"), QStringLiteral("alice@old.example"));
+        press(w, QStringLiteral("Look it up"));
+        QTRY_VERIFY(shows(w, QStringLiteral("Alice of old")));
+        QVERIFY(shows(w, QStringLiteral("Follow who it follows (12) · hidden there; use its export file")));
+        picture(w, QStringLiteral("moving-here"));
+        press(w, QStringLiteral("Move here from @alice@old.example"));
+        press(w, QStringLiteral("Tell @alice@old.example to move its followers…"));
+        QTRY_VERIFY(shows(w, QStringLiteral("Waiting for @alice@old.example to confirm the move.")));
+        QCOMPARE(browser_.last().host(), QStringLiteral("old.example"));
+        QTRY_VERIFY(shows(w, QStringLiteral("@alice@old.example has moved its followers here.")));
+
+        // Away: not before the own handle is typed, a question, the password.
+        QTRY_VERIFY(shows(w, QStringLiteral("Move away…")));
+        QVERIFY(!find(w, QStringLiteral("Move away…"), true)->isEnabled());
+        type(w, QStringLiteral("new@server.example"), QStringLiteral("alice@noalias.example"));
+        type(w, QStringLiteral("Type alice@cloud.example to confirm"), QStringLiteral("@alice"));
+        QVERIFY(!find(w, QStringLiteral("Move away…"), true)->isEnabled());
+        type(w, QStringLiteral("Type alice@cloud.example to confirm"), QStringLiteral("@alice@cloud.example"));
+        press(w, QStringLiteral("Move away…"));
+        press(w, QStringLiteral("Move my followers"));
+        QTRY_VERIFY(find(w, QStringLiteral("Confirm"), true) != nullptr);
+        QVERIFY(server_->requestsTo("POST", QStringLiteral("/api/v1/migration/move")).isEmpty());
+        type(w, QStringLiteral("Nextcloud password"), QStringLiteral("nextcloud-password"));
+        press(w, QStringLiteral("Confirm"));
+        QTRY_VERIFY(shows(w, QStringLiteral("The new account doesn't name this one yet.")));
+        picture(w, QStringLiteral("moving-away"));
+        press(w, QStringLiteral("Cancel"));
+        type(w, QStringLiteral("new@server.example"), QStringLiteral("alice@new.example"));
+        press(w, QStringLiteral("Move away…"));
+        press(w, QStringLiteral("Move my followers"));
+        QTRY_VERIFY(find(w, QStringLiteral("Confirm"), true) != nullptr);
+        type(w, QStringLiteral("Nextcloud password"), QStringLiteral("nextcloud-password"));
+        press(w, QStringLiteral("Confirm"));
+        QTRY_VERIFY(shows(w, QStringLiteral("This account has moved to https://new.example/@alice.")));
+    }
+
+    void signingOutClosesThePagesOfTheAccount()
+    {
+        start();
+        QQuickWindow* w = open(QStringLiteral("starter-packs"), QStringLiteral("Starter packs"));
+        QTRY_VERIFY(w->isVisible());
+        app_->session->removeAccount({});
+        QTRY_VERIFY(!w->isVisible());
+        QVERIFY(!pages()->available());
+    }
+
+    void theAccountIsDeletedAndSignedOutOf()
+    {
+        start();
+        const QString id = QSettings().value(QStringLiteral("session/lastAccountId")).toString();
+        QVERIFY(credentials_->retrieve(QString::fromLatin1(platform::CredentialStore::kTokenService), id).has_value());
+        QQuickWindow* w = open(QStringLiteral("delete-account"), QStringLiteral("Delete account"));
+        QTRY_VERIFY(find(w, QStringLiteral("Delete this Social account…"), true) != nullptr);
+        QVERIFY(!find(w, QStringLiteral("Delete this Social account…"), true)->isEnabled());
+        type(w, QStringLiteral("alice@cloud.example"), QStringLiteral("alice@cloud.example"));
+        picture(w, QStringLiteral("delete-account"));
+        press(w, QStringLiteral("Delete this Social account…"));
+        QTRY_VERIFY(find(w, QStringLiteral("Delete for good"), true) != nullptr);
+        QVERIFY(server_->requestsTo("POST", QStringLiteral("/api/v1/account/delete")).isEmpty());
+        press(w, QStringLiteral("Delete for good"));
+        QTRY_VERIFY(!app_->session->signedIn());
+        QTRY_VERIFY(!w->isVisible());
+        QVERIFY(!credentials_->retrieve(QString::fromLatin1(platform::CredentialStore::kTokenService), id).has_value());
+    }
+
     void theSwitchesOnTheServer()
     {
         start();
