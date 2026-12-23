@@ -473,6 +473,30 @@ private slots:
         QTRY_VERIFY(!WindowApp::accessibleName(row).contains(QStringLiteral("eight legs")));
         QTest::qWait(50);
         QVERIFY(app_->thread.focusedStatusId().isEmpty());
+
+        // And with X, on the post J is on; Post, Open is for it as well.
+        app_->item(QStringLiteral("timeline"))->forceActiveFocus();
+        QTest::keyClick(app_->window, Qt::Key_J);
+        QTest::keyClick(app_->window, Qt::Key_X);
+        QTRY_VERIFY(WindowApp::accessibleName(row).contains(QStringLiteral("eight legs")));
+        QVERIFY(app_->menu.isEnabled(QStringLiteral("post.open")));
+        app_->menu.trigger(QStringLiteral("post.open"));
+        QTRY_COMPARE(app_->thread.focusedStatusId(), QStringLiteral("1"));
+    }
+
+    void jAndKKeepThePostInView()
+    {
+        start({.size = {1180, 500}});
+        QQuickItem* list = app_->item(QStringLiteral("timeline"));
+        list->forceActiveFocus();
+        for (int i = 0; i < 9; ++i) {
+            QTest::keyClick(app_->window, Qt::Key_J);
+        }
+        QCOMPARE(list->property("currentIndex").toInt(), 8);
+        auto* row = list->property("currentItem").value<QQuickItem*>();
+        QVERIFY(row != nullptr);
+        const double top = row->mapToItem(list, QPointF()).y();
+        QVERIFY2(top >= 0 && top + row->height() <= list->height() + 1, qPrintable(QString::number(top)));
     }
 
     /// A click in a post is for what was clicked, not for the post too.
@@ -587,6 +611,158 @@ private slots:
         app_->server.clearLog();
         QTest::keyClick(app_->window, Qt::Key_L);
         QTRY_VERIFY(!app_->server.requestsTo("POST", QStringLiteral("/favourite")).isEmpty());
+    }
+
+    /// The bar in the window and GNOME's main menu are built from one table;
+    /// with both holding a shortcut, Qt finds it ambiguous and does nothing.
+    void aMenuShortcutHasOneOwner()
+    {
+        start();
+        QSignalSpy asked(&app_->menu, &platform::MenuBar::triggered);
+        for (const auto& [keys, id] : {std::pair{QKeyCombination(Qt::CTRL, Qt::Key_2), QStringLiteral("view.photos")},
+                                       std::pair{QKeyCombination(Qt::CTRL, Qt::Key_1), QStringLiteral("view.home")},
+                                       std::pair{QKeyCombination(Qt::CTRL, Qt::Key_F), QStringLiteral("edit.find")},
+                                       std::pair{QKeyCombination(Qt::CTRL, Qt::Key_K), QStringLiteral("help.palette")}}) {
+            asked.clear();
+            QTest::keyClick(app_->window, keys.key(), keys.keyboardModifiers());
+            QTest::qWait(50);
+            QVERIFY2(asked.size() == 1, qPrintable(id + QStringLiteral(": ") + QString::number(asked.size())));
+            QCOMPARE(asked.first().first().toString(), id);
+        }
+        QTRY_VERIFY(app_->eval(QStringLiteral("palette.opened")).toBool());
+    }
+
+    /// Window → Mini Timeline and the others have no parent: something has to
+    /// hold them, or the garbage collector may take them while they are open.
+    void aSecondWindowStaysOpen()
+    {
+        start();
+        const auto open = [] {
+            int n = 0;
+            for (const QWindow* w : QGuiApplication::topLevelWindows()) {
+                n += w->isVisible() && w->title() == QLatin1String("Mini Timeline") ? 1 : 0;
+            }
+            return n;
+        };
+        QCOMPARE(open(), 0);
+        app_->eval(QStringLiteral("runAction('window.mini')"));
+        QTRY_COMPARE(open(), 1);
+        for (int i = 0; i < 3; ++i) {
+            app_->engine->collectGarbage();
+            QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+            QTest::qWait(20);
+        }
+        QCOMPARE(open(), 1);
+        QCOMPARE(app_->eval(QStringLiteral("besides.length")).toInt(), 1);
+        app_->eval(QStringLiteral("besides[0].close()"));
+        QTRY_COMPARE(open(), 0);
+        QCOMPARE(app_->eval(QStringLiteral("besides.length")).toInt(), 0);
+    }
+
+    void theAccountsComeAfterSettingsInTheirMenu()
+    {
+        start();
+        QQuickItem* sidebar = app_->item(QStringLiteral("sidebar"));
+        QMetaObject::invokeMethod(sidebar, "openAccountMenu");
+        QTRY_VERIFY(app_->named(QStringLiteral("Settings…"), QAccessible::MenuItem) != nullptr);
+        QTest::qWait(300);
+        app_->shot(QStringLiteral("account-menu"));
+        const auto y = [this](const QString& name) {
+            const QQuickItem* i = app_->named(name, QAccessible::MenuItem);
+            return i != nullptr ? i->mapToScene({}).y() : -1.0;
+        };
+        const double account = y(QStringLiteral("alice @alice@cloud.example"));
+        QVERIFY(account > y(QStringLiteral("Settings…")));
+        QVERIFY(account < y(QStringLiteral("Add account…")));
+    }
+
+    void beforeSignInThereIsNothingToOpen()
+    {
+        start({.signedIn = false});
+        for (const char* id : {"file.newWindow", "window.mini", "view.catchUp", "view.home", "edit.find",
+                               "file.newPost", "post.open"}) {
+            QVERIFY2(!app_->menu.isEnabled(QString::fromLatin1(id)), id);
+        }
+        for (const char* id : {"account.add", "app.settings", "help.shortcuts", "app.about", "help.issue"}) {
+            QVERIFY2(app_->menu.isEnabled(QString::fromLatin1(id)), id);
+        }
+        start();
+        for (const char* id : {"file.newWindow", "window.mini", "view.catchUp", "view.home", "edit.find"}) {
+            QVERIFY2(app_->menu.isEnabled(QString::fromLatin1(id)), id);
+        }
+    }
+
+    /// A list that could not be loaded says so, with a way to try again.
+    void aListThatFailedIsNotAnEmptyOne()
+    {
+        start();
+        const QString again = QStringLiteral("Try again");
+        app_->server.setOffline(true);
+        for (const auto& [open, close] : {std::pair{"showMode(sidebar.listsMode); app.lists.refresh()", ""},
+                                          std::pair{"app.saved.showBookmarks()", "app.saved.close()"},
+                                          std::pair{"app.openProfile('5')", "app.profile.close()"},
+                                          std::pair{"app.openThread('no-such-post')", "app.closeThread()"},
+                                          std::pair{"app.openThread(posts.statusIdAt(2))", "app.closeThread()"}}) {
+            app_->server.setOffline(true);
+            app_->eval(QString::fromLatin1(open));
+            QTRY_VERIFY2(app_->named(again, QAccessible::Button) != nullptr, open);
+            QTest::qWait(50);
+            if (open == QLatin1String("app.openProfile('5')")) {
+                app_->shot(QStringLiteral("profile-failed"));
+            }
+            app_->server.setOffline(false);
+            QQuickItem* button = app_->named(again, QAccessible::Button);
+            QVERIFY2(button != nullptr && WindowApp::uncovered(button), open);
+            app_->click(button);
+            if (open != QLatin1String("app.openThread('no-such-post')")) {
+                QTRY_VERIFY2(app_->named(again, QAccessible::Button) == nullptr, open);
+            }
+            app_->eval(QString::fromLatin1(close));
+        }
+
+        app_->server.setOffline(true);
+        app_->eval(QStringLiteral("collectionsWindow.open()"));
+        auto* window = qobject_cast<QQuickWindow*>(app_->object(QStringLiteral("collectionsWindow")));
+        QVERIFY(window != nullptr);
+        QTRY_VERIFY(app_->named(again, QAccessible::Button, window) != nullptr);
+        QVERIFY(app_->named(QStringLiteral("New Collection…"), QAccessible::Button, window) != nullptr);
+        window->close();
+    }
+
+    /// Asked first: these cannot be taken back.
+    void whatCannotBeUndoneIsAskedFirst()
+    {
+        start();
+        app_->session->requestDetachQuote(QStringLiteral("7"), QStringLiteral("8"));
+        QTRY_VERIFY(app_->named(QStringLiteral("Remove"), QAccessible::Button) != nullptr);
+        QTest::qWait(300);
+        app_->shot(QStringLiteral("confirm"));
+        const auto asked = [this](const char* method) {
+            return app_->server.requestsTo(method, QStringLiteral("/revoke")).size();
+        };
+        QTest::keyClick(app_->window, Qt::Key_Escape);
+        QTRY_VERIFY(app_->named(QStringLiteral("Remove"), QAccessible::Button) == nullptr);
+        QCOMPARE(asked("POST"), 0);
+        app_->session->requestDetachQuote(QStringLiteral("7"), QStringLiteral("8"));
+        QTRY_VERIFY(app_->named(QStringLiteral("Remove"), QAccessible::Button) != nullptr);
+        QTest::qWait(300);
+        app_->click(app_->named(QStringLiteral("Remove"), QAccessible::Button));
+        QTRY_COMPARE(asked("POST"), 1);
+
+        // Blocking a whole server, in Settings.
+        app_->eval(QStringLiteral("settingsWindow.openPage('safety')"));
+        auto* settings = qobject_cast<QQuickWindow*>(app_->object(QStringLiteral("settingsWindow")));
+        QVERIFY(settings != nullptr);
+        QTRY_VERIFY(app_->named(QStringLiteral("example.social"), QAccessible::EditableText, settings) != nullptr);
+        app_->named(QStringLiteral("example.social"), QAccessible::EditableText, settings)
+            ->setProperty("text", QStringLiteral("bad.example"));
+        QQuickItem* block = app_->named(QStringLiteral("Block server"), QAccessible::Button, settings);
+        QVERIFY(block != nullptr);
+        QMetaObject::invokeMethod(block, "clicked");
+        QTRY_VERIFY(app_->named(QStringLiteral("Cancel"), QAccessible::Button, settings) != nullptr);
+        QTest::qWait(100);
+        QVERIFY(app_->server.requestsTo("POST", QStringLiteral("domain_blocks")).isEmpty());
+        settings->close();
     }
 
     void theSettingsSectionsAreAList()

@@ -280,7 +280,7 @@ Rectangle {
                                 anchors.centerIn: parent
                                 textFormat: Text.PlainText
                                 text: modeRow.unread
-                                color: Theme.dark ? "#241d19" : "#ffffff"
+                                color: Theme.accentText
                                 font.pointSize: Theme.caption
                                 font.bold: true
                             }
@@ -500,7 +500,7 @@ Rectangle {
             text: qsTr("Settings…")
             onTriggered: root.settingsRequested()
         }
-        MenuSeparator {}
+        MenuSeparator { id: accountsSeparator }
 
         // G04 — the accounts, the one showing checked, ⌃⌘1–9 (or
         // Ctrl+Shift+1–9) beside the first nine; an expired one says so,
@@ -523,8 +523,10 @@ Rectangle {
                     made.push(againItemComponent.createObject(null, { account: account }))
                 }
             }
+            let at = 0
+            while (at < accountMenu.count && accountMenu.itemAt(at) !== accountsSeparator) ++at
             for (let i = 0; i < made.length; ++i) {
-                accountMenu.insertItem(5 + i, made[i])
+                accountMenu.insertItem(at + 1 + i, made[i])
             }
             accountMenu.accountItems = made
         }

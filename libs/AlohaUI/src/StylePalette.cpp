@@ -11,12 +11,7 @@ QPalette paletteFor(const design::Palette& p, bool dark)
 {
     using design::mix;
     QPalette out;
-    // White on the accent, as GNOME, Plasma, Windows and macOS all draw it,
-    // unless the accent is so light that white stops being readable (a
-    // yellow accent): then black.
-    const QColor onAccent = design::contrastRatio(QColor(Qt::white), p.accent) >= 3.0
-                                ? QColor(Qt::white)
-                                : QColor(Qt::black);
+    const QColor onAccent = design::accentText(p.accent);
     const auto set = [&out](QPalette::ColorGroup group, QPalette::ColorRole role,
                             const QColor& colour) { out.setColor(group, role, colour); };
     for (const auto group : {QPalette::Active, QPalette::Inactive}) {

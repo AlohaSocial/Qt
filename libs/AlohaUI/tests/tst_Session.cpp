@@ -538,6 +538,29 @@ private slots:
 
     // ---- G01: the Post menu acts on the open post -----------------------
 
+    void thePostMenuActsOnThePostTheKeysAreOn()
+    {
+        startSignedIn();
+        QVERIFY(!session_->actionEnabled(QStringLiteral("post.open")));
+        const QString id = timeline_->statusIdAt(3);
+        session_->selectPost(id);
+        QVERIFY(session_->actionEnabled(QStringLiteral("post.open")));
+        QVERIFY(session_->performAction(QStringLiteral("post.bookmark")));
+        QTRY_COMPARE(posts(QStringLiteral("/statuses/%1/bookmark").arg(id)), 1);
+        QVERIFY(session_->performAction(QStringLiteral("post.open")));
+        QTRY_COMPARE(thread_->focusedStatusId(), id);
+        QVERIFY(!session_->actionEnabled(QStringLiteral("post.open")));   // it is open
+
+        // Another one opened by a click is the one the menu is for.
+        const QString other = timeline_->statusIdAt(5);
+        session_->openThread(other);
+        QTRY_COMPARE(thread_->focusedStatusId(), other);
+        QVERIFY(session_->performAction(QStringLiteral("post.bookmark")));
+        QTRY_COMPARE(posts(QStringLiteral("/statuses/%1/bookmark").arg(other)), 1);
+        session_->closeThread();
+        QVERIFY(!session_->actionEnabled(QStringLiteral("post.bookmark")));
+    }
+
     void thePostMenuActsOnTheOpenThread()
     {
         startSignedIn();
@@ -609,22 +632,10 @@ private slots:
         }
     }
 
-    void menuItemsWithoutAFeatureAreHidden()
+    void everyMenuItemIsShown()
     {
-        // Each comes back with its gap: G02.
-        const QStringList later{
-            QStringLiteral("post.open")};
-        QStringList hidden;
         for (const platform::ActionSpec& spec : platform::ActionTable::all()) {
-            if (spec.hidden) {
-                hidden.append(spec.id);
-            }
-        }
-        QCOMPARE(hidden, later);
-        for (const QString& menu : platform::ActionTable::menus()) {
-            for (const platform::ActionSpec& spec : platform::ActionTable::forMenu(menu)) {
-                QVERIFY(!later.contains(spec.id));
-            }
+            QVERIFY2(!spec.hidden, qPrintable(spec.id));
         }
         // G02, G03, G85 — Help: Keyboard Shortcuts, Go to…, About This
         // Server, Report an Issue, About Aloha Social.

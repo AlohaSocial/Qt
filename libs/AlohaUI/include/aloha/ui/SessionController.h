@@ -191,6 +191,8 @@ class SessionController : public QObject {
     Q_PROPERTY(bool timelineExhausted READ timelineExhausted NOTIFY timelineStateChanged)
     /// A My Feed page is on its way.
     Q_PROPERTY(bool timelineLoading READ timelineLoading NOTIFY timelineStateChanged)
+    /// Why Activities could not be read, "" when they were.
+    Q_PROPERTY(QString notificationsError READ notificationsError NOTIFY notificationsStateChanged)
     /// G68 — an older page of notifications is on its way; and whether
     /// there is any more to ask for.
     Q_PROPERTY(bool notificationsLoading READ notificationsLoading
@@ -334,6 +336,7 @@ public:
     [[nodiscard]] SafetyPledge* pledge() { return &pledge_; }
     [[nodiscard]] ProfileEditor* profileEditor() { return &profileEditor_; }
     [[nodiscard]] QString avatarUrl() const { return account_.avatarUrl; }
+    [[nodiscard]] QString notificationsError() const { return notificationsError_; }
     [[nodiscard]] bool hasAccount() const { return signedIn() || expired_; }
     [[nodiscard]] QString timelineError() const { return timelineError_; }
 
@@ -431,6 +434,8 @@ public:
     /// descendants. The focused status is already in hand, so the thread
     /// paints before the request returns.
     Q_INVOKABLE void openThread(const QString& statusId);
+    /// Asks again for the thread that could not be loaded.
+    Q_INVOKABLE void retryThread();
     Q_INVOKABLE void closeThread();
 
     // ---- The thread's reply field. G30. ----------------------------------
@@ -492,6 +497,8 @@ public:
     /// G35 — the posts that quote this one, in the saved-feed pane.
     Q_INVOKABLE void openQuotes(const QString& statusId);
     /// G35 — the reader's post, taken out of someone's quote of it.
+    /// Asks first (detachConfirmationRequested): it cannot be undone.
+    Q_INVOKABLE void requestDetachQuote(const QString& ownStatusId, const QString& quotingId);
     Q_INVOKABLE void detachQuote(const QString& ownStatusId, const QString& quotingId);
     /// Batch 11 — one request to the account's server ("GET",
     /// "api/v1/memories/on_this_day", body or null); hear its finished().
@@ -612,6 +619,9 @@ public:
     /// menu acts on the post open in the thread pane. Returns false for an
     /// id this does not handle, which the shell then handles.
     Q_INVOKABLE bool performAction(const QString& actionId);
+    /// The post the keys J and K are on in a list: the Post menu acts on it,
+    /// and on the open thread's post without one. Empty for none.
+    Q_INVOKABLE void selectPost(const QString& statusId);
     /// Whether a menu item can do anything right now.
     Q_INVOKABLE [[nodiscard]] bool actionEnabled(const QString& actionId) const;
     /// 05 §7 — v2 grouped where the capability is present, v1 otherwise.
@@ -695,6 +705,7 @@ Q_SIGNALS:
     void filterPostRequested(const QString& statusId);
     void listMembershipRequested(const QString& accountId, const QString& name);
     void tagsChanged();
+    void detachConfirmationRequested(const QString& ownStatusId, const QString& quotingId);
     void redraftConfirmationRequested(const QString& statusId);
     void stateChanged();
     void syncChanged();
@@ -896,6 +907,7 @@ private:
     QVariantList serverRules_;
     bool fetching_ = false;
     bool expired_ = false;
+    std::optional<models::Status> selected_;   ///< see selectPost()
     /// The credential store could not be read, so the sign-in may be fine.
     bool tokenUnreadable_ = false;
     bool openingAddress_ = false;
@@ -952,6 +964,8 @@ private:
     bool unreadCountAvailable_ = true;
     bool notificationsLoading_ = false;
     bool notificationsExhausted_ = false;
+    QString notificationsError_;
+    void setNotificationsError(const QString& error);
     /// The filter the notification list was last loaded with; a page for
     /// another one replaces the list rather than merging into it.
     QString notificationsFilterLoaded_;

@@ -77,17 +77,13 @@ Dialog {
                 visible: root.people.loading && list.count === 0
                 running: visible
             }
-            Text {
+            ListState {
                 anchors.centerIn: parent
                 width: list.width - Theme.s6
-                horizontalAlignment: Text.AlignHCenter
                 visible: list.count === 0 && !root.people.loading
-                textFormat: Text.PlainText
-                text: root.people.error.length > 0 ? root.people.error
-                      : root.boosts ? qsTr("No boosts yet") : qsTr("No likes yet")
-                color: root.people.error.length > 0 ? Theme.destructive : Theme.tertiaryLabel
-                font.pointSize: Theme.footnote
-                wrapMode: Text.Wrap
+                error: root.people.error
+                empty: root.boosts ? qsTr("No boosts yet") : qsTr("No likes yet")
+                onRetry: root.people.reload()
             }
         }
     }

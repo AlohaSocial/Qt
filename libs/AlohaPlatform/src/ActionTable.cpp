@@ -24,13 +24,6 @@ ActionSpec make(const char* id, const char* menu, const char* title,
             QString::fromLatin1(listKey), separator, false};
 }
 
-/// An item whose feature is not built yet: kept in the table, shown nowhere.
-ActionSpec later(ActionSpec spec)
-{
-    spec.hidden = true;
-    return spec;
-}
-
 }  // namespace
 
 const QList<ActionSpec>& ActionTable::all()
@@ -72,13 +65,13 @@ const QList<ActionSpec>& ActionTable::all()
         make("view.catchUp",    "View", QT_TRANSLATE_NOOP("ActionTable", "Catch Up"), "Ctrl+Shift+U"),    // G27
         make("view.back",       "View", QT_TRANSLATE_NOOP("ActionTable", "Back"),            "Ctrl+["),
 
-        // 05 §9 — the Post menu acts on the post open in the thread pane,
-        // until timelines have a focused row of their own (G02).
+        // 05 §9 — the Post menu acts on the post J and K are on (G02), else
+        // on the one open in the thread pane.
         make("post.reply",      "Post", QT_TRANSLATE_NOOP("ActionTable", "Reply"),           "",  "R"),
         make("post.boost",      "Post", QT_TRANSLATE_NOOP("ActionTable", "Boost"),           "",  "B"),
         make("post.favourite",  "Post", QT_TRANSLATE_NOOP("ActionTable", "Like"),            "",  "L"),
         make("post.bookmark",   "Post", QT_TRANSLATE_NOOP("ActionTable", "Bookmark"),        "",  "D"),
-        later(make("post.open", "Post", QT_TRANSLATE_NOOP("ActionTable", "Open"),            "",  "O", true)),   // G02
+        make("post.open",       "Post", QT_TRANSLATE_NOOP("ActionTable", "Open"),            "",  "O", true),   // G02
         make("post.translate",  "Post", QT_TRANSLATE_NOOP("ActionTable", "Translate"),       "",  "", true),
         make("post.copyLink",   "Post", QT_TRANSLATE_NOOP("ActionTable", "Copy Link")),
         make("post.copyText",   "Post", QT_TRANSLATE_NOOP("ActionTable", "Copy Text")),

@@ -59,8 +59,15 @@ void MenuBar::build()
     // Parentless: on macOS this becomes the application menu bar rather than
     // a bar inside a window.
     bar_ = new QMenuBar(nullptr);
-    // Elsewhere nobody shows this widget, and its shortcuts would only
-    // compete with the in-window bar's, which owns them there.
+#ifndef Q_OS_MACOS
+    // Elsewhere nobody shows this widget. Plasma's global menu would make it
+    // call itself native, though a bar without a window is never handed to
+    // the panel, and there would be no menu at all: the window's own MenuBar
+    // is the one that goes there.
+    bar_->setNativeMenuBar(false);
+#endif
+    // Its shortcuts would only compete with the in-window bar's, which owns
+    // them there.
     const bool native = bar_->isNativeMenuBar();
 
     for (const QString& menuName : ActionTable::menus()) {

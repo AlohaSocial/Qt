@@ -160,6 +160,11 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
         connect(thread_, &ThreadModel::loadingChanged, this,
                 &SessionController::actionsChanged);
     }
+    // Another feed, or the same one read anew: nothing is selected in it.
+    connect(this, &SessionController::sourceChanged, this, [this] { selectPost({}); });
+    if (model_ != nullptr) {
+        connect(model_, &QAbstractItemModel::modelReset, this, [this] { selectPost({}); });
+    }
     connect(&profile_, &ProfileController::changed, this,
             &SessionController::actionsChanged);
     connect(&saved_, &EndpointFeed::stateChanged, this,
@@ -446,6 +451,7 @@ void SessionController::resetTimelineState()
     notificationsLoading_ = false;
     notificationsExhausted_ = false;
     notificationsFilterLoaded_.clear();
+    notificationsError_.clear();
     ++notificationsGeneration_;
     ++notificationsListGeneration_;
     notificationsSoon_.stop();
@@ -1674,9 +1680,25 @@ void SessionController::openThread(const QString& statusId)
     if (thread_ == nullptr || statusId.isEmpty()) {
         return;
     }
+    if (selected_ && selected_->id != statusId) {
+        selectPost({});   // the menu is for the post that opened now
+    }
     openThreadId_ = statusId;
     pages_.forYou()->opened(statusId);
     loadThread(statusId, false);
+}
+
+void SessionController::retryThread()
+{
+    if (!openThreadId_.isEmpty()) {
+        loadThread(openThreadId_, false);
+    }
+}
+
+void SessionController::selectPost(const QString& statusId)
+{
+    selected_ = findStatus(statusId);
+    Q_EMIT actionsChanged();
 }
 
 void SessionController::loadThread(const QString& statusId, bool refresh)
@@ -2577,6 +2599,13 @@ void SessionController::openQuotes(const QString& statusId)
     saved_.show(network::Endpoint::quotes::of(statusId), tr("Quotes of this post"));
 }
 
+void SessionController::requestDetachQuote(const QString& ownStatusId, const QString& quotingId)
+{
+    if (signedIn() && !ownStatusId.isEmpty() && !quotingId.isEmpty()) {
+        Q_EMIT detachConfirmationRequested(ownStatusId, quotingId);
+    }
+}
+
 void SessionController::detachQuote(const QString& ownStatusId, const QString& quotingId)
 {
     if (!signedIn()) {
@@ -3163,12 +3192,16 @@ void SessionController::copyLink(const QString& statusId)
 
 bool SessionController::performAction(const QString& actionId)
 {
-    const QString focused = thread_ != nullptr ? thread_->focusedStatusId() : QString();
     if (actionId.startsWith(QLatin1String("post."))) {
+        const QString focused = selected_              ? selected_->id
+                                : thread_ != nullptr ? thread_->focusedStatusId()
+                                                       : QString();
         if (!actionEnabled(actionId)) {
             return true;   // ours, but there is nothing to act on
         }
-        if (actionId == QLatin1String("post.reply")) {
+        if (actionId == QLatin1String("post.open")) {
+            openThread(focused);
+        } else if (actionId == QLatin1String("post.reply")) {
             reply(focused);
         } else if (actionId == QLatin1String("post.boost")) {
             toggleBoost(focused);
@@ -3215,9 +3248,14 @@ bool SessionController::performAction(const QString& actionId)
 bool SessionController::actionEnabled(const QString& actionId) const
 {
     if (actionId.startsWith(QLatin1String("post."))) {
-        const auto status = thread_ != nullptr ? thread_->focusedStatus() : std::nullopt;
+        const auto status = selected_              ? selected_
+                            : thread_ != nullptr ? thread_->focusedStatus()
+                                                   : std::nullopt;
         if (!status) {
             return false;
+        }
+        if (actionId == QLatin1String("post.open")) {
+            return thread_ != nullptr && thread_->focusedStatusId() != status->id;
         }
         if (actionId == QLatin1String("post.copyLink")
             || actionId == QLatin1String("post.openInBrowser")) {
@@ -3265,8 +3303,15 @@ bool SessionController::actionEnabled(const QString& actionId) const
                     || !thread_->error().isEmpty()));
     }
     if (actionId == QLatin1String("view.notifications")
-        || actionId == QLatin1String("account.requests")) {
+        || actionId == QLatin1String("account.requests")
+        || actionId == QLatin1String("view.catchUp")) {
         return signedIn();   // as the sidebar's Activities row
+    }
+    if (actionId == QLatin1String("file.newWindow") || actionId == QLatin1String("window.mini")
+        || actionId == QLatin1String("edit.find")) {
+        // Behind the sign-in screen there is nothing to show yet. An expired
+        // account still has its feeds.
+        return connected() || hasAccount();
     }
     // G83 — a feed switched off in Settings → Feeds is not in the sidebar,
     // so its menu item has nowhere to go.
@@ -3279,7 +3324,7 @@ bool SessionController::actionEnabled(const QString& actionId) const
         {QStringLiteral("view.audio"), QStringLiteral("audio")},
     };
     if (const auto it = feedOf.constFind(actionId); it != feedOf.constEnd()) {
-        return settings_->feedEnabled(*it);
+        return (connected() || hasAccount()) && settings_->feedEnabled(*it);
     }
     return true;
 }
@@ -3313,6 +3358,14 @@ QList<models::Notification> SessionController::decodeNotifications(
         }
     }
     return out;
+}
+
+void SessionController::setNotificationsError(const QString& error)
+{
+    if (notificationsError_ != error) {
+        notificationsError_ = error;
+        Q_EMIT notificationsStateChanged();
+    }
 }
 
 void SessionController::refreshUnreadCount()

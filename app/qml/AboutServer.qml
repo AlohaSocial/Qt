@@ -27,6 +27,7 @@ ApplicationWindow {
     property var activity: []
     property var blocks: []
     property bool loading: false
+    property string error: ""
 
     function open() {
         root.show()
@@ -35,9 +36,10 @@ ApplicationWindow {
         load()
     }
 
-    function fetch(path, done) {
+    // Only the first is essential: a server need not publish the others.
+    function fetch(path, done, failed) {
         const call = session.api("GET", path)
-        call.finished.connect((ok, data) => { if (ok) done(data) })
+        call.finished.connect((ok, data, error) => { if (ok) done(data); else if (failed) failed(error) })
     }
 
     // A list answer reaches QML as a sequence, not a JS Array.
@@ -45,9 +47,11 @@ ApplicationWindow {
 
     function load() {
         loading = true
+        error = ""
         instance = ({}); rules = []; about = ""; privacy = ""; terms = ""
         peers = []; activity = []; blocks = []
-        fetch("api/v2/instance", d => { root.instance = d; root.loading = false })
+        fetch("api/v2/instance", d => { root.instance = d; root.loading = false },
+              error => { root.error = error; root.loading = false })
         fetch("api/v1/instance/rules", d => root.rules = list(d))
         fetch("api/v1/instance/extended_description", d => root.about = session.styledContent(d.content || ""))
         fetch("api/v1/instance/privacy_policy", d => root.privacy = session.styledContent(d.content || ""))
@@ -140,6 +144,13 @@ ApplicationWindow {
                 onLinkActivated: (href) => session.openContentLink(href)
             }
             BusyIndicator { visible: root.loading; running: visible }
+            ListState {
+                Layout.fillWidth: true
+                visible: failed
+                loading: root.loading
+                error: root.error
+                onRetry: root.load()
+            }
 
             Heading { text: qsTr("Rules"); visible: root.rules.length > 0 }
             Repeater {

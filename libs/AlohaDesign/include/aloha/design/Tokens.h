@@ -119,6 +119,10 @@ struct Spacing {
 /// its contrast guarantees from the system palette and this one does not.
 [[nodiscard]] double relativeLuminance(const QColor&);
 [[nodiscard]] double contrastRatio(const QColor& foreground, const QColor& background);
+/// Text on the accent: white, as GNOME, Plasma, Windows and macOS all draw
+/// it, unless the accent is so light that white stops being readable (a
+/// yellow accent, or the ones of dark mode): then black.
+[[nodiscard]] QColor accentText(const QColor& accent);
 
 /// AA for body text is 4.5:1; AA for text at 18pt or 14pt bold, and for UI
 /// component boundaries, is 3:1.

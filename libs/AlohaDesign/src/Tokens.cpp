@@ -305,4 +305,9 @@ double contrastRatio(const QColor& foreground, const QColor& background)
     return (lighter + 0.05) / (darker + 0.05);
 }
 
+QColor accentText(const QColor& accent)
+{
+    return contrastRatio(QColor(Qt::white), accent) >= 3.0 ? QColor(Qt::white) : QColor(Qt::black);
+}
+
 }  // namespace aloha::design

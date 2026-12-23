@@ -23,6 +23,8 @@ ApplicationWindow {
     property var accounts: []
     property bool needsPermission: false
     property bool loading: false
+    property string reportsError: ""
+    property string accountsError: ""
     property bool showResolved: false
     signal openStatus(string id)
     signal openProfile(string id)
@@ -31,20 +33,29 @@ ApplicationWindow {
     function list(d) { return d && typeof d.length === "number" && typeof d !== "string" ? Array.from(d) : [] }
     function call(method, path, body, done) {
         const c = session.api(method, path, body)
-        c.finished.connect((ok, d, error) => done(ok, d, error))
+        c.finished.connect((ok, d, error) => done(ok, d, error, c.status))
     }
     function load() {
         root.loading = true
-        call("GET", "api/v1/admin/reports?limit=100" + (root.showResolved ? "&resolved=true" : ""), null, (ok, d, error) => {
+        call("GET", "api/v1/admin/reports?limit=100" + (root.showResolved ? "&resolved=true" : ""), null, (ok, d, error, status) => {
             root.loading = false
-            root.needsPermission = !ok
+            root.needsPermission = !ok && (status === 401 || status === 403)
+            root.reportsError = ok ? "" : error
             root.reports = ok ? list(d) : []
         })
-        call("GET", "api/v1/admin/accounts?limit=100&origin=local", null, (ok, d) => {
+        call("GET", "api/v1/admin/accounts?limit=100&origin=local", null, (ok, d, error) => {
+            root.accountsError = ok ? "" : error
             root.accounts = ok ? list(d) : []
         })
     }
     function act(path, body) { call("POST", path, body || null, (ok, d, error) => { if (ok) load(); else session.toast(error) }) }
+    function askToLimit(account, reportId) {
+        const path = "api/v1/admin/accounts/" + account.id + "/action"
+        const body = reportId ? { type: "silence", report_id: reportId } : { type: "silence" }
+        confirm.ask(qsTr("Limit %1?").arg(root.handle(account)),
+                    qsTr("Their posts are only shown to people who follow them. You can lift it again."),
+                    qsTr("Limit"), () => root.act(path, body))
+    }
     function handle(a) { return a && a.account ? "@" + a.account.acct : (a && a.username ? "@" + a.username : "") }
 
     Shortcut { sequences: [StandardKey.Close]; onActivated: root.close() }
@@ -90,11 +101,13 @@ ApplicationWindow {
                     Item { Layout.fillWidth: true }
                     Button { text: qsTr("Refresh"); flat: true; onClicked: root.load() }
                 }
-                Text {
+                ListState {
+                    Layout.fillWidth: true
                     Layout.margins: Theme.s4
                     visible: !root.loading && root.reports.length === 0
-                    text: qsTr("No reports waiting.")
-                    color: Theme.secondaryLabel; font.pointSize: Theme.footnote
+                    error: root.reportsError
+                    empty: qsTr("No reports waiting.")
+                    onRetry: root.load()
                 }
                 ListView {
                     Layout.fillWidth: true
@@ -191,8 +204,7 @@ ApplicationWindow {
                                 Button { visible: report.modelData.action_taken; text: qsTr("Reopen"); flat: true
                                          onClicked: root.act("api/v1/admin/reports/" + report.modelData.id + "/reopen") }
                                 Button { visible: !report.modelData.action_taken && !!report.target; text: qsTr("Limit")
-                                         onClicked: root.act("api/v1/admin/accounts/" + report.target.id + "/action",
-                                                             { type: "silence", report_id: report.modelData.id }) }
+                                         onClicked: root.askToLimit(report.target, report.modelData.id) }
                                 Button { visible: !report.modelData.action_taken && !!report.target; text: qsTr("Suspend")
                                          onClicked: suspendConfirm.ask(report.target, report.modelData.id) }
                             }
@@ -207,6 +219,13 @@ ApplicationWindow {
                 TextField { id: accountFilter; Layout.fillWidth: true; Layout.margins: Theme.s4
                             Accessible.name: placeholderText
                             placeholderText: qsTr("Find an account") }
+                ListState {
+                    Layout.fillWidth: true
+                    Layout.margins: Theme.s4
+                    visible: !root.loading && failed
+                    error: root.accountsError
+                    onRetry: root.load()
+                }
                 ListView {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -230,7 +249,7 @@ ApplicationWindow {
                         Button { text: person.modelData.silenced ? qsTr("Unlimit") : qsTr("Limit"); flat: true
                                  onClicked: person.modelData.silenced
                                      ? root.act("api/v1/admin/accounts/" + person.modelData.id + "/unsilence")
-                                     : root.act("api/v1/admin/accounts/" + person.modelData.id + "/action", { type: "silence" }) }
+                                     : root.askToLimit(person.modelData, "") }
                         Button { text: person.modelData.suspended ? qsTr("Unsuspend") : qsTr("Suspend"); flat: true
                                  onClicked: person.modelData.suspended
                                      ? root.act("api/v1/admin/accounts/" + person.modelData.id + "/unsuspend")
@@ -242,6 +261,7 @@ ApplicationWindow {
         BusyIndicator { visible: root.loading; running: visible; Layout.alignment: Qt.AlignHCenter }
     }
 
+    ConfirmDialog { id: confirm }
     Dialog {
         id: suspendConfirm
         property var target: null

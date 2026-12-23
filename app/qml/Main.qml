@@ -71,7 +71,8 @@ ApplicationWindow {
     menuBar: MenuBar {
         id: inWindowMenu
         // GNOME has no menu bar: the main menu button carries it (05 §2).
-        visible: !window.actions.native && !window.look.primaryMenu
+        readonly property bool shown: !window.actions.native && !window.look.primaryMenu
+        visible: inWindowMenu.shown
 
         Component { id: inWindowMenuComponent; Menu {} }
         Component { id: inWindowSeparatorComponent; MenuSeparator {} }
@@ -86,7 +87,9 @@ ApplicationWindow {
         }
 
         Component.onCompleted: {
-            if (window.actions.native) {
+            // Only the one that shows: the shortcuts are its Actions' and
+            // have one owner.
+            if (!inWindowMenu.shown) {
                 return
             }
             for (const name of window.actions.menus) {
@@ -281,8 +284,7 @@ ApplicationWindow {
         case "view.trends":       settings.showTrends = !settings.showTrends; break
         case "view.focus":        desktop.focusMode = !desktop.focusMode; break
         case "view.catchUp":      if (window.app.signedIn) {
-                                      const c = catchUpComponent.createObject(null)
-                                      if (c) c.mediaRequested.connect((a, i, who) => { window.bringForward(); mediaViewer.show(a, i, who) })
+                                      window.keepWindow(catchUpComponent.createObject(null))
                                   }
                                   break
         case "file.newWindow":    window.openFeedWindow(false); break
@@ -440,8 +442,16 @@ ApplicationWindow {
         onWeekChanged: lookingBack.load()
     }
     function openFeedWindow(mini) {
-        const w = feedWindowComponent.createObject(null, { mini: mini })
-        if (w) w.mediaRequested.connect((a, i, who) => { window.bringForward(); mediaViewer.show(a, i, who) })
+        window.keepWindow(feedWindowComponent.createObject(null, { mini: mini }))
+    }
+    /// The windows opened beside this one: they have no parent, and the
+    /// garbage collector may take what nothing refers to, open or not.
+    property var besides: []
+    function keepWindow(w) {
+        if (!w) return
+        window.besides = window.besides.concat([w])
+        w.closing.connect(() => { window.besides = window.besides.filter((x) => x !== w) })
+        w.mediaRequested.connect((a, i, who) => { window.bringForward(); mediaViewer.show(a, i, who) })
     }
     // G42 — the note when a post goes out.
     Connections {
@@ -571,7 +581,7 @@ ApplicationWindow {
 
     Connections {
         target: sidebar
-        function onCurrentModeChanged() { window.ensureModeLoaded() }
+        function onCurrentModeChanged() { window.app.selectPost(""); window.ensureModeLoaded() }
     }
 
     // 10 §4 — the session replaces a translated body in place in every
@@ -599,8 +609,7 @@ ApplicationWindow {
         function onCollectionPickerRequested(id) { collectionPicker.openFor(id) }
         // G09 — a thread in a window of its own.
         function onThreadWindowRequested(id) {
-            const w = threadWindowComponent.createObject(null, { statusId: id })
-            if (w) w.mediaRequested.connect((a, i, who) => { window.bringForward(); mediaViewer.show(a, i, who) })
+            window.keepWindow(threadWindowComponent.createObject(null, { statusId: id }))
         }
         function onModeRequested(mode) {
             if (mode >= 0 && mode < sidebar.modes.length && sidebar.shows(mode)) window.showMode(mode)
@@ -622,6 +631,11 @@ ApplicationWindow {
             listMembership.name = name
             window.app.lists.loadMembership(accountId)
             listMembership.open()
+        }
+        function onDetachConfirmationRequested(ownId, quotingId) {
+            confirm.ask(qsTr("Remove your post from this quote?"),
+                        qsTr("The quote stays, without your post in it. This can't be undone."),
+                        qsTr("Remove"), () => window.app.detachQuote(ownId, quotingId))
         }
         function onRedraftConfirmationRequested(statusId) {
             redraftConfirm.statusId = statusId
@@ -662,6 +676,8 @@ ApplicationWindow {
             toast.show(qsTr("Aloha Social %1 is available. See Settings → About.").arg(version))
         }
     }
+
+    ConfirmDialog { id: confirm }
 
     // G31 — the web app's words.
     Dialog {
@@ -799,7 +815,9 @@ ApplicationWindow {
             { title: qsTr("Next post"), keys: "J  ↓" }, { title: qsTr("Previous post"), keys: "K  ↑" },
             { title: qsTr("Open the post"), keys: "O  ↵" }, { title: qsTr("Like"), keys: "L" },
             { title: qsTr("Boost"), keys: "B" }, { title: qsTr("Reply"), keys: "R" },
-            { title: qsTr("Bookmark"), keys: "D" }]
+            { title: qsTr("Bookmark"), keys: "D" },
+            { title: qsTr("Show or hide what a warning covers"), keys: "X" },
+            { title: qsTr("Quick Look"), keys: qsTr("Space") }]
         contentItem: ListView {
             clip: true
             model: shortcutsSheet.listKeys.concat(chrome.shortcuts())
@@ -837,7 +855,7 @@ ApplicationWindow {
             for (const index of sidebar.order) {
                 const mode = sidebar.modes[index]
                 if (sidebar.shows(index) && (!mode.signedIn || window.app.signedIn)) {
-                    list.push({ title: mode.name, detail: qsTr("Go to"), run: () => { sidebar.currentMode = index } })
+                    list.push({ title: mode.name, detail: qsTr("Go to"), run: () => window.showMode(index) })
                 }
             }
             for (const name of window.actions.menus) {
@@ -2029,7 +2047,7 @@ ApplicationWindow {
                         textFormat: Text.PlainText
                         text: newPostsPill.text
                         font: newPostsPill.font
-                        color: Theme.dark ? "#241d19" : "#ffffff"
+                        color: Theme.accentText
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                     }

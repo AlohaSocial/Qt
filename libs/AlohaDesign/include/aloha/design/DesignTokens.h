@@ -30,6 +30,7 @@ class DesignTokens : public QObject {
     Q_PROPERTY(QColor secondaryLabel READ secondaryLabel NOTIFY paletteChanged)
     Q_PROPERTY(QColor tertiaryLabel READ tertiaryLabel NOTIFY paletteChanged)
     Q_PROPERTY(QColor accent READ accent NOTIFY paletteChanged)
+    Q_PROPERTY(QColor accentText READ accentText NOTIFY paletteChanged)
     Q_PROPERTY(QColor accentMuted READ accentMuted NOTIFY paletteChanged)
     Q_PROPERTY(QColor destructive READ destructive NOTIFY paletteChanged)
     Q_PROPERTY(QColor boost READ boost NOTIFY paletteChanged)
@@ -74,6 +75,7 @@ public:
     [[nodiscard]] QColor secondaryLabel() const { return palette_.secondaryLabel; }
     [[nodiscard]] QColor tertiaryLabel() const { return palette_.tertiaryLabel; }
     [[nodiscard]] QColor accent() const { return palette_.accent; }
+    [[nodiscard]] QColor accentText() const { return design::accentText(palette_.accent); }
     [[nodiscard]] QColor accentMuted() const { return palette_.accentMuted; }
     [[nodiscard]] QColor destructive() const { return palette_.destructive; }
     [[nodiscard]] QColor boost() const { return palette_.boost; }

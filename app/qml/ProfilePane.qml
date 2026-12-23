@@ -660,18 +660,15 @@ Item {
                     width: list.width
                     // Under posts too, where it says why there are no more.
                     visible: list.count === 0 || root.profile.error.length > 0
-                    height: visible ? footerText.implicitHeight + Theme.s6 * 3 : 0
-                    Text {
-                        textFormat: Text.PlainText
-                        id: footerText
-                        anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: Theme.s6 }
-                        horizontalAlignment: Text.AlignHCenter
-                        text: root.profile.loading ? qsTr("Loading…")
-                            : root.profile.error.length > 0 ? root.profile.error
-                            : qsTr("Nothing here yet")
-                        color: Theme.tertiaryLabel
-                        font.pointSize: Theme.footnote
-                        wrapMode: Text.Wrap
+                    height: visible ? state.implicitHeight + Theme.s6 * 3 : 0
+                    ListState {
+                        id: state
+                        width: parent.width
+                        y: Theme.s6
+                        loading: root.profile.loading
+                        error: root.profile.error
+                        empty: list.count === 0 ? qsTr("Nothing here yet") : ""
+                        onRetry: root.profile.reload()
                     }
                 }
             }
@@ -739,15 +736,13 @@ Item {
                 onFollowToggled: (row) => root.profile.people.toggleFollow(row)
             }
 
-            Text {
+            ListState {
                 anchors.centerIn: parent
+                width: parent.width - Theme.s6
                 visible: peopleList.count === 0 && !root.profile.people.loading
-                textFormat: Text.PlainText
-                text: root.profile.people.error.length > 0
-                      ? root.profile.people.error
-                      : qsTr("Nobody here.")
-                color: Theme.tertiaryLabel
-                font.pointSize: Theme.footnote
+                error: root.profile.people.error
+                empty: qsTr("Nobody here.")
+                onRetry: root.profile.people.reload()
             }
         }
     }

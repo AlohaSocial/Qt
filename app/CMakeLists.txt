@@ -84,6 +84,7 @@ set(ALOHA_QML
     SettingsSeparator.qml
     ReportSheet.qml
     ConversationsPane.qml
+    ListState.qml
     ListsPane.qml
     SavedFeedPane.qml
     AttachmentTray.qml
@@ -193,6 +194,7 @@ set(ALOHA_QML
     StoryAnswersDialog.qml
     NextcloudSettings.qml
     ComposerAuthor.qml
+    ConfirmDialog.qml
     ComposerNextcloud.qml
     BarChart.qml
     CountedRows.qml
