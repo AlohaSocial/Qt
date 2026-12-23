@@ -404,7 +404,7 @@ private slots:
         QTest::qWait(300);
         const QStringList names = goRound(app_->window);
         QVERIFY2(names.contains(QStringLiteral("My Feed")), qPrintable(names.join(u'\n')));
-        QVERIFY(names.contains(QStringLiteral("Settings")));
+        QVERIFY(!names.contains(QStringLiteral("Settings")));   // in the account menu
         QVERIFY(names.contains(QStringLiteral("alice, account menu")));
         QVERIFY(QTest::currentTestFailed() || names.size() > 12);
         app_->shot(QStringLiteral("mode-%1").arg(mode));

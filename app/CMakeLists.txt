@@ -90,7 +90,6 @@ set(ALOHA_QML
     AttachmentTray.qml
     PollEditor.qml
     PollView.qml
-    SidebarLink.qml
     SidebarButton.qml
     KeyboardPress.qml
     BreakReminder.qml
