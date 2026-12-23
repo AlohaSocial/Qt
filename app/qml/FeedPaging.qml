@@ -12,9 +12,18 @@ Item {
     /// How many screens before the end.
     property real ahead: 1.5
     property int filled: 0
+    property bool scrolled: false
     visible: false
 
-    function look(scrolled) {
+    /// Not at once: whoever moved the list is still laying it out, and its
+    /// foot changes when a load begins (FeedFooter).
+    function lookSoon(scrolled) {
+        root.scrolled = root.scrolled || scrolled
+        Qt.callLater(root.look)
+    }
+    function look() {
+        const scrolled = root.scrolled
+        root.scrolled = false
         const v = root.view
         if (!v || !v.visible || v.height <= 0 || v.count === 0
             || root.feed.loading || root.feed.exhausted || root.feed.canLookFurther) {
@@ -34,13 +43,13 @@ Item {
     Connections {
         target: root.view
         // By wheel, finger, scroll bar or key: somebody is reading.
-        function onContentYChanged() { root.look(true) }
-        function onHeightChanged() { root.look(false) }
-        function onVisibleChanged() { root.look(false) }
+        function onContentYChanged() { root.lookSoon(true) }
+        function onHeightChanged() { root.lookSoon(false) }
+        function onVisibleChanged() { root.lookSoon(false) }
     }
     Connections {
         target: root.feed
-        function onStateChanged() { if (!root.feed.loading) Qt.callLater(root.look, false) }
+        function onStateChanged() { if (!root.feed.loading) root.lookSoon(false) }
         function onSourceChanged() { root.filled = 0 }
     }
 }
