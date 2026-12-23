@@ -4,8 +4,8 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// 05 §1 — the search field at the top, as the web app has it; then the modes;
-// then Direct messages and Discover; the account drawer at the bottom.
+// 05 §1 — the feeds; then Search, Discover, Direct messages and Lists; the
+// account menu, with Settings in it, at the bottom.
 Rectangle {
     id: root
     /// GNOME: the window buttons on the left, if the person has any there.
@@ -151,42 +151,6 @@ Rectangle {
         }
         spacing: Theme.s3
 
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s1
-            Layout.rightMargin: Theme.s1
-            implicitHeight: 24
-            radius: 6
-            color: Theme.dark ? Theme.translucent(Qt.rgba(1, 1, 1, 1), 0.08)
-                              : Theme.translucent(Qt.rgba(0, 0, 0, 1), 0.05)
-
-            // It used to be a picture of a search field. It goes to the
-            // search pane now.
-            Accessible.role: Accessible.Button
-            Accessible.name: qsTr("Search")
-            HoverHandler { cursorShape: Qt.PointingHandCursor }
-            TapHandler { onTapped: root.choose(root.searchMode) }
-            KeyboardPress { onPressed: root.choose(root.searchMode) }
-
-            RowLayout {
-                anchors { fill: parent; leftMargin: 6; rightMargin: 6 }
-                spacing: 4
-                Icon {
-                    name: "search"
-                    fallback: "\u2315"
-                    size: 14
-                    color: Theme.tertiaryLabel
-                }
-                Text {
-                    Layout.fillWidth: true
-                    text: qsTr("Search")
-                    color: Theme.tertiaryLabel
-                    font.pointSize: Theme.caption
-                    elide: Text.ElideRight
-                }
-            }
-        }
-
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 2
@@ -291,14 +255,6 @@ Rectangle {
         }
 
         Item { Layout.fillHeight: true }
-
-        SidebarLink {
-            Layout.fillWidth: true
-            icon: "settings"
-            glyph: "⚙"
-            label: qsTr("Settings")
-            onActivated: root.settingsRequested()
-        }
 
         // G05 — the account menu: the reader's own profile, the places that
         // are about them, Settings, the accounts to switch to (G04), and

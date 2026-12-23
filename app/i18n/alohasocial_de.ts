@@ -6693,10 +6693,6 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Zum Nutzen anmelden</translation>
     </message>
     <message>
-        <source>Settings</source>
-        <translation>Einstellungen</translation>
-    </message>
-    <message>
         <source>%1, account menu</source>
         <translation>%1, Kontomenü</translation>
     </message>
