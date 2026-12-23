@@ -7,7 +7,7 @@ with the reason rather than as a broken control.
 
 ## 1. macOS
 
-Minimum 14.0, universal binary (arm64 + x86_64), hardened runtime, notarised.
+Minimum 15.0, Apple Silicon only (arm64), hardened runtime, notarised.
 
 - **Native menu bar** via `QMenuBar` — the full menu set in
   [05 §9](05-core-ui.md), with standard menu roles set explicitly so About,

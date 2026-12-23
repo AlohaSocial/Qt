@@ -47,21 +47,13 @@ jobs:
           echo "version=$version" >>"$GITHUB_OUTPUT"
 
   macos:
-    name: macOS (${{ matrix.arch }})
+    # Apple Silicon only: Homebrew no longer supports Intel, and libmpv is from there.
+    name: macOS
     needs: version
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 180
-    strategy:
-      fail-fast: false
-      matrix:
-        # Homebrew has no Intel build of libmpv any more: making one takes most of
-        # an hour, so a pull request leaves the Intel package out.
-        include: >-
-          ${{ fromJSON(github.event_name == 'pull_request'
-          && '[{"os":"macos-15","arch":"arm64"}]'
-          || '[{"os":"macos-15","arch":"arm64"},{"os":"macos-15-intel","arch":"x86_64"}]') }}
+    runs-on: macos-15
+    timeout-minutes: 75
     env:
-      DMG: AlohaSocial-${{ needs.version.outputs.version }}-macos-${{ matrix.arch }}.dmg
+      DMG: AlohaSocial-${{ needs.version.outputs.version }}-macos-arm64.dmg
       # Homebrew's libmpv runs on the system it was built for, and later.
       MACOS_MINIMUM: "15.0"
     steps:
@@ -146,7 +138,7 @@ jobs:
           rm -f "$RUNNER_TEMP/notary.p8"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: package-macos-${{ matrix.arch }}
+          name: package-macos
           path: ${{ env.DMG }}
           if-no-files-found: error
 

@@ -210,9 +210,9 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # On Intel: GitHub often has no Apple Silicon machine free, and the job is then
-  # cancelled. Without libmpv: Homebrew has no Intel builds any more, and making
-  # one takes most of an hour. The Apple Silicon package has libmpv.
+  # The app is for Apple Silicon. The tests run on Intel only because GitHub often
+  # has no Apple Silicon machine free, and the job is then cancelled. Without
+  # libmpv: Homebrew has no Intel builds. The package has it.
   macos:
     name: macOS
     runs-on: macos-15-intel
