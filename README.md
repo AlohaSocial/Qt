@@ -34,6 +34,29 @@ ActivityPub — in a window that looks like it belongs on your desktop.
 - 🔒 **Private by design.** No tracking, no analytics, no AI on your computer. Links
   from strangers can't open things they shouldn't.
 
+## Download
+
+Get it from the **[latest release](https://github.com/AlohaSocial/Qt/releases/latest)**:
+
+| | File | Needs |
+|---|---|---|
+| **Windows** | `…-windows-x86_64-setup.exe` to install, or the `.zip` to run without installing | Windows 11 |
+| **Linux** | `….flatpak`, or `….AppImage` | an x86-64 PC. The Flatpak runs on any distribution with Flatpak; the AppImage from Ubuntu 24.04, Debian 13 or Fedora 40 |
+| **macOS** | `…-macos-arm64.dmg` | macOS 15 on Apple Silicon; Intel Macs are not supported |
+
+**The packages are not signed yet**, so your system asks before the first start:
+
+- **Windows:** in the blue SmartScreen window, choose *More info*, then *Run anyway*.
+- **macOS:** open the app once, then allow it in *System Settings → Privacy & Security*
+  with *Open Anyway*.
+
+On Linux, install the Flatpak with `flatpak install --user AlohaSocial-*.flatpak`, or make
+the AppImage executable with `chmod +x AlohaSocial-*.AppImage` and start it. `SHA256SUMS`
+in the release has the checksum of every file.
+
+The app tells you when there is a newer version; you download it yourself. The Flatpak
+does not look for new versions, so check the releases page now and then.
+
 ## Native on Windows, GNOME and KDE Plasma
 
 The posts look the same everywhere. Everything around them is your desktop's own:
@@ -163,15 +186,14 @@ Want to change something? [CONTRIBUTING.md](CONTRIBUTING.md) is one page.
 
 ## Status
 
-**Pre-release.** The app is developed and tested on macOS, against a mock server written
-from the same specification as the servers it talks to, and every look is checked
-screen by screen. Every change is built and tested on Linux, Windows and macOS, but
-nobody has used it on a real Windows or Linux desktop yet. There the sign-in goes to
-Windows Credential Manager and the Secret Service (GNOME Keyring, KDE Wallet,
-KeePassXC); the Secret Service one is tested only against a stand-in service.
-There are no downloads yet. The packages (disk image, Windows installer and zip,
-Flatpak, AppImage) are built by CI and are not signed. The Mac one needs an Apple
-Silicon Mac with macOS 15 or later; Intel Macs are not supported.
+**1.0 is the first public release.** The app is developed and tested on macOS, against a
+mock server written from the same specification as the servers it talks to, and every
+look is checked screen by screen. Every change is built and tested on Linux, Windows and
+macOS, but nobody has reported using it on a real Windows or Linux desktop yet. There
+the sign-in goes to Windows Credential Manager and the Secret Service (GNOME Keyring, KDE
+Wallet, KeePassXC); the Secret Service one is tested only against a stand-in service.
+If something doesn't work for you, please
+[open an issue](https://github.com/AlohaSocial/Qt/issues).
 [docs/14](docs/14-open-questions.md) lists what live servers and real desktops still
 have to settle.
 
