@@ -297,7 +297,13 @@ private Q_SLOTS:
             return QUrl::fromLocalFile(out.fileName());
         };
         AccountMoving* moving = pages_->moving();
-        const QUrl follows = file(QStringLiteral("following \"accounts\".csv"), "Account address\nbob@old.example\n");
+        // Quotes would end the name early in the request. Windows has no such files.
+#ifdef Q_OS_WIN
+        const QString name = QStringLiteral("following accounts.csv");
+#else
+        const QString name = QStringLiteral("following \"accounts\".csv");
+#endif
+        const QUrl follows = file(name, "Account address\nbob@old.example\n");
         const Answer sent = ask(moving->bring(QStringLiteral("follows"), follows, true));
         QVERIFY2(sent.ok, qPrintable(sent.error));
         QCOMPARE(sent.status, 202);
