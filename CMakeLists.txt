@@ -2,7 +2,7 @@
 cmake_minimum_required(VERSION 3.28)
 
 project(AlohaSocial
-    VERSION 0.1.0
+    VERSION 1.0.0
     DESCRIPTION "A fediverse client for macOS, Windows and Linux"
     LANGUAGES CXX)
 

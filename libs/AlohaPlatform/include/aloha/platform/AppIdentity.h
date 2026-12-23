@@ -15,9 +15,9 @@ inline constexpr auto kAppId = "com.nextcloud.AlohaSocial";
 /// The source, the issue tracker and the releases.
 inline constexpr auto kRepositoryUrl = "https://github.com/AlohaSocial/Qt";
 
-/// "0.1.0" — PROJECT_VERSION in the top CMakeLists.txt.
+/// "1.0.0" — PROJECT_VERSION in the top CMakeLists.txt.
 [[nodiscard]] QString appVersion();
-/// "AlohaSocial/0.1.0 (Qt)": the name and the version, nothing about the
+/// "AlohaSocial/1.0.0 (Qt)": the name and the version, nothing about the
 /// computer or the person.
 [[nodiscard]] QByteArray userAgent();
 
