@@ -1,0 +1,546 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The routes only Nextcloud Social has, answered as its controllers answer
+// them (nextcloud/social, lib/Controller — the line of each is in
+// SocialEndpoints.h), including who they refuse: a plain Nextcloud route
+// given the Social token, a route that wants the password confirmed given an
+// app password. A client that asks the wrong way must fail here as it would
+// there.
+#include "aloha/network/testing/MockServer.h"
+
+#include <QDate>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QTimeZone>
+#include <QUrlQuery>
+
+namespace aloha::network::testing {
+namespace {
+
+QByteArray json(const QJsonObject& o) { return QJsonDocument(o).toJson(QJsonDocument::Compact); }
+QByteArray json(const QJsonArray& a) { return QJsonDocument(a).toJson(QJsonDocument::Compact); }
+
+QByteArray error(const char* text)
+{
+    return json(QJsonObject{{QStringLiteral("error"), QString::fromUtf8(text)}});
+}
+
+QJsonObject person(const QString& id, const QString& name, const QString& acct)
+{
+    return {{QStringLiteral("id"), id},
+            {QStringLiteral("username"), name},
+            {QStringLiteral("acct"), acct},
+            {QStringLiteral("display_name"), name},
+            {QStringLiteral("avatar"), QString()}};
+}
+
+QJsonObject aPost(int n, const QString& text)
+{
+    return {{QStringLiteral("id"), QString::number(n)},
+            {QStringLiteral("uri"), QStringLiteral("https://cloud.example/s/%1").arg(n)},
+            {QStringLiteral("url"), QStringLiteral("https://cloud.example/@alice/%1").arg(n)},
+            {QStringLiteral("created_at"), QStringLiteral("2025-12-22T10:00:00.000Z")},
+            {QStringLiteral("content"), QStringLiteral("<p>%1</p>").arg(text)},
+            {QStringLiteral("visibility"), QStringLiteral("public")},
+            {QStringLiteral("account"), person(QStringLiteral("1"), QStringLiteral("alice"), QStringLiteral("alice"))}};
+}
+
+/// Twelve months up to this one, oldest first, as StatisticsService's.
+QJsonObject months(int seed)
+{
+    QJsonObject out;
+    const QDate first(QDate::currentDate().year(), QDate::currentDate().month(), 1);
+    for (int back = 11; back >= 0; --back) {
+        out[first.addMonths(-back).toString(QStringLiteral("yyyy-MM"))] = (back * seed) % 9;
+    }
+    return out;
+}
+
+QJsonObject statisticsAnswer(int days)
+{
+    QJsonArray hours;
+    for (int h = 0; h < 24; ++h) {
+        hours.append(h % 6);
+    }
+    QJsonArray weekdays;
+    for (int d = 0; d < 7; ++d) {
+        weekdays.append(QJsonObject{{QStringLiteral("day"), d}, {QStringLiteral("posts"), d + 1},
+                                    {QStringLiteral("engagement"), d * 3}, {QStringLiteral("average"), d * 0.5}});
+    }
+    const auto named = [](const QString& name, int count) {
+        return QJsonObject{{QStringLiteral("name"), name}, {QStringLiteral("count"), count}};
+    };
+    const auto host = [](const QString& name, int count) {
+        return QJsonObject{{QStringLiteral("host"), name}, {QStringLiteral("count"), count}};
+    };
+    const auto partner = [](const QString& account, int replies, bool followed) {
+        return QJsonObject{{QStringLiteral("id"), QStringLiteral("https://other.example/users/") + account},
+                           {QStringLiteral("account"), account + QStringLiteral("@other.example")},
+                           {QStringLiteral("replies"), replies}, {QStringLiteral("followed"), followed}};
+    };
+    return {
+        {QStringLiteral("account"), QJsonObject{{QStringLiteral("acct"), QStringLiteral("alice")},
+             {QStringLiteral("display_name"), QStringLiteral("Alice")}, {QStringLiteral("created_at"), QStringLiteral("2024-01-02T03:04:05.000Z")},
+             {QStringLiteral("followers"), 120}, {QStringLiteral("following"), 80}}},
+        {QStringLiteral("posts"), QJsonObject{{QStringLiteral("total"), 42}, {QStringLiteral("originals"), 20}, {QStringLiteral("replies"), 12},
+             {QStringLiteral("boosts"), 10}, {QStringLiteral("with_media"), 9}, {QStringLiteral("sensitive"), 1}}},
+        {QStringLiteral("engagement"), QJsonObject{{QStringLiteral("likes"), 210}, {QStringLiteral("boosts"), 33}, {QStringLiteral("replies"), 41},
+             {QStringLiteral("quotes"), 2}, {QStringLiteral("likes_per_post"), 6.6}, {QStringLiteral("boosts_per_post"), 1.0},
+             {QStringLiteral("replies_per_post"), 1.3}, {QStringLiteral("quotes_per_post"), 0.1}}},
+        {QStringLiteral("engagement_sources"), QJsonObject{{QStringLiteral("servers"), QJsonArray{host(QStringLiteral("other.example"), 90)}},
+             {QStringLiteral("local_share"), 12.5}, {QStringLiteral("counted"), 120}}},
+        {QStringLiteral("visibility"), QJsonObject{{QStringLiteral("public"), 25}, {QStringLiteral("unlisted"), 4},
+             {QStringLiteral("private"), 3}, {QStringLiteral("direct"), 0}}},
+        {QStringLiteral("rates"), QJsonObject{{QStringLiteral("total"), 286}, {QStringLiteral("per_post"), 8.9}, {QStringLiteral("applause"), 6.6},
+             {QStringLiteral("amplification"), 1.0}, {QStringLiteral("conversation"), 1.3}, {QStringLiteral("per_follower"), 7.45},
+             {QStringLiteral("median"), 4}, {QStringLiteral("best"), 61}, {QStringLiteral("silent"), 3}, {QStringLiteral("silent_share"), 9.4}}},
+        {QStringLiteral("by_month"), months(5)},
+        {QStringLiteral("engagement_by_month"), months(7)},
+        {QStringLiteral("by_hour"), hours},
+        {QStringLiteral("by_weekday"), weekdays},
+        {QStringLiteral("best_hour"), QJsonObject{{QStringLiteral("hour"), 19}, {QStringLiteral("average"), 12.5}, {QStringLiteral("posts"), 5}}},
+        {QStringLiteral("content"), QJsonArray{
+             QJsonObject{{QStringLiteral("key"), QStringLiteral("with_media")}, {QStringLiteral("posts"), 9}, {QStringLiteral("engagement"), 120}, {QStringLiteral("average"), 13.3}},
+             QJsonObject{{QStringLiteral("key"), QStringLiteral("text_only")}, {QStringLiteral("posts"), 23}, {QStringLiteral("engagement"), 166}, {QStringLiteral("average"), 7.2}}}},
+        {QStringLiteral("hashtags"), QJsonArray{named(QStringLiteral("photography"), 7), named(QStringLiteral("nextcloud"), 4)}},
+        {QStringLiteral("hashtag_performance"), QJsonArray{}},
+        {QStringLiteral("audience"), QJsonObject{{QStringLiteral("by_month"), months(4)}, {QStringLiteral("instances"), QJsonArray{host(QStringLiteral("other.example"), 40)}},
+             {QStringLiteral("local_share"), 20.0}, {QStringLiteral("counted"), 120}, {QStringLiteral("capped"), false}, {QStringLiteral("starter_pack_joins"), 0}}},
+        {QStringLiteral("best"), QJsonArray{QJsonObject{{QStringLiteral("id"), QStringLiteral("4242")}, {QStringLiteral("url"), QStringLiteral("https://cloud.example/@alice/4242")},
+             {QStringLiteral("published_at"), QStringLiteral("2026-11-02T10:00:00.000Z")}, {QStringLiteral("excerpt"), QStringLiteral("The harbour at six in the morning")},
+             {QStringLiteral("likes"), 50}, {QStringLiteral("boosts"), 6}, {QStringLiteral("replies"), 5}, {QStringLiteral("quotes"), 0}, {QStringLiteral("score"), 61}}}},
+        {QStringLiteral("reach"), QJsonObject{{QStringLiteral("followers"), 120}, {QStringLiteral("known_boosters"), 8}, {QStringLiteral("unknown_boosters"), 2},
+             {QStringLiteral("listed"), 100}, {QStringLiteral("instances"), 31}, {QStringLiteral("networks"), QJsonArray{}}}},
+        {QStringLiteral("activity"), QJsonObject{{QStringLiteral("originals"), months(3)}, {QStringLiteral("replies"), months(2)}, {QStringLiteral("boosts"), months(1)}}},
+        {QStringLiteral("consistency"), QJsonObject{{QStringLiteral("active_days"), 25}, {QStringLiteral("span_days"), 90}, {QStringLiteral("share"), 27.8},
+             {QStringLiteral("streak"), 5}, {QStringLiteral("longest_gap"), 11}}},
+        {QStringLiteral("media"), QJsonObject{{QStringLiteral("images"), 12}, {QStringLiteral("described"), 9}, {QStringLiteral("described_share"), 75.0}}},
+        {QStringLiteral("partners"), QJsonObject{{QStringLiteral("inbound"), QJsonArray{partner(QStringLiteral("bob"), 6, true)}},
+             {QStringLiteral("outbound"), QJsonArray{partner(QStringLiteral("carol"), 4, false)}}, {QStringLiteral("not_followed_share"), 0.0}, {QStringLiteral("listed"), 10}}},
+        {QStringLiteral("languages"), QJsonArray{named(QStringLiteral("en"), 20), named(QStringLiteral("de"), 12)}},
+        {QStringLiteral("domains"), QJsonArray{named(QStringLiteral("example.org"), 3)}},
+        {QStringLiteral("window"), QJsonObject{{QStringLiteral("days"), days}, {QStringLiteral("choices"), QJsonArray{0, 30, 90, 365}}, {QStringLiteral("cached"), false},
+             {QStringLiteral("counted"), 42}, {QStringLiteral("capped"), false}, {QStringLiteral("max"), 2000}, {QStringLiteral("followers_counted"), 120},
+             {QStringLiteral("first_at"), QStringLiteral("2026-01-02T03:04:05.000Z")}, {QStringLiteral("last_at"), QStringLiteral("2026-12-20T03:04:05.000Z")}}},
+    };
+}
+
+QJsonObject annualReportsAnswer()
+{
+    QJsonArray series;
+    for (int m = 1; m <= 12; ++m) {
+        series.append(QJsonObject{{QStringLiteral("month"), m}, {QStringLiteral("statuses"), m * 2},
+                                  {QStringLiteral("following"), 0}, {QStringLiteral("followers"), m}});
+    }
+    const QJsonObject data{
+        {QStringLiteral("archetype"), QStringLiteral("replier")},
+        {QStringLiteral("time_series"), series},
+        {QStringLiteral("top_hashtags"), QJsonArray{QJsonObject{{QStringLiteral("name"), QStringLiteral("photography")}, {QStringLiteral("count"), 21}},
+                                                    QJsonObject{{QStringLiteral("name"), QStringLiteral("travel")}, {QStringLiteral("count"), 9}}}},
+        {QStringLiteral("top_statuses"), QJsonObject{{QStringLiteral("by_reblogs"), QStringLiteral("71")}, {QStringLiteral("by_replies"), QJsonValue()},
+                                                     {QStringLiteral("by_favourites"), QStringLiteral("71")}}}};
+    QJsonObject best = aPost(71, QStringLiteral("The best one"));
+    best[u"favourites_count"] = 88;
+    best[u"reblogs_count"] = 12;
+    return {{QStringLiteral("annual_reports"),
+             QJsonArray{QJsonObject{{QStringLiteral("year"), 2026}, {QStringLiteral("data"), data}, {QStringLiteral("schema_version"), 1},
+                                    {QStringLiteral("share_url"), QJsonValue()}, {QStringLiteral("account_id"), QStringLiteral("1")}}}},
+            {QStringLiteral("accounts"), QJsonArray{person(QStringLiteral("1"), QStringLiteral("alice"), QStringLiteral("alice"))}},
+            {QStringLiteral("statuses"), QJsonArray{best}}};
+}
+
+QJsonObject blueskyIdentityAnswer()
+{
+    return {{QStringLiteral("handle"), QStringLiteral("alice.cloud.example")},
+            {QStringLiteral("did"), QStringLiteral("did:plc:abc")},
+            {QStringLiteral("url"), QStringLiteral("https://bsky.app/profile/alice.cloud.example")},
+            {QStringLiteral("state"), QStringLiteral("active")},
+            {QStringLiteral("active"), true},
+            {QStringLiteral("recovery_key"), false},
+            {QStringLiteral("assigned_handle"), QStringLiteral("alice.cloud.example")},
+            {QStringLiteral("custom_handle"), QJsonValue()},
+            {QStringLiteral("custom_handle_broken"), false},
+            {QStringLiteral("publish_blocks"), false}};
+}
+
+/// Plain Nextcloud routes: `#[NoAdminRequired]` and no `#[PublicPage]`.
+bool takesOnlyTheNextcloudLogin(const QString& path, const QByteArray& method)
+{
+    return path.startsWith(QLatin1String("/api/v1/social/bluesky/"))
+        || path == QLatin1String("/api/v1/timelines/bluesky")
+        || path.startsWith(QLatin1String("/api/v1/review"))
+        || (path.endsWith(QLatin1String("/calendar/import")) && method == "POST");
+}
+
+/// `#[PasswordConfirmationRequired]`.
+bool wantsThePasswordConfirmed(const QString& path, const QByteArray& method)
+{
+    return path == QLatin1String("/api/v1/social/bluesky/handle") && method == "POST";
+}
+
+}  // namespace
+
+QJsonObject& MockServer::socialState()
+{
+    if (social_.isEmpty()) {
+        social_ = QJsonObject{
+            {QStringLiteral("ai_content"), QJsonObject{{QStringLiteral("hide"), false}}},
+            {QStringLiteral("counts"), QJsonObject{{QStringLiteral("hide"), false}}},
+            {QStringLiteral("files_comments"), QJsonObject{{QStringLiteral("enabled"), true}}},
+            {QStringLiteral("direct_messages"), QJsonObject{{QStringLiteral("from"), QStringLiteral("all")}}},
+            {QStringLiteral("notification_delivery"),
+             QJsonObject{{QStringLiteral("mode"), QStringLiteral("instant")},
+                         {QStringLiteral("times"), QJsonArray{QStringLiteral("08:00"), QStringLiteral("18:00")}},
+                         {QStringLiteral("passthrough"), QJsonObject{{QStringLiteral("direct"), true}, {QStringLiteral("mentions_from_followed"), false}}},
+                         {QStringLiteral("quiet"), QJsonObject{{QStringLiteral("from"), QString()}, {QStringLiteral("to"), QString()}}}}},
+            {QStringLiteral("held"),
+             QJsonArray{QJsonObject{{QStringLiteral("id"), QStringLiteral("31")}, {QStringLiteral("account_id"), QStringLiteral("https://cloud.example/@alice")},
+                                    {QStringLiteral("username"), QStringLiteral("alice")}, {QStringLiteral("reason"), QStringLiteral("first_post")},
+                                    {QStringLiteral("text"), QStringLiteral("My first <b>post</b>")}, {QStringLiteral("spoiler_text"), QString()},
+                                    {QStringLiteral("visibility"), QStringLiteral("public")}, {QStringLiteral("media_count"), 2},
+                                    {QStringLiteral("created_at"), QStringLiteral("2026-12-22T10:00:00.000Z")}}}},
+            {QStringLiteral("channels"),
+             QJsonArray{QJsonObject{{QStringLiteral("id"), QStringLiteral("1")}, {QStringLiteral("actor_id"), QStringLiteral("https://cloud.example/@alice_channel")},
+                                    {QStringLiteral("handle"), QStringLiteral("alice_channel")}, {QStringLiteral("name"), QStringLiteral("Alice's videos")},
+                                    {QStringLiteral("description"), QString()}, {QStringLiteral("default"), true}}}},
+            {QStringLiteral("apps"),
+             QJsonArray{QJsonObject{{QStringLiteral("id"), 7}, {QStringLiteral("name"), QStringLiteral("Tusky")}, {QStringLiteral("website"), QStringLiteral("https://tusky.app")},
+                                    {QStringLiteral("scopes"), QJsonArray{QStringLiteral("read"), QStringLiteral("write")}},
+                                    {QStringLiteral("created_at"), 1790000000}, {QStringLiteral("last_used_at"), 1797000000},
+                                    {QStringLiteral("expires_at"), 0}, {QStringLiteral("signed_in"), true}},
+                        QJsonObject{{QStringLiteral("id"), 9}, {QStringLiteral("name"), QStringLiteral("Aloha Social")}, {QStringLiteral("website"), QString()},
+                                    {QStringLiteral("scopes"), QJsonArray{QStringLiteral("read")}},
+                                    {QStringLiteral("created_at"), 1796000000}, {QStringLiteral("last_used_at"), 1797900000},
+                                    {QStringLiteral("expires_at"), 0}, {QStringLiteral("signed_in"), true}}}},
+            {QStringLiteral("feeds"),
+             QJsonArray{QJsonObject{{QStringLiteral("uri"), QStringLiteral("at://a/feed/1")}, {QStringLiteral("name"), QStringLiteral("Science")},
+                                    {QStringLiteral("description"), QStringLiteral("Posts about it")}, {QStringLiteral("avatar"), QString()}}}},
+            {QStringLiteral("recap"), QJsonObject{{QStringLiteral("enabled"), false}, {QStringLiteral("this_week"), 4}, {QStringLiteral("last_week"), 7}}},
+            {QStringLiteral("large_account"), false},
+            {QStringLiteral("bluesky_off"), false},
+        };
+    }
+    return social_;
+}
+
+void MockServer::setSocial(const QString& key, const QJsonValue& value) { socialState()[key] = value; }
+
+QJsonValue MockServer::social(const QString& key) { return socialState().value(key); }
+
+std::optional<MockServer::Route> MockServer::socialRoute(const QString& rawPath, const QUrlQuery& query,
+                                                         const LoggedRequest& request)
+{
+    if (flavour_ != Flavour::NextcloudRewritten && flavour_ != Flavour::NextcloudNoRewrite) {
+        return std::nullopt;
+    }
+    QString path = rawPath;
+    if (!pathIsUnderApiBase(path)) {
+        return std::nullopt;
+    }
+    const QByteArray& method = request.method;
+    const bool get = method == "GET";
+    const bool isPost = method == "POST";
+    const QJsonObject body = QJsonDocument::fromJson(request.body).object();
+
+    // Who is asking, as Nextcloud and Social's MastodonApiController decide it.
+    const bool basic = request.authorization.startsWith("Basic ");
+    const QByteArray login = basic ? QByteArray::fromBase64(request.authorization.sliced(6)) : QByteArray();
+    if (basic && (!login.startsWith("alice:") || login == "alice:" || login == "alice:wrong")) {
+        return Route{401, QByteArrayLiteral(R"({"message":"Current user is not logged in"})")};
+    }
+    if (takesOnlyTheNextcloudLogin(path, method) && !basic) {
+        if (path.endsWith(QLatin1String("/calendar/import"))) {
+            return Route{403, error("this route takes the Nextcloud session: the web app signed in to Nextcloud, "
+                                    "or a Nextcloud app password sent with OCS-APIRequest: true")};
+        }
+        return Route{401, QByteArrayLiteral(R"({"message":"Current user is not logged in"})")};
+    }
+    if (wantsThePasswordConfirmed(path, method) && login != "alice:nextcloud-password") {
+        return Route{403, QByteArrayLiteral(R"({"message":"Password confirmation is required"})")};
+    }
+    QJsonObject& state = socialState();
+
+    // ---- Bluesky -------------------------------------------------------------
+    if (path.startsWith(QLatin1String("/api/v1/social/bluesky/")) && state.value(u"bluesky_off").toBool()) {
+        return Route{404, error("Bluesky is not enabled on this server")};
+    }
+    if (path == QLatin1String("/api/v1/social/bluesky/identity") && get) {
+        return Route{200, json(blueskyIdentityAnswer())};
+    }
+    if (path == QLatin1String("/api/v1/social/bluesky/state") && isPost) {
+        QJsonObject identity = blueskyIdentityAnswer();
+        identity[u"active"] = body.value(u"active");
+        return Route{200, json(identity)};
+    }
+    if (path == QLatin1String("/api/v1/social/bluesky/publish-blocks") && isPost) {
+        return Route{200, json(QJsonObject{{QStringLiteral("publish_blocks"), body.value(u"publish")}})};
+    }
+    if (path == QLatin1String("/api/v1/social/bluesky/handle")) {
+        QJsonObject identity = blueskyIdentityAnswer();
+        identity.remove(QStringLiteral("publish_blocks"));   // only identity and state carry it
+        if (isPost) {
+            identity[u"handle"] = body.value(u"handle");
+            identity[u"custom_handle"] = body.value(u"handle");
+        }
+        return Route{200, json(identity)};
+    }
+    if (path == QLatin1String("/api/v1/social/bluesky/follow-from") && isPost) {
+        return Route{202, json(QJsonObject{{QStringLiteral("import"), QJsonObject{{QStringLiteral("id"), QStringLiteral("5")}, {QStringLiteral("kind"), QStringLiteral("bluesky_follows")},
+                                                                                  {QStringLiteral("status"), QStringLiteral("queued")}}},
+                                           {QStringLiteral("account"), body.value(u"account")}})};
+    }
+    if (path == QLatin1String("/api/v1/social/bluesky/feeds")) {
+        QJsonArray feeds = state.value(u"feeds").toArray();
+        if (isPost) {
+            const QJsonObject feed{{QStringLiteral("uri"), body.value(u"feed")}, {QStringLiteral("name"), QStringLiteral("Cats")},
+                                   {QStringLiteral("description"), QString()}, {QStringLiteral("avatar"), QString()}};
+            feeds.append(feed);
+            state[u"feeds"] = feeds;
+            return Route{200, json(QJsonObject{{QStringLiteral("feed"), feed}})};
+        }
+        if (method == "DELETE") {
+            QJsonArray kept;
+            for (const QJsonValue& f : std::as_const(feeds)) {
+                if (f.toObject().value(u"uri").toString() != query.queryItemValue(QStringLiteral("uri"), QUrl::FullyDecoded)) {
+                    kept.append(f);
+                }
+            }
+            state[u"feeds"] = kept;
+            return Route{200, QByteArrayLiteral("[]")};
+        }
+        return Route{200, json(QJsonObject{{QStringLiteral("feeds"), feeds}})};
+    }
+    if (path == QLatin1String("/api/v1/social/bluesky/feeds/suggested")) {
+        return Route{200, json(QJsonObject{{QStringLiteral("feeds"), QJsonArray{QJsonObject{
+            {QStringLiteral("uri"), QStringLiteral("at://b/feed/2")}, {QStringLiteral("name"), QStringLiteral("Cats")},
+            {QStringLiteral("description"), QStringLiteral("Posts about it")}, {QStringLiteral("avatar"), QString()}}}}})};
+    }
+    if (path == QLatin1String("/api/v1/social/bluesky/trends")) {
+        return Route{200, json(QJsonObject{{QStringLiteral("trends"), QJsonArray{
+            QJsonObject{{QStringLiteral("topic"), QStringLiteral("eclipse")}, {QStringLiteral("label"), QStringLiteral("Eclipse")},
+                        {QStringLiteral("feed"), QStringLiteral("at://t/feed/e")}, {QStringLiteral("search"), QStringLiteral("eclipse")}}}}})};
+    }
+    if (path == QLatin1String("/api/v1/social/bluesky/suggestions")) {
+        return Route{200, json(QJsonObject{{QStringLiteral("accounts"),
+                                            QJsonArray{person(QStringLiteral("77"), QStringLiteral("Jay"), QStringLiteral("jay.bsky.social"))}}})};
+    }
+    if (path == QLatin1String("/api/v1/timelines/bluesky") && get) {
+        // Two pages, told apart by max_id: this route sends no Link header.
+        const int below = query.queryItemValue(QStringLiteral("max_id")).toInt();
+        const int top = below == 0 ? 904 : below - 1;
+        QJsonArray page;
+        for (int n = top; n > top - 2 && n > 900; --n) {
+            page.append(aPost(n, QStringLiteral("From Bluesky %1").arg(n)));
+        }
+        return Route{200, json(page)};
+    }
+
+    // ---- Held posts -------------------------------------------------------------
+    if (path == QLatin1String("/api/v1/review") && get) {
+        const QJsonArray held = state.value(u"held").toArray();
+        QJsonArray reasons;
+        for (qsizetype i = 0; i < held.size(); ++i) {
+            reasons.append(QStringLiteral("This is the first post from this account"));
+        }
+        return Route{200, json(QJsonObject{{QStringLiteral("held"), held}, {QStringLiteral("reasons"), reasons}})};
+    }
+    if (path.startsWith(QLatin1String("/api/v1/review/")) && method == "DELETE") {
+        const QString id = path.section(u'/', -1);
+        QJsonArray kept;
+        const QJsonArray held = state.value(u"held").toArray();
+        for (const QJsonValue& h : held) {
+            if (h.toObject().value(u"id").toString() != id) {
+                kept.append(h);
+            }
+        }
+        if (kept.size() == held.size()) {
+            return Route{404, error("no such held post")};
+        }
+        state[u"held"] = kept;
+        return Route{200, json(QJsonObject{{QStringLiteral("withdrawn"), id}})};
+    }
+
+    // ---- Calendar -----------------------------------------------------------------
+    if (path.endsWith(QLatin1String("/calendar/import")) && isPost) {
+        const QString id = path.section(u'/', -3, -3);
+        if (id == QLatin1String("404")) {
+            return Route{404, error("Event not found")};
+        }
+        if (id == QLatin1String("409")) {
+            return Route{409, error("No writable calendar is available")};
+        }
+        return Route{200, id == QLatin1String("2")
+                              ? json(QJsonObject{{QStringLiteral("imported"), true}, {QStringLiteral("already_imported"), true}})
+                              : json(QJsonObject{{QStringLiteral("imported"), true}, {QStringLiteral("calendar"), QStringLiteral("Personal")}})};
+    }
+
+    // ---- The account's own switches ---------------------------------------------------
+    if (path == QLatin1String("/api/v1/social/ai_content") || path == QLatin1String("/api/v1/social/counts")
+        || path == QLatin1String("/api/v1/social/files_comments")) {
+        const QString name = path.section(u'/', -1);
+        const QString key = name == QLatin1String("files_comments") ? QStringLiteral("enabled") : QStringLiteral("hide");
+        if (method == "PATCH") {
+            if (!body.value(key).isBool()) {
+                return Route{422, error("a boolean is required")};
+            }
+            state[name] = QJsonObject{{key, body.value(key)}};
+        }
+        return Route{200, json(state.value(name).toObject())};
+    }
+    if (path == QLatin1String("/api/v1/social/direct_messages")) {
+        if (method == "PATCH") {
+            const QString from = body.value(u"from").toString();
+            if (from != QLatin1String("all") && from != QLatin1String("following") && from != QLatin1String("none")) {
+                return Route{422, error("from must be all, following or none")};
+            }
+            state[u"direct_messages"] = QJsonObject{{QStringLiteral("from"), from}};
+        }
+        return Route{200, json(state.value(u"direct_messages").toObject())};
+    }
+    if (path == QLatin1String("/api/v1/social/notification_delivery")) {
+        QJsonObject delivery = state.value(u"notification_delivery").toObject();
+        if (method == "PATCH") {
+            if (body.contains(u"times") && (body.value(u"times").toArray().isEmpty() || body.value(u"times").toArray().size() > 4)) {
+                return Route{422, error("times must name one to four times of day")};
+            }
+            for (auto it = body.begin(); it != body.end(); ++it) {
+                if (it.key() != QLatin1String("passthrough")) {
+                    delivery[it.key()] = it.value();
+                }
+            }
+            // Switch by switch: one not named stays as it was.
+            QJsonObject passes = delivery.value(u"passthrough").toObject();
+            const QJsonObject changed = body.value(u"passthrough").toObject();
+            for (auto it = changed.begin(); it != changed.end(); ++it) {
+                passes[it.key()] = it.value();
+            }
+            delivery[QStringLiteral("passthrough")] = passes;
+            state[u"notification_delivery"] = delivery;
+        }
+        return Route{200, json(delivery)};
+    }
+
+    // ---- Apps with access ----------------------------------------------------------------
+    if (path == QLatin1String("/api/v1/authorized_apps") && get) {
+        return Route{200, json(state.value(u"apps").toArray())};
+    }
+    if (path.startsWith(QLatin1String("/api/v1/authorized_apps/")) && method == "DELETE") {
+        const int id = path.section(u'/', -1).toInt();
+        if (!basic && id != 9) {
+            return Route{403, error("a token may only revoke its own authorization; other apps are signed out from the Nextcloud session")};
+        }
+        QJsonArray kept;
+        const QJsonArray apps = state.value(u"apps").toArray();
+        for (const QJsonValue& a : apps) {
+            if (a.toObject().value(u"id").toInt() != id) {
+                kept.append(a);
+            }
+        }
+        if (kept.size() == apps.size()) {
+            return Route{404, error("no such authorization")};
+        }
+        state[u"apps"] = kept;
+        return Route{200, QByteArrayLiteral("[]")};
+    }
+
+    // ---- Video channels --------------------------------------------------------------------
+    if (path == QLatin1String("/api/v1/channels")) {
+        QJsonArray channels = state.value(u"channels").toArray();
+        if (isPost) {
+            const QString handle = body.value(u"handle").toString();
+            if (handle.isEmpty() || body.value(u"name").toString().isEmpty()) {
+                return Route{422, error("a channel needs a handle and a name")};
+            }
+            const QJsonObject made{{QStringLiteral("id"), QString::number(channels.size() + 1)}, {QStringLiteral("actor_id"), QStringLiteral("https://cloud.example/@") + handle},
+                                   {QStringLiteral("handle"), handle}, {QStringLiteral("name"), body.value(u"name")},
+                                   {QStringLiteral("description"), body.value(u"description")}, {QStringLiteral("default"), false}};
+            channels.append(made);
+            state[u"channels"] = channels;
+            return Route{200, json(QJsonObject{{QStringLiteral("channels"), QJsonArray{made}}})};
+        }
+        return Route{200, json(QJsonObject{{QStringLiteral("channels"), channels}})};
+    }
+    if (path.startsWith(QLatin1String("/api/v1/channels/")) && method == "PUT") {
+        QJsonArray channels = state.value(u"channels").toArray();
+        for (qsizetype i = 0; i < channels.size(); ++i) {
+            QJsonObject c = channels.at(i).toObject();
+            if (c.value(u"id").toString() == path.section(u'/', -1)) {
+                c[u"name"] = body.value(u"name");
+                c[u"description"] = body.value(u"description");
+                channels[i] = c;
+                state[u"channels"] = channels;
+                return Route{200, json(QJsonObject{{QStringLiteral("channels"), QJsonArray{c}}})};
+            }
+        }
+        return Route{404, error("Record not found")};
+    }
+
+    // ---- Your data out -----------------------------------------------------------------------
+    if (path == QLatin1String("/api/v1/migration/archive")) {
+        if (state.value(u"large_account").toBool()) {
+            return Route{get ? 200 : 202, json(QJsonObject{{QStringLiteral("direct"), false}, {QStringLiteral("running"), true}, {QStringLiteral("error"), QJsonValue()},
+                                                           {QStringLiteral("folder"), QStringLiteral("Aloha Social Backup")}, {QStringLiteral("file"), QJsonValue()}})};
+        }
+        return Route{200, json(QJsonObject{{QStringLiteral("direct"), true}})};
+    }
+    if (path == QLatin1String("/api/v1/migration/export") && get) {
+        return Route{200, archiveBytes(), {}, "application/zip"};
+    }
+    if (path.startsWith(QLatin1String("/api/v1/migration/export/")) && get) {
+        const QString kind = path.section(u'/', -1);
+        static const QStringList kinds{QStringLiteral("following"), QStringLiteral("followers"), QStringLiteral("blocks"), QStringLiteral("mutes"),
+                                       QStringLiteral("lists"), QStringLiteral("bookmarks"), QStringLiteral("domain_blocks")};
+        if (!kinds.contains(kind)) {
+            return Route{404, error("there is no such list")};
+        }
+        return Route{200, "Account address\n" + kind.toUtf8() + "@other.example\n", {}, "text/csv; charset=utf-8"};
+    }
+
+    // ---- Looking back ---------------------------------------------------------------------------
+    if (path.startsWith(QLatin1String("/api/v1/statuses/")) && path.endsWith(QLatin1String("/delivery")) && get) {
+        const auto server = [](const char* host, const char* what, int tries) {
+            return QJsonObject{{QStringLiteral("host"), QString::fromLatin1(host)}, {QStringLiteral("state"), QString::fromLatin1(what)},
+                               {QStringLiteral("tries"), tries}, {QStringLiteral("last"), 1797900000}};
+        };
+        return Route{200, json(QJsonObject{{QStringLiteral("id"), path.section(u'/', -2, -2)}, {QStringLiteral("delivered"), 1}, {QStringLiteral("sending"), 0},
+                                           {QStringLiteral("waiting"), 0}, {QStringLiteral("failing"), 1}, {QStringLiteral("abandoned"), 0}, {QStringLiteral("total"), 2},
+                                           {QStringLiteral("retention"), 604800},
+                                           {QStringLiteral("instances"), QJsonArray{server("slow.example", "failing", 3), server("other.example", "delivered", 1)}},
+                                           {QStringLiteral("bluesky"), QJsonValue()}})};
+    }
+    if (path == QLatin1String("/api/v1/statistics") && get) {
+        const int days = query.queryItemValue(QStringLiteral("days")).toInt();
+        return Route{200, json(statisticsAnswer(QList<int>{30, 90, 365}.contains(days) ? days : 0))};
+    }
+    if (path == QLatin1String("/api/v1/statistics/export") && get) {
+        return Route{200, QByteArrayLiteral("section,name,value\nposts,total,42\n"), {}, "text/csv; charset=utf-8"};
+    }
+    if (path == QLatin1String("/api/v1/annual_reports") && get) {
+        return Route{200, json(annualReportsAnswer())};
+    }
+    if (path.startsWith(QLatin1String("/api/v1/annual_reports/")) && path.endsWith(QLatin1String("/read")) && isPost) {
+        return Route{200, QByteArrayLiteral("{}")};
+    }
+    if (path == QLatin1String("/api/v1/memories/on_this_day") && get) {
+        return Route{200, json(QJsonArray{aPost(601, QStringLiteral("A year ago")), aPost(602, QStringLiteral("Two years ago"))})};
+    }
+    if (path == QLatin1String("/api/v1/memories/recap")) {
+        QJsonObject recap = state.value(u"recap").toObject();
+        if (isPost) {
+            recap[u"enabled"] = body.value(u"enabled");
+            state[u"recap"] = recap;
+            return Route{200, json(QJsonObject{{QStringLiteral("enabled"), body.value(u"enabled")}})};
+        }
+        return Route{200, json(recap)};
+    }
+    return std::nullopt;
+}
+
+QByteArray MockServer::archiveBytes()
+{
+    // The start of a ZIP and bytes no text has: enough to see that a client
+    // keeps them as they are.
+    return QByteArray("PK\x03\x04\x14\x00\x00\x00\x08\x00", 10) + QByteArray("\xff\xfe\x00\x80\xc3\x28", 6);
+}
+
+}  // namespace aloha::network::testing

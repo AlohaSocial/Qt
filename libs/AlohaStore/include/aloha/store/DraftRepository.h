@@ -45,6 +45,11 @@ public:
     /// Inserts or replaces by id; stamps updatedAt.
     bool save(Draft draft);
     bool remove(const QString& id);
+    /// A draft as another device left it, with the time it was changed there,
+    /// in place of the one last seen here: `expected` is that one's updatedAt,
+    /// invalid for none. False, and nothing done, when it changed meanwhile.
+    bool saveSynced(const Draft& draft, const QDateTime& expected);
+    bool removeSynced(const QString& id, const QDateTime& expected);
     [[nodiscard]] std::optional<Draft> get(const QString& id) const;
     /// Newest first.
     [[nodiscard]] QList<Draft> drafts(const QString& accountId) const;
@@ -59,6 +64,8 @@ Q_SIGNALS:
     void changed(const QString& accountId);
 
 private:
+    [[nodiscard]] bool isStill(const QString& id, const QDateTime& expected) const;
+    bool write(const Draft& draft);
     [[nodiscard]] QList<Draft> query(const QString& accountId, bool queuedOnly) const;
     Database& db_;
 };

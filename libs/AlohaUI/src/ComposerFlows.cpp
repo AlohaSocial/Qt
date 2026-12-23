@@ -309,6 +309,9 @@ QVariantList ComposerController::drafts() const
              QLocale().toString(d.updatedAt.toLocalTime(), QLocale::ShortFormat)},
             {QStringLiteral("queued"), d.queuedForSend},
             {QStringLiteral("replyTo"), d.extra.value(u"replyToHandle").toString()},
+            // What a sync between two devices did (DraftFile).
+            {QStringLiteral("conflictCopy"), d.extra.value(u"conflictCopy").toBool()},
+            {QStringLiteral("attachmentsLeft"), d.extra.value(u"attachmentsLeft").toInt()},
             {QStringLiteral("parts"), 1 + d.extra.value(u"threadParts").toArray().size()},
         });
     }

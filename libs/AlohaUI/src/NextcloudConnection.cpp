@@ -55,13 +55,10 @@ bool onServer(const QUrl& url, const QUrl& server)
 
 NextcloudConnection::NextcloudConnection(QNetworkAccessManager* nam, QObject* parent)
     : QObject(parent), nam_(nam),
-      open_([](const QUrl& url) { QDesktopServices::openUrl(url); })
+      open_([](const QUrl& url) { QDesktopServices::openUrl(url); }), draftSync_(nam)
 {
     polling_.setInterval(2000);
     connect(&polling_, &QTimer::timeout, this, &NextcloudConnection::poll);
-    draftPush_.setSingleShot(true);
-    draftPush_.setInterval(3000);
-    connect(&draftPush_, &QTimer::timeout, this, &NextcloudConnection::syncDraftsNow);
     assistantEnabled_ = QSettings().value(QStringLiteral("nextcloud/assistant"), false).toBool();
     // The Assistant's task types are read once per connected account.
     connect(this, &NextcloudConnection::changed, this, [this] {
@@ -80,9 +77,6 @@ void NextcloudConnection::setAccount(const QString& accountId, const QUrl& sugge
                                      store::DraftRepository* drafts)
 {
     polling_.stop();
-    if (drafts_ != nullptr) {
-        disconnect(drafts_, nullptr, this, nullptr);
-    }
     accountId_ = accountId;
     suggested_ = suggestedServer;
     drafts_ = drafts;
@@ -101,17 +95,8 @@ void NextcloudConnection::setAccount(const QString& accountId, const QUrl& sugge
         }
         syncDrafts_ = QSettings().value(QStringLiteral("accounts/%1/syncDrafts").arg(accountId_), false).toBool();
     }
-    if (drafts_ != nullptr) {
-        connect(drafts_, &store::DraftRepository::changed, this, [this](const QString& account) {
-            if (account == accountId_ && syncDrafts_ && connected()) {
-                draftPush_.start();
-            }
-        });
-    }
+    updateDraftSync();
     Q_EMIT changed();
-    if (connected() && syncDrafts_) {
-        syncDraftsNow();
-    }
 }
 
 void NextcloudConnection::setSyncDrafts(bool on)
@@ -121,10 +106,8 @@ void NextcloudConnection::setSyncDrafts(bool on)
     }
     syncDrafts_ = on;
     QSettings().setValue(QStringLiteral("accounts/%1/syncDrafts").arg(accountId_), on);
+    updateDraftSync();
     Q_EMIT changed();
-    if (on && connected()) {
-        syncDraftsNow();
-    }
 }
 
 // -- Login Flow v2 --------------------------------------------------------------
@@ -225,6 +208,7 @@ void NextcloudConnection::poll()
         user_ = o.value(u"loginName").toString();
         appPassword_ = o.value(u"appPassword").toString();
         store();
+        updateDraftSync();
         Q_EMIT changed();
         Q_EMIT message(tr("Your Nextcloud is connected"));
     });
@@ -273,6 +257,7 @@ void NextcloudConnection::forgetAccount(const QString& accountId)
     }
     store.remove(QString::fromLatin1(kService), accountId);
     QSettings().remove(QStringLiteral("accounts/%1/syncDrafts").arg(accountId));
+    DraftSync::forget(accountId);
 }
 
 void NextcloudConnection::disconnectFromServer()
@@ -290,6 +275,7 @@ void NextcloudConnection::disconnectFromServer()
     platform::CredentialStore::instance().remove(QString::fromLatin1(kService), accountId_);
     appPassword_.clear();
     user_.clear();
+    updateDraftSync();
     Q_EMIT changed();
 }
 
@@ -679,57 +665,10 @@ void NextcloudConnection::createTalkRoom(const QString& name)
 
 // -- Drafts -------------------------------------------------------------------
 
-void NextcloudConnection::syncDraftsNow()
+void NextcloudConnection::updateDraftSync()
 {
-    if (!connected() || drafts_ == nullptr || accountId_.isEmpty()) {
-        return;
-    }
-    const QString folder = kFolder + QStringLiteral("/Drafts");
-    ensureFolder({kFolder, QStringLiteral("Drafts")}, [this, folder] {
-        // Push: each draft as JSON, newest wins on the other side too.
-        for (const store::Draft& d : drafts_->drafts(accountId_)) {
-            const QJsonObject o{{QStringLiteral("id"), d.id},
-                                {QStringLiteral("body"), d.body},
-                                {QStringLiteral("spoiler_text"), d.spoilerText},
-                                {QStringLiteral("visibility"), d.visibility},
-                                {QStringLiteral("in_reply_to_id"), d.inReplyToId},
-                                {QStringLiteral("updated_at"), d.updatedAt.toString(Qt::ISODateWithMs)},
-                                {QStringLiteral("extra"), d.extra}};
-            put(folder + u'/' + d.id + QStringLiteral(".json"),
-                QJsonDocument(o).toJson(QJsonDocument::Compact), [](bool) {});
-        }
-        // Pull: drafts written on another device.
-        QNetworkRequest req = request(folder);
-        req.setRawHeader("Depth", "1");
-        QNetworkReply* reply = nam_->sendCustomRequest(req, "PROPFIND");
-        connect(reply, &QNetworkReply::finished, this, [this, reply, folder] {
-            reply->deleteLater();
-            for (const QVariant& v : parseListing(reply->readAll(), davRoot(), folder)) {
-                const QString path = v.toMap().value(QStringLiteral("path")).toString();
-                const QString id = QFileInfo(path).completeBaseName();
-                if (!path.endsWith(QLatin1String(".json")) || drafts_->get(id)) {
-                    continue;
-                }
-                QNetworkReply* get = nam_->get(request(path));
-                connect(get, &QNetworkReply::finished, this, [this, get] {
-                    get->deleteLater();
-                    const QJsonObject o = QJsonDocument::fromJson(get->readAll()).object();
-                    if (o.value(u"id").toString().isEmpty()) {
-                        return;
-                    }
-                    store::Draft d;
-                    d.id = o.value(u"id").toString();
-                    d.accountId = accountId_;
-                    d.body = o.value(u"body").toString();
-                    d.spoilerText = o.value(u"spoiler_text").toString();
-                    d.visibility = o.value(u"visibility").toString(QStringLiteral("public"));
-                    d.inReplyToId = o.value(u"in_reply_to_id").toString();
-                    d.extra = o.value(u"extra").toObject();
-                    drafts_->save(d);
-                });
-            }
-        });
-    });
+    const bool on = connected() && syncDrafts_;
+    draftSync_.setAccount(on ? accountId_ : QString(), drafts_, [this](const QString& path) { return request(path); });
 }
 
 }  // namespace aloha::ui

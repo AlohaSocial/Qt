@@ -34,7 +34,9 @@ QString errorBodyMessage(const QByteArray& body)
         message = message.isEmpty() ? description
                                     : message + QStringLiteral(" — ") + description;
     }
-    return message;
+    // Nextcloud's own refusals (not signed in, password not confirmed) come
+    // from the server underneath, under another name.
+    return message.isEmpty() ? o.value(u"message").toString() : message;
 }
 
 template <typename T>
@@ -110,7 +112,8 @@ void ApiClient::setAccessToken(const QString& token)
     authFailureReported_ = false;
 }
 
-QNetworkRequest ApiClient::buildRequest(const QUrl& url, Endpoint::Auth auth) const
+QNetworkRequest ApiClient::buildRequest(const QUrl& url, Endpoint::Auth auth,
+                                        const QString& password) const
 {
     QNetworkRequest request(url);
     request.setAttribute(QNetworkRequest::Http2AllowedAttribute, true);
@@ -128,7 +131,8 @@ QNetworkRequest ApiClient::buildRequest(const QUrl& url, Endpoint::Auth auth) co
     }
     if (auth == Endpoint::Auth::NextcloudLogin) {
         request.setRawHeader("Authorization",
-                             "Basic " + (nextcloudUser_ + u':' + nextcloudPassword_).toUtf8().toBase64());
+                             "Basic " + (nextcloudUser_ + u':' + (password.isEmpty() ? nextcloudPassword_ : password))
+                                            .toUtf8().toBase64());
         // Nextcloud's own mark of a request no web page could have made.
         request.setRawHeader("OCS-APIRequest", "true");
     } else if (!token_.isEmpty()) {
@@ -138,7 +142,7 @@ QNetworkRequest ApiClient::buildRequest(const QUrl& url, Endpoint::Auth auth) co
     return request;
 }
 
-QFuture<Result<Response>> ApiClient::get(const QUrl& absolute)
+QFuture<Result<Response>> ApiClient::get(const QUrl& absolute, Endpoint::Auth auth)
 {
     QUrl url = absolute;
     // A server behind a proxy that ends TLS may write http:// links to
@@ -148,7 +152,7 @@ QFuture<Result<Response>> ApiClient::get(const QUrl& absolute)
         url.setScheme(QStringLiteral("https"));
         url.setPort(apiBase_.port());
     }
-    return dispatch(buildRequest(url), nullptr);
+    return dispatch(buildRequest(url, auth), nullptr, auth);
 }
 
 QFuture<Result<Response>> ApiClient::send(const Endpoint& endpoint)
@@ -171,7 +175,7 @@ QFuture<Result<Response>> ApiClient::send(const Endpoint& endpoint)
         copy.query.removeQueryItem(QLatin1String(kIdempotencyMarker));
     }
 
-    QNetworkRequest request = buildRequest(copy.resolve(apiBase_), copy.auth);
+    QNetworkRequest request = buildRequest(copy.resolve(apiBase_), copy.auth, copy.password);
     if (copy.timeoutMs > 0) {
         request.setTransferTimeout(copy.timeoutMs);
     }
@@ -181,7 +185,7 @@ QFuture<Result<Response>> ApiClient::send(const Endpoint& endpoint)
     if (!idempotencyKey.isEmpty()) {
         request.setRawHeader("Idempotency-Key", idempotencyKey.toUtf8());
     }
-    return dispatch(request, &copy);
+    return dispatch(request, &copy, copy.auth);
 }
 
 namespace {
@@ -211,7 +215,7 @@ std::chrono::seconds retryAfterFrom(const QByteArray& header, const QDateTime& n
 }  // namespace
 
 QFuture<Result<Response>> ApiClient::dispatch(const QNetworkRequest& request,
-                                              const Endpoint* endpoint)
+                                              const Endpoint* endpoint, Endpoint::Auth auth)
 {
     ensureManager();
 
@@ -239,7 +243,7 @@ QFuture<Result<Response>> ApiClient::dispatch(const QNetworkRequest& request,
                                                   : QByteArrayLiteral("GET");
     const QByteArray body = endpoint != nullptr ? endpoint->body : QByteArray{};
 
-    const bool withToken = endpoint == nullptr || endpoint->auth == Endpoint::Auth::Token;
+    const bool withToken = auth == Endpoint::Auth::Token;
     auto fire = [this, promise, request, method, body, host, withToken] {
         QNetworkReply* reply = nullptr;
         if (method == "GET") {
@@ -358,9 +362,10 @@ QFuture<Result<Paginated<models::Status>>> ApiClient::statuses(const Endpoint& e
     return send(e).then(this, decodeStatuses);
 }
 
-QFuture<Result<Paginated<models::Status>>> ApiClient::statuses(const QUrl& absolute)
+QFuture<Result<Paginated<models::Status>>> ApiClient::statuses(const QUrl& absolute,
+                                                                        Endpoint::Auth auth)
 {
-    return get(absolute).then(this, decodeStatuses);
+    return get(absolute, auth).then(this, decodeStatuses);
 }
 
 QFuture<Result<models::Status>> ApiClient::status(const Endpoint& e)

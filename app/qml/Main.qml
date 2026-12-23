@@ -368,12 +368,11 @@ ApplicationWindow {
         onOpenStatus: (id) => { window.bringForward(); window.app.openThread(id) }
         onOpenProfile: (id) => { window.bringForward(); window.app.openProfile(id) }
     }
-    // G89 — the Bluesky bridge.
-    BlueskyWindow {
-        id: blueskyWindow
-        visible: false
-        onOpenFeed: (path, title) => { window.bringForward(); window.app.openFeed(path, title) }
-        onOpenProfile: (id) => { window.bringForward(); window.app.openProfile(id) }
+    // What only Nextcloud Social has: its windows, made as they are asked for.
+    ServerPagesHost {
+        id: serverPages
+        onSettingsPageRequested: (page) => settingsWindow.openPage(page)
+        onForwardRequested: window.bringForward()
     }
     function openFeedWindow(mini) {
         const w = feedWindowComponent.createObject(null, { mini: mini })
@@ -529,7 +528,7 @@ ApplicationWindow {
         function onShareImageRequested(id) { shareImage.openFor(id) }
         function onReaderRequested() { reader.openThread() }
         function onCollectionsRequested() { collectionsWindow.open() }
-        function onBlueskyRequested() { blueskyWindow.open() }
+        function onBlueskyRequested() { window.app.pages.open("bluesky") }
         function onModerationRequested() { moderationWindow.open() }
         function onActAsRequested(id) { actAsPopup.openFor(id) }
         function onCollectionPickerRequested(id) { collectionPicker.openFor(id) }
@@ -781,6 +780,9 @@ ApplicationWindow {
                     }
                 }
             }
+            for (const entry of serverPages.entries) {
+                list.push({ title: entry.title, detail: qsTr("Go to"), run: () => window.app.pages.open(entry.page) })
+            }
             for (let row = 0; row < window.app.accounts.count; ++row) {
                 const account = window.app.accounts.get(row)
                 if (!account.active) {
@@ -844,9 +846,6 @@ ApplicationWindow {
     /// G20 — the video open on the watch page, or null.
     property var watching: null
     PopOutPlayer { id: popOut }
-    // Batch 11 — the Nextcloud Social sheets; menus reach them through the window.
-    NextcloudExtras { id: ncExtras }
-    readonly property alias nextcloudSheets: ncExtras
     property var audioTrack: null
     property var audioQueue: []
     property int audioIndex: -1
@@ -918,8 +917,10 @@ ApplicationWindow {
         title: qsTr("Posts not yet out")
         standardButtons: Dialog.Close
         property string section: "drafts"
+        // Set on opening rather than bound: the tabs change it from inside.
+        onAboutToShow: draftsList.section = draftsWindow.section
         contentItem: DraftsList {
-            section: draftsWindow.section
+            id: draftsList
             onOpened: draftsWindow.close()
         }
     }
@@ -1255,8 +1256,8 @@ ApplicationWindow {
             visible: window.medium && !window.sidebarHidden
             onSearchRequested: sidebar.currentMode = sidebar.searchMode
             onSettingsRequested: settingsWindow.open()
-            onStatisticsRequested: ncExtras.openStatistics()
-            onYearRequested: ncExtras.openYear()
+            onStatisticsRequested: window.app.pages.open("statistics")
+            onYearRequested: window.app.pages.open("year")
             onFollowRequestsRequested: window.showActivities()
             onSignOutRequested: signOutConfirm.open()
         }
@@ -1687,11 +1688,8 @@ ApplicationWindow {
             // G18 — what you posted on this day, and the week in review.
 
             LookingBack {
-
                 Layout.fillWidth: true
-
                 visible: sidebar.currentMode === 0 && wanted
-
             }
 
             // G26 — a pinned feed, in place of My Feed while it is chosen.

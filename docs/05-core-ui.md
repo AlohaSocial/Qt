@@ -932,6 +932,11 @@ here; GAPS.md numbers name each part.
   from its tile; anything dropped on the window starts a post with it.
 - **Focus (G91).** Account menu, tray and View: no numbers, no boosts, no
   trends, notifications held until it is off.
+  It lies over "Show the numbers" and "Show boosts" and changes neither:
+  the first is kept on the server and followed by the person's other apps.
+- **Nextcloud Social's own pages.** Each is a `ServerPageWindow` made by
+  `ServerPagesHost`, opened by name (`session.pages.open("statistics")`) from a
+  menu, Settings or Ctrl+K. It closes when another account is shown.
 - **Catch up (G27).** View → Catch Up: My Feed since the visit began, by
   person and kind, newest or most talked about.
 - **Pinned feeds (G26).** Lists, hashtag groups (any / all / none, local),

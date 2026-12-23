@@ -113,12 +113,16 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
     // G81 [NC] — "Show the numbers" is the person's on a Nextcloud server,
     // in every app: written there when changed here.
     connect(settings_, &SettingsController::showCountsEdited, this, [this](bool show) {
-        if (syncingCounts_ || !signedIn() || !capabilities_.isNextcloudSocial()) {
+        if (!signedIn() || !capabilities_.isNextcloudSocial()) {
             return;
         }
-        // An ApiCall deletes itself once it has answered.
-        new ApiCall(client_, QStringLiteral("PATCH"), QStringLiteral("/api/v1/social/counts"),
-                    QVariantMap{{QStringLiteral("hide"), !show}}, this);
+        auto* call = new ApiCall(client_, QStringLiteral("PATCH"), QStringLiteral("/api/v1/social/counts"),
+                                 QVariantMap{{QStringLiteral("hide"), !show}}, this);
+        connect(call, &ApiCall::finished, this, [this](bool ok, const QVariant&, const QString& error) {
+            if (!ok) {
+                Q_EMIT toast(error);
+            }
+        });
     });
 
     if (notifications_ != nullptr) {
@@ -166,11 +170,17 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
     saved_.setClient(client_);
     pinned_.setClient(client_);
     connect(&backup_, &AccountBackup::failed, this, &SessionController::toast);
+    connect(&pages_, &ServerPages::message, this, &SessionController::toast);
+    connect(&pages_, &ServerPages::feedRequested, this,
+            [this](const network::Endpoint& endpoint, const QString& title) { saved_.show(endpoint, title); });
     conversations_.setClient(client_);
     lists_.setClient(client_);
     filters_.setClient(client_);
     nextcloud_ = new NextcloudConnection(client_->networkAccessManager(), this);
     nextcloud_->setUrlOpener([this](const QUrl& url) { openExternal_(url); });
+    nextcloud_->setOpenDraft([this] {
+        return composer_ != nullptr && composer_->hasContent() ? composer_->draftId() : QString();
+    });
     connect(nextcloud_, &NextcloudConnection::changed, this, &SessionController::passNextcloudLogin);
     connect(nextcloud_, &NextcloudConnection::message, this, &SessionController::toast);
     notificationPolicy_.setClient(client_);
@@ -453,6 +463,8 @@ void SessionController::rewireForAccount()
     profile_.setHomeHost(account_.instanceHost);
     // Backups are Nextcloud Social's; elsewhere nothing is asked.
     backup_.setClient(signedIn() && capabilities_.isNextcloudSocial() ? client_ : nullptr);
+    pages_.setAccount(signedIn() && capabilities_.isNextcloudSocial() ? client_ : nullptr, accountId_,
+                      account_.handle.section(u'@', 0, 0));
     pullCountsPreference();
     gettingStarted_.setAccount(client_, signedIn() ? accountId_ : QString(),
                                capabilities_.isNextcloudSocial());
@@ -2637,9 +2649,7 @@ void SessionController::pullCountsPreference()
         }
         const QVariantMap answer = data.toMap();
         if (ok && answer.contains(QStringLiteral("hide"))) {
-            syncingCounts_ = true;
-            settings_->setShowCounts(!answer.value(QStringLiteral("hide")).toBool());
-            syncingCounts_ = false;
+            settings_->adoptShowCounts(!answer.value(QStringLiteral("hide")).toBool());
         }
     });
 }

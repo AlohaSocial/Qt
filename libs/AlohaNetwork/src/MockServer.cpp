@@ -69,6 +69,7 @@ public:
             answer();
         }
     }
+    void setETag(const QByteArray& etag) { setRawHeader("ETag", etag); }
     [[nodiscard]] qint64 bytesAvailable() const override
     {
         return body_.size() - offset_ + QIODevice::bytesAvailable();
@@ -744,37 +745,6 @@ MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& q
                                        {QStringLiteral("target_account"), target}, {QStringLiteral("assigned_account"), QJsonValue()},
                                        {QStringLiteral("statuses"), QJsonArray{}}, {QStringLiteral("rules"), QJsonArray{}}}};
         return {200, QJsonDocument(reports).toJson(QJsonDocument::Compact)};
-    }
-
-    // G89 — the Bluesky bridge (not a probed capability).
-    if (path == QLatin1String("/api/v1/social/bluesky/identity")) {
-        return {200, toJson(QJsonObject{{QStringLiteral("handle"), QStringLiteral("alice.cloud.example")},
-                                        {QStringLiteral("did"), QStringLiteral("did:plc:abc")},
-                                        {QStringLiteral("url"), QStringLiteral("https://bsky.app/profile/alice.cloud.example")},
-                                        {QStringLiteral("active"), true},
-                                        {QStringLiteral("assigned_handle"), QStringLiteral("alice.cloud.example")},
-                                        {QStringLiteral("custom_handle"), QJsonValue()},
-                                        {QStringLiteral("custom_handle_broken"), false},
-                                        {QStringLiteral("publish_blocks"), false}})};
-    }
-    if (path == QLatin1String("/api/v1/social/bluesky/feeds") || path == QLatin1String("/api/v1/social/bluesky/feeds/suggested")) {
-        const bool saved = path.endsWith(QLatin1String("feeds"));
-        QJsonArray feeds{QJsonObject{{QStringLiteral("uri"), saved ? QStringLiteral("at://a/feed/1") : QStringLiteral("at://b/feed/2")},
-                                     {QStringLiteral("name"), saved ? QStringLiteral("Science") : QStringLiteral("Cats")},
-                                     {QStringLiteral("description"), QStringLiteral("Posts about it")},
-                                     {QStringLiteral("avatar"), QString()}}};
-        return {200, toJson(QJsonObject{{QStringLiteral("feeds"), feeds}})};
-    }
-    if (path == QLatin1String("/api/v1/social/bluesky/trends")) {
-        return {200, toJson(QJsonObject{{QStringLiteral("trends"), QJsonArray{
-            QJsonObject{{QStringLiteral("topic"), QStringLiteral("eclipse")}, {QStringLiteral("label"), QStringLiteral("Eclipse")},
-                        {QStringLiteral("feed"), QStringLiteral("at://t/feed/e")}, {QStringLiteral("search"), QStringLiteral("eclipse")}}}}})};
-    }
-    if (path == QLatin1String("/api/v1/social/bluesky/suggestions")) {
-        return {200, toJson(QJsonObject{{QStringLiteral("accounts"), QJsonArray{
-            QJsonObject{{QStringLiteral("id"), QStringLiteral("77")}, {QStringLiteral("acct"), QStringLiteral("jay.bsky.social")},
-                        {QStringLiteral("username"), QStringLiteral("jay")}, {QStringLiteral("display_name"), QStringLiteral("Jay")},
-                        {QStringLiteral("avatar"), QString()}}}}})};
     }
 
     // The account backup into Files (social#3247).
@@ -2022,6 +1992,8 @@ QNetworkReply* MockServer::createRequest(Operation op, const QNetworkRequest& re
     }
     logged.authorization = request.rawHeader("Authorization");
     logged.idempotencyKey = request.rawHeader("Idempotency-Key");
+    logged.ifMatch = request.rawHeader("If-Match");
+    logged.ifNoneMatch = request.rawHeader("If-None-Match");
     requests_.append(logged);
 
     if (offline_) {
@@ -2060,6 +2032,17 @@ QNetworkReply* MockServer::createRequest(Operation op, const QNetworkRequest& re
     if (const auto media = mediaRoute(url.path(), logged)) {
         return new MockReply(op, request, media->status, media->body, media->link,
                              media->contentType, this);
+    }
+    if (const auto dav = davRoute(url, logged)) {
+        auto* reply = new MockReply(op, request, dav->status, dav->body, {}, dav->contentType, this);
+        if (!dav->etag.isEmpty()) {
+            reply->setETag(dav->etag);
+        }
+        return reply;
+    }
+    if (const auto social = socialRoute(url.path(), QUrlQuery(url), logged)) {
+        return new MockReply(op, request, social->status, social->body, social->link,
+                             social->contentType, this);
     }
     if (const auto accounts = accountsRoute(url.path(), QUrlQuery(url), logged.method,
                                             logged.body)) {

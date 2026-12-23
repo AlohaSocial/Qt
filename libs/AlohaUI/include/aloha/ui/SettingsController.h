@@ -162,7 +162,12 @@ public:
     void setDensity(const QString&);
     [[nodiscard]] bool serifBody() const { return serif_; }
     void setSerifBody(bool);
-    [[nodiscard]] bool showCounts() const { return showCounts_; }
+    [[nodiscard]] bool showCounts() const { return showCounts_ && !focusHidesCounts_; }
+    /// The person's choice as their server has it: nobody edited it here.
+    void adoptShowCounts(bool show);
+    /// Focus lies over the numbers and the boosts and changes neither choice;
+    /// making one of them while it is on lifts it off that one.
+    void setFocus(bool on);
     void setShowCounts(bool);
     [[nodiscard]] QString readingWidth() const { return readingWidth_; }
     [[nodiscard]] bool restorePlace() const { return restorePlace_; }
@@ -214,7 +219,7 @@ public:
     void adoptServerPreferences(const QString& visibility, const QString& language, bool sensitive);
     void setConfirmBeforeBoosting(bool);
 
-    [[nodiscard]] bool showBoosts() const { return showBoosts_; }
+    [[nodiscard]] bool showBoosts() const { return showBoosts_ && !focusHidesBoosts_; }
     [[nodiscard]] QVariantList pinnedFeeds() const;
     void setPinnedFeeds(const QVariantList& feeds);
     void setShowBoosts(bool);
@@ -311,6 +316,8 @@ private:
     /// Off until the reader asks for them, as on the server and in the
     /// other apps.
     bool showCounts_ = false;
+    bool focusHidesCounts_ = false;
+    bool focusHidesBoosts_ = false;
     QString readingWidth_ = QStringLiteral("medium");
     bool restorePlace_ = true;
     bool playSounds_ = false;

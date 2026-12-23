@@ -30,6 +30,7 @@
 #include "aloha/ui/NextcloudConnection.h"
 #include "aloha/ui/AccountBackup.h"
 #include "aloha/ui/GettingStartedController.h"
+#include "aloha/ui/ServerPages.h"
 #include "aloha/ui/StoriesController.h"
 #include "aloha/ui/SyncScheduler.h"
 #include "aloha/ui/FiltersController.h"
@@ -117,6 +118,8 @@ class SessionController : public QObject {
     /// G102 — the Nextcloud underneath, when the person connects it.
     Q_PROPERTY(NextcloudConnection* nextcloud READ nextcloud CONSTANT)
     Q_PROPERTY(bool nextcloudLoginAvailable READ nextcloudLoginAvailable NOTIFY nextcloudLoginChanged)
+    /// What only Nextcloud Social has: its pages ask through this.
+    Q_PROPERTY(ServerPages* pages READ pages CONSTANT)
     /// The account's backup into its Nextcloud Files (social#3247).
     Q_PROPERTY(AccountBackup* backup READ backup CONSTANT)
     /// G27 — Catch up: what arrived in My Feed since you last read it.
@@ -283,6 +286,7 @@ public:
     [[nodiscard]] GettingStartedController* gettingStarted() { return &gettingStarted_; }
     [[nodiscard]] NextcloudConnection* nextcloud() { return nextcloud_; }
     [[nodiscard]] AccountBackup* backup() { return &backup_; }
+    [[nodiscard]] ServerPages* pages() { return &pages_; }
     [[nodiscard]] TimelineModel* catchUpModel() { return &catchUp_; }
     [[nodiscard]] EndpointFeed* pinnedFeed() { return &pinned_; }
     /// G26 — one of settings.pinnedFeeds, shown in the pinned feed.
@@ -837,7 +841,6 @@ private:
     intelligence::ServerTranslationService* translation_ = nullptr;
     design::DesignTokens* tokens_ = nullptr;
     SettingsController* settings_ = nullptr;
-    bool syncingCounts_ = false;
     qint64 rolePermissions_ = 0;
     void refreshRole();
     void pullCountsPreference();
@@ -864,6 +867,7 @@ private:
     GettingStartedController gettingStarted_;
     NextcloudConnection* nextcloud_ = nullptr;
     AccountBackup backup_;
+    ServerPages pages_;
     ListsModel lists_;
     EditHistoryModel editHistory_;
     AccountListModel interactions_;

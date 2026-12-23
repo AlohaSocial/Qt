@@ -1188,6 +1188,28 @@ private slots:
         QVERIFY(prefs->showBoosts());
     }
 
+    void focusIsNotWrittenToTheAccount()
+    {
+        seedAccount(3600, [](models::ServerCapabilities& c) { c.softwareName = QStringLiteral("nextcloud social"); });
+        start();
+        QTRY_VERIFY(!server_->requestsTo("GET", QStringLiteral("/api/v1/social/counts")).isEmpty());
+        desktop_->setFocusMode(true);
+        desktop_->setFocusMode(false);
+        QTest::qWait(50);
+        QVERIFY(server_->requestsTo("PATCH", QStringLiteral("/api/v1/social/counts")).isEmpty());
+        // Asked for while Focus is on, the numbers come back; the account
+        // had them on all the time.
+        desktop_->setFocusMode(true);
+        session_->settings()->setShowCounts(true);
+        QVERIFY(session_->settings()->showCounts());
+        QVERIFY(!session_->settings()->showBoosts());
+        desktop_->setFocusMode(false);
+        QTest::qWait(50);
+        QVERIFY(server_->requestsTo("PATCH", QStringLiteral("/api/v1/social/counts")).isEmpty());
+        session_->settings()->setShowCounts(false);
+        QTRY_COMPARE(server_->requestsTo("PATCH", QStringLiteral("/api/v1/social/counts")).size(), 1);
+    }
+
     void focusKeepsAChoiceMadeBeforeIt()
     {
         startSignedIn(1);

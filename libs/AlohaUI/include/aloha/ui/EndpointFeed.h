@@ -62,6 +62,9 @@ private:
     network::Endpoint source_;
     TimelineModel model_;
     QUrl nextCursor_;
+    /// For a route without a Link header (Endpoint::Paging).
+    QString lastId_;
+    int loaded_ = 0;
     QString title_;
     QString subtitle_;
     QString error_;

@@ -361,13 +361,35 @@ void SettingsController::setSerifBody(bool serif)
 
 void SettingsController::setShowCounts(bool show)
 {
+    if (show == showCounts()) {
+        return;
+    }
+    focusHidesCounts_ = false;
+    const bool edited = show != showCounts_;
+    showCounts_ = show;
+    QSettings().setValue(QStringLiteral("appearance/showCounts"), show);
+    Q_EMIT appearanceChanged();
+    if (edited) {
+        Q_EMIT showCountsEdited(show);
+    }
+}
+
+void SettingsController::adoptShowCounts(bool show)
+{
     if (show == showCounts_) {
         return;
     }
     showCounts_ = show;
     QSettings().setValue(QStringLiteral("appearance/showCounts"), show);
     Q_EMIT appearanceChanged();
-    Q_EMIT showCountsEdited(show);
+}
+
+void SettingsController::setFocus(bool on)
+{
+    focusHidesCounts_ = on;
+    focusHidesBoosts_ = on;
+    Q_EMIT appearanceChanged();
+    Q_EMIT feedsChanged();
 }
 
 void SettingsController::setReadingWidth(const QString& width)
@@ -583,9 +605,10 @@ void SettingsController::setPinnedFeeds(const QVariantList& feeds)
 
 void SettingsController::setShowBoosts(bool value)
 {
-    if (showBoosts_ == value) {
+    if (showBoosts() == value) {
         return;
     }
+    focusHidesBoosts_ = false;
     showBoosts_ = value;
     store(QStringLiteral("account/showBoosts"), value);
     Q_EMIT feedsChanged();

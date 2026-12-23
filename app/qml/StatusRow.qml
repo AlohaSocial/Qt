@@ -647,6 +647,8 @@ Item {
                             pinned: root.pinned
                             own: root.own
                             links: root.links
+                            hasEvent: root.event !== undefined && root.event !== null
+                                      && root.event.name !== undefined
                             quotedOwnId: root.quote && root.quote.accountId !== undefined
                                          && root.quote.accountId === root.app.selfAccountId
                                          ? root.quote.statusId : ""

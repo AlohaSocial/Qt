@@ -67,11 +67,17 @@ public:
         QByteArray body;
         QByteArray authorization;
         QByteArray idempotencyKey;
+        QByteArray ifMatch;
+        QByteArray ifNoneMatch;
     };
     [[nodiscard]] QList<LoggedRequest> requests() const { return requests_; }
     /// The requests whose method matches and whose path ends with `suffix`.
     [[nodiscard]] QList<LoggedRequest> requestsTo(const QByteArray& method,
                                                   const QString& suffix) const;
+
+    /// The files in the account's Nextcloud, by path ("Aloha Social/…").
+    [[nodiscard]] QMap<QString, QByteArray>& files() { return files_; }
+    [[nodiscard]] QSet<QString>& folders() { return folders_; }
 
     /// Every request that carries a bearer token is refused with 401, as a
     /// server does once a token has been revoked or has expired — 03 §5.
@@ -258,6 +264,15 @@ public:
     /// A field of the reader's own account (following_count, …).
     void setProfileField(const QString& name, const QJsonValue& value);
 
+    // ---- Nextcloud Social's own routes (MockSocial.cpp). -----------------
+    /// Answered as the server's controllers answer them, refusals included.
+    /// alice's Nextcloud password is "nextcloud-password"; any other but
+    /// "wrong" is taken for an app password.
+    void setSocial(const QString& key, const QJsonValue& value);
+    [[nodiscard]] QJsonValue social(const QString& key);
+    /// What the export route sends: not text, and not JSON.
+    [[nodiscard]] static QByteArray archiveBytes();
+
 protected:
     QNetworkReply* createRequest(Operation, const QNetworkRequest&,
                                  QIODevice* outgoing) override;
@@ -274,6 +289,7 @@ private:
         QByteArray body;
         QByteArray link;
         QByteArray contentType = "application/json";
+        QByteArray etag;
 
         // Constructors rather than aggregate initialisation: almost every
         // route names two of the four fields, and -Wmissing-field-initializers
@@ -352,10 +368,16 @@ private:
                                                      const QByteArray& method,
                                                      const QByteArray& body);
     [[nodiscard]] QJsonObject& relationshipEntry(const QString& id);
+    [[nodiscard]] std::optional<Route> socialRoute(const QString& path, const QUrlQuery&,
+                                                   const LoggedRequest&);
+    [[nodiscard]] QJsonObject& socialState();
+    [[nodiscard]] std::optional<Route> davRoute(const QUrl&, const LoggedRequest&);
 
     Flavour flavour_;
     QString host_ = QStringLiteral("cloud.example");
     QStringList requestLog_;
+    QMap<QString, QByteArray> files_;
+    QSet<QString> folders_;
     QList<LoggedRequest> requests_;
     bool rejectTokens_ = false;
     bool failStatusActions_ = false;
@@ -395,6 +417,7 @@ private:
     QStringList featuredTags_;
     int familiarFollowers_ = 0;
     QString movedAccount_;
+    QJsonObject social_;
 };
 
 }  // namespace aloha::network::testing

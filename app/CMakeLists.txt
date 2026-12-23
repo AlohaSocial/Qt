@@ -140,6 +140,18 @@ set(ALOHA_QML
     MediaEditor.qml
     PinnedFeedsEditor.qml
     BlueskyWindow.qml
+    ServerPageWindow.qml
+    ServerPagesHost.qml
+    ServerSection.qml
+    ServerSwitch.qml
+    ServerSwitches.qml
+    DeliverySettings.qml
+    AuthorizedApps.qml
+    VideoChannels.qml
+    YourData.qml
+    NextcloudNeeded.qml
+    PageHeading.qml
+    PasswordDialog.qml
     ModerationWindow.qml
     ActAsPopup.qml
     DiscoverPane.qml
@@ -158,7 +170,12 @@ set(ALOHA_QML
     NextcloudSettings.qml
     ComposerAuthor.qml
     ComposerNextcloud.qml
-    NextcloudExtras.qml
+    BarChart.qml
+    CountedRows.qml
+    StatisticsWindow.qml
+    YearWindow.qml
+    DeliveryWindow.qml
+    WeeklyRecap.qml
     LookingBack.qml)
 
 foreach(f IN LISTS ALOHA_QML)
