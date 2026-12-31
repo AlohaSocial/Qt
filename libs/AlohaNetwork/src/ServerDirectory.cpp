@@ -83,7 +83,9 @@ std::optional<QJsonObject> openEnvelope(const QByteArray& envelope, const Server
 QUrl readPage(const QJsonValue& v)
 {
     const QUrl url(readString(v), QUrl::StrictMode);
-    return url.isValid() && url.scheme() == u"https" ? url : QUrl();
+    // "https://known.example@other.example/" leads to the second one.
+    return url.isValid() && url.scheme() == u"https" && !url.host().isEmpty() && url.userInfo().isEmpty()
+        ? url : QUrl();
 }
 
 DirectoryServer readServer(const QJsonObject& o)
@@ -123,11 +125,12 @@ DirectoryServer readServer(const QJsonObject& o)
     return s;
 }
 
-/// A plain host name, which is all that may follow https:// here.
+/// A plain host name, which is all that may follow https:// here. An address
+/// in numbers is none.
 bool isHostName(const QString& domain)
 {
     static const QRegularExpression pattern(
-        QStringLiteral("\\A(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)+[a-z0-9-]*[a-z0-9]\\z"));
+        QStringLiteral("\\A(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)+[a-z](?:[a-z0-9-]*[a-z0-9])?\\z"));
     return pattern.match(domain).hasMatch();
 }
 
@@ -197,9 +200,10 @@ std::optional<ServerDirectory::KeySet> ServerDirectory::readKeys(const QByteArra
     for (const QJsonValue& v : readArray((*payload)[u"keys"])) {
         const QJsonObject o = readObject(v);
         const auto key = fromBase64Url(readString(o[u"public_key"]));
-        const auto notAfter = models::readDateTime(o[u"not_after"]);
+        const QJsonValue end = o[u"not_after"];
+        const auto notAfter = models::readDateTime(end);
         if (key && readString(o[u"alg"]) == u"Ed25519" && readString(o[u"status"]) == u"active"
-            && (!notAfter || *notAfter > now)) {
+            && (notAfter ? *notAfter > now : end.isUndefined() || end.isNull())) {
             set.keys.insert(readString(o[u"kid"]), *key);
         }
     }
@@ -313,7 +317,7 @@ void ServerDirectory::takeServers(const std::optional<QByteArray>& body, const Q
         serversTag_.clear();
     }
     save();
-    if (!kept || kept->issuedAt.daysTo(clock_()) > kTooOldDays) {
+    if (!kept || kept->issuedAt.addDays(kTooOldDays) < clock_()) {
         Q_EMIT failed();
         return;
     }

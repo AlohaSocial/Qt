@@ -387,6 +387,8 @@ page is opened and at no other time; nothing about the person is sent.
   newer one, and offline the kept one serves for 90 days.
 - **Order:** servers that speak the person's language, then featured ones, then
   by chance within the directory's weights, so that newcomers spread out.
+- **What an entry may hold:** without a plain host name it is left out; of its
+  web addresses only https ones that name no user are links.
 - **One server in full:** country, languages, who runs it, terms and rules from
   the list. The contact address, today's rules and whether it still takes
   people come from its own `/api/v2/instance`.

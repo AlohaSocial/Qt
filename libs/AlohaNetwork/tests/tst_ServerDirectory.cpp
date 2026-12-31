@@ -2,7 +2,9 @@
 // The Aloha Directory's signed lists: only what its keys signed is shown, an
 // older list never replaces a newer one, and a stolen key cannot pin the app.
 // tests/data/directory-vectors.json holds lists signed with keys made for
-// these tests, issued on 15 December 2026.
+// these tests, issued on 15 December 2026. directory-cases.json holds more of
+// them, lists the directory's own software signed with a test key, and the
+// lists it published on 31 December 2026.
 
 #include "aloha/network/Ed25519.h"
 #include "aloha/network/ServerDirectory.h"
@@ -59,12 +61,29 @@ public:
     [[nodiscard]] QUrl url() const { return QUrl(QStringLiteral("http://127.0.0.1:%1/").arg(serverPort())); }
 };
 
+/// The directory's own address, answered by the fake one.
+class Rerouted : public QNetworkAccessManager {
+public:
+    QUrl to;
+    QStringList asked;
+
+protected:
+    QNetworkReply* createRequest(Operation op, const QNetworkRequest& request, QIODevice* data) override
+    {
+        asked.append(request.url().toString());
+        QNetworkRequest there(request);
+        there.setUrl(to.resolved(QUrl(request.url().fileName())));
+        return QNetworkAccessManager::createRequest(op, there, data);
+    }
+};
+
 }  // namespace
 
 class TestServerDirectory : public QObject {
     Q_OBJECT
 
     QJsonObject vectors_;
+    QJsonObject cases_;
     ServerDirectory::Keys roots_;
     QNetworkAccessManager nam_;
     std::unique_ptr<FakeDirectory> web_;
@@ -75,11 +94,20 @@ class TestServerDirectory : public QObject {
         return vectors_.value(QLatin1String(name)).toString().toLatin1();
     }
 
+    [[nodiscard]] QByteArray known(const char* name) const
+    {
+        return cases_.value(QLatin1String(name)).toString().toLatin1();
+    }
+
     /// What one refresh ends with: the domains, or "failed".
     QString refresh(const QString& file, const QDateTime& now = kNow)
     {
         ServerDirectory directory(&nam_, file);
         directory.setSource(web_->url(), roots_);
+        return refresh(directory, now);
+    }
+    QString refresh(ServerDirectory& directory, const QDateTime& now)
+    {
         directory.setClock([now] { return now; });
         QString result;
         connect(&directory, &ServerDirectory::ready, this, [&result](const ServerList& list) {
@@ -102,6 +130,13 @@ private Q_SLOTS:
         vectors_ = QJsonDocument::fromJson(file.readAll()).object();
         roots_.insert(QStringLiteral("root"),
                       QByteArray::fromBase64(vector("root"), QByteArray::Base64UrlEncoding));
+        QFile more(QFINDTESTDATA("data/directory-cases.json"));
+        QVERIFY(more.open(QIODevice::ReadOnly));
+        cases_ = QJsonDocument::fromJson(more.readAll()).object();
+        roots_.insert(QStringLiteral("test-root"),
+                      QByteArray::fromBase64(known("root"), QByteArray::Base64UrlEncoding));
+        roots_.insert(QStringLiteral("own-root"),
+                      QByteArray::fromBase64(known("ownRoot"), QByteArray::Base64UrlEncoding));
     }
 
     void init()
@@ -207,7 +242,9 @@ private Q_SLOTS:
         QCOMPARE(web_->inFull, 2);
         web_->files.clear();
         QCOMPARE(refresh(file), all);
-        QCOMPARE(refresh(file, kNow.addDays(91)), QStringLiteral("failed"));
+        const QDateTime issued = QDateTime::fromString(QStringLiteral("2026-12-15T08:00:00Z"), Qt::ISODate);
+        QCOMPARE(refresh(file, issued.addDays(90)), all);
+        QCOMPARE(refresh(file, issued.addDays(90).addSecs(1)), QStringLiteral("failed"));
         QCOMPARE(refresh({}), QStringLiteral("failed"));
     }
 
@@ -230,6 +267,84 @@ private Q_SLOTS:
         QCOMPARE(refresh(file), QStringLiteral("[real.example]"));
         web_->files = {{"keys.json", vector("keys")}, {"servers.json", vector("serversForged")}};
         QCOMPARE(refresh(file), QStringLiteral("[real.example]"));
+    }
+
+    void whatTheDirectorysOwnSoftwareSignedIsRead()
+    {
+        const QString file = dir_.filePath(QStringLiteral("own.json"));
+        const QString all =
+            QStringLiteral("[atelier.example.com full.example.org hallo.example.org reef.example.net]");
+        web_->files = {{"keys.json", known("keys")}, {"servers.json", known("servers")}};
+        QCOMPARE(refresh(file), all);
+        for (const char* bad : {"serversTampered", "serversOlder", "liveServers"}) {
+            web_->files["servers.json"] = known(bad);
+            QCOMPARE(refresh(file), all);
+        }
+        web_->files["servers.json"] = known("serversTampered");
+        QCOMPARE(refresh({}), QStringLiteral("failed"));
+    }
+
+    void withoutAnActiveKeyTheKeptListIsDropped()
+    {
+        const QString file = dir_.filePath(QStringLiteral("only.json"));
+        web_->files = {{"keys.json", known("keys")}, {"servers.json", known("servers")}};
+        QVERIFY(refresh(file) != QStringLiteral("failed"));
+        web_->files["keys.json"] = known("keysRevoked");
+        QCOMPARE(refresh(file), QStringLiteral("failed"));
+        // The key set in which it was still good does not come back.
+        web_->files["keys.json"] = known("keys");
+        QCOMPARE(refresh(file), QStringLiteral("failed"));
+    }
+
+    void aKeyEndsWithItsDate()
+    {
+        const QString file = dir_.filePath(QStringLiteral("dated.json"));
+        web_->files = {{"keys.json", known("ownKeys")}, {"servers.json", known("dated")}};
+        QCOMPARE(refresh(file), QStringLiteral("[good.example]"));
+        web_->files.clear();
+        QCOMPARE(refresh(file, kNow.addDays(4)), QStringLiteral("[good.example]"));
+        QCOMPARE(refresh(file, kNow.addDays(6)), QStringLiteral("failed"));
+        // A date nobody can read is not one in the future.
+        web_->files = {{"keys.json", known("ownKeys")}, {"servers.json", known("undated")}};
+        QCOMPARE(refresh({}), QStringLiteral("failed"));
+    }
+
+    void thePinnedKeyReadsWhatTheDirectoryPublished()
+    {
+        const QDateTime now = QDateTime::fromString(QStringLiteral("2026-12-31T12:00:00Z"), Qt::ISODate);
+        web_->files = {{"keys.json", known("liveKeys")}, {"servers.json", known("liveServers")}};
+        Rerouted nam;
+        nam.to = web_->url();
+        ServerDirectory directory(&nam, {});
+        QCOMPARE(refresh(directory, now), QStringLiteral("[]"));
+        QCOMPARE(nam.asked, (QStringList{QStringLiteral("https://directory.aloha.social/lists/v1/keys.json"),
+                                         QStringLiteral("https://directory.aloha.social/lists/v1/servers.json")}));
+        web_->files = {{"keys.json", known("keys")}, {"servers.json", known("servers")}};
+        ServerDirectory another(&nam, {});
+        QCOMPARE(refresh(another, now), QStringLiteral("failed"));
+        QVERIFY(!ServerDirectory::readKeys(known("liveKeys"), roots_, now));
+    }
+
+    void onlyHostNamesAndWebPagesAreTaken()
+    {
+        const auto keys = ServerDirectory::readKeys(known("ownKeys"), roots_, kNow);
+        QVERIFY(keys);
+        const auto list = ServerDirectory::readServers(known("odd"), keys->keys, kNow);
+        QVERIFY(list);
+        QStringList domains;
+        QStringList linked;
+        for (const DirectoryServer& s : list->servers) {
+            domains.append(s.domain.section(u'.', 0, 0));
+            QCOMPARE(s.termsUrl, s.privacyUrl);
+            QCOMPARE(s.termsUrl, s.operatorWebsite);
+            if (!s.termsUrl.isEmpty()) {
+                linked.append(s.termsUrl.toString());
+            }
+        }
+        // A bad address goes, its server stays; a bad host name goes with all.
+        QCOMPARE(domains.join(u' '),
+                 QStringLiteral("link0 link1 link2 link3 link4 link5 link6 yes no word flat"));
+        QCOMPARE(linked, QStringList{QStringLiteral("https://good.example/terms")});
     }
 
     void anEmptyListIsNotAFailure()
