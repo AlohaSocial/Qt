@@ -26,6 +26,8 @@
 #include <QTest>
 #include <QtQml/qqmlextensionplugin.h>
 
+#include "directory/DirectoryFixtures.h"
+
 #include "aloha/design/DesignTokens.h"
 #include "aloha/media/BlurHashProvider.h"
 #include "aloha/media/MpvPlayer.h"
@@ -167,6 +169,13 @@ private:
     void start(bool nextcloud = true)
     {
         seed(nextcloud);
+        bringUp();
+        QTRY_VERIFY(app_->session->pages()->available());
+    }
+
+    /// The main window, for whoever is signed in by now or for nobody.
+    void bringUp()
+    {
         app_ = std::make_unique<App>();
         App& a = *app_;
         followTokens(&a.tokens, QQuickStyle::name());
@@ -202,7 +211,6 @@ private:
         QVERIFY2(!engine.rootObjects().isEmpty(), "Main.qml did not load");
         window()->show();
         QVERIFY(QTest::qWaitForWindowExposed(window()));
-        QTRY_VERIFY(a.session->pages()->available());
     }
 
     [[nodiscard]] QQuickWindow* window() const
@@ -301,6 +309,38 @@ private:
 
 public Q_SLOTS:
     void openInBrowser(const QUrl& url) { browser_.append(url); }
+
+private:
+    const testing::FixtureVerifier verifier_;
+    QDateTime directoryNow_ = testing::directoryTime();
+
+    /// The sign-in screen, up to the list of servers.
+    void openDirectory(const char* keys, const char* servers)
+    {
+        for (const auto& [name, file] : {std::pair{"keys", keys}, std::pair{"servers", servers}}) {
+            server_->answerNext("GET", QStringLiteral("/lists/v1/%1.json").arg(QLatin1String(name)), 200,
+                                testing::directoryFile(QString::fromLatin1(file)), 10);
+        }
+        bringUp();
+        app_->session->directory()->setTrust(testing::testTrust(&verifier_, &directoryNow_));
+        app_->session->directory()->setFolder(dir_.filePath(QStringLiteral("directory")));
+        QDir(dir_.filePath(QStringLiteral("directory"))).removeRecursively();
+        press(window(), QStringLiteral("Don't have an account yet?"));
+        press(window(), QStringLiteral("Find a server in the Aloha Directory"));
+        QTRY_VERIFY(shows(window(), QStringLiteral("Servers in the Aloha Directory")));
+        QTRY_VERIFY(!app_->session->directory()->loading());
+    }
+    [[nodiscard]] QString typedAddress()
+    {
+        QString text;
+        walk(window()->contentItem(), [&](QQuickItem* item) {
+            if (item->property("placeholderText").toString().startsWith(QLatin1String("cloud.example.com or"))) {
+                text = item->property("text").toString();
+            }
+            return true;
+        });
+        return text;
+    }
 
 private Q_SLOTS:
     void initTestCase()
@@ -831,6 +871,144 @@ private Q_SLOTS:
         QCOMPARE(sent("POST", QStringLiteral("/api/v1/channels")).value(u"name").toString(),
                  QStringLiteral("Cooking with Alice"));
         picture(w, QStringLiteral("settings-channels"));
+    }
+
+    void aServerIsFoundInTheDirectoryAndJoined()
+    {
+        openDirectory("keys.json", "servers.json");
+        QTRY_VERIFY(shows(window(), QStringLiteral("Hallo Hamburg")));
+        for (const char* text : {"Suggested", "hallo.example.org", "A friendly test server called Hallo Hamburg.",
+                                 "Sign-up with approval · Plenty of places", "Works with Bluesky", "No Bluesky"}) {
+            QVERIFY2(shows(window(), QString::fromUtf8(text)), text);
+        }
+        picture(window(), QStringLiteral("directory"));
+
+        // The keyboard alone: down to the second one, open it, and back.
+        QTest::keyClick(window(), Qt::Key_Down);
+        QTest::keyClick(window(), Qt::Key_Return);
+        QTRY_VERIFY(shows(window(), QStringLiteral("Run by: Example e.V.")));
+        QVERIFY(shows(window(), QStringLiteral("atelier.example.com")));
+        picture(window(), QStringLiteral("directory-server"));
+        press(window(), QStringLiteral("Privacy policy"));
+        QTRY_COMPARE(browser_.last(), QUrl(QStringLiteral("https://atelier.example.com/privacy")));
+        press(window(), QStringLiteral("Back to the list"));
+
+        // Full since the list was made: said, and another one is suggested.
+        server_->answerNext("GET", QStringLiteral("/api/v2/instance"), 200, R"({"registrations":{"enabled":false}})");
+        press(window(), QStringLiteral("Hallo Hamburg"));
+        press(window(), QStringLiteral("Choose this server"));
+        QTRY_VERIFY(shows(window(), QStringLiteral("Hallo Hamburg is full by now.")));
+        picture(window(), QStringLiteral("directory-full"));
+
+        const QString page = QStringLiteral("https://atelier.example.com/signup");
+        server_->answerNext("GET", QStringLiteral("/api/v2/instance"), 200,
+                            R"({"registrations":{"enabled":true,"url":")" + page.toUtf8() + R"("}})");
+        press(window(), QStringLiteral("Atelier"));
+        press(window(), QStringLiteral("Choose this server"));
+        QTRY_VERIFY(find(window(), QStringLiteral("I already have an account"), true) != nullptr);
+        picture(window(), QStringLiteral("directory-confirmed"));
+        press(window(), QStringLiteral("Create an account"));
+        QCOMPARE(browser_.last(), QUrl(page));
+        // Back here afterwards, Continue is all that is left to do.
+        QTRY_VERIFY(!shows(window(), QStringLiteral("Servers in the Aloha Directory")));
+        QCOMPARE(typedAddress(), QStringLiteral("atelier.example.com"));
+        QVERIFY(!app_->session->signInFlow()->working());
+    }
+
+    void anAccountOnAListedServerGoesOnToSigningIn()
+    {
+        openDirectory("keys.json", "servers.json");
+        server_->answerNext("GET", QStringLiteral("/api/v2/instance"), 200, R"({"registrations":{"enabled":true}})");
+        press(window(), QStringLiteral("Works with Bluesky"));
+        QTRY_VERIFY(!shows(window(), QStringLiteral("The Reef")));
+        press(window(), QStringLiteral("Hallo Hamburg"));
+        press(window(), QStringLiteral("Choose this server"));
+        QTRY_VERIFY(find(window(), QStringLiteral("I already have an account"), true) != nullptr);
+        QVERIFY(find(window(), QStringLiteral("Create an account"), true) == nullptr);
+        press(window(), QStringLiteral("I already have an account"));
+        QCOMPARE(typedAddress(), QStringLiteral("hallo.example.org"));
+        QTRY_VERIFY(app_->session->signInFlow()->working()
+                    || app_->session->signInFlow()->phase() == SignInController::Phase::Failed);
+        QTRY_COMPARE(app_->session->signInFlow()->phase(), SignInController::Phase::Failed);
+    }
+
+    void aServerIsJoinedByKeyboardInLargeText()
+    {
+        const QString scale = QStringLiteral("appearance/textScale");
+        QSettings().setValue(scale, 1.6);
+        const auto back = qScopeGuard([&scale] { QSettings().remove(scale); });
+        openDirectory("keys.json", "servers.json");
+        window()->resize(760, 520);
+        QTRY_VERIFY(shows(window(), QStringLiteral("Hallo Hamburg")));
+        picture(window(), QStringLiteral("directory-large"));
+        QTest::keyClick(window(), Qt::Key_Return);
+        QQuickItem* choose = nullptr;
+        QTRY_VERIFY((choose = find(window(), QStringLiteral("Choose this server"), true)) != nullptr);
+        for (int i = 0; i < 6 && !choose->hasActiveFocus(); ++i) {
+            QTest::keyClick(window(), Qt::Key_Tab);
+        }
+        QVERIFY(choose->hasActiveFocus());
+        const auto inView = [](const QQuickItem* item) {
+            const QRectF at = item->mapRectToScene(item->boundingRect());
+            const QQuickItem* page = item->parentItem()->parentItem()->parentItem();   // the Flickable
+            return page->mapRectToScene(page->boundingRect()).adjusted(0, -1, 0, 1).contains(at);
+        };
+        QTRY_VERIFY(inView(choose));
+
+        const QString page = QStringLiteral("https://hallo.example.org/signup");
+        server_->answerNext("GET", QStringLiteral("/api/v2/instance"), 200,
+                            R"({"registrations":{"enabled":true,"url":")" + page.toUtf8() + R"("}})");
+        QTest::keyClick(window(), Qt::Key_Space);
+        QQuickItem* create = nullptr;
+        QTRY_VERIFY((create = find(window(), QStringLiteral("Create an account"), true)) != nullptr);
+        QTRY_VERIFY(create->hasActiveFocus());
+        QTRY_VERIFY(inView(create));
+        picture(window(), QStringLiteral("directory-large-server"));
+        QTest::keyClick(window(), Qt::Key_Space);
+        QTRY_COMPARE(browser_, QList<QUrl>{QUrl(page)});
+    }
+
+    void aDirectoryWithoutServersLooksIntended()
+    {
+        directoryNow_ = QDateTime::fromString(QStringLiteral("2026-12-31T12:00:00Z"), Qt::ISODate);
+        const auto back = qScopeGuard([this] { directoryNow_ = testing::directoryTime(); });
+        openDirectory("live-keys.json", "live-servers.json");
+        // The live list, so the app's own root key.
+        ServerDirectory::Trust trust = ServerDirectory::builtInTrust();
+        trust.verifier = &verifier_;
+        trust.clock = [this] { return directoryNow_; };
+        app_->session->directory()->setTrust(trust);
+        app_->session->directory()->reload();
+        QTRY_VERIFY(shows(window(), QStringLiteral("No servers are listed yet.")));
+        QVERIFY(find(window(), QStringLiteral("Try again"), true) == nullptr);
+        picture(window(), QStringLiteral("directory-empty"));
+        press(window(), QStringLiteral("Open the directory's website"));
+        QCOMPARE(browser_.last(), QUrl(QStringLiteral("https://directory.aloha.social/")));
+        press(window(), QStringLiteral("Type an address"));
+        QTRY_VERIFY(!shows(window(), QStringLiteral("Servers in the Aloha Directory")));
+    }
+
+    void aListThatIsNotGenuineIsNotShown()
+    {
+        openDirectory("keys.json", "servers-tampered.json");
+        QTRY_VERIFY(shows(window(), QStringLiteral("its signature could not be confirmed")));
+        QVERIFY(!shows(window(), QStringLiteral("Hallo")));
+        QVERIFY(find(window(), QStringLiteral("Type an address"), true) != nullptr);
+        picture(window(), QStringLiteral("directory-refused"));
+        press(window(), QStringLiteral("Try again"));
+        QTRY_VERIFY(!app_->session->directory()->loading());
+    }
+
+    void withoutAVerifierTheWebsiteOpens()
+    {
+        bringUp();
+        ServerDirectory::Trust none = ServerDirectory::builtInTrust();
+        none.verifier = nullptr;
+        app_->session->directory()->setTrust(none);
+        press(window(), QStringLiteral("Don't have an account yet?"));
+        press(window(), QStringLiteral("Find a server in the Aloha Directory"));
+        QTRY_COMPARE(browser_, QList<QUrl>{QUrl(QStringLiteral("https://directory.aloha.social/"))});
+        QVERIFY(server_->requests().isEmpty());
     }
 
     void aHeldPostSaysWhyAndCanBeWithdrawn()

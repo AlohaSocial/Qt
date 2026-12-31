@@ -407,6 +407,7 @@ The interfaces, and their per-OS implementations:
 | `AutostartService` | `SMAppService` (.mm) | registry Run key | XDG autostart `.desktop` |
 | `SystemTextScale` | none (returns 1.0) | `UISettings.TextScaleFactor` | `org.gnome.desktop.interface text-scaling-factor` / Qt font DPI |
 | `DesktopClientConfig` | reads Nextcloud Desktop's `nextcloud.cfg` | same | same |
+| `SignatureVerifier` | Ed25519, for the Aloha Directory's lists; none yet ([14 §3](14-open-questions.md) item 11) | same | same |
 
 *As built,* of these `CredentialStore` and the menu bar (`MenuBar`,
 `ActionTable`) exist, plus `WindowChrome` and `ShareService` — the share sheet

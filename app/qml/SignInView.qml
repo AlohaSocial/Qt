@@ -66,7 +66,27 @@ Item {
         id: accountHelp
         parent: Overlay.overlay
         anchors.centerIn: parent
+        listed: session.directory.offered
+        onListRequested: { directoryLoader.active = true; directoryLoader.item.open() }
         onLinkRequested: (address) => session.openContentLink(address)
+    }
+    // Made when it is asked for: most people sign in without it.
+    Loader {
+        id: directoryLoader
+        active: false
+        sourceComponent: ServerDirectoryDialog {
+            directory: session.directory
+            parent: Overlay.overlay
+            anchors.centerIn: parent
+            onAddressRequested: root.focusField()
+            onRulesRequested: rulesDialog.open()
+            onServerChosen: (domain, now) => {
+                if (root.failed) root.flow.reset()
+                field.text = domain
+                if (now) root.submit(false)
+                else continueButton.forceActiveFocus()
+            }
+        }
     }
 
     /// A small text button: the second thing to do, never the first.

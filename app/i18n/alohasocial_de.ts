@@ -5635,6 +5635,129 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     </message>
 </context>
 <context>
+    <name>ServerDirectoryDialog</name>
+    <message>
+        <source>Servers in the Aloha Directory</source>
+        <translation>Server im Aloha-Verzeichnis</translation>
+    </message>
+    <message>
+        <source>Your account lives on the server you pick. Each one is run by different people, and you can move your account later.</source>
+        <translation>Dein Konto liegt auf dem Server, den du wählst. Jeder wird von anderen Leuten betrieben, und du kannst später umziehen.</translation>
+    </message>
+    <message>
+        <source>Works with Bluesky</source>
+        <translation>Funktioniert mit Bluesky</translation>
+    </message>
+    <message>
+        <source>Shows only servers that work with Bluesky</source>
+        <translation>Zeigt nur Server, die mit Bluesky funktionieren</translation>
+    </message>
+    <message>
+        <source>Suggested</source>
+        <translation>Vorschlag</translation>
+    </message>
+    <message>
+        <source>Loading the list of servers…</source>
+        <translation>Die Serverliste wird geladen …</translation>
+    </message>
+    <message>
+        <source>No listed server works with Bluesky yet.</source>
+        <translation>Noch kein Server in der Liste funktioniert mit Bluesky.</translation>
+    </message>
+    <message>
+        <source>No servers are listed yet.</source>
+        <translation>Noch sind keine Server eingetragen.</translation>
+    </message>
+    <message>
+        <source>The directory&apos;s website may still work, and any address you know does.</source>
+        <translation>Die Website des Verzeichnisses geht vielleicht trotzdem, und eine Adresse, die du kennst, kannst du immer eingeben.</translation>
+    </message>
+    <message>
+        <source>The directory is new. If you know a server, or somebody invited you to one, type its address.</source>
+        <translation>Das Verzeichnis ist neu. Wenn du einen Server kennst oder auf einen eingeladen wurdest, gib seine Adresse ein.</translation>
+    </message>
+    <message>
+        <source>Type an address</source>
+        <translation>Adresse eingeben</translation>
+    </message>
+    <message>
+        <source>Back to the list</source>
+        <translation>Zurück zur Liste</translation>
+    </message>
+    <message>
+        <source>Languages: %1</source>
+        <translation>Sprachen: %1</translation>
+    </message>
+    <message>
+        <source>Hosted in: %1</source>
+        <translation>Standort: %1</translation>
+    </message>
+    <message>
+        <source>Run by: %1</source>
+        <translation>Betrieben von: %1</translation>
+    </message>
+    <message>
+        <source>Minimum age: %1</source>
+        <translation>Mindestalter: %1</translation>
+    </message>
+    <message>
+        <source>Terms of use</source>
+        <translation>Nutzungsbedingungen</translation>
+    </message>
+    <message>
+        <source>Privacy policy</source>
+        <translation>Datenschutzerklärung</translation>
+    </message>
+    <message>
+        <source>This server takes no new people right now. If you have an account there, close this and type its address.</source>
+        <translation>Dieser Server nimmt gerade niemanden auf. Wenn du dort schon ein Konto hast, schließe dieses Fenster und gib seine Adresse ein.</translation>
+    </message>
+    <message>
+        <source>Asking the server…</source>
+        <translation>Der Server wird gefragt …</translation>
+    </message>
+    <message>
+        <source>Choose this server</source>
+        <translation>Diesen Server wählen</translation>
+    </message>
+    <message>
+        <source>The server takes new people. Create your account in the browser, then come back here and continue.</source>
+        <translation>Der Server nimmt neue Leute auf. Leg dein Konto im Browser an, komm dann hierher zurück und mach weiter.</translation>
+    </message>
+    <message>
+        <source>The server takes new people, but does not say where. Look for the sign-up on its own website, then come back here and continue.</source>
+        <translation>Der Server nimmt neue Leute auf, sagt aber nicht, wo. Such die Anmeldung auf seiner Website, komm dann hierher zurück und mach weiter.</translation>
+    </message>
+    <message>
+        <source>Create an account</source>
+        <translation>Konto erstellen</translation>
+    </message>
+    <message>
+        <source>I already have an account</source>
+        <translation>Ich habe schon ein Konto</translation>
+    </message>
+    <message>
+        <source>By continuing you agree to the %1.</source>
+        <translation>Wenn du fortfährst, stimmst du den %1 zu.</translation>
+    </message>
+    <message>
+        <source>community rules</source>
+        <translation>Community-Regeln</translation>
+    </message>
+    <message>
+        <source>Community rules</source>
+        <translation>Community-Regeln</translation>
+    </message>
+    <message>
+        <source>Open the directory&apos;s website</source>
+        <translation>Website des Verzeichnisses öffnen</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Schließen</translation>
+    </message>
+</context>
+<context>
     <name>ServerPagesHost</name>
     <message>
         <source>Bluesky</source>
@@ -9370,6 +9493,77 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     <message>
         <source>That image couldn&apos;t be converted.</source>
         <translation>Dieses Bild konnte nicht konvertiert werden.</translation>
+    </message>
+</context>
+<context>
+    <name>aloha::ui::ServerDirectory</name>
+    <message>
+        <source>The list could not be updated. This one is from %1.</source>
+        <translation>Die Liste konnte nicht aktualisiert werden. Diese ist vom %1.</translation>
+    </message>
+    <message>
+        <source>The list of servers could not be loaded because the Aloha Directory did not answer.</source>
+        <translation>Die Serverliste konnte nicht geladen werden, weil das Aloha-Verzeichnis nicht geantwortet hat.</translation>
+    </message>
+    <message>
+        <source>The list of servers could not be loaded because its signature could not be confirmed.</source>
+        <translation>Die Serverliste konnte nicht geladen werden, weil ihre Signatur nicht bestätigt werden konnte.</translation>
+    </message>
+    <message>
+        <source>The list of servers could not be loaded because the last one is too old.</source>
+        <translation>Die Serverliste konnte nicht geladen werden, weil die letzte zu alt ist.</translation>
+    </message>
+    <message>
+        <source>This list is from %1 and may be out of date.</source>
+        <translation>Diese Liste ist vom %1 und vielleicht nicht mehr aktuell.</translation>
+    </message>
+    <message>
+        <source>Plenty of places</source>
+        <translation>Viele freie Plätze</translation>
+    </message>
+    <message>
+        <source>Places available</source>
+        <translation>Plätze frei</translation>
+    </message>
+    <message>
+        <source>A few places left</source>
+        <translation>Wenige Plätze frei</translation>
+    </message>
+    <message>
+        <source>Full</source>
+        <translation>Voll</translation>
+    </message>
+    <message>
+        <source>Not reachable right now</source>
+        <translation>Gerade nicht erreichbar</translation>
+    </message>
+    <message>
+        <source>Sign-up closed</source>
+        <translation>Anmeldung geschlossen</translation>
+    </message>
+    <message>
+        <source>Sign-up with approval</source>
+        <translation>Anmeldung mit Freigabe</translation>
+    </message>
+    <message>
+        <source>Open sign-up</source>
+        <translation>Offene Anmeldung</translation>
+    </message>
+    <message>
+        <source>Works with Bluesky</source>
+        <translation>Funktioniert mit Bluesky</translation>
+    </message>
+    <message>
+        <source>No Bluesky</source>
+        <translation>Ohne Bluesky</translation>
+    </message>
+    <message>
+        <source>%1 did not answer. Try again, or choose another server.</source>
+        <translation>%1 hat nicht geantwortet. Versuch es noch einmal oder wähle einen anderen Server.</translation>
+    </message>
+    <message>
+        <source>%1 is full by now. Please choose another server.</source>
+        <translation>%1 ist inzwischen voll. Bitte wähle einen anderen Server.</translation>
     </message>
 </context>
 <context>

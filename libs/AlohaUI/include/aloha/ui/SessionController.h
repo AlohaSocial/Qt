@@ -42,6 +42,7 @@
 #include "aloha/ui/SafetyPledge.h"
 #include "aloha/ui/SearchController.h"
 #include "aloha/ui/SettingsController.h"
+#include "aloha/ui/ServerDirectory.h"
 #include "aloha/ui/SignInController.h"
 #include "aloha/ui/ThreadModel.h"
 #include "aloha/ui/TimelineModel.h"
@@ -220,6 +221,8 @@ class SessionController : public QObject {
     /// G06 — the sign-in screen: the first account, another one, or an
     /// expired one again.
     Q_PROPERTY(SignInController* signInFlow READ signInFlow CONSTANT)
+    /// 03 §10 — the servers of the Aloha Directory, for the sign-in screen.
+    Q_PROPERTY(ServerDirectory* directory READ directory CONSTANT)
     /// G95 — "Before you start".
     Q_PROPERTY(SafetyPledge* pledge READ pledge CONSTANT)
     /// G58 — Edit profile.
@@ -333,6 +336,7 @@ public:
     [[nodiscard]] AccountListModel* followRequests() { return &followRequests_; }
     [[nodiscard]] AccountsModel* accounts() { return &accountsModel_; }
     [[nodiscard]] SignInController* signInFlow() { return signInFlow_; }
+    [[nodiscard]] ServerDirectory* directory() { return directory_; }
     [[nodiscard]] SafetyPledge* pledge() { return &pledge_; }
     [[nodiscard]] ProfileEditor* profileEditor() { return &profileEditor_; }
     [[nodiscard]] QString avatarUrl() const { return account_.avatarUrl; }
@@ -846,6 +850,7 @@ private:
     std::unique_ptr<store::DraftRepository> drafts_;
     std::unique_ptr<store::AccountRepository> accounts_;
     SignInController* signInFlow_ = nullptr;
+    ServerDirectory* directory_ = nullptr;
     PostingAccounts* posting_ = nullptr;
     /// Tells whatever posts who the shown account is, whenever that, its
     /// sign-in or its choices change.

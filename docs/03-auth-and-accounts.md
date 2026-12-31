@@ -380,8 +380,31 @@ signed in and is a dialog for Add Account… and for an expired sign-in.
 - **Community rules (G95):** "By continuing you agree to the community rules";
   the words open the text. `SafetyPledge` remembers that they were agreed to.
 - **No account yet:** "Get an account" links to the Aloha Directory and to
-  joinmastodon.org. An account is made on a server, never in the app
-  (`registrations` is always false on Nextcloud Social).
+  joinmastodon.org. An account is made on a server, never in the app.
+- **The list of the Aloha Directory** (`ServerDirectory`,
+  `ServerDirectoryDialog.qml`): the servers the directory names, in the app.
+  **It is off in every build so far:** the list is signed with Ed25519, no
+  library the app links can check that on every system, and a list that was
+  not checked is never shown ([14 §3](14-open-questions.md) item 11). Until
+  then the button opens the directory's website and nothing is asked for. With
+  a verifier:
+  - The list is fetched when its window opens, never before
+    ([11 §3](11-safety-privacy-distribution.md)), and kept with its signature
+    beside the database. Kept copies are checked again at every use. A list
+    with a lower serial than the kept one is refused, one older than 90 days is
+    not shown, and one that cannot be confirmed is a single sentence, with the
+    website and the address field still there.
+  - Order: servers that take people first, then the reader's language, then
+    featured ones, then weight and free places. The first one that takes people
+    is marked Suggested. "Works with Bluesky" narrows the list and is off to
+    begin with; every row says which it is.
+  - Names and descriptions are plain text. No pictures are fetched; initials
+    are drawn.
+  - **Choose this server** asks that server (`/api/v2/instance`) whether it
+    still takes people. If so: **Create an account** opens its sign-up page in
+    the browser and leaves the address in the field, and **I already have an
+    account** goes on to signing in. If not, the list says so and suggests
+    another one.
 - **Read without signing in** (first sign-in only) reads the server as a guest,
   under a strip with Sign in… and Use another server.
 

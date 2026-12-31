@@ -9,6 +9,9 @@ import QtQuick.Layouts
 Dialog {
     id: root
 
+    /// The list of the Aloha Directory can be shown in the app.
+    property bool listed: false
+    signal listRequested()
     signal linkRequested(string address)
 
     modal: true
@@ -32,7 +35,11 @@ Dialog {
         Button {
             Layout.fillWidth: true
             text: qsTr("Find a server in the Aloha Directory")
-            onClicked: root.linkRequested("https://directory.aloha.social/")
+            onClicked: {
+                if (!root.listed) { root.linkRequested("https://directory.aloha.social/"); return }
+                root.close()
+                root.listRequested()
+            }
         }
         Button {
             Layout.fillWidth: true

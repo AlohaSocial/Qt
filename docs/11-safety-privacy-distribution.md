@@ -87,8 +87,8 @@ check that carries anything beyond what an HTTP request unavoidably carries.
 This is verifiable and is verified: the `licence` CI job
 ([12 §6](12-conventions-quality.md)) asserts that the binary links nothing on a
 denylist of analytics and crash-reporting libraries, and that no source file
-contains a URL outside the account's own instance, the update manifest host, and
-the repository.
+contains a URL outside the account's own instance, the update manifest host, the
+Aloha Directory and the repository.
 
 ### Crash reports
 
@@ -114,6 +114,14 @@ the job.
   offers one.
 - The update check contacts one host, api.github.com, stated in Settings →
   About, and can be turned off. Only the packages for direct download have it.
+- The list of the Aloha Directory ([03 §10](03-auth-and-accounts.md)) is two
+  files on one host, directory.aloha.social, fetched when somebody opens the
+  list and not again within five minutes. The requests carry no cookie, no
+  account, no language of the reader's and no identifier; which server is
+  looked at or chosen stays in the app. Only choosing one contacts that server.
+  A list that fails its check is reported to nobody. The root key that the
+  lists are checked against is compiled in, and no setting changes it. No build
+  can check signatures yet, so none makes these requests.
 - The Nextcloud Desktop account lookup ([03 §9](03-auth-and-accounts.md)) reads
   one local file and contacts nothing.
 

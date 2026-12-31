@@ -52,7 +52,8 @@ if(TARGET tst_AlohaPages)
         FILES ${CMAKE_SOURCE_DIR}/app/packaging/icons/window-256.png)
     # Read from the source tree, so a page is edited and run again.
     target_compile_definitions(tst_AlohaPages PRIVATE
-        ALOHA_QML_DIR="${CMAKE_SOURCE_DIR}/app/qml")
+        ALOHA_QML_DIR="${CMAKE_SOURCE_DIR}/app/qml"
+        ALOHA_DIRECTORY_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/directory")
     set_tests_properties(tst_AlohaPages PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()

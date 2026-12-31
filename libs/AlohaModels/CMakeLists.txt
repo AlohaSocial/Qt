@@ -18,6 +18,7 @@ aloha_library(AlohaModels
         src/FeedSource.cpp
         src/Announcement.cpp
         src/Preferences.cpp
+        src/DirectoryServer.cpp
     HEADERS
         include/aloha/models/Json.h
         include/aloha/models/SafeText.h
@@ -36,6 +37,7 @@ aloha_library(AlohaModels
         include/aloha/models/FeedSource.h
         include/aloha/models/Announcement.h
         include/aloha/models/Preferences.h
+        include/aloha/models/DirectoryServer.h
     LINK Qt6::Core)
 
 aloha_test(tst_AlohaModels

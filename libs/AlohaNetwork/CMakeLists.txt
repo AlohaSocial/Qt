@@ -18,6 +18,7 @@ aloha_library(AlohaNetwork
         src/MockSocial.cpp
         src/MockDav.cpp
         src/ServerProbe.cpp
+        src/SignedList.cpp
         src/OAuthFlow.cpp
     HEADERS
         include/aloha/network/ApiError.h
@@ -33,6 +34,7 @@ aloha_library(AlohaNetwork
         include/aloha/network/StreamingClient.h
         include/aloha/network/testing/MockServer.h
         include/aloha/network/ServerProbe.h
+        include/aloha/network/SignedList.h
         include/aloha/network/OAuthFlow.h
     LINK AlohaModels AlohaPlatform Qt6::Network Qt6::WebSockets Qt6::Gui)
 

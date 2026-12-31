@@ -10,6 +10,7 @@ set(ALOHA_PLATFORM_SOURCES
     src/MenuBar.cpp
     src/NotificationService.cpp
     src/ShareService.cpp
+    src/SignatureVerifier.cpp
     src/GlobalShortcut.cpp
     src/SingleInstance.cpp
     src/SystemLook.cpp
@@ -64,6 +65,7 @@ aloha_library(AlohaPlatform
         include/aloha/platform/NotificationService.h
         include/aloha/platform/PowerState.h
         include/aloha/platform/ShareService.h
+        include/aloha/platform/SignatureVerifier.h
         include/aloha/platform/GlobalShortcut.h
         include/aloha/platform/SingleInstance.h
         include/aloha/platform/SystemLook.h

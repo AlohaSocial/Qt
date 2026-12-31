@@ -66,6 +66,7 @@ this platform adds.
 | 8 | What does a Nextcloud Social instance behind a typical reverse-proxy configuration do with a WebSocket upgrade request, once it has a streaming API? The health probe exists because the answer is usually "refuses it", and that shapes the default sync mode. | [02 §3](02-server-api.md), [08 §2](08-notifications-sync.md) |
 | 9 | Does libmpv's HLS handling follow a `Link`-less master playlist served from `/media/playlist/{nid}` with the segments proxied, including on a redirect? The Apple app knows `AVPlayer` does. | [06 §3](06-media-modes.md) |
 | 10 | Which Linux notification daemons advertise `inline-reply`? GNOME does. The UI offers reply only where advertised, so the answer changes what most Linux users see. | [08 §5](08-notifications-sync.md) |
+| 11 | **What checks an Ed25519 signature?** The Aloha Directory's lists are signed with it. Qt has no call for it, Security.framework has none (CryptoKit has, for Swift only), Windows CNG documents none, and nothing else the app links does either. Candidates: OpenSSL's `EVP_DigestVerify` (in the Flatpak's runtime, copied into the AppImage and the macOS app by the packaging scripts, one more DLL on Windows), libsodium (small, but one more library in all four packages), or a vendored implementation (no package changes, but cryptography to maintain here). `SignatureVerifier::system()` is the one place to fill in; until then the list stays off. | [03 §10](03-auth-and-accounts.md), [01 §1](01-architecture.md) |
 
 ## 4. Worth proposing upstream to Nextcloud Social
 

@@ -67,6 +67,7 @@ aloha_library(AlohaUI
         src/BreakReminderPreference.cpp
         src/AccountsModel.cpp
         src/SafetyPledge.cpp
+        src/ServerDirectory.cpp
         src/SignInController.cpp
         src/ProfileEditor.cpp
     HEADERS
@@ -132,6 +133,7 @@ aloha_library(AlohaUI
         include/aloha/ui/BreakReminderPreference.h
         include/aloha/ui/AccountsModel.h
         include/aloha/ui/SafetyPledge.h
+        include/aloha/ui/ServerDirectory.h
         include/aloha/ui/SignInController.h
         include/aloha/ui/ProfileEditor.h
     LINK AlohaModels AlohaHTML AlohaNetwork AlohaStore AlohaPlatform AlohaDesign AlohaIntelligence Qt6::Quick Qt6::Gui Qt6::Sql Qt6::Widgets)
@@ -199,6 +201,15 @@ aloha_test(tst_AlohaSignIn
 if(TARGET tst_AlohaSignIn)
     set_tests_properties(tst_AlohaSignIn PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()
+
+aloha_test(tst_AlohaServerDirectory
+    SOURCES tests/tst_ServerDirectory.cpp
+    LINK AlohaUI AlohaNetwork)
+if(TARGET tst_AlohaServerDirectory)
+    target_include_directories(tst_AlohaServerDirectory PRIVATE ${CMAKE_SOURCE_DIR}/tests/directory)
+    target_compile_definitions(tst_AlohaServerDirectory PRIVATE
+        ALOHA_DIRECTORY_FIXTURES="${CMAKE_SOURCE_DIR}/tests/directory")
 endif()
 
 aloha_test(tst_AlohaGettingStarted

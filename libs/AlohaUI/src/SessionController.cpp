@@ -88,6 +88,10 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
     }
     probe_  = new ServerProbe(client_->networkAccessManager(), this);
     signInFlow_ = new SignInController(client_->networkAccessManager(), this);
+    // `network` and not the client's: nothing it asks goes with an account's
+    // requests.
+    directory_ = new ServerDirectory(network, this);
+    directory_->setUrlOpener([this](const QUrl& url) { openExternally(url); });
     posting_ = new PostingAccounts(accounts_.get(), client_->networkAccessManager(), this);
     connect(posting_, &PostingAccounts::authenticationFailed, this, [this](const QString& id) {
         if (id == account_.id) {
