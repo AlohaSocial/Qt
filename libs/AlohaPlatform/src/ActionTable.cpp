@@ -54,8 +54,8 @@ const QList<ActionSpec>& ActionTable::all()
         make("view.photos",     "View", QT_TRANSLATE_NOOP("ActionTable", "Photos"),          "Ctrl+2"),
         make("view.video",      "View", QT_TRANSLATE_NOOP("ActionTable", "Videos"),          "Ctrl+3"),
         make("view.shorts",     "View", QT_TRANSLATE_NOOP("ActionTable", "Shorts"),          "Ctrl+4"),
-        make("view.news",       "View", QT_TRANSLATE_NOOP("ActionTable", "News"),            "Ctrl+5"),
         make("view.audio",      "View", QT_TRANSLATE_NOOP("ActionTable", "Audio"),           "Ctrl+6"),           // G22
+        make("view.news",       "View", QT_TRANSLATE_NOOP("ActionTable", "News"),            "Ctrl+5"),
         make("view.notifications", "View", QT_TRANSLATE_NOOP("ActionTable", "Activities"),   "Ctrl+0", "", true),
         make("view.refresh",    "View", QT_TRANSLATE_NOOP("ActionTable", "Refresh"),         "Ctrl+R", "", true),
         make("view.sidebar",    "View", QT_TRANSLATE_NOOP("ActionTable", "Toggle Sidebar"),  "Ctrl+Shift+S", "", true),

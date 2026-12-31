@@ -58,11 +58,11 @@ ColumnLayout {
             spacing: Theme.s1
             // The keys are the model's filter names; the labels are shown.
             readonly property var labels: ({
-                "All": qsTr("All"), "Mentions": qsTr("Mentions"), "Boosts": qsTr("Boosts"),
-                "Favourites": qsTr("Favourites"), "Follows": qsTr("Follows"),
+                "All": qsTr("All"), "Mentions": qsTr("Mentions"),
+                "Favourites": qsTr("Favourites"), "Boosts": qsTr("Boosts"), "Follows": qsTr("Follows"),
                 "Polls": qsTr("Polls"), "Edits": qsTr("Edits") })
             Repeater {
-                model: ["All", "Mentions", "Boosts", "Favourites", "Follows",
+                model: ["All", "Mentions", "Favourites", "Boosts", "Follows",
                         "Polls", "Edits"]
                 delegate: Rectangle {
                     id: chip

@@ -80,7 +80,7 @@ title bars, menus, controls, fonts, accent colour, light and dark.
 - **Audio** — podcasts and music in a mini player that follows you through the app,
   with your system's media keys and Now Playing.
 - **News** — the links your people are sharing.
-- **Discover, Search, Lists, Direct messages, Activities** — all there.
+- **Activities, Direct messages, Discover, Search, Lists** — all there.
 
 ## Reading that respects your time
 
