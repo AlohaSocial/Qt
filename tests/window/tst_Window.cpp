@@ -479,12 +479,14 @@ private slots:
     {
         start();
         app_->eval(QStringLiteral("window.showMode(1)"));
-        double before = 0;
+        // They wrap where the font is wide: the next one is further along, or a line down.
+        QPointF before;
         for (const char* name : {"All", "Mentions", "Favorites", "Boosts", "Follows", "Polls", "Edits"}) {
             QQuickItem* chip = nullptr;
             QTRY_VERIFY2((chip = app_->named(QString::fromUtf8(name), QAccessible::RadioButton)) != nullptr, name);
-            QTRY_VERIFY2(chip->mapToScene({}).x() > before, name);
-            before = chip->mapToScene({}).x();
+            const auto place = [chip] { return chip->mapToScene({}); };
+            QTRY_VERIFY2(place().y() > before.y() || (place().y() == before.y() && place().x() > before.x()), name);
+            before = place();
         }
     }
 
