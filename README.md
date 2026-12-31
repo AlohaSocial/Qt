@@ -165,8 +165,16 @@ Aloha Social speaks the Mastodon API, so it works with any compatible server. On
 
 You need Qt 6.8 or newer (Qt Quick, Quick Controls, SVG, Multimedia, WebSockets,
 Network, Sql, Shader Tools and Linguist Tools, and DBus on Linux), CMake 3.28+,
-Ninja, a C++23 compiler (Clang 17, GCC 13 or Visual Studio 2022), and libmpv for
-video. `-DALOHA_WITH_MPV=OFF` builds without libmpv and without video.
+Ninja, a C++23 compiler (Clang 17, GCC 13 or Visual Studio 2022), OpenSSL 3.0 or
+newer with its headers, and libmpv for video. `-DALOHA_WITH_MPV=OFF` builds without
+libmpv and without video.
+
+| | OpenSSL and libmpv |
+|---|---|
+| macOS | `brew install openssl@4 mpv` |
+| Debian, Ubuntu | `apt install libssl-dev libmpv-dev` |
+| Fedora | `dnf install openssl-devel mpv-libs-devel` |
+| Windows | `fetch-openssl.ps1` and `fetch-libmpv.ps1` in `app/packaging/windows/`; then set `OPENSSL_ROOT_DIR` and `MPV_ROOT`, and put their `bin` folders on the `PATH` |
 
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
@@ -205,6 +213,7 @@ have to settle.
 | Language | C++23 |
 | Storage | SQLite (WAL), and a disk cache for pictures |
 | Video and audio | libmpv, dynamically linked |
+| Signatures | OpenSSL's libcrypto, dynamically linked, for the list of the Aloha Directory only |
 | Platform layer | one library, `AlohaPlatform`, for everything per-OS: window chrome, tray, notifications, media keys, global shortcut, credentials |
 | Tests | Qt Test against a mock server, and an offscreen harness for screenshots |
 
@@ -215,8 +224,8 @@ and [docs/05](docs/05-core-ui.md).
 
 ## Licence
 
-[GPL-3.0-or-later](LICENSE). Qt (LGPL) and libmpv (LGPL or GPL, depending on the
-package) are dynamically linked; the notices are in [`LICENSES/`](LICENSES/) and in Settings → About. See
+[GPL-3.0-or-later](LICENSE). Qt (LGPL), libmpv (LGPL or GPL, depending on the
+package) and OpenSSL (Apache-2.0) are dynamically linked; the notices are in [`LICENSES/`](LICENSES/) and in Settings → About. See
 [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md).
 
 There are no secrets in this repository: the app registers itself with each server

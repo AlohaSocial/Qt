@@ -41,6 +41,10 @@ if(ALOHA_WITH_MPV)
     find_package(Mpv REQUIRED)
 endif()
 
+# 01 §1 — only libcrypto, for Ed25519. 3.0 is the first version under the
+# Apache licence, which the GPL allows beside it. Here for the same reason.
+find_package(OpenSSL 3.0 REQUIRED COMPONENTS Crypto)
+
 if(ALOHA_BUILD_TESTS)
     find_package(Qt6 REQUIRED COMPONENTS Test)
     enable_testing()

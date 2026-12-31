@@ -6,7 +6,7 @@ Thank you for helping. This page is what you need to know before a pull request.
 ## Build and test
 
 The [README](README.md#build-it) lists what to install: Qt 6.8 or newer, CMake
-3.28, Ninja, a C++23 compiler and libmpv.
+3.28, Ninja, a C++23 compiler, OpenSSL 3.0 or newer and libmpv.
 
 ```sh
 cmake -S . -B build -G Ninja -DALOHA_WARNINGS_AS_ERRORS=ON
@@ -14,8 +14,8 @@ cmake --build build
 QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure
 ```
 
-On Windows, `app/packaging/windows/fetch-libmpv.ps1` gets the libmpv that CI
-uses. Without libmpv, `-DALOHA_WITH_MPV=OFF` builds everything but video.
+On Windows, `fetch-libmpv.ps1` and `fetch-openssl.ps1` in `app/packaging/windows/`
+get the libmpv and the OpenSSL that CI uses. Without libmpv, `-DALOHA_WITH_MPV=OFF` builds everything but video.
 
 No test talks to a real server, your keychain or your account.
 

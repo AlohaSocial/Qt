@@ -40,6 +40,7 @@ the same rule one step weaker:
 | **QtKeychain** | BSD-2-Clause | Tokens must live in the macOS Keychain, Windows Credential Manager and libsecret/KWallet. Qt has no credential API. |
 | **QCoro** | MIT | Header-only C++20 coroutine adapters for `QNetworkReply`, `QFuture` and signals. It is what lets the network and store layers read like the Swift originals instead of as callback chains. Removable: every `co_await` has a `QFuture::then` equivalent, at a real cost in legibility. |
 | **Sparkle** (macOS) / **WinSparkle** (Windows) | MIT | Signed, EdDSA-verified in-app updates. Rolling our own signature verification is a security defect waiting to happen; Linux needs neither, because Flatpak updates. *Not taken up:* the app only says that a newer version exists ([11 §7](11-safety-privacy-distribution.md)). |
+| **OpenSSL**, only `libcrypto`, 3.0 or newer | Apache-2.0 | The Aloha Directory signs its lists with Ed25519 ([03 §10](03-auth-and-accounts.md)). Qt has no call that checks a signature, Security.framework has no Ed25519 (CryptoKit has, for Swift only), and Windows CNG documents none. `SignatureVerifier.cpp` uses it and nothing else does; TLS stays with Qt. 3.0 is the first version under a licence that goes with the GPL. Why this library and not another: [14 §6](14-open-questions.md) item 11. |
 
 ### Bundled assets
 
@@ -54,6 +55,19 @@ BlurHash decoding (~200 lines), the Mastodon HTML subset parser
 ([§5](#5-alohahtml)), the `Link` header parser, the PKCE implementation (over
 `QCryptographicHash`), the mock server, the SQLite schema and migrations, the
 eight image adjustments, and the text-card renderer.
+
+### Where OpenSSL comes from
+
+| Package | libcrypto |
+|---|---|
+| Flatpak | the runtime's |
+| macOS | Homebrew's `openssl@4`, the one FFmpeg needs as well |
+| Windows | a pinned build of 3.5 by FireDaemon (`fetch-openssl.ps1`) |
+| AppImage | Ubuntu 24.04's |
+
+A security fix in it needs a new package on the last three. On Windows somebody
+has to raise the version in the script; the others take what is current when
+they are built.
 
 ### The libmpv licensing trap
 
@@ -95,7 +109,7 @@ AlohaSocialQt/
 ├── app/                        main.cpp, resources, the composition root
 ├── app/packaging/
 │   ├── macos/                  Info.plist, entitlements, notarisation, DMG
-│   ├── windows/                Inno Setup script, zip, the pinned libmpv
+│   ├── windows/                Inno Setup script, zip, the pinned libmpv and OpenSSL
 │   └── linux/                  Flatpak manifest, .desktop, AppStream, AppImage
 ├── tests/                      fixtures/ (shared with the Apple repository), mock/
 └── docs/                       this set
@@ -407,6 +421,7 @@ The interfaces, and their per-OS implementations:
 | `AutostartService` | `SMAppService` (.mm) | registry Run key | XDG autostart `.desktop` |
 | `SystemTextScale` | none (returns 1.0) | `UISettings.TextScaleFactor` | `org.gnome.desktop.interface text-scaling-factor` / Qt font DPI |
 | `DesktopClientConfig` | reads Nextcloud Desktop's `nextcloud.cfg` | same | same |
+| `SignatureVerifier` | Ed25519 with OpenSSL, for the Aloha Directory's lists | same | same |
 
 *As built,* of these `CredentialStore` and the menu bar (`MenuBar`,
 `ActionTable`) exist, plus `WindowChrome` and `ShareService` — the share sheet

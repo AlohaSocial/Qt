@@ -381,9 +381,10 @@ is `servers.json` of <https://directory.aloha.social/lists/v1/>, fetched when th
 page is opened and at no other time; nothing about the person is sent.
 
 - **Only what is signed is shown.** A root key pinned in the app signs
-  `keys.json`; a key named there signs the list (Ed25519, `verifyEd25519`). The
-  signed files are kept beside the cache (`servers.json`) and checked again on
-  every use: a revoked key takes its list along, an older list never replaces a
+  `keys.json`; a key named there signs the list (Ed25519, checked by
+  OpenSSL through `SignatureVerifier`, [01 §1](01-architecture.md)). The signed
+  files are kept beside the cache (`servers.json`) and checked again on every
+  use: a revoked key takes its list along, an older list never replaces a
   newer one, and offline the kept one serves for 90 days.
 - **Order:** servers that speak the person's language, then featured ones, then
   by chance within the directory's weights, so that newcomers spread out.

@@ -104,6 +104,16 @@ def copy_libraries(usr):
             if name not in copied and not HOST.match(name):
                 shutil.copy2(source.resolve(), library_dir / name)
                 copied[name] = source.resolve()
+    # The app links OpenSSL's libcrypto, and Qt opens its libssl by name. One of
+    # them from here and the other from the desktop leaves Qt without TLS.
+    for name in [n for n in copied if n.startswith("libcrypto.so")]:
+        partner = name.replace("libcrypto", "libssl")
+        source = copied[name].with_name(partner)
+        if partner not in copied and source.exists():
+            shutil.copy2(source.resolve(), library_dir / partner)
+            copied[partner] = source.resolve()
+        elif partner not in copied:
+            problems.append(f"{partner} was not found beside {name}")
     for path in [p for p in usr.rglob("*") if is_elf(p)]:
         up = os.path.relpath(library_dir, path.parent)
         run("patchelf", "--set-rpath", "$ORIGIN" if up == "." else f"$ORIGIN/{up}", str(path))
