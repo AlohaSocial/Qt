@@ -109,13 +109,15 @@ bool OAuthFlow::listen()
     return true;
 }
 
-void OAuthFlow::start(const QUrl& apiBase, const QString& instanceHost)
+void OAuthFlow::start(const QUrl& apiBase, const QString& instanceHost, const QUrl& signupPage)
 {
     if (running_) {
         return;
     }
     running_  = true;
     apiBase_  = apiBase;
+    // The request names this sign-in: it goes to the server's own pages only.
+    signupPage_ = isSameOrigin(signupPage, apiBase) ? signupPage : QUrl();
     host_     = instanceHost;
     pkce_     = Pkce::generate();
     state_    = Pkce::generateState();
@@ -247,6 +249,14 @@ void OAuthFlow::authorise()
 
     QUrl authorize = endpoints_.authorizationEndpoint;
     authorize.setQuery(query);
+    if (!signupPage_.isEmpty()) {
+        QUrlQuery signup(signupPage_);
+        signup.addQueryItem(QStringLiteral("return"),
+                            QString::fromLatin1(QUrl::toPercentEncoding(
+                                authorize.toString(QUrl::FullyEncoded))));
+        authorize = signupPage_;
+        authorize.setQuery(signup);
+    }
 
     // 03 §4 step 3 — the system browser, not a private session: an existing
     // Nextcloud session there is the difference between one click and typing

@@ -116,6 +116,8 @@ Decoded<Instance> Instance::fromJsonV2(const QJsonObject& o)
     const QJsonObject registrations = readObject(o[u"registrations"]);
     i.registrationsEnabled = readBool(registrations[u"enabled"]);
     i.approvalRequired     = readBool(registrations[u"approval_required"]);
+    i.registrationUrl      = readUrl(registrations[u"url"]).value_or(QUrl());
+    i.contactEmail         = readString(readObject(o[u"contact"])[u"email"]);
 
     // 02 §3 / 08 §1 — {} means no streaming, "" means no push. Both are
     // deliberate signals rather than omissions.

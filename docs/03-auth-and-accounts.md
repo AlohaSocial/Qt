@@ -359,11 +359,41 @@ Nextcloud Desktop the answer is already on disk.
 
 ## 10. Sign-in screen
 
-One screen with one action, as [Apple 03 §8](../../Apple/docs/03-auth-and-accounts.md):
-a single field for the server or a handle, and **Continue**, which finds the
-server and goes straight on to its own approval page in the browser. There is
-no stop in between: the address was the person's whole answer, so the server's
-card, its rules and "Before you start" are not steps of their own.
+The first screen, the same in every Aloha app, says what this is and offers
+three ways to start: *A calmer and better social network*, *A client for the
+social web*, then
+
+1. **I have an account** — the field described below.
+2. **Find a server with free accounts** — the Aloha Directory's open servers.
+3. **Run your own server** — <https://aloha.social/docs/admin/> in the browser.
+
+Signing in is one page with one action: a single field for the server or a
+handle, and **Continue**, which finds the server and goes straight on to its
+own approval page in the browser. Login and password are typed there and never
+in the app: Mastodon and Nextcloud Social both refuse a password from an app,
+and two-factor sign-in would not survive one. There is no stop in between: the
+address was the person's whole answer, so the server's card, its rules and
+"Before you start" are not steps of their own. Add Account… and an expired
+sign-in begin at the field.
+
+**Finding a server (`FindServer`, `ServerFinder`, `ServerDirectory`):** the list
+is `servers.json` of <https://directory.aloha.social/lists/v1/>, fetched when the
+page is opened and at no other time; nothing about the person is sent.
+
+- **Only what is signed is shown.** A root key pinned in the app signs
+  `keys.json`; a key named there signs the list (Ed25519, `verifyEd25519`). The
+  signed files are kept beside the cache (`servers.json`) and checked again on
+  every use: a revoked key takes its list along, an older list never replaces a
+  newer one, and offline the kept one serves for 90 days.
+- **Order:** servers that speak the person's language, then featured ones, then
+  by chance within the directory's weights, so that newcomers spread out.
+- **One server in full:** country, languages, who runs it, terms and rules from
+  the list. The contact address, today's rules and whether it still takes
+  people come from its own `/api/v2/instance`.
+- **Create an account here** opens the server's sign-up page
+  (`registrations.url`, on its own origin only) with the authorisation request
+  as `return`: Aloha Social comes back to it once the account exists, and the
+  app is signed in without a second step.
 
 **As built (`SignInView`, `SignInController`):** the controller has its own
 client, probe and OAuth flow, so adding an account leaves the one showing
@@ -379,9 +409,9 @@ signed in and is a dialog for Add Account… and for an expired sign-in.
   were tried go to the log (`aloha.ui.signin`).
 - **Community rules (G95):** "By continuing you agree to the community rules";
   the words open the text. `SafetyPledge` remembers that they were agreed to.
-- **No account yet:** "Get an account" links to the Aloha Directory and to
-  joinmastodon.org. An account is made on a server, never in the app
-  (`registrations` is always false on Nextcloud Social).
+- **No account yet:** the link under the field leads to the list of servers,
+  which links to the directory's website and to joinmastodon.org. An account is
+  made on a server, never in the app.
 - **Read without signing in** (first sign-in only) reads the server as a guest,
   under a strip with Sign in… and Use another server.
 

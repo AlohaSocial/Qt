@@ -52,6 +52,8 @@ class SignInController : public QObject {
     /// The server's own sign-in page, while the browser is out: "Copy link"
     /// for when it did not open, or opened in the wrong browser.
     Q_PROPERTY(QString approvalUrl READ approvalUrl NOTIFY changed)
+    /// The browser shows the sign-up page rather than the sign-in page.
+    Q_PROPERTY(bool creatingAccount READ creatingAccount NOTIFY changed)
     /// The system said it could not open a browser at all.
     Q_PROPERTY(bool browserDidNotOpen READ browserDidNotOpen NOTIFY changed)
 
@@ -81,6 +83,7 @@ public:
     }
     [[nodiscard]] QString approvalUrl() const { return approvalUrl_.toString(QUrl::FullyEncoded); }
     [[nodiscard]] bool browserDidNotOpen() const { return browserDidNotOpen_; }
+    [[nodiscard]] bool creatingAccount() const { return creatingAccount_; }
     [[nodiscard]] QString serverTitle() const;
     /// {id, text, hint}, for the report sheet.
     [[nodiscard]] QVariantList rules() const { return rules_; }
@@ -114,10 +117,13 @@ public:
     Q_INVOKABLE void lookAt(const QString& typed);
     /// Advanced → API address → Use this address: continues as connectTo.
     Q_INVOKABLE void useManualBase(const QString& base);
+    /// "Create an account": finds the server and opens its sign-up page,
+    /// from which it comes back signed in. For a server from the directory.
+    Q_INVOKABLE void createAccountAt(const QString& domain);
     /// Finds the server and stops at Found.
     void probe(const QString& typed);
     /// The person's own browser, waiting on loopback.
-    void authorise();
+    void authorise(const QUrl& signupPage = {});
     /// The field is being edited after a failure, or the attempt is over:
     /// back to the field, for the same purpose.
     Q_INVOKABLE void reset();
@@ -142,7 +148,7 @@ Q_SIGNALS:
 
 private:
     /// What finding the server leads to.
-    enum class Then { Stop, Authorise, Look };
+    enum class Then { Stop, Authorise, Look, CreateAccount };
     void discover(const QString& typed, Then then);
     /// The server signed in to before (or being read), by its own API base.
     void resume(Then then);
@@ -162,6 +168,7 @@ private:
     QUrl knownBase_;
     QUrl approvalUrl_;
     bool browserDidNotOpen_ = false;
+    bool creatingAccount_ = false;
     QUrl apiBase_;
     models::Instance instance_;
     models::ServerCapabilities capabilities_;

@@ -134,7 +134,9 @@ set(ALOHA_QML
     BreakReminderSetting.qml
     SignInView.qml
     CommunityRulesDialog.qml
-    AccountHelpDialog.qml
+    CommunityRulesLine.qml
+    ChoiceButton.qml
+    FindServer.qml
     GettingStarted.qml
     ProfileMenu.qml
     EditProfileDialog.qml

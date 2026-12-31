@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/ui/SignInController.h"
 
+#include "aloha/network/NetworkManager.h"
+
 #include <QClipboard>
 #include <QGuiApplication>
 #include <QLoggingCategory>
@@ -153,6 +155,7 @@ void SignInController::reset()
     offersSnippet_ = false;
     approvalUrl_.clear();
     browserDidNotOpen_ = false;
+    creatingAccount_ = false;
     setPhase(Phase::Idle);
 }
 
@@ -177,6 +180,13 @@ void SignInController::lookAt(const QString& typed)
 {
     if (!working()) {
         discover(typed, Then::Look);
+    }
+}
+
+void SignInController::createAccountAt(const QString& domain)
+{
+    if (!working()) {
+        discover(domain, Then::CreateAccount);
     }
 }
 
@@ -272,13 +282,20 @@ void SignInController::adopt(const QUrl& apiBase, const models::Instance& instan
             setPhase(Phase::Found);
             if (then == Then::Authorise) {
                 authorise();
+            } else if (then == Then::CreateAccount) {
+                if (!instance_.registrationsEnabled || instance_.registrationUrl.isEmpty()
+                    || !network::isSameOrigin(instance_.registrationUrl, apiBase_)) {
+                    fail(tr("%1 is not taking new people right now.").arg(serverTitle()), {}, false);
+                    return;
+                }
+                authorise(instance_.registrationUrl);
             } else if (then == Then::Look) {
                 Q_EMIT readyToLook();
             }
         });
 }
 
-void SignInController::authorise()
+void SignInController::authorise(const QUrl& signupPage)
 {
     if (apiBase_.isEmpty() || phase_ == Phase::Authorising) {
         return;
@@ -286,8 +303,9 @@ void SignInController::authorise()
     error_.clear();
     approvalUrl_.clear();
     browserDidNotOpen_ = false;
+    creatingAccount_ = !signupPage.isEmpty();
     setPhase(Phase::Authorising);
-    oauth_->start(apiBase_, apiBase_.host());
+    oauth_->start(apiBase_, apiBase_.host(), signupPage);
 }
 
 void SignInController::finish(const QString& token, const models::Account& me,

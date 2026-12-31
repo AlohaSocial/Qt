@@ -619,6 +619,23 @@
     </message>
 </context>
 <context>
+    <name>aloha::ui::ServerFinder</name>
+    <message numerus="yes">
+        <source>%n moderator(s)</source>
+        <translation>
+            <numerusform>%n moderator</numerusform>
+            <numerusform>%n moderators</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>usually answer within %n hour(s)</source>
+        <translation>
+            <numerusform>usually answer within %n hour</numerusform>
+            <numerusform>usually answer within %n hours</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>aloha::ui::SessionController</name>
     <message numerus="yes">
         <source>%n waiting post(s) sent.</source>

@@ -7,7 +7,9 @@
 
 #include <QClipboard>
 #include <QDesktopServices>
+#include <QFile>
 #include <QGuiApplication>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
@@ -30,6 +32,7 @@
 #include "aloha/ui/ComposerController.h"
 #include "aloha/ui/NextcloudConnection.h"
 #include "aloha/ui/NotificationModel.h"
+#include "aloha/ui/ServerFinder.h"
 #include "aloha/ui/SessionController.h"
 #include "aloha/ui/SignInController.h"
 #include "aloha/ui/ThreadModel.h"
@@ -244,6 +247,108 @@ private Q_SLOTS:
         QTRY_COMPARE(succeeded.count(), 1);
         QVERIFY(!flow.working());
         QVERIFY(flow.approvalUrl().isEmpty());
+    }
+
+    /// The server takes new people on `page`.
+    void openSignUp(const QString& page)
+    {
+        server_->setAnswer("GET", QStringLiteral("/api/v2/instance"),
+                           QJsonObject{{QStringLiteral("domain"), kHost},
+                                       {QStringLiteral("title"), QStringLiteral("Example")},
+                                       {QStringLiteral("registrations"),
+                                        QJsonObject{{QStringLiteral("enabled"), !page.isEmpty()},
+                                                    {QStringLiteral("url"), page}}},
+                                       {QStringLiteral("rules"),
+                                        QJsonArray{QJsonObject{{QStringLiteral("id"), QStringLiteral("1")},
+                                                               {QStringLiteral("text"), QStringLiteral("Be nice.")}}}},
+                                       {QStringLiteral("contact"),
+                                        QJsonObject{{QStringLiteral("email"), QStringLiteral("hello@cloud.example")}}}},
+                           MockServer::Access::Public);
+    }
+
+    void aNewAccountComesBackSignedIn()
+    {
+        openSignUp(QStringLiteral("https://cloud.example/index.php/apps/social/signup"));
+        SignInController flow(server_.get());
+        QSignalSpy succeeded(&flow, &SignInController::succeeded);
+        flow.createAccountAt(kHost);
+        QTRY_COMPARE(browser_.size(), 1);
+        QVERIFY(flow.creatingAccount());
+        // The sign-up page, taking the whole authorisation request along.
+        const QUrl opened = browser_.last();
+        QCOMPARE(opened.path(), QStringLiteral("/index.php/apps/social/signup"));
+        const QUrl back(QUrlQuery(opened).queryItemValue(QStringLiteral("return"), QUrl::FullyDecoded));
+        QCOMPARE(back.path(), QStringLiteral("/oauth/authorize"));
+        QVERIFY(!QUrlQuery(back).queryItemValue(QStringLiteral("client_id")).isEmpty());
+        browser_.append(back);
+        QCOMPARE(answerFromBrowser(), 200);
+        QTRY_COMPARE(succeeded.count(), 1);
+        QVERIFY(!flow.creatingAccount());
+    }
+
+    void aSignUpPageElsewhereOrNoneIsNotOpened()
+    {
+        for (const char* page : {"https://evil.example/signup", "http://cloud.example/signup", ""}) {
+            openSignUp(QString::fromLatin1(page));
+            SignInController flow(server_.get());
+            flow.createAccountAt(kHost);
+            QTRY_COMPARE(flow.phase(), SignInController::Phase::Failed);
+            QVERIFY(flow.errorMessage().contains(QStringLiteral("not taking new people")));
+        }
+        QCOMPARE(browser_.size(), 0);
+    }
+
+    void aServerFromTheDirectoryIsShownInFull()
+    {
+        QFile file(QFINDTESTDATA("../../AlohaNetwork/tests/data/directory-vectors.json"));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const QJsonObject vectors = QJsonDocument::fromJson(file.readAll()).object();
+        const auto vector = [&vectors](const char* name) {
+            return vectors.value(QLatin1String(name)).toString();
+        };
+        for (const char* name : {"keys", "servers"}) {
+            server_->setAnswer("GET", QStringLiteral("/lists/%1.json").arg(QLatin1String(name)),
+                               QJsonDocument::fromJson(vector(name).toUtf8()).object(),
+                               MockServer::Access::Public);
+        }
+        ServerFinder finder(server_.get(), {});
+        finder.directory()->setSource(
+            QUrl(QStringLiteral("https://cloud.example/lists/")),
+            {{QStringLiteral("root"),
+              QByteArray::fromBase64(vector("root").toLatin1(), QByteArray::Base64UrlEncoding)}});
+        finder.directory()->setClock([] {
+            return QDateTime::fromString(QStringLiteral("2026-12-20T00:00:00Z"), Qt::ISODate);
+        });
+        finder.load();
+        QVERIFY(finder.loading());
+        QTRY_VERIFY(!finder.loading());
+        QVERIFY(!finder.failed());
+        QCOMPARE(finder.servers().size(), 2);
+
+        const auto value = [&finder](const QString& label) {
+            for (const QVariant& row : finder.current().value(QStringLiteral("rows")).toList()) {
+                if (row.toMap().value(QStringLiteral("label")) == label) {
+                    return row.toMap().value(QStringLiteral("value")).toString();
+                }
+            }
+            return QString();
+        };
+        openSignUp(QStringLiteral("https://cloud.example/signup"));
+        finder.show(kHost);
+        QCOMPARE(value(QStringLiteral("Country")), QStringLiteral("Germany"));
+        QCOMPARE(value(QStringLiteral("Run by")), QStringLiteral("Example e.V. (Netherlands)"));
+        QCOMPARE(value(QStringLiteral("Minimum age")), QStringLiteral("16"));
+        QTRY_COMPARE(value(QStringLiteral("Contact")), QStringLiteral("hello@cloud.example"));
+        // The rules of today are the server's own.
+        QCOMPARE(finder.current().value(QStringLiteral("rules")).toStringList(),
+                 QStringList{QStringLiteral("Be nice.")});
+        QVERIFY(!finder.current().value(QStringLiteral("closed")).toBool());
+
+        openSignUp({});
+        finder.show(kHost);
+        QTRY_VERIFY(finder.current().value(QStringLiteral("closed")).toBool());
+        finder.showList();
+        QVERIFY(finder.current().isEmpty());
     }
 
     void aFailureKeepsTheScreenAndContinueWorksAgain()

@@ -676,6 +676,58 @@ private slots:
         QVERIFY(account < y(QStringLiteral("Add account…")));
     }
 
+    /// The first screen: what this is, and three ways to start.
+    void theFirstScreenOffersThreeWaysToStart()
+    {
+        QFile file(QFINDTESTDATA("../../libs/AlohaNetwork/tests/data/directory-vectors.json"));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const QJsonObject vectors = QJsonDocument::fromJson(file.readAll()).object();
+        const auto vector = [&vectors](const char* name) {
+            return vectors.value(QLatin1String(name)).toString().toUtf8();
+        };
+        start({.signedIn = false, .size = {900, 760}});
+        for (const char* name : {"keys", "servers"}) {
+            app_->server.setAnswer("GET", QStringLiteral("/lists/%1.json").arg(QLatin1String(name)),
+                                   QJsonDocument::fromJson(vector(name)).object(),
+                                   network::testing::MockServer::Access::Public);
+        }
+        network::ServerDirectory* directory = app_->session->serverFinder()->directory();
+        directory->setSource(QUrl(QStringLiteral("https://cloud.example/lists/")),
+                             {{QStringLiteral("root"),
+                               QByteArray::fromBase64(vector("root"), QByteArray::Base64UrlEncoding)}});
+        directory->setClock([] {
+            return QDateTime::fromString(QStringLiteral("2026-12-20T00:00:00Z"), Qt::ISODate);
+        });
+        QTest::qWait(100);
+        app_->shot(QStringLiteral("welcome"));
+        QVERIFY(app_->named(QStringLiteral("A calmer and better social network")) != nullptr);
+        QVERIFY(app_->named(QStringLiteral("Run your own server")) != nullptr);
+        QVERIFY(app_->named(QStringLiteral("Your server")) == nullptr);
+
+        // An account that exists: the field, ready to type in.
+        app_->click(app_->named(QStringLiteral("I have an account")));
+        QTRY_VERIFY(app_->named(QStringLiteral("Your server")) != nullptr);
+        QTest::qWait(50);
+        app_->shot(QStringLiteral("welcome-sign-in"));
+        QVERIFY(app_->named(QStringLiteral("Your server"))->hasActiveFocus());
+        app_->click(app_->named(QStringLiteral("Back")));
+
+        // None yet: the servers, and one of them in full.
+        app_->click(app_->named(QStringLiteral("Find a server with free accounts")));
+        QTRY_VERIFY(app_->named(QStringLiteral("Example Social")) != nullptr);
+        QTest::qWait(50);
+        app_->shot(QStringLiteral("welcome-servers"));
+        app_->click(app_->named(QStringLiteral("Example Social")));
+        QTRY_VERIFY(app_->named(QStringLiteral("Country: Germany")) != nullptr);
+        QTest::qWait(300);
+        app_->shot(QStringLiteral("welcome-server"));
+        QVERIFY(app_->named(QStringLiteral("1. Be kind.")) != nullptr);
+        app_->click(app_->named(QStringLiteral("Back")));
+        QTRY_VERIFY(app_->named(QStringLiteral("small.example")) != nullptr);
+        app_->click(app_->named(QStringLiteral("Back")));
+        QTRY_VERIFY(app_->named(QStringLiteral("I have an account")) != nullptr);
+    }
+
     void beforeSignInThereIsNothingToOpen()
     {
         start({.signedIn = false});

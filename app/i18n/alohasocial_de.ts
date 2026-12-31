@@ -96,29 +96,6 @@
     </message>
 </context>
 <context>
-    <name>AccountHelpDialog</name>
-    <message>
-        <source>Get an account</source>
-        <translation>Ein Konto bekommen</translation>
-    </message>
-    <message>
-        <source>Many Aloha Social servers welcome new people and offer free accounts. Find a friendly one in the Aloha Directory, create your account there, then come back and sign in.</source>
-        <translation>Viele Aloha-Social-Server freuen sich über neue Leute und bieten kostenlose Konten an. Such dir im Aloha-Verzeichnis einen netten aus, leg dort dein Konto an, komm dann zurück und melde dich an.</translation>
-    </message>
-    <message>
-        <source>Find a server in the Aloha Directory</source>
-        <translation>Server im Aloha-Verzeichnis finden</translation>
-    </message>
-    <message>
-        <source>Find a Mastodon server</source>
-        <translation>Mastodon-Server finden</translation>
-    </message>
-    <message>
-        <source>Either works with this app. Your account lives on the server you pick, and you can move it later.</source>
-        <translation>Beides funktioniert mit dieser App. Dein Konto liegt auf dem Server, den du wählst, und du kannst später umziehen.</translation>
-    </message>
-</context>
-<context>
     <name>AccountRow</name>
     <message>
         <source>BOT</source>
@@ -1037,6 +1014,17 @@
     <message>
         <source>By continuing you agree to use Aloha Social without posting or promoting objectionable content, and to accept that other people&apos;s servers set their own rules.</source>
         <translation>Wenn du fortfährst, stimmst du zu, Aloha Social zu nutzen, ohne anstößige Inhalte zu veröffentlichen oder zu bewerben, und akzeptierst, dass die Server anderer Leute ihre eigenen Regeln festlegen.</translation>
+    </message>
+</context>
+<context>
+    <name>CommunityRulesLine</name>
+    <message>
+        <source>By continuing you agree to the %1.</source>
+        <translation>Wenn du fortfährst, stimmst du den %1 zu.</translation>
+    </message>
+    <message>
+        <source>community rules</source>
+        <translation>Community-Regeln</translation>
     </message>
 </context>
 <context>
@@ -2403,6 +2391,45 @@
     <message>
         <source>Feed</source>
         <translation>Feed</translation>
+    </message>
+</context>
+<context>
+    <name>FindServer</name>
+    <message>
+        <source>Pick a server and create your account there. You can follow people on every other server from it, and move to another one later.</source>
+        <translation>Such dir einen Server aus und leg dort dein Konto an. Du kannst von dort Leuten auf allen anderen Servern folgen und später umziehen.</translation>
+    </message>
+    <message>
+        <source>Asking the Aloha Directory…</source>
+        <translation>Aloha-Verzeichnis wird gefragt …</translation>
+    </message>
+    <message>
+        <source>The Aloha Directory could not be reached.</source>
+        <translation>Das Aloha-Verzeichnis ist nicht erreichbar.</translation>
+    </message>
+    <message>
+        <source>The Aloha Directory lists no server with free accounts right now. Please look again later.</source>
+        <translation>Im Aloha-Verzeichnis steht gerade kein Server mit kostenlosen Konten. Schau bitte später noch einmal nach.</translation>
+    </message>
+    <message>
+        <source>Open the Aloha Directory</source>
+        <translation>Aloha-Verzeichnis öffnen</translation>
+    </message>
+    <message>
+        <source>Find a Mastodon server</source>
+        <translation>Mastodon-Server finden</translation>
+    </message>
+    <message>
+        <source>Rules</source>
+        <translation>Regeln</translation>
+    </message>
+    <message>
+        <source>This server is not taking new people right now.</source>
+        <translation>Dieser Server nimmt gerade niemanden neu auf.</translation>
+    </message>
+    <message>
+        <source>Create an account here</source>
+        <translation>Hier ein Konto anlegen</translation>
     </message>
 </context>
 <context>
@@ -6815,10 +6842,6 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>cloud.example.com oder @du@cloud.example.com</translation>
     </message>
     <message>
-        <source>A calmer client for the social web.</source>
-        <translation>Ein ruhigerer Client für das soziale Web.</translation>
-    </message>
-    <message>
         <source>Sign in as %1 to continue. Your posts and drafts are still here.</source>
         <translation>Melde dich als %1 an, um fortzufahren. Deine Beiträge und Entwürfe sind noch da.</translation>
     </message>
@@ -6837,14 +6860,6 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     <message>
         <source>Works with Nextcloud and Mastodon servers.</source>
         <translation>Funktioniert mit Nextcloud- und Mastodon-Servern.</translation>
-    </message>
-    <message>
-        <source>By continuing you agree to the %1.</source>
-        <translation>Wenn du fortfährst, stimmst du den %1 zu.</translation>
-    </message>
-    <message>
-        <source>community rules</source>
-        <translation>Community-Regeln</translation>
     </message>
     <message>
         <source>What&apos;s a server?</source>
@@ -6869,6 +6884,62 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     <message>
         <source>Finish in the browser and you&apos;ll come straight back here.</source>
         <translation>Schließe im Browser ab, und du kommst direkt hierher zurück.</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Zurück</translation>
+    </message>
+    <message>
+        <source>A calmer and better social network</source>
+        <translation>Ein ruhigeres und besseres soziales Netzwerk</translation>
+    </message>
+    <message>
+        <source>Servers with free accounts</source>
+        <translation>Server mit kostenlosen Konten</translation>
+    </message>
+    <message>
+        <source>Sign in to your server</source>
+        <translation>Bei deinem Server anmelden</translation>
+    </message>
+    <message>
+        <source>A client for the social web</source>
+        <translation>Eine App für das soziale Web</translation>
+    </message>
+    <message>
+        <source>Your account lives on a server, and all the servers are connected: from any of them you can follow and talk to people on all the others.</source>
+        <translation>Dein Konto liegt auf einem Server, und alle Server sind verbunden: Von jedem aus kannst du Leuten auf allen anderen folgen und mit ihnen reden.</translation>
+    </message>
+    <message>
+        <source>I have an account</source>
+        <translation>Ich habe ein Konto</translation>
+    </message>
+    <message>
+        <source>Sign in to your Aloha Social or Mastodon server.</source>
+        <translation>Melde dich bei deinem Aloha-Social- oder Mastodon-Server an.</translation>
+    </message>
+    <message>
+        <source>Find a server with free accounts</source>
+        <translation>Server mit kostenlosen Konten finden</translation>
+    </message>
+    <message>
+        <source>No account yet? See who offers one, and pick a server you like.</source>
+        <translation>Noch kein Konto? Schau, wer eins anbietet, und such dir einen Server aus.</translation>
+    </message>
+    <message>
+        <source>Run your own server</source>
+        <translation>Eigenen Server betreiben</translation>
+    </message>
+    <message>
+        <source>Read how to host Aloha Social yourself.</source>
+        <translation>Lies, wie du Aloha Social selbst betreibst.</translation>
+    </message>
+    <message>
+        <source>Your server&apos;s own page opens in the browser. You type your login and password there, never in this app, and come straight back.</source>
+        <translation>Im Browser öffnet sich die Seite deines Servers. Dort gibst du Name und Passwort ein, nie in dieser App, und kommst direkt zurück.</translation>
+    </message>
+    <message>
+        <source>Create your account in the browser and you&apos;ll come straight back here. If the server has to approve it first, sign in here once it is ready.</source>
+        <translation>Leg dein Konto im Browser an, und du kommst direkt hierher zurück. Muss der Server es erst freigeben, melde dich hier an, sobald es so weit ist.</translation>
     </message>
     <message>
         <source>Link copied</source>
@@ -9381,6 +9452,104 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     </message>
 </context>
 <context>
+    <name>aloha::ui::ServerFinder</name>
+    <message>
+        <source>Plenty of places</source>
+        <translation>Viele Plätze frei</translation>
+    </message>
+    <message>
+        <source>A few places left</source>
+        <translation>Wenige Plätze frei</translation>
+    </message>
+    <message>
+        <source>Places free</source>
+        <translation>Plätze frei</translation>
+    </message>
+    <message>
+        <source>run by %1</source>
+        <translation>betrieben von %1</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>Land</translation>
+    </message>
+    <message>
+        <source>Languages</source>
+        <translation>Sprachen</translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <comment>who runs a server, and their country</comment>
+        <translation>%1 (%2)</translation>
+    </message>
+    <message>
+        <source>Run by</source>
+        <translation>Betrieben von</translation>
+    </message>
+    <message>
+        <source>Website</source>
+        <translation>Website</translation>
+    </message>
+    <message>
+        <source>Contact</source>
+        <translation>Kontakt</translation>
+    </message>
+    <message>
+        <source>Asking the server…</source>
+        <translation>Server wird gefragt …</translation>
+    </message>
+    <message>
+        <source>The server does not answer right now.</source>
+        <translation>Der Server antwortet gerade nicht.</translation>
+    </message>
+    <message>
+        <source>the moderators approve each new account</source>
+        <translation>die Moderation gibt jedes neue Konto frei</translation>
+    </message>
+    <message>
+        <source>you need an email address</source>
+        <translation>du brauchst eine E-Mail-Adresse</translation>
+    </message>
+    <message>
+        <source>Free accounts</source>
+        <translation>Kostenlose Konten</translation>
+    </message>
+    <message>
+        <source>Minimum age</source>
+        <translation>Mindestalter</translation>
+    </message>
+    <message>
+        <source>Storage</source>
+        <translation>Speicher</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n moderator(s)</source>
+        <translation>
+            <numerusform>%n Moderator*in</numerusform>
+            <numerusform>%n Moderator*innen</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>usually answer within %n hour(s)</source>
+        <translation>
+            <numerusform>antwortet meist innerhalb von %n Stunde</numerusform>
+            <numerusform>antwortet meist innerhalb von %n Stunden</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Moderation</source>
+        <translation>Moderation</translation>
+    </message>
+    <message>
+        <source>Terms</source>
+        <translation>Nutzungsbedingungen</translation>
+    </message>
+    <message>
+        <source>Privacy</source>
+        <translation>Datenschutz</translation>
+    </message>
+</context>
+<context>
     <name>aloha::ui::ServerPages</name>
     <message>
         <source>Place</source>
@@ -10027,6 +10196,10 @@ Wenn du deine Nextcloud verbindest und ihren Assistenten einschaltest, gilt dass
     <message>
         <source>Nothing answered at that address.</source>
         <translation>Unter dieser Adresse hat nichts geantwortet.</translation>
+    </message>
+    <message>
+        <source>%1 is not taking new people right now.</source>
+        <translation>%1 nimmt gerade niemanden neu auf.</translation>
     </message>
 </context>
 <context>

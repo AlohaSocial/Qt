@@ -88,6 +88,11 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
     }
     probe_  = new ServerProbe(client_->networkAccessManager(), this);
     signInFlow_ = new SignInController(client_->networkAccessManager(), this);
+    // Beside the cache, or nowhere when that is in memory only.
+    const QFileInfo cache(store::Database::defaultFilePath());
+    serverFinder_ = new ServerFinder(
+        client_->networkAccessManager(),
+        cache.isAbsolute() ? cache.dir().filePath(QStringLiteral("servers.json")) : QString(), this);
     posting_ = new PostingAccounts(accounts_.get(), client_->networkAccessManager(), this);
     connect(posting_, &PostingAccounts::authenticationFailed, this, [this](const QString& id) {
         if (id == account_.id) {

@@ -34,7 +34,7 @@ STYLED = {
     ("ProfilePane.qml", "fieldRow.modelData.value"),
     ("QuoteCard.qml", "root.quote.contentStyled"),
     ("ReaderView.qml", "modelData"),
-    ("SignInView.qml", 'qsTr("By continuing you agree to the %1.")'),  # our words
+    ("CommunityRulesLine.qml", 'qsTr("By continuing you agree to the %1.")'),  # our words
     ("StatusRow.qml", "root.authorNameStyled"),
     ("StatusRow.qml", "root.contentStyled"),
     ("WatchDetails.qml", "root.support"),
