@@ -49,8 +49,10 @@ std::optional<QByteArray> fromBase64Url(const QString& text)
 
 /// The payload of an envelope one of `keys` signed. The signature is over the
 /// bytes as they are, and is checked before anything reads them.
+/// The date of a kept envelope was judged when it was accepted: a clock set
+/// back since must not drop it, and the serial that holds back older ones.
 std::optional<QJsonObject> openEnvelope(const QByteArray& envelope, const ServerDirectory::Keys& keys,
-                                        const QString& list, const QDateTime& now)
+                                        const QString& list, const QDateTime& now, bool kept)
 {
     const QJsonObject outer = QJsonDocument::fromJson(envelope).object();
     const auto payload = fromBase64Url(readString(outer[u"payload"]));
@@ -72,7 +74,7 @@ std::optional<QJsonObject> openEnvelope(const QByteArray& envelope, const Server
     QJsonObject inner = QJsonDocument::fromJson(*payload).object();
     const auto issued = models::readDateTime(inner[u"issued_at"]);
     if (readString(inner[u"list"]) != list || readInt(inner[u"version"]) != 1 || !issued
-        || now.secsTo(*issued) > kClockSkewSeconds) {
+        || (!kept && now.secsTo(*issued) > kClockSkewSeconds)) {
         qCWarning(lcDirectory) << "not a list this version can use:" << list;
         return std::nullopt;
     }
@@ -190,9 +192,9 @@ ServerDirectory::ServerDirectory(QNetworkAccessManager* nam, const QString& file
 
 std::optional<ServerDirectory::KeySet> ServerDirectory::readKeys(const QByteArray& envelope,
                                                                 const Keys& roots,
-                                                                const QDateTime& now)
+                                                                const QDateTime& now, bool kept)
 {
-    const auto payload = openEnvelope(envelope, roots, QStringLiteral("keys"), now);
+    const auto payload = openEnvelope(envelope, roots, QStringLiteral("keys"), now, kept);
     if (!payload) {
         return std::nullopt;
     }
@@ -212,9 +214,9 @@ std::optional<ServerDirectory::KeySet> ServerDirectory::readKeys(const QByteArra
 }
 
 std::optional<ServerList> ServerDirectory::readServers(const QByteArray& envelope, const Keys& keys,
-                                                       const QDateTime& now)
+                                                       const QDateTime& now, bool kept)
 {
-    const auto payload = openEnvelope(envelope, keys, QStringLiteral("servers"), now);
+    const auto payload = openEnvelope(envelope, keys, QStringLiteral("servers"), now, kept);
     if (!payload) {
         return std::nullopt;
     }
@@ -271,7 +273,7 @@ void ServerDirectory::refresh()
     }
     busy_ = true;
     load();
-    keys_ = readKeys(keysEnvelope_, roots_, clock_());
+    keys_ = readKeys(keysEnvelope_, roots_, clock_(), true);
     get(QStringLiteral("keys.json"), keys_ ? keysTag_ : QByteArray(),
         [this](const std::optional<QByteArray>& body, const QByteArray& tag) {
             takeKeys(body, tag);
@@ -293,7 +295,7 @@ void ServerDirectory::takeKeys(const std::optional<QByteArray>& body, const QByt
         Q_EMIT failed();
         return;
     }
-    const bool usable = readServers(serversEnvelope_, keys_->keys, clock_()).has_value();
+    const bool usable = readServers(serversEnvelope_, keys_->keys, clock_(), true).has_value();
     get(QStringLiteral("servers.json"), usable ? serversTag_ : QByteArray(),
         [this](const std::optional<QByteArray>& list, const QByteArray& listTag) {
             takeServers(list, listTag);
@@ -303,7 +305,7 @@ void ServerDirectory::takeKeys(const std::optional<QByteArray>& body, const QByt
 void ServerDirectory::takeServers(const std::optional<QByteArray>& body, const QByteArray& tag)
 {
     busy_ = false;
-    auto kept = readServers(serversEnvelope_, keys_->keys, clock_());
+    auto kept = readServers(serversEnvelope_, keys_->keys, clock_(), true);
     if (body && !body->isEmpty()) {
         auto fresh = readServers(*body, keys_->keys, clock_());
         // An older one would bring back servers that have been taken off.

@@ -296,6 +296,38 @@ private Q_SLOTS:
         QCOMPARE(refresh(file), QStringLiteral("failed"));
     }
 
+    void aClockSetBackKeepsTheSerials()
+    {
+        // After the first key set was signed, before the lists that are kept.
+        const QDateTime before = QDateTime::fromString(QStringLiteral("2026-11-13T20:00:00Z"), Qt::ISODate);
+        const QString file = dir_.filePath(QStringLiteral("clock.json"));
+        web_->files = {{"keys.json", known("keys")}, {"servers.json", known("servers")}};
+        const QString all = refresh(file);
+        QCOMPARE(all.count(u' '), 3);
+        QCOMPARE(refresh(file, before), all);
+        web_->files.clear();
+        QCOMPARE(refresh(file, before), all);
+        const auto kept = [&file](const QString& name) {
+            QFile f(file);
+            return f.open(QIODevice::ReadOnly)
+                ? QJsonDocument::fromJson(f.readAll()).object().value(name).toString().toLatin1()
+                : QByteArray();
+        };
+        // An older list that is not from the future at that hour.
+        web_->files = {{"keys.json", known("keys")}, {"servers.json", known("serversOlder")}};
+        QCOMPARE(refresh(file, before.addSecs(5 * 3600 + 1800)), all);
+        QCOMPARE(kept(QStringLiteral("servers")), known("servers"));
+
+        // The key set that revoked the key is not forgotten either.
+        web_->files = {{"keys.json", known("keysRevoked")}, {"servers.json", known("servers")}};
+        QCOMPARE(refresh(file), QStringLiteral("failed"));
+        web_->files["keys.json"] = known("keys");
+        QCOMPARE(refresh(file, before), QStringLiteral("failed"));
+        QCOMPARE(kept(QStringLiteral("keys")), known("keysRevoked"));
+        // What comes from outside may still not be from the future.
+        QCOMPARE(refresh({}, before), QStringLiteral("failed"));
+    }
+
     void aKeyEndsWithItsDate()
     {
         const QString file = dir_.filePath(QStringLiteral("dated.json"));

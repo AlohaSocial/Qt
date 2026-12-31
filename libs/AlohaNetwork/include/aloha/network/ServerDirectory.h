@@ -92,12 +92,14 @@ public:
     void refresh();
 
     /// The active keys of a signed key set, or nothing when `roots` did not
-    /// sign it.
+    /// sign it. One issued after `now` is refused unless it is `kept`: accepted
+    /// earlier.
     [[nodiscard]] static std::optional<KeySet> readKeys(const QByteArray& envelope, const Keys& roots,
-                                                        const QDateTime& now);
+                                                        const QDateTime& now, bool kept = false);
     /// A signed server list, or nothing when `keys` did not sign it.
     [[nodiscard]] static std::optional<ServerList> readServers(const QByteArray& envelope,
-                                                               const Keys& keys, const QDateTime& now);
+                                                               const Keys& keys, const QDateTime& now,
+                                                               bool kept = false);
 
     void setSource(const QUrl& base, const Keys& roots)   // tests
     {
