@@ -248,7 +248,7 @@ can.
 - P5.6 Audio mode with the docked mini-player and the three platforms' system
   media integration.
 - P5.7 News mode (Nextcloud only).
-- P5.8 Stories: the carousel, the player, seen reporting, posting, expiry.
+- P5.8 24-hour shorts: the carousel, the player, seen reporting, posting, expiry.
 
 **Acceptance**
 

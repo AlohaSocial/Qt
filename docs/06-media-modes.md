@@ -286,7 +286,7 @@ is not moving; it stays a still with this setting off, with Reduce motion, or
 covered as sensitive. In-row videos in Home and Photos do not play inline yet,
 and there is no preload or metered/battery adaptation.
 "Start videos muted" holds for every video player (watch page, viewer, Shorts,
-stories); a video taken into its own window keeps the sound it had. A window
+24-hour shorts); a video taken into its own window keeps the sound it had. A window
 closed to the tray, or closed on macOS while the app runs on, pauses its video;
 the mini-player's sound goes on.
 A sensitive short stays covered until clicked (which also plays it), unless
@@ -317,36 +317,37 @@ For Pixelfed-style image posts. Unchanged from
   one and absent from the other — do not merge or dedupe them; the Pixelfed
   shape is picked here because it is image-first.
 
-## 6. Stories
+## 6. 24-hour shorts
 
+The code and the server's routes call them stories; a person reads "short".
 Where `capabilities.stories`. Unchanged from
 [Apple 06 §6](../../Apple/docs/06-media-modes.md).
 
 - A horizontal carousel at the top of **Photos mode** and on profiles: own
-  stories first, then followed accounts', in the order
+  shorts first, then followed accounts', in the order
   `/api/v1/stories/carousel` returns, which is the order to play them in. Unseen
   ones ring-highlighted from the `seen` flag.
-- Clicking opens a full-screen story player: click-forward, click-back (left
+- Clicking opens a full-screen short player: click-forward, click-back (left
   third), hold-to-pause, `Esc` or swipe-down to dismiss, segment progress bars
   across the top, `←`/`→` to move.
 - `POST /api/v1/stories/{id}/seen` fires as each becomes visible; it is
   idempotent, so a repeat is a no-op rather than a second view.
-- Own stories show `view_count`, which the server fills only on
+- Own shorts show `view_count`, which the server fills only on
   `/stories/carousel` and `/stories/self` — how many people watched is told to
   the poster and to nobody else. Who they were and what they said back are
   Pixelfed's `v1.2` routes: `/stories/viewers`, `/stories/reactions`,
-  `/stories/react`, `/stories/comment`. **Pixelfed names the story in a `sid`
+  `/stories/react`, `/stories/comment`. **Pixelfed names the short in a `sid`
   parameter rather than in the path** — `PixelfedController` serves no
   `/api/v1/stories/{id}/…` shape at all, so a path-style call 404s however
   reasonable it looks.
-- **As built:** under somebody else's story are the Apple app's eight emoji and
+- **As built:** under somebody else's short are the Apple app's eight emoji and
   a "Reply…" field (`StoryAnswerBar.qml`, `StoryAnswers`); under one's own,
   "Seen by" and "Reactions" open the list. The number of viewers follows "Show
-  the numbers". The story waits while somebody writes, reads a list or is asked
-  about ending it. The server takes five answers from one account to a story,
+  the numbers". The short waits while somebody writes, reads a list or is asked
+  about ending it. The server takes five answers from one account to a short,
   a reaction of 20 characters and a reply of 500, and only from followers;
   the app says which of these it was.
-- Posting: one image or video from the composer's Story affordance —
+- Posting: one image or video from the composer's Short affordance —
   `media_id` required, `caption` ≤ 500 characters, `duration` clamped to 3–30
   seconds, max 40 live at once.
 - Expiry: never longer than 24 h from insert, enforced client-side as well as by
@@ -354,10 +355,10 @@ Where `capabilities.stories`. Unchanged from
   Ending one early is `DELETE /api/v1/stories/{id}`, falling back to
   `POST /api/v1.1/stories/self-expire/{id}` on a 404 — a 404 on the first must
   not read to the poster as "could not be deleted".
-- **Expect the carousel to be sparse.** Pixelfed only fans stories out to
-  instances it has identified as Pixelfed, so stories from Pixelfed accounts do
+- **Expect the carousel to be sparse.** Pixelfed only fans shorts out to
+  instances it has identified as Pixelfed, so shorts from Pixelfed accounts do
   not arrive at a Nextcloud Social instance at all. The empty state says "No
-  stories right now", never anything that reads as an error.
+  shorts right now", never anything that reads as an error.
 
 ## 7. News and Audio modes
 
@@ -441,5 +442,5 @@ plays in a docked mini player with the system's media controls
 watch page with Continue watching, and every video has one transport
 (`VideoControls`: speed, subtitles, sound tracks, Pop out, Full screen).
 Photos reveal sensitive pictures on click and favorite on double click; emoji
-reactions and quotes where the server has them; a stories rail and player
-over Photos (`StoriesController`), with posting a story.
+reactions and quotes where the server has them; a rail and player for
+24-hour shorts over Photos (`StoriesController`), with posting one.

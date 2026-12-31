@@ -280,7 +280,7 @@ figures adjusted for a machine that has disk:
 | Relationships | 24 h |
 | Instance entity + rules | 24 h |
 | Custom emojis | 24 h |
-| Stories | until `expires_at`, hard ceiling 24 h from insert |
+| 24-hour shorts (`story`) | until `expires_at`, hard ceiling 24 h from insert |
 | Drafts | forever, until sent or deleted |
 | Watch positions | mirrored from the server; local copy 30 days |
 | Images on disk | LRU, **1 GB** default ceiling |

@@ -100,7 +100,7 @@ ColumnLayout {
             Keys.priority: Keys.AfterItem
             Keys.onLeftPressed: (event) => event.accepted = true
             Keys.onRightPressed: (event) => event.accepted = true
-            Accessible.name: qsTr("Reply to this story")
+            Accessible.name: qsTr("Reply to this short")
         }
         InkButton {
             text: qsTr("Send")

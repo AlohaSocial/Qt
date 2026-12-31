@@ -5141,11 +5141,11 @@
     </message>
     <message>
         <source>%1 reacted to your short</source>
-        <translation>%1 hat auf deine Story reagiert</translation>
+        <translation>%1 hat auf dein Short reagiert</translation>
     </message>
     <message>
         <source>%1 replied to your short</source>
-        <translation>%1 hat auf deine Story geantwortet</translation>
+        <translation>%1 hat auf dein Short geantwortet</translation>
     </message>
     <message>
         <source>%1 tagged you in a photo</source>
@@ -5974,7 +5974,7 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     </message>
     <message>
         <source>Play the next short when one ends</source>
-        <translation>Nächsten Short abspielen, wenn einer endet</translation>
+        <translation>Nächstes Short abspielen, wenn eines endet</translation>
     </message>
     <message>
         <source>Open where I left off</source>
@@ -7396,28 +7396,28 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
 <context>
     <name>StoriesRail</name>
     <message>
-        <source>Post a story</source>
-        <translation>Story posten</translation>
+        <source>New short</source>
+        <translation>Neues Short</translation>
     </message>
     <message>
         <source>Posting…</source>
         <translation>Wird gepostet …</translation>
     </message>
     <message>
-        <source>Your story</source>
-        <translation>Deine Story</translation>
+        <source>Your short</source>
+        <translation>Dein Short</translation>
     </message>
     <message>
         <source>You</source>
         <translation>Du</translation>
     </message>
     <message>
-        <source>Stories from %1</source>
-        <translation>Storys von %1</translation>
+        <source>Shorts from %1</source>
+        <translation>Shorts von %1</translation>
     </message>
     <message>
-        <source>No stories right now</source>
-        <translation>Gerade keine Storys</translation>
+        <source>No shorts right now</source>
+        <translation>Gerade keine Shorts</translation>
     </message>
 </context>
 <context>
@@ -7431,8 +7431,8 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Antworten …</translation>
     </message>
     <message>
-        <source>Reply to this story</source>
-        <translation>Auf diese Story antworten</translation>
+        <source>Reply to this short</source>
+        <translation>Auf dieses Short antworten</translation>
     </message>
     <message>
         <source>Send</source>
@@ -7488,8 +7488,8 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Das Bild konnte nicht erstellt werden.</translation>
     </message>
     <message>
-        <source>New story</source>
-        <translation>Neue Story</translation>
+        <source>New short</source>
+        <translation>Neues Short</translation>
     </message>
     <message>
         <source>Your picture. Arrow keys move it, plus and minus zoom.</source>
@@ -7528,8 +7528,8 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Sag etwas …</translation>
     </message>
     <message>
-        <source>Text of the story</source>
-        <translation>Text der Story</translation>
+        <source>Text of the short</source>
+        <translation>Text des Shorts</translation>
     </message>
     <message>
         <source>Background %1</source>
@@ -7584,12 +7584,12 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Sekunden</translation>
     </message>
     <message>
-        <source>Stories stop at 30 seconds; the server keeps the start.</source>
-        <translation>Storys enden nach 30 Sekunden; der Server behält den Anfang.</translation>
+        <source>A 24-hour short stops at 30 seconds; the server keeps the start.</source>
+        <translation>Ein 24-Stunden-Short endet nach 30 Sekunden; der Server behält den Anfang.</translation>
     </message>
     <message>
-        <source>A story is gone after 24 hours.</source>
-        <translation>Eine Story verschwindet nach 24 Stunden.</translation>
+        <source>This short is gone after 24 hours.</source>
+        <translation>Dieses Short verschwindet nach 24 Stunden.</translation>
     </message>
     <message>
         <source>Posting…</source>
@@ -7604,8 +7604,8 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Teilen</translation>
     </message>
     <message>
-        <source>A picture or a video for your story</source>
-        <translation>Ein Bild oder Video für deine Story</translation>
+        <source>A picture or a video for your short</source>
+        <translation>Ein Bild oder Video für dein Short</translation>
     </message>
     <message>
         <source>Images and video (*.png *.jpg *.jpeg *.gif *.webp *.heic *.mp4 *.mov *.webm)</source>
@@ -7627,16 +7627,16 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Jetzt beenden</translation>
     </message>
     <message>
-        <source>End this story now</source>
-        <translation>Diese Story jetzt beenden</translation>
+        <source>End this short now</source>
+        <translation>Dieses Short jetzt beenden</translation>
     </message>
     <message>
         <source>Close</source>
         <translation>Schließen</translation>
     </message>
     <message>
-        <source>End this story?</source>
-        <translation>Diese Story beenden?</translation>
+        <source>End this short?</source>
+        <translation>Dieses Short beenden?</translation>
     </message>
     <message>
         <source>It goes away for everybody, now rather than tomorrow.</source>
@@ -10135,8 +10135,8 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Dort weitermachen, wo du aufgehört hast</translation>
     </message>
     <message>
-        <source>Stories</source>
-        <translation>Storys</translation>
+        <source>24-hour shorts</source>
+        <translation>24-Stunden-Shorts</translation>
     </message>
     <message>
         <source>Collections</source>
@@ -10197,28 +10197,28 @@ Wenn du deine Nextcloud verbindest und ihren Assistenten einschaltest, gilt dass
 <context>
     <name>aloha::ui::StoriesController</name>
     <message>
-        <source>Your story is up for a day</source>
-        <translation>Deine Story ist einen Tag lang online</translation>
+        <source>Your short is up for 24 hours</source>
+        <translation>Dein Short ist jetzt 24 Stunden lang zu sehen</translation>
     </message>
     <message>
-        <source>Couldn&apos;t post the story</source>
-        <translation>Die Story konnte nicht gepostet werden</translation>
+        <source>Couldn&apos;t post the short</source>
+        <translation>Das Short konnte nicht veröffentlicht werden</translation>
     </message>
     <message>
-        <source>That story couldn&apos;t be ended.</source>
-        <translation>Diese Story konnte nicht beendet werden.</translation>
+        <source>That short couldn&apos;t be ended.</source>
+        <translation>Dieses Short konnte nicht beendet werden.</translation>
     </message>
     <message>
         <source>The picture couldn&apos;t be made.</source>
         <translation>Das Bild konnte nicht erstellt werden.</translation>
     </message>
     <message>
-        <source>Couldn&apos;t upload the story: %1</source>
-        <translation>Die Story konnte nicht hochgeladen werden: %1</translation>
+        <source>Couldn&apos;t upload the short: %1</source>
+        <translation>Das Short konnte nicht hochgeladen werden: %1</translation>
     </message>
     <message>
-        <source>Couldn&apos;t post the story: %1</source>
-        <translation>Die Story konnte nicht veröffentlicht werden: %1</translation>
+        <source>Couldn&apos;t post the short: %1</source>
+        <translation>Das Short konnte nicht veröffentlicht werden: %1</translation>
     </message>
 </context>
 <context>
@@ -10232,12 +10232,12 @@ Wenn du deine Nextcloud verbindest und ihren Assistenten einschaltest, gilt dass
         <translation>Reaktion gesendet</translation>
     </message>
     <message>
-        <source>This story is no longer there.</source>
-        <translation>Diese Story gibt es nicht mehr.</translation>
+        <source>This short is no longer there.</source>
+        <translation>Dieses Short gibt es nicht mehr.</translation>
     </message>
     <message>
-        <source>You have answered this story often enough.</source>
-        <translation>Du hast auf diese Story schon oft genug geantwortet.</translation>
+        <source>You have answered this short often enough.</source>
+        <translation>Du hast auf dieses Short schon oft genug geantwortet.</translation>
     </message>
     <message>
         <source>That reply didn&apos;t send.</source>
@@ -10248,12 +10248,12 @@ Wenn du deine Nextcloud verbindest und ihren Assistenten einschaltest, gilt dass
         <translation>Diese Reaktion wurde nicht gesendet.</translation>
     </message>
     <message>
-        <source>Reactions to this story could not be loaded.</source>
-        <translation>Die Reaktionen auf diese Story konnten nicht geladen werden.</translation>
+        <source>Reactions to this short could not be loaded.</source>
+        <translation>Die Reaktionen auf dieses Short konnten nicht geladen werden.</translation>
     </message>
     <message>
-        <source>Who watched this story could not be loaded.</source>
-        <translation>Wer diese Story gesehen hat, konnte nicht geladen werden.</translation>
+        <source>Who watched this short could not be loaded.</source>
+        <translation>Wer dieses Short gesehen hat, konnte nicht geladen werden.</translation>
     </message>
 </context>
 <context>

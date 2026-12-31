@@ -34,12 +34,12 @@ Rectangle {
                 KeyboardPress { onPressed: storyComposer.begin() }
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                 Accessible.role: Accessible.Button
-                Accessible.name: qsTr("Post a story")
+                Accessible.name: qsTr("New short")
             }
             Text {
                 anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 8 }
                 textFormat: Text.PlainText
-                text: root.stories.posting ? qsTr("Posting…") : qsTr("Your story")
+                text: root.stories.posting ? qsTr("Posting…") : qsTr("Your short")
                 color: Theme.secondaryLabel
                 font.pointSize: Theme.caption
             }
@@ -78,12 +78,12 @@ Rectangle {
             KeyboardPress { onPressed: root.playRequested(person.index) }
             HoverHandler { cursorShape: Qt.PointingHandCursor }
             Accessible.role: Accessible.Button
-            Accessible.name: qsTr("Stories from %1").arg(person.modelData.name)
+            Accessible.name: qsTr("Shorts from %1").arg(person.modelData.name)
         }
         Text {
             anchors { left: parent.left; leftMargin: 84; verticalCenter: parent.verticalCenter }
             visible: rail.count === 0 && !root.stories.loading
-            text: qsTr("No stories right now")
+            text: qsTr("No shorts right now")
             color: Theme.tertiaryLabel
             font.pointSize: Theme.footnote
         }

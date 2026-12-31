@@ -85,7 +85,7 @@ private slots:
         QFile file(QStringLiteral(ALOHA_DE_TS));
         QVERIFY(file.open(QIODevice::ReadOnly));
         static const QRegularExpression other(QStringLiteral(
-            "\\b(likes|liked|unlike[sd]?|favourite[sd]?|quiet public|gefällt mir)\\b|^(like|gesichert)$"),
+            "\\b(likes|liked|unlike[sd]?|favourite[sd]?|quiet public|stor(y|ys|ies)|gefällt mir)\\b|^(like|gesichert)$"),
             QRegularExpression::CaseInsensitiveOption | QRegularExpression::UseUnicodePropertiesOption);
         QXmlStreamReader xml(&file);
         int read = 0;
