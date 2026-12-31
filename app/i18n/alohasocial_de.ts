@@ -2014,8 +2014,8 @@
         </translation>
     </message>
     <message>
-        <source>Changed on two devices at once. This is the older version, kept so nothing is lost.</source>
-        <translation>Auf zwei Geräten gleichzeitig geändert. Das ist die ältere Fassung, aufgehoben, damit nichts verloren geht.</translation>
+        <source>Changed in two places at once. This is the older version, kept so nothing is lost.</source>
+        <translation>An zwei Orten gleichzeitig geändert. Das ist die ältere Fassung, aufgehoben, damit nichts verloren geht.</translation>
     </message>
     <message numerus="yes">
         <source>%n attachment(s) stayed on the device this was written on.</source>
@@ -3822,8 +3822,8 @@
         <translation>Entwürfe abgleichen</translation>
     </message>
     <message>
-        <source>Keeps your drafts in the Aloha Social/Drafts folder of your Nextcloud, so a post started on one device can be finished on another. Photos already uploaded go with them.</source>
-        <translation>Hält deine Entwürfe im Ordner Aloha Social/Drafts deiner Nextcloud, damit du einen Beitrag auf einem Gerät anfangen und auf einem anderen fertig schreiben kannst. Schon hochgeladene Fotos kommen mit.</translation>
+        <source>Keeps your drafts in the Aloha Social/Drafts folder of your Nextcloud, so a post started here can be finished in the browser or on another device. Photos already uploaded go with them.</source>
+        <translation>Hält deine Entwürfe im Ordner Aloha Social/Drafts deiner Nextcloud, damit du einen Beitrag hier anfangen und im Browser oder auf einem anderen Gerät fertig schreiben kannst. Schon hochgeladene Fotos kommen mit.</translation>
     </message>
     <message>
         <source>Syncing drafts…</source>

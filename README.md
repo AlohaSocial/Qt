@@ -113,7 +113,8 @@ title bars, menus, controls, fonts, accent colour, light and dark.
 - Drop a picture or a link anywhere on the window to start a post — or turn on a
   shortcut that opens the composer from any app, or send selected text from the
   macOS Services menu.
-- With Nextcloud: attach from your Files, keep drafts in sync, add a place or a GIF,
+- With Nextcloud: attach from your Files, keep drafts in sync with the web and
+  your other devices, add a place or a GIF,
   post a 24-hour short, and — only when you switch it on — ask your own Nextcloud Assistant to
   proofread, rephrase, describe a picture or summarise a thread.
 

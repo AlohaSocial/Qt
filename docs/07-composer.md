@@ -382,11 +382,12 @@ Unchanged from [Apple 07 §8](../../Apple/docs/07-composer.md).
   reply's warning;
   the three-way sensitive-media choice (Reading keeps its switch).
 
-## As built — drafts on several devices (G104, 2026-12-22)
+## As built — drafts in the browser and on several devices (G104, 2026-12-22)
 
 `DraftSync` keeps the drafts in step with `Aloha Social/Drafts/<ID>.json` in
 the account's Files, in the Apple app's format (`DraftFile`; its `docs/14` §7),
-so both apps can share the folder. It is a three-way merge against a ledger of
+which the web app and the Android app write as well, so all of them
+share the folder. It is a three-way merge against a ledger of
 what was last agreed (`accounts/<id>/draftSync`): a sent or deleted draft
 leaves a tombstone for 60 days, only an unchanged draft is replaced or deleted,
 and two different edits both survive, the older as a copy that says so. Fields

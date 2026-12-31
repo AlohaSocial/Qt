@@ -57,7 +57,7 @@ ColumnLayout {
     }
     SettingsHint {
         visible: root.nc.connected
-        text: qsTr("Keeps your drafts in the Aloha Social/Drafts folder of your Nextcloud, so a post started on one device can be finished on another. Photos already uploaded go with them.")
+        text: qsTr("Keeps your drafts in the Aloha Social/Drafts folder of your Nextcloud, so a post started here can be finished in the browser or on another device. Photos already uploaded go with them.")
     }
     SettingsHint {
         readonly property var sync: root.nc.draftSync
