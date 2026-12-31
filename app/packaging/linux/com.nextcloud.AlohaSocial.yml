@@ -37,7 +37,7 @@ cleanup:
   - '*.la'
 
 modules:
-  # libmpv without its GPL parts; FFmpeg comes from the runtime.
+  # libmpv without its GPL parts; FFmpeg and OpenSSL come from the runtime.
   - name: libass
     config-opts:
       - --disable-static

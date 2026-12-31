@@ -73,6 +73,9 @@ aloha_library(AlohaPlatform
         include/aloha/platform/WindowChrome.h
     LINK Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network)
 
+# 01 §1 — libcrypto for SignatureVerifier.cpp, and for nothing else.
+target_link_libraries(AlohaPlatform PRIVATE OpenSSL::Crypto)
+
 # The one version: PROJECT_VERSION, read by everything through AppIdentity.
 set_source_files_properties(src/AppIdentity.cpp PROPERTIES
     COMPILE_DEFINITIONS "ALOHA_VERSION=\"${PROJECT_VERSION}\"")
@@ -98,6 +101,10 @@ endif()
 
 aloha_test(tst_AlohaSystemLook
     SOURCES tests/tst_SystemLook.cpp
+    LINK AlohaPlatform)
+
+aloha_test(tst_AlohaSignatureVerifier
+    SOURCES tests/tst_SignatureVerifier.cpp
     LINK AlohaPlatform)
 
 aloha_test(tst_AlohaToast

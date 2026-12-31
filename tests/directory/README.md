@@ -10,6 +10,4 @@
 - `live-keys.json`, `live-servers.json`: what the directory really published on
   31 December 2026, signed with the root key pinned in the app. No servers yet.
 - `verified-signatures.json`: which of these signatures are valid, as Node.js
-  (`crypto.verify`) found. The app links no library with Ed25519
-  (docs/14 §3 item 11), so the tests look the answer up here instead of computing it: a
-  changed byte, signature or key is not in the list and does not verify.
+  (`crypto.verify`) found. The app's own verifier has to agree with it.

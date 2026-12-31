@@ -311,7 +311,6 @@ public Q_SLOTS:
     void openInBrowser(const QUrl& url) { browser_.append(url); }
 
 private:
-    const testing::FixtureVerifier verifier_;
     QDateTime directoryNow_ = testing::directoryTime();
 
     /// The sign-in screen, up to the list of servers.
@@ -322,7 +321,7 @@ private:
                                 testing::directoryFile(QString::fromLatin1(file)), 10);
         }
         bringUp();
-        app_->session->directory()->setTrust(testing::testTrust(&verifier_, &directoryNow_));
+        app_->session->directory()->setTrust(testing::testTrust(platform::SignatureVerifier::system(), &directoryNow_));
         app_->session->directory()->setFolder(dir_.filePath(QStringLiteral("directory")));
         QDir(dir_.filePath(QStringLiteral("directory"))).removeRecursively();
         press(window(), QStringLiteral("Don't have an account yet?"));
@@ -975,7 +974,6 @@ private Q_SLOTS:
         openDirectory("live-keys.json", "live-servers.json");
         // The live list, so the app's own root key.
         ServerDirectory::Trust trust = ServerDirectory::builtInTrust();
-        trust.verifier = &verifier_;
         trust.clock = [this] { return directoryNow_; };
         app_->session->directory()->setTrust(trust);
         app_->session->directory()->reload();

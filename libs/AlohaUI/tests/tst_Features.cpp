@@ -121,11 +121,15 @@ private Q_SLOTS:
         const QVariantList rows = about.components();
         QCOMPARE(about.components().size(), rows.size());
         QCOMPARE(asked, 1);
-        QCOMPARE(rows.size(), 4);
-        const QVariantMap mpv = rows.at(2).toMap();
+        QCOMPARE(rows.size(), 5);
+        const QVariantMap openssl = rows.at(2).toMap();
+        QCOMPARE(openssl.value(QStringLiteral("name")).toString(), QStringLiteral("OpenSSL"));
+        QVERIFY(!openssl.value(QStringLiteral("version")).toString().isEmpty());
+        QCOMPARE(openssl.value(QStringLiteral("file")).toString(), QStringLiteral("Apache-2.0.txt"));
+        const QVariantMap mpv = rows.at(3).toMap();
         QCOMPARE(mpv.value(QStringLiteral("licence")).toString(), QStringLiteral("GPL-2.0-or-later"));
         QCOMPARE(mpv.value(QStringLiteral("file")).toString(), QStringLiteral("GPL-3.0-or-later.txt"));
-        QCOMPARE(rows.at(3).toMap().value(QStringLiteral("file")).toString(),
+        QCOMPARE(rows.at(4).toMap().value(QStringLiteral("file")).toString(),
                  QStringLiteral("LGPL-2.1-or-later.txt"));
     }
 

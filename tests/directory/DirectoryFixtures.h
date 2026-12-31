@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-// The signed lists in this folder, and a verifier that needs no Ed25519: it
-// knows the signatures Node.js found valid (verified-signatures.json), and
-// those a test makes itself with sign().
+// The signed lists in this folder, and a verifier for lists a test makes up,
+// whose signatures come from sign(). Of the real ones it knows those Node.js
+// found valid (verified-signatures.json), so the app's own verifier can be
+// compared with somebody else's.
 
 #include "aloha/network/SignedList.h"
 #include "aloha/platform/SignatureVerifier.h"
@@ -81,7 +82,7 @@ inline QDateTime directoryTime()
 }
 
 /// Trusts the test root key, at `*now`. Both have to outlive its use.
-inline ui::ServerDirectory::Trust testTrust(const FixtureVerifier* verifier, const QDateTime* now)
+inline ui::ServerDirectory::Trust testTrust(const platform::SignatureVerifier* verifier, const QDateTime* now)
 {
     ui::ServerDirectory::Trust trust;
     trust.rootKeys.insert(QStringLiteral("test-root"), testRootKey());

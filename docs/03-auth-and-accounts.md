@@ -382,12 +382,8 @@ signed in and is a dialog for Add Account… and for an expired sign-in.
 - **No account yet:** "Get an account" links to the Aloha Directory and to
   joinmastodon.org. An account is made on a server, never in the app.
 - **The list of the Aloha Directory** (`ServerDirectory`,
-  `ServerDirectoryDialog.qml`): the servers the directory names, in the app.
-  **It is off in every build so far:** the list is signed with Ed25519, no
-  library the app links can check that on every system, and a list that was
-  not checked is never shown ([14 §3](14-open-questions.md) item 11). Until
-  then the button opens the directory's website and nothing is asked for. With
-  a verifier:
+  `ServerDirectoryDialog.qml`): the servers the directory names, in the app. The
+  list is signed with Ed25519, and one that was not checked is never shown:
   - The list is fetched when its window opens, never before
     ([11 §3](11-safety-privacy-distribution.md)), and kept with its signature
     beside the database. Kept copies are checked again at every use. A list

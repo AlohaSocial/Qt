@@ -54,7 +54,7 @@ during sign-in where the server publishes them and from Settings → About
 thereafter. Both 404 where the administrator has published none, and the row is
 then hidden, not shown broken.
 
-The app's own licence and those of Qt, libmpv and FFmpeg are in Settings →
+The app's own licence and those of Qt, OpenSSL, libmpv and FFmpeg are in Settings →
 About → Licences. The libraries are asked for their version and licence when
 the page opens, so it is right for a GPL build and an LGPL one alike.
 
@@ -120,8 +120,7 @@ the job.
   account, no language of the reader's and no identifier; which server is
   looked at or chosen stays in the app. Only choosing one contacts that server.
   A list that fails its check is reported to nobody. The root key that the
-  lists are checked against is compiled in, and no setting changes it. No build
-  can check signatures yet, so none makes these requests.
+  lists are checked against is compiled in, and no setting changes it.
 - The Nextcloud Desktop account lookup ([03 §9](03-auth-and-accounts.md)) reads
   one local file and contacts nothing.
 
@@ -179,9 +178,11 @@ download from the project's own releases, and the stores are conveniences.
 
 ## 5. Export compliance
 
-Only standard TLS through Qt and the platform credential stores. No custom
-cryptography beyond PKCE's SHA-256 over `QCryptographicHash`, which is a hash
-and not encryption.
+Only standard TLS through Qt and the platform credential stores. Beyond that the
+app hashes (PKCE's SHA-256 over `QCryptographicHash`) and checks signatures
+(Ed25519 with OpenSSL, for the Aloha Directory's lists). Neither encrypts
+anything, and neither is written here. The packages carry OpenSSL's libcrypto,
+which can encrypt; the app does not ask it to.
 
 - macOS: `ITSAppUsesNonExemptEncryption = false` in `Info.plist`, claimed on the
   standard grounds — relevant only if the app is ever submitted to the Mac App
@@ -309,7 +310,8 @@ Unchanged in spirit from [Apple 11 §6](../../Apple/docs/11-safety-privacy-appst
 ### What the GPL and LGPL require of the distribution
 
 Qt is LGPL. libmpv and FFmpeg are LGPL in the Flatpak and GPL in the other
-packages ([01 §1](01-architecture.md)). So every package:
+packages ([01 §1](01-architecture.md)). OpenSSL is under the Apache licence, which
+wants its text passed on; it is treated like the others. So every package:
 
 1. **Links them dynamically**, as separate files somebody can replace.
 2. **Carries the licence texts** in a `LICENSES/` or `Licences` directory, and
@@ -317,9 +319,9 @@ packages ([01 §1](01-architecture.md)). So every package:
 3. **Says where the source is.** `THIRD-PARTY-SOURCES.txt` names the exact
    version of each library and where its source and build recipe are. It is
    written from the libraries that were actually copied, except on Windows,
-   where libmpv is one pinned file. The app's own build recipe is this
-   repository at the tag, so a package can be built again with another Qt or
-   libmpv.
+   where libmpv and OpenSSL are one pinned file each. The app's own build recipe
+   is this repository at the tag, so a package can be built again with another
+   Qt, libmpv or OpenSSL.
 
 A link to somebody else's server is only as good as that server. Keeping a copy
 of the sources beside each release would be safer and is not done.

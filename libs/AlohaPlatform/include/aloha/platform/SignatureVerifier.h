@@ -3,13 +3,11 @@
 
 // 11 §3 — checks an Ed25519 signature (RFC 8032), for the signed lists of the
 // Aloha Directory. An interface, so that what does the arithmetic is a
-// library's code and never this app's.
-//
-// No library this app links has Ed25519 on every system it runs on, so
-// system() answers with nothing: whoever needs a signature checked has to
-// treat what it signs as unusable (14 §3 item 11).
+// library's code and never this app's, and so that only one file knows which
+// library that is: OpenSSL (01 §1).
 
 #include <QByteArray>
+#include <QString>
 
 namespace aloha::platform {
 
@@ -26,8 +24,10 @@ public:
     [[nodiscard]] virtual bool verify(const QByteArray& message, const QByteArray& signature,
                                       const QByteArray& publicKey) const = 0;
 
-    /// This build's verifier, or null where it has none.
+    /// The app's verifier, never null. It can be used from any thread.
     [[nodiscard]] static const SignatureVerifier* system();
+    /// The version of the library behind it that is loaded, for the notices.
+    [[nodiscard]] static QString libraryVersion();
 };
 
 }  // namespace aloha::platform

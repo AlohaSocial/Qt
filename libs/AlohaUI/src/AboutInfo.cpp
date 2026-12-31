@@ -2,6 +2,7 @@
 #include "aloha/ui/AboutInfo.h"
 
 #include "aloha/platform/AppIdentity.h"
+#include "aloha/platform/SignatureVerifier.h"
 
 #include <QCoreApplication>
 #include <QFile>
@@ -49,6 +50,9 @@ QString AboutInfo::licenceFile(const QString& spdx)
     if (spdx.startsWith(QLatin1String("LGPL-3"))) {
         return QStringLiteral("LGPL-3.0-only.txt");
     }
+    if (spdx.startsWith(QLatin1String("Apache-2"))) {
+        return QStringLiteral("Apache-2.0.txt");
+    }
     return QStringLiteral("GPL-3.0-or-later.txt");
 }
 
@@ -58,7 +62,9 @@ QVariantList AboutInfo::components() const
         return components_;
     }
     QList<Library> all{{QStringLiteral("Aloha Social"), version(), QStringLiteral("GPL-3.0-or-later")},
-                       {QStringLiteral("Qt"), qtVersion(), QStringLiteral("LGPL-3.0-only")}};
+                       {QStringLiteral("Qt"), qtVersion(), QStringLiteral("LGPL-3.0-only")},
+                       {QStringLiteral("OpenSSL"), platform::SignatureVerifier::libraryVersion(),
+                        QStringLiteral("Apache-2.0")}};
     if (media_) {
         all += media_();
     }

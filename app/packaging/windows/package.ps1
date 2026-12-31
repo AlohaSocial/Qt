@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# 11 §7 — the Windows installer and the zip: the built app with Qt, libmpv and
-# the Visual C++ runtime beside it.
+# 11 §7 — the Windows installer and the zip: the built app with Qt, libmpv,
+# OpenSSL and the Visual C++ runtime beside it.
 #
 #   package.ps1 -Build build -Output dist -Version 1.0.0 [-Installer]
 #
-# Needs windeployqt on the path, MPV_ROOT as fetch-libmpv.ps1 left it, a
-# Visual Studio prompt, and Inno Setup 6.3 for -Installer. With
+# Needs windeployqt on the path, MPV_ROOT as fetch-libmpv.ps1 left it,
+# OPENSSL_ROOT_DIR as fetch-openssl.ps1 left it, a Visual Studio prompt, and
+# Inno Setup 6.3 for -Installer. With
 # WINDOWS_CERTIFICATE (a .pfx file) and WINDOWS_CERTIFICATE_PASSWORD the app
 # and the installer are signed; without them SmartScreen warns.
 param(
@@ -37,6 +38,7 @@ function Add-Signature([string] $file) {
 
 Copy-Item "$Build/bin/alohasocial.exe" $stage
 Copy-Item "$env:MPV_ROOT/bin/libmpv-2.dll" $stage
+Copy-Item "$env:OPENSSL_ROOT_DIR/bin/libcrypto-3-x64.dll" $stage
 Copy-Item "$source/LICENSES/*", "$source/ACKNOWLEDGEMENTS.md" "$stage/LICENSES"
 Copy-Item "$PSScriptRoot/THIRD-PARTY-SOURCES.txt" "$stage/LICENSES"
 Invoke-Checked windeployqt @("--release", "--no-compiler-runtime", "--translations", "de",

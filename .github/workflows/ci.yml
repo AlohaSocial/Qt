@@ -70,7 +70,7 @@ jobs:
           printf 'Acquire::Retries "5";\nAcquire::http::Timeout "20";\nAcquire::https::Timeout "20";\n' | sudo tee /etc/apt/apt.conf.d/80-retries >/dev/null
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            ninja-build xvfb dbus fonts-dejavu-core \
+            ninja-build xvfb dbus fonts-dejavu-core libssl-dev \
             libgl1-mesa-dev libegl1-mesa-dev libgl1-mesa-dri \
             libxkbcommon-dev libxkbcommon-x11-0 libvulkan-dev \
             libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
@@ -164,6 +164,19 @@ jobs:
           app/packaging/windows/fetch-libmpv.ps1 -Destination $root -Download "$PWD/libmpv-download"
           "MPV_ROOT=$($root -replace '\\', '/')" | Out-File -Append $env:GITHUB_ENV
           "$root\bin" | Out-File -Append $env:GITHUB_PATH
+      - name: Keep the OpenSSL download
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: openssl-download
+          key: openssl-${{ hashFiles('app/packaging/windows/fetch-openssl.ps1') }}
+      # The one of the package, and not the one this machine has.
+      - name: Install OpenSSL
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP "openssl"
+          app/packaging/windows/fetch-openssl.ps1 -Destination $root -Download "$PWD/openssl-download"
+          "OPENSSL_ROOT_DIR=$($root -replace '\\', '/')/x64" | Out-File -Append $env:GITHUB_ENV
+          "$root\x64\bin" | Out-File -Append $env:GITHUB_PATH
       - name: Configure
         shell: pwsh
         # Warnings are not errors here yet: MSVC has not been this code's
@@ -225,6 +238,16 @@ jobs:
       # need a message bus; they are skipped here and run in the Linux jobs.
       - name: Install ninja
         run: command -v ninja || pipx install ninja==1.13.0
+      # Where it is not there already, Homebrew has to build it, which takes a
+      # few minutes. The machine's default OpenSSL is 1.1, so the folder is named.
+      - name: Install OpenSSL
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: |
+          brew list openssl@4 >/dev/null 2>&1 ||
+            brew install --quiet --build-from-source openssl@4
+          echo "OPENSSL_ROOT_DIR=$(brew --prefix openssl@4)" >>"$GITHUB_ENV"
       - name: Install Qt
         uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         with:

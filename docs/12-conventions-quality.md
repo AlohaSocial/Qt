@@ -135,7 +135,7 @@ they are about the server's data rather than the client's language:
 | Idempotency | Same key on retry, new key on content change. |
 | Image adjustments | The shader and the CPU path agree to within one level per channel over a reference image, for all eight filters ([07 §4](07-composer.md)). |
 | Database migrations | Every version to every later version, plus the destructive path, plus opening a corrupt file. |
-| The Aloha Directory's list | `tst_AlohaServerDirectory`, over signed lists in `tests/directory/`: a genuine list, a changed one, another root key, a lower serial, a revoked key, an old list, a wrong clock, the order, Bluesky yes, no and unsaid, addresses that are not plain hosts or not https, an empty list, and that the requests say nothing about the person. `tst_AlohaPages` goes through the window with it. Which signatures are valid is recorded, not computed, while the app has no Ed25519. |
+| The Aloha Directory's list | `tst_AlohaServerDirectory`, over signed lists in `tests/directory/`: a genuine list, a changed one, another root key, a lower serial, a revoked key, an old list, a wrong clock, the order, Bluesky yes, no and unsaid, addresses that are not plain hosts or not https, an empty list, and that the requests say nothing about the person. `tst_AlohaPages` goes through the window with it. The app's own verifier has to agree with what Node.js found about every signature there. `tst_AlohaSignatureVerifier` has the vectors of RFC 8032, each with every byte of the signature and the key changed. |
 | Desktop notifications and presence | `tst_AlohaDesktop`: every rule of `DesktopNotifier` (marker, once per id, grown groups, backlog, stale, off, on screen, quiet hours, pause, the summary, words and targets), the model's insert-not-reset, a click's target, the badge, the tray menu, close to tray, follow requests and their failure, everyone in a group, and the login entries written to a temporary directory. Every platform service is a fake, so no notification, icon or login item reaches the person's system. |
 | Post actions, links, sign-out | `tst_AlohaSession` drives `SessionController` against the mock: every action reaches the right route with the post's own id from every list and is put back on failure; a link is sent to the browser or resolved and opened; sign-out revokes the token; a 401 marks the account rather than signing it out; every visible menu item has a handler. Its credential store is in memory and its settings and cache are isolated, so it never touches the person's own. |
 
@@ -295,7 +295,7 @@ A test target asserts:
 | Linux, oldest Qt | `ubuntu-24.04` | Qt 6.8.3 and GCC 13, the oldest the app promises to build with. |
 | Linux, current Qt | `ubuntu-24.04` | Qt 6.10.3, the one the packages use, and `qmllint` (`tools/qmllint-gate.py`). |
 | Linux, without libmpv | `ubuntu-24.04` | `ALOHA_WITH_MPV=OFF`. |
-| Windows | `windows-2022`, `windows-2025` | MSVC, Qt 6.10.3, the pinned libmpv. |
+| Windows | `windows-2022`, `windows-2025` | MSVC, Qt 6.10.3, the pinned libmpv and OpenSSL. |
 | macOS | `macos-15` | Apple Clang, Qt 6.10.3, Homebrew's libmpv. |
 
 Each build job runs every suite offscreen, then starts the app once with

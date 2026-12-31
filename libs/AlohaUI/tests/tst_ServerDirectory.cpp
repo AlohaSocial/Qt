@@ -262,6 +262,64 @@ private Q_SLOTS:
         QVERIFY(server_->requestsTo("GET", kServersPath).size() <= 2);
     }
 
+    // The same lists with the verifier the app has, as nobody replaced it.
+    void theAppsOwnVerifierDecidesTheSame_data()
+    {
+        QTest::addColumn<QString>("keys");
+        QTest::addColumn<QString>("servers");
+        QTest::addColumn<int>("listed");
+        QTest::newRow("genuine") << QStringLiteral("keys.json") << QStringLiteral("servers.json") << 4;
+        QTest::newRow("tampered") << QStringLiteral("keys.json") << QStringLiteral("servers-tampered.json") << 0;
+        QTest::newRow("wrong root") << QStringLiteral("live-keys.json") << QStringLiteral("live-servers.json") << 0;
+        QTest::newRow("revoked") << QStringLiteral("keys-revoked.json") << QStringLiteral("servers.json") << 0;
+    }
+    void theAppsOwnVerifierDecidesTheSame()
+    {
+        QFETCH(QString, keys);
+        QFETCH(QString, servers);
+        QFETCH(int, listed);
+        publish(directoryFile(keys), directoryFile(servers));
+        auto d = make();
+        d->setTrust(testing::testTrust(platform::SignatureVerifier::system(), &now_));
+        load(*d);
+        QCOMPARE(d->listed(), listed);
+        QCOMPARE(d->error().isEmpty(), listed > 0);
+    }
+
+    void theAppsOwnVerifierAgreesWithNode()
+    {
+        // Every signature of every file, with every key that is known.
+        const auto text = [](const QJsonValue& value) {
+            return QByteArray::fromBase64(value.toString().toLatin1(), QByteArray::Base64UrlEncoding);
+        };
+        network::ListKeys keys = ServerDirectory::builtInTrust().rootKeys;
+        keys.insert(QStringLiteral("test-root"), testing::testRootKey());
+        for (const char* name : {"keys.json", "live-keys.json"}) {
+            const QJsonObject envelope = QJsonDocument::fromJson(directoryFile(QString::fromLatin1(name))).object();
+            const QJsonArray listed = QJsonDocument::fromJson(text(envelope.value(u"payload"))).object().value(u"keys").toArray();
+            for (const QJsonValue& key : listed) {
+                keys.insert(key[u"kid"].toString(), network::decodePublicKey(key[u"public_key"].toString()));
+            }
+        }
+        const platform::SignatureVerifier& own = *platform::SignatureVerifier::system();
+        int valid = 0;
+        for (const char* name : {"keys.json", "keys-revoked.json", "servers.json", "servers-older.json",
+                                 "servers-tampered.json", "live-keys.json", "live-servers.json"}) {
+            const QJsonObject envelope = QJsonDocument::fromJson(directoryFile(QString::fromLatin1(name))).object();
+            const QByteArray message = text(envelope.value(u"payload"));
+            const QJsonArray signatures = envelope.value(u"signatures").toArray();
+            QVERIFY2(!signatures.isEmpty(), name);
+            for (const QJsonValue& entry : signatures) {
+                for (const QByteArray& key : std::as_const(keys)) {
+                    const bool recorded = verifier_.verify(message, text(entry[u"sig"]), key);
+                    QVERIFY2(own.verify(message, text(entry[u"sig"]), key) == recorded, name);
+                    valid += recorded ? 1 : 0;
+                }
+            }
+        }
+        QCOMPARE(valid, 6);
+    }
+
     void theLiveListVerifiesWithThePinnedKey()
     {
         publishFiles("live-keys.json", "live-servers.json");
@@ -269,7 +327,6 @@ private Q_SLOTS:
         auto d = make();
         ServerDirectory::Trust trust = ServerDirectory::builtInTrust();
         QCOMPARE(trust.rootKeys.size(), 1);
-        trust.verifier = &verifier_;
         trust.clock = [this] { return now_; };
         d->setTrust(trust);
         load(*d);

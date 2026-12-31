@@ -276,7 +276,8 @@ qt_add_resources(alohasocial "alohasocial_licenses"
     BASE ${CMAKE_SOURCE_DIR}/LICENSES
     FILES ${CMAKE_SOURCE_DIR}/LICENSES/GPL-3.0-or-later.txt
           ${CMAKE_SOURCE_DIR}/LICENSES/LGPL-3.0-only.txt
-          ${CMAKE_SOURCE_DIR}/LICENSES/LGPL-2.1-or-later.txt)
+          ${CMAKE_SOURCE_DIR}/LICENSES/LGPL-2.1-or-later.txt
+          ${CMAKE_SOURCE_DIR}/LICENSES/Apache-2.0.txt)
 
 target_link_libraries(alohasocial PRIVATE alohastyleplugin)
 
