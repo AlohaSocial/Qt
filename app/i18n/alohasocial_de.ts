@@ -9466,6 +9466,14 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Plätze frei</translation>
     </message>
     <message>
+        <source>Works with Bluesky</source>
+        <translation>Funktioniert mit Bluesky</translation>
+    </message>
+    <message>
+        <source>No Bluesky</source>
+        <translation>Ohne Bluesky</translation>
+    </message>
+    <message>
         <source>run by %1</source>
         <translation>betrieben von %1</translation>
     </message>
@@ -9513,6 +9521,10 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     <message>
         <source>Free accounts</source>
         <translation>Kostenlose Konten</translation>
+    </message>
+    <message>
+        <source>Bluesky</source>
+        <translation>Bluesky</translation>
     </message>
     <message>
         <source>Minimum age</source>

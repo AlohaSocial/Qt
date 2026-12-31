@@ -333,6 +333,7 @@ private Q_SLOTS:
         QVERIFY(list);
         QStringList domains;
         QStringList linked;
+        QStringList bluesky;
         for (const DirectoryServer& s : list->servers) {
             domains.append(s.domain.section(u'.', 0, 0));
             QCOMPARE(s.termsUrl, s.privacyUrl);
@@ -340,11 +341,15 @@ private Q_SLOTS:
             if (!s.termsUrl.isEmpty()) {
                 linked.append(s.termsUrl.toString());
             }
+            if (s.bluesky) {
+                bluesky.append(s.domain);
+            }
         }
         // A bad address goes, its server stays; a bad host name goes with all.
         QCOMPARE(domains.join(u' '),
                  QStringLiteral("link0 link1 link2 link3 link4 link5 link6 yes no word flat"));
         QCOMPARE(linked, QStringList{QStringLiteral("https://good.example/terms")});
+        QCOMPARE(bluesky, QStringList{QStringLiteral("yes.example")});
     }
 
     void anEmptyListIsNotAFailure()

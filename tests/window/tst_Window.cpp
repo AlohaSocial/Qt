@@ -728,6 +728,47 @@ private slots:
         QTRY_VERIFY(app_->named(QStringLiteral("I have an account")) != nullptr);
     }
 
+    /// In words, on the card and on the server's page, and read out too.
+    void aServerSaysWhetherItWorksWithBluesky()
+    {
+        QFile file(QFINDTESTDATA("../../libs/AlohaNetwork/tests/data/directory-cases.json"));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const QJsonObject cases = QJsonDocument::fromJson(file.readAll()).object();
+        const auto known = [&cases](const char* name) {
+            return cases.value(QLatin1String(name)).toString().toUtf8();
+        };
+        start({.signedIn = false, .size = {900, 760}});
+        for (const char* name : {"keys", "servers"}) {
+            app_->server.setAnswer("GET", QStringLiteral("/lists/%1.json").arg(QLatin1String(name)),
+                                   QJsonDocument::fromJson(known(name)).object(),
+                                   network::testing::MockServer::Access::Public);
+        }
+        network::ServerDirectory* directory = app_->session->serverFinder()->directory();
+        directory->setSource(QUrl(QStringLiteral("https://cloud.example/lists/")),
+                             {{QStringLiteral("test-root"),
+                               QByteArray::fromBase64(known("root"), QByteArray::Base64UrlEncoding)}});
+        directory->setClock([] {
+            return QDateTime::fromString(QStringLiteral("2026-12-20T00:00:00Z"), Qt::ISODate);
+        });
+        app_->click(app_->named(QStringLiteral("Find a server with free accounts")));
+        QTRY_VERIFY(app_->named(QStringLiteral("Hallo Hamburg")) != nullptr);
+        QTest::qWait(50);
+        app_->shot(QStringLiteral("servers-bluesky"));
+        for (const auto& [server, words] : {std::pair{"Hallo Hamburg", "Works with Bluesky"},
+                                            std::pair{"The Reef", "No Bluesky"}}) {
+            QQuickItem* card = app_->named(QString::fromLatin1(server));
+            QVERIFY(card != nullptr);
+            QVERIFY2(QAccessible::queryAccessibleInterface(card)
+                         ->text(QAccessible::Description).endsWith(QLatin1String(words)), server);
+            app_->click(card);
+            QTRY_VERIFY2(app_->named(QStringLiteral("Bluesky: ") + QLatin1String(words)) != nullptr, server);
+            QTest::qWait(300);
+            app_->shot(QStringLiteral("server-bluesky-%1").arg(QLatin1String(words).startsWith(u'W') ? "yes" : "no"));
+            app_->click(app_->named(QStringLiteral("Back")));
+            QTRY_VERIFY(app_->named(QString::fromLatin1(server), QAccessible::Button) != nullptr);
+        }
+    }
+
     void beforeSignInThereIsNothingToOpen()
     {
         start({.signedIn = false});

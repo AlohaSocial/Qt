@@ -44,6 +44,8 @@ struct DirectoryServer {
     int storageMegabytes = 0;
     bool approval = false;
     bool emailRequired = false;
+    /// Works with Bluesky. An entry that does not say so does not.
+    bool bluesky = false;
     QString signupState;
     QString capacity;
     QString state;

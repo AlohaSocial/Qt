@@ -117,6 +117,7 @@ DirectoryServer readServer(const QJsonObject& o)
     const QJsonObject signup = readObject(o[u"signup"]);
     s.approval = readString(signup[u"mode"]) == u"approval";
     s.emailRequired = readBool(signup[u"email_required"]);
+    s.bluesky = readBool(readObject(o[u"atproto"])[u"enabled"]);
     s.signupState = readString(signup[u"state"]);
     s.capacity = readString(signup[u"capacity"]);
     s.state = readString(o[u"state"]);

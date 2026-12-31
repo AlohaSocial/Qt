@@ -338,6 +338,8 @@ private Q_SLOTS:
         QCOMPARE(value(QStringLiteral("Country")), QStringLiteral("Germany"));
         QCOMPARE(value(QStringLiteral("Run by")), QStringLiteral("Example e.V. (Netherlands)"));
         QCOMPARE(value(QStringLiteral("Minimum age")), QStringLiteral("16"));
+        // Its entry says nothing about Bluesky.
+        QCOMPARE(value(QStringLiteral("Bluesky")), QStringLiteral("No Bluesky"));
         QTRY_COMPARE(value(QStringLiteral("Contact")), QStringLiteral("hello@cloud.example"));
         // The rules of today are the server's own.
         QCOMPARE(finder.current().value(QStringLiteral("rules")).toStringList(),

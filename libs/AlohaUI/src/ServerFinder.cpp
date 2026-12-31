@@ -37,6 +37,11 @@ QString placesText(const network::DirectoryServer& s)
                                 : ServerFinder::tr("Places free");
 }
 
+QString blueskyText(const network::DirectoryServer& s)
+{
+    return s.bluesky ? ServerFinder::tr("Works with Bluesky") : ServerFinder::tr("No Bluesky");
+}
+
 }  // namespace
 
 ServerFinder::ServerFinder(QNetworkAccessManager* nam, const QString& file, QObject* parent)
@@ -105,6 +110,7 @@ QVariantList ServerFinder::servers() const
             facts.append(tr("run by %1").arg(s.operatorName));
         }
         facts.append(placesText(s));
+        facts.append(blueskyText(s));
         out.append(QVariantMap{{QStringLiteral("domain"), s.domain},
                                {QStringLiteral("name"), s.name},
                                {QStringLiteral("description"), s.description},
@@ -194,6 +200,7 @@ QVariantMap ServerFinder::current() const
         accounts.append(tr("you need an email address"));
     }
     row(tr("Free accounts"), accounts.join(QStringLiteral(" · ")));
+    row(tr("Bluesky"), blueskyText(s));
     if (s.minimumAge > 0) {
         row(tr("Minimum age"), QLocale().toString(s.minimumAge));
     }

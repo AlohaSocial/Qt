@@ -389,6 +389,8 @@ page is opened and at no other time; nothing about the person is sent.
   by chance within the directory's weights, so that newcomers spread out.
 - **What an entry may hold:** without a plain host name it is left out; of its
   web addresses only https ones that name no user are links.
+- **Bluesky:** the list and a server's own page say in words "Works with
+  Bluesky" or "No Bluesky" (`atproto.enabled`; an entry without it counts as no).
 - **One server in full:** country, languages, who runs it, terms and rules from
   the list. The contact address, today's rules and whether it still takes
   people come from its own `/api/v2/instance`.
