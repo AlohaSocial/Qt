@@ -129,11 +129,11 @@
         <translation>Als anderes Konto</translation>
     </message>
     <message>
-        <source>The post is looked up on that account&apos;s server, then liked, boosted or bookmarked there.</source>
+        <source>The post is looked up on that account&apos;s server, then favorited, boosted or bookmarked there.</source>
         <translation>Der Beitrag wird auf dem Server dieses Kontos gesucht und dort favorisiert, geteilt oder als Lesezeichen gespeichert.</translation>
     </message>
     <message>
-        <source>Like</source>
+        <source>Favorite</source>
         <translation>Favorisieren</translation>
     </message>
     <message>
@@ -276,7 +276,7 @@
         <translation>Teilen</translation>
     </message>
     <message>
-        <source>Like</source>
+        <source>Favorite</source>
         <translation>Favorisieren</translation>
     </message>
     <message>
@@ -2473,7 +2473,7 @@
         <translation>Über Für dich</translation>
     </message>
     <message>
-        <source>For you learns from the hashtags of posts you open, and of posts you like, boost, reply to or save. Scrolling quickly past a post counts a little against its hashtags. What it learns stays on your server and is never shown to anyone else. You can change this any time in Settings → Feeds.</source>
+        <source>For you learns from the hashtags of posts you open, and of posts you favorite, boost, reply to or save. Scrolling quickly past a post counts a little against its hashtags. What it learns stays on your server and is never shown to anyone else. You can change this any time in Settings → Feeds.</source>
         <translation>Für dich lernt aus den Hashtags der Beiträge, die du öffnest, favorisierst, teilst, beantwortest oder speicherst. Schnell an einem Beitrag vorbeizuscrollen zählt ein wenig gegen seine Hashtags. Was gelernt wird, bleibt auf deinem Server und wird niemandem gezeigt. Du kannst das jederzeit unter Einstellungen → Feeds ändern.</translation>
     </message>
     <message>
@@ -2632,11 +2632,11 @@
         <translation>Geteilt von</translation>
     </message>
     <message>
-        <source>Liked by</source>
+        <source>Favorited by</source>
         <translation>Favorisiert von</translation>
     </message>
     <message>
-        <source>Likes</source>
+        <source>Favorites</source>
         <translation>Favoriten</translation>
     </message>
     <message>
@@ -2648,7 +2648,7 @@
         <translation>Noch nicht geteilt</translation>
     </message>
     <message>
-        <source>No likes yet</source>
+        <source>No favorites yet</source>
         <translation>Noch keine Favoriten</translation>
     </message>
 </context>
@@ -2975,7 +2975,7 @@
         <translation>Löschen und neu entwerfen</translation>
     </message>
     <message>
-        <source>The post is deleted and opens in the composer with its text and media. Its likes, boosts and replies are not carried over.</source>
+        <source>The post is deleted and opens in the composer with its text and media. Its favorites, boosts and replies are not carried over.</source>
         <translation>Der Beitrag wird gelöscht und mit Text und Medien im Editor geöffnet. Favoriten, Geteilt-Angaben und Antworten gehen nicht mit.</translation>
     </message>
     <message>
@@ -3023,7 +3023,7 @@
         <translation>Beitrag öffnen</translation>
     </message>
     <message>
-        <source>Like</source>
+        <source>Favorite</source>
         <translation>Favorisieren</translation>
     </message>
     <message>
@@ -3384,7 +3384,7 @@
     </message>
     <message>
         <source>Save…</source>
-        <translation>Sichern …</translation>
+        <translation>Speichern …</translation>
     </message>
     <message>
         <source>Open</source>
@@ -3950,14 +3950,14 @@
         <translation>Neue Follower</translation>
     </message>
     <message numerus="yes">
-        <source>%n likes</source>
+        <source>%n favorites</source>
         <translation>
-            <numerusform>%n Mal favorisiert</numerusform>
-            <numerusform>%n Mal favorisiert</numerusform>
+            <numerusform>%n Favorit</numerusform>
+            <numerusform>%n Favoriten</numerusform>
         </translation>
     </message>
     <message>
-        <source>Likes</source>
+        <source>Favorites</source>
         <translation>Favoriten</translation>
     </message>
     <message numerus="yes">
@@ -4038,7 +4038,7 @@
         <translation>In einer Zusammenfassung</translation>
     </message>
     <message>
-        <source>Bundle likes, boosts and follows into one notification an hour</source>
+        <source>Bundle favorites, boosts and follows into one notification an hour</source>
         <translation>Favoriten, geteilte Beiträge und neue Follower zu einer Benachrichtigung pro Stunde bündeln</translation>
     </message>
     <message>
@@ -4120,7 +4120,7 @@
         <translation>Geteilte Beiträge</translation>
     </message>
     <message>
-        <source>Favourites</source>
+        <source>Favorites</source>
         <translation>Favoriten</translation>
     </message>
     <message>
@@ -4364,7 +4364,7 @@
         <translation>Lesezeichen</translation>
     </message>
     <message>
-        <source>Favourites</source>
+        <source>Favorites</source>
         <translation>Favoriten</translation>
     </message>
     <message>
@@ -4538,7 +4538,7 @@
         <translation>Zeigt den Bearbeitungsverlauf</translation>
     </message>
     <message numerus="yes">
-        <source>Liked by %n person(s)</source>
+        <source>Favorited by %n person(s)</source>
         <translation>
             <numerusform>Von %n Person favorisiert</numerusform>
             <numerusform>Von %n Personen favorisiert</numerusform>
@@ -5025,7 +5025,7 @@
         <translation>Welche gespeicherten Beiträge angezeigt werden</translation>
     </message>
     <message>
-        <source>Favourites</source>
+        <source>Favorites</source>
         <translation>Favoriten</translation>
     </message>
     <message>
@@ -5180,7 +5180,7 @@
         <translation>Dein Jahresrückblick ist da</translation>
     </message>
     <message>
-        <source>%1 liked your boost</source>
+        <source>%1 favorited your boost</source>
         <translation>%1 hat dein Geteiltes favorisiert</translation>
     </message>
     <message>
@@ -5219,7 +5219,7 @@
         <translation>%1 und andere</translation>
     </message>
     <message>
-        <source>%1 liked your post</source>
+        <source>%1 favorited your post</source>
         <translation>%1 hat deinen Beitrag favorisiert</translation>
     </message>
     <message>
@@ -5323,7 +5323,7 @@
         <translation>Geteilte Beiträge</translation>
     </message>
     <message>
-        <source>Favourites</source>
+        <source>Favorites</source>
         <translation>Favoriten</translation>
     </message>
     <message>
@@ -5953,8 +5953,8 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Zahlen anzeigen</translation>
     </message>
     <message>
-        <source>How many likes, boosts, replies and followers there are. On a Nextcloud server this follows you to every app.</source>
-        <translation>Wie viele Likes, Boosts, Antworten und Follower es gibt. Auf einem Nextcloud-Server gilt das in jeder App.</translation>
+        <source>How many favorites, boosts, replies and followers there are. On a Nextcloud server this follows you to every app.</source>
+        <translation>Wie viele Favoriten, Boosts, Antworten und Follower es gibt. Auf einem Nextcloud-Server gilt das in jeder App.</translation>
     </message>
     <message>
         <source>Reduce motion</source>
@@ -5969,7 +5969,7 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Töne abspielen</translation>
     </message>
     <message>
-        <source>A soft tick on like and boost, and a short note when a post goes out.</source>
+        <source>A soft tick when you favorite or boost, and a short note when a post goes out.</source>
         <translation>Ein leises Ticken beim Favorisieren und Teilen und ein kurzer Ton, wenn ein Beitrag rausgeht.</translation>
     </message>
     <message>
@@ -6568,7 +6568,7 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     </message>
     <message>
         <source>Save…</source>
-        <translation>Sichern …</translation>
+        <translation>Speichern …</translation>
     </message>
     <message>
         <source>PNG image (*.png)</source>
@@ -6576,7 +6576,7 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     </message>
     <message>
         <source>Saved</source>
-        <translation>Gesichert</translation>
+        <translation>Gespeichert</translation>
     </message>
     <message>
         <source>Couldn&apos;t write there.</source>
@@ -6594,11 +6594,11 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Profil von %1 öffnen</translation>
     </message>
     <message>
-        <source>Unlike</source>
-        <translation>Nicht mehr favorisieren</translation>
+        <source>Remove from favorites</source>
+        <translation>Aus Favoriten entfernen</translation>
     </message>
     <message>
-        <source>Like</source>
+        <source>Favorite</source>
         <translation>Favorisieren</translation>
     </message>
     <message>
@@ -6654,7 +6654,7 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Weiter zurück suchen</translation>
     </message>
     <message>
-        <source>J/K move  ·  Space play  ·  L like  ·  B boost  ·  M mute</source>
+        <source>J/K move  ·  Space play  ·  L favorite  ·  B boost  ·  M mute</source>
         <translation>J/K wechseln  ·  Leertaste abspielen  ·  L favorisieren  ·  B teilen  ·  M stumm</translation>
     </message>
 </context>
@@ -7122,7 +7122,7 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Reaktionen</translation>
     </message>
     <message>
-        <source>Likes</source>
+        <source>Favorites</source>
         <translation>Favoriten</translation>
     </message>
     <message>
@@ -7233,7 +7233,7 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Ein Beitrag ohne Worte</translation>
     </message>
     <message numerus="yes">
-        <source>%n like(s)</source>
+        <source>%n favorite(s)</source>
         <translation>
             <numerusform>%n Favorit</numerusform>
             <numerusform>%n Favoriten</numerusform>
@@ -7362,11 +7362,11 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Teilen</translation>
     </message>
     <message>
-        <source>Unlike</source>
-        <translation>Nicht mehr favorisieren</translation>
+        <source>Remove from favorites</source>
+        <translation>Aus Favoriten entfernen</translation>
     </message>
     <message>
-        <source>Like</source>
+        <source>Favorite</source>
         <translation>Favorisieren</translation>
     </message>
     <message>
@@ -8007,7 +8007,7 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Kommentare</translation>
     </message>
     <message>
-        <source>Like</source>
+        <source>Favorite</source>
         <translation>Favorisieren</translation>
     </message>
     <message>
@@ -8148,7 +8148,7 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Die meisten Antworten</translation>
     </message>
     <message>
-        <source>Liked most</source>
+        <source>Most favorited</source>
         <translation>Am häufigsten favorisiert</translation>
     </message>
     <message>
@@ -9029,11 +9029,11 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Nur für dich.</translation>
     </message>
     <message>
-        <source>Favourites</source>
+        <source>Favorites</source>
         <translation>Favoriten</translation>
     </message>
     <message>
-        <source>Posts you liked. The author can see this.</source>
+        <source>Posts you favorited. The author can see this.</source>
         <translation>Beiträge, die du favorisiert hast. Wer sie geschrieben hat, kann das sehen.</translation>
     </message>
 </context>
@@ -9161,7 +9161,7 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     </message>
     <message>
         <source>Save media</source>
-        <translation>Medien sichern</translation>
+        <translation>Medien speichern</translation>
     </message>
     <message>
         <source>Saving…</source>
@@ -9177,7 +9177,7 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     </message>
     <message>
         <source>Saved</source>
-        <translation>Gesichert</translation>
+        <translation>Gespeichert</translation>
     </message>
 </context>
 <context>
@@ -9274,7 +9274,7 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Senden</translation>
     </message>
     <message>
-        <source>Like</source>
+        <source>Favorite</source>
         <translation>Favorisieren</translation>
     </message>
     <message>
@@ -9298,7 +9298,7 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Das konnte nicht als gelesen markiert werden</translation>
     </message>
     <message>
-        <source>The post wasn&apos;t liked</source>
+        <source>The post wasn&apos;t favorited</source>
         <translation>Der Beitrag wurde nicht favorisiert</translation>
     </message>
     <message>
@@ -9727,7 +9727,7 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Deine Antwort konnte nicht gesendet werden. Dein Text bleibt erhalten. %1</translation>
     </message>
     <message>
-        <source>Sign in to like posts.</source>
+        <source>Sign in to favorite posts.</source>
         <translation>Melde dich an, um Beiträge zu favorisieren.</translation>
     </message>
     <message>
@@ -9739,12 +9739,12 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Melde dich an, um Lesezeichen zu setzen.</translation>
     </message>
     <message>
-        <source>Couldn&apos;t like this post: %1</source>
+        <source>Couldn&apos;t favorite this post: %1</source>
         <translation>Favorisieren fehlgeschlagen: %1</translation>
     </message>
     <message>
-        <source>Couldn&apos;t unlike this post: %1</source>
-        <translation>Favorit entfernen fehlgeschlagen: %1</translation>
+        <source>Couldn&apos;t remove this post from favorites: %1</source>
+        <translation>Aus Favoriten entfernen fehlgeschlagen: %1</translation>
     </message>
     <message>
         <source>Couldn&apos;t boost this post: %1</source>
@@ -9867,7 +9867,7 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Als @%1 als Lesezeichen gespeichert</translation>
     </message>
     <message>
-        <source>Liked as @%1</source>
+        <source>Favorited as @%1</source>
         <translation>Als @%1 favorisiert</translation>
     </message>
     <message>
@@ -9876,7 +9876,7 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     </message>
     <message>
         <source>Saved</source>
-        <translation>Gesichert</translation>
+        <translation>Gespeichert</translation>
     </message>
     <message>
         <source>Cache cleared</source>
@@ -10043,7 +10043,7 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Neue Follower und Anfragen</translation>
     </message>
     <message>
-        <source>Likes</source>
+        <source>Favorites</source>
         <translation>Favoriten</translation>
     </message>
     <message>

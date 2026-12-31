@@ -119,7 +119,7 @@ Item {
                     }
                     Button { text: qsTr("Comments"); flat: true
                              onClicked: session.openThread(root.video.statusId) }
-                    Button { text: qsTr("Like"); flat: true
+                    Button { text: qsTr("Favorite"); flat: true
                              onClicked: session.toggleFavourite(root.video.statusId) }
                     Button { text: qsTr("Boost"); flat: true
                              onClicked: session.toggleBoost(root.video.statusId) }

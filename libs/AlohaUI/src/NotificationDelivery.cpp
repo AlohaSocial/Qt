@@ -29,7 +29,7 @@ QDateTime digestTime(const QList<int>& hours, const QDateTime& now, bool next)
     return found;
 }
 
-/// "2 likes", or "Likes" while the numbers are off.
+/// "2 favorites", or "Favorites" while the numbers are off.
 QString kindLine(const QString& kind, int count, bool showCounts)
 {
     const auto say = [count, showCounts](const char* counted, const char* plain) {
@@ -42,8 +42,8 @@ QString kindLine(const QString& kind, int count, bool showCounts)
                    QT_TRANSLATE_NOOP("NotificationDelivery", "Follows"));
     }
     if (kind == QLatin1String("likes")) {
-        return say(QT_TRANSLATE_N_NOOP("NotificationDelivery", "%n likes"),
-                   QT_TRANSLATE_NOOP("NotificationDelivery", "Likes"));
+        return say(QT_TRANSLATE_N_NOOP("NotificationDelivery", "%n favorites"),
+                   QT_TRANSLATE_NOOP("NotificationDelivery", "Favorites"));
     }
     if (kind == QLatin1String("boosts")) {
         return say(QT_TRANSLATE_N_NOOP("NotificationDelivery", "%n boosts"),

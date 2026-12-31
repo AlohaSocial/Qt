@@ -67,7 +67,7 @@ Popup {
             Layout.fillWidth: true
             spacing: Theme.s2
             Button { text: qsTr("Bookmarks"); onClicked: root.pin({ kind: "bookmarks", id: "", title: qsTr("Bookmarks") }) }
-            Button { text: qsTr("Favourites"); onClicked: root.pin({ kind: "favourites", id: "", title: qsTr("Favourites") }) }
+            Button { text: qsTr("Favorites"); onClicked: root.pin({ kind: "favourites", id: "", title: qsTr("Favorites") }) }
             Repeater {
                 model: session.lists
                 delegate: Button {

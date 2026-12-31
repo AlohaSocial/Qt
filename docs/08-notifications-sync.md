@@ -203,10 +203,10 @@ Behaviour, following [Apple 08 §5](../../Apple/docs/08-notifications-sync.md):
   text truncated, and the account's handle in the body when more than one
   account is signed in.
 - Grouping by conversation where the platform supports a thread identifier.
-- Urgency: normal for mentions and direct messages, low for favourites, boosts
+- Urgency: normal for mentions and direct messages, low for favorites, boosts
   and follows. On Linux this is the `urgency` hint; on Windows the toast
   scenario; on macOS the interruption level.
-- Actions where available: Reply (with inline text), Favourite, Boost, Open.
+- Actions where available: Reply (with inline text), Favorite, Boost, Open.
   Activating one routes through `RouteResolver` like any other entry point
   ([09 §9](09-platforms-integrations.md)).
 - **Deduplicate ruthlessly.** A notification is raised at most once per
@@ -261,7 +261,7 @@ Behaviour, following [Apple 08 §5](../../Apple/docs/08-notifications-sync.md):
   `annual_report`); Nextcloud Social names the kind only.
   The target names the account it was raised for; a click after a switch goes
   there first.
-- **Buttons** (`NotificationResponder`): Reply, Like, Boost and Mark as read on
+- **Buttons** (`NotificationResponder`): Reply, Favorite, Boost and Mark as read on
   a mention (no Boost where only its people can read the post), Mark as read
   on everything else. They work without opening a window, and as the account
   the notification came for, with a client of its own. A reply names the
@@ -271,7 +271,7 @@ Behaviour, following [Apple 08 §5](../../Apple/docs/08-notifications-sync.md):
   of buttons; Linux: `Notify`'s actions, with a text field where the daemon
   advertises `inline-reply`; Windows: a toast's `<actions>` with an `<input>`
   for the reply. A copy run from the zip gets the tray balloon, without buttons.
-- **Delivery** (`NotificationDelivery`), per account: as they arrive; likes,
+- **Delivery** (`NotificationDelivery`), per account: as they arrive; favorites,
   boosts and follows as one notification an hour; or everything but mentions
   in a digest at up to four hours of the day. What waits is not settled, so it
   survives a restart while it is on the first page and is dropped once read
@@ -366,7 +366,7 @@ one added for the socket.
    it.
 4. **Edits** replace the row in place, keeping timeline positions, and mark it
    edited.
-5. **Optimistic local actions** (favourite, boost, bookmark, follow) write
+5. **Optimistic local actions** (favorite, boost, bookmark, follow) write
    immediately, carry a pending flag, and are reconciled against the server's
    response. A failure reverts and explains.
 6. **One refresh in flight per timeline key.** A second request coalesces onto

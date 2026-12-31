@@ -27,7 +27,7 @@ QString summariseExtension(const QString& raw, const QString& subject)
         return QObject::tr("%1 tagged you in a photo").arg(subject);
     }
     if (raw == QLatin1String("bluesky:repost_liked")) {
-        return QObject::tr("%1 liked your boost").arg(subject);
+        return QObject::tr("%1 favorited your boost").arg(subject);
     }
     if (raw == QLatin1String("bluesky:repost_reposted")) {
         return QObject::tr("%1 boosted your boost").arg(subject);
@@ -46,7 +46,7 @@ QString summariseExtension(const QString& raw, const QString& subject)
 
 }  // namespace
 
-/// 05 §7 — "Alice, Bob and 34 others favourited your post". The verb is the
+/// 05 §7 — "Alice, Bob and 34 others favorited your post". The verb is the
 /// notification's, and the subject collapses once a group is large.
 QString notificationSummary(const models::Notification& n, bool showCounts)
 {
@@ -65,7 +65,7 @@ QString notificationSummary(const models::Notification& n, bool showCounts)
 
     switch (n.kind) {
     case models::NotificationKind::Favourite:
-        return QObject::tr("%1 liked your post").arg(subject);
+        return QObject::tr("%1 favorited your post").arg(subject);
     case models::NotificationKind::Reblog:
         return QObject::tr("%1 boosted your post").arg(subject);
     case models::NotificationKind::Follow:
@@ -353,7 +353,7 @@ QVariant NotificationModel::data(const QModelIndex& index, int role) const
 QStringList NotificationModel::filterNames()
 {
     return {QObject::tr("All"),       QObject::tr("Mentions"),
-            QObject::tr("Favourites"), QObject::tr("Boosts"),
+            QObject::tr("Favorites"), QObject::tr("Boosts"),
             QObject::tr("Follows"),   QObject::tr("Polls"),
             QObject::tr("Edits")};
 }

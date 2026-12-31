@@ -59,7 +59,7 @@ DesktopNotification mention()
     n.payload = QStringLiteral("{\"status\":\"7\"}");
     n.actions = {{QStringLiteral("reply"), QStringLiteral("Reply"), true,
                   QStringLiteral("Write a reply"), QStringLiteral("Send")},
-                 {QStringLiteral("favourite"), QStringLiteral("Like"), false, {}, {}}};
+                 {QStringLiteral("favourite"), QStringLiteral("Favorite"), false, {}, {}}};
     return n;
 }
 
@@ -120,7 +120,7 @@ private Q_SLOTS:
             QCOMPARE(fake_->notified.at(0).at(5).toStringList(),
                      (QStringList{QStringLiteral("default"), QStringLiteral("Open"),
                                   QStringLiteral("inline-reply"), QStringLiteral("Reply"),
-                                  QStringLiteral("favourite"), QStringLiteral("Like")}));
+                                  QStringLiteral("favourite"), QStringLiteral("Favorite")}));
             const auto hints = qdbus_cast<QVariantMap>(fake_->notified.at(0).at(6));
             QCOMPARE(hints.value(QStringLiteral("x-kde-reply-placeholder-text")).toString(),
                      QStringLiteral("Write a reply"));

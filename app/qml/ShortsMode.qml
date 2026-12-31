@@ -243,7 +243,7 @@ Item {
                 ShortsRailButton {
                     icon: "like-filled"; glyph: "★"; label: page.favouritesCount
                     active: page.favourited; activeColor: Theme.favourite
-                    description: page.favourited ? qsTr("Unlike") : qsTr("Like")
+                    description: page.favourited ? qsTr("Remove from favorites") : qsTr("Favorite")
                     onTriggered: root.app.toggleFavourite(page.statusId)
                 }
                 ShortsRailButton {
@@ -324,7 +324,7 @@ Item {
         Text {
             id: keys
             anchors.centerIn: parent
-            text: qsTr("J/K move  ·  Space play  ·  L like  ·  B boost  ·  M mute")
+            text: qsTr("J/K move  ·  Space play  ·  L favorite  ·  B boost  ·  M mute")
             color: Qt.rgba(1, 1, 1, 0.75)
             font.pointSize: Theme.caption
         }

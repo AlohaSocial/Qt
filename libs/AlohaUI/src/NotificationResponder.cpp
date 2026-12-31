@@ -55,7 +55,7 @@ QList<platform::NotificationAction> NotificationResponder::actionsFor(bool menti
     }
     QList<platform::NotificationAction> out{
         {QString::fromLatin1(kReply), tr("Reply"), true, tr("Write a reply"), tr("Send")},
-        {QString::fromLatin1(kLike), tr("Like"), false, {}, {}}};
+        {QString::fromLatin1(kLike), tr("Favorite"), false, {}, {}}};
     if (status->visibilityRaw != QLatin1String("private")
         && status->visibilityRaw != QLatin1String("direct")) {
         out.append({QString::fromLatin1(kBoost), tr("Boost"), false, {}, {}});
@@ -181,7 +181,7 @@ void NotificationResponder::act(network::ApiClient* client, const QString& actio
             client->deleteLater();
             if (!r) {
                 Q_EMIT failed(subject,
-                              like ? tr("The post wasn't liked") : tr("The post wasn't boosted"),
+                              like ? tr("The post wasn't favorited") : tr("The post wasn't boosted"),
                               r.error().serverMessage.isEmpty() ? r.error().toString()
                                                                 : r.error().serverMessage);
                 return;

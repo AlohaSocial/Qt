@@ -49,8 +49,8 @@ void EndpointFeed::showBookmarks()
 
 void EndpointFeed::showFavourites()
 {
-    show(network::Endpoint::timelines::favourites(), tr("Favourites"),
-         tr("Posts you liked. The author can see this."));
+    show(network::Endpoint::timelines::favourites(), tr("Favorites"),
+         tr("Posts you favorited. The author can see this."));
 }
 
 void EndpointFeed::showHashtag(const QString& tag)

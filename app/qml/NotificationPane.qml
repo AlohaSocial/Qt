@@ -59,7 +59,7 @@ ColumnLayout {
             // The keys are the model's filter names; the labels are shown.
             readonly property var labels: ({
                 "All": qsTr("All"), "Mentions": qsTr("Mentions"),
-                "Favourites": qsTr("Favourites"), "Boosts": qsTr("Boosts"), "Follows": qsTr("Follows"),
+                "Favourites": qsTr("Favorites"), "Boosts": qsTr("Boosts"), "Follows": qsTr("Follows"),
                 "Polls": qsTr("Polls"), "Edits": qsTr("Edits") })
             Repeater {
                 model: ["All", "Mentions", "Favourites", "Boosts", "Follows",
