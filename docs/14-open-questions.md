@@ -125,7 +125,7 @@ And one this client adds:
 | 8 | Crash reports are local-only, with no opt-in uploader. | [11 §3](11-safety-privacy-distribution.md). | Diagnosing a crash depends on people filing issues. Accepted. |
 | 9 | English-only at 1.0, with the structure complete. | Same as the Apple app. | None. |
 | 10 | The two idle-CPU performance budgets. | A QML app with a forgotten animation burns a laptop and nobody notices. They have no Apple counterpart because iOS suspends the process. | They are strict. If they prove unattainable they are raised in this document, not quietly ignored. |
-| 11 | OpenSSL's `libcrypto` checks the Aloha Directory's Ed25519 signatures. Nobody has decided this; it is a default. | It is widely looked after, and in the Flatpak's runtime, the AppImage and the macOS app already. Only Windows gets one more DLL (7 MB). | Low: `SignatureVerifier.cpp` is the only file that knows it. libsodium is smaller, but one more library in all four packages; a copy of an Ed25519 implementation changes no package, but is cryptography to look after here. Without any, the list goes and the button opens the website. |
+| 11 | OpenSSL's `libcrypto` checks the Aloha Directory's Ed25519 signatures. Confirmed by the project owner on 2026-12-31. | It is widely looked after, and in the Flatpak's runtime, the AppImage and the macOS app already. Only Windows gets one more DLL (7 MB). | Low: `SignatureVerifier.cpp` is the only file that knows it. libsodium is smaller, but one more library in all four packages; a copy of an Ed25519 implementation changes no package, but is cryptography to look after here. Without any, the list goes and the button opens the website. |
 
 ## 7. Where this specification will most likely turn out to be wrong
 
