@@ -60,14 +60,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install libmpv and ninja
+      - name: Install libmpv, OpenSSL and ninja
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
           HOMEBREW_NO_INSTALL_CLEANUP: "1"
         run: |
-          for formula in mpv ninja; do
+          # openssl@4 is the one FFmpeg brings, so the package has it once.
+          for formula in mpv openssl@4 ninja; do
             brew list "$formula" >/dev/null 2>&1 || brew install --quiet "$formula"
           done
+          echo "OPENSSL_ROOT_DIR=$(brew --prefix openssl@4)" >>"$GITHUB_ENV"
       # Not in the default folder: that is ../Qt, which for a repository of this
       # name is the checkout itself, and the cache would bring back old sources.
       - name: Install Qt
@@ -171,6 +173,12 @@ jobs:
           $root = Join-Path $env:RUNNER_TEMP "libmpv"
           app/packaging/windows/fetch-libmpv.ps1 -Destination $root
           "MPV_ROOT=$($root -replace '\\', '/')" | Out-File -Append $env:GITHUB_ENV
+      - name: Install OpenSSL
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP "openssl"
+          app/packaging/windows/fetch-openssl.ps1 -Destination $root
+          "OPENSSL_ROOT_DIR=$($root -replace '\\', '/')/x64" | Out-File -Append $env:GITHUB_ENV
       - name: Build
         shell: pwsh
         run: |
@@ -201,7 +209,7 @@ jobs:
         shell: pwsh
         run: |
           Expand-Archive "dist/AlohaSocial-$env:VERSION-windows-x86_64.zip" $env:RUNNER_TEMP
-          # Without the Qt and libmpv of this machine on the path.
+          # Without the Qt, libmpv and OpenSSL of this machine on the path.
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
           Remove-Item Env:QT_PLUGIN_PATH, Env:QML2_IMPORT_PATH -ErrorAction SilentlyContinue
           $env:QT_FORCE_STDERR_LOGGING = "1"
@@ -239,7 +247,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             ninja-build patchelf xvfb dbus fonts-dejavu-core desktop-file-utils \
             libgl1-mesa-dev libegl1-mesa-dev libgl1-mesa-dri \
-            libxkbcommon-dev libxkbcommon-x11-0 libvulkan-dev libmpv-dev \
+            libxkbcommon-dev libxkbcommon-x11-0 libvulkan-dev libmpv-dev libssl-dev \
             libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
             libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 \
             libpulse0 libpulse-mainloop-glib0 libva2 libva-drm2 libva-x11-2 libvdpau1 \

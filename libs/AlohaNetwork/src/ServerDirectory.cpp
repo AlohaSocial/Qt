@@ -2,8 +2,8 @@
 #include "aloha/network/ServerDirectory.h"
 
 #include "aloha/models/Json.h"
-#include "aloha/network/Ed25519.h"
 #include "aloha/platform/AppIdentity.h"
+#include "aloha/platform/SignatureVerifier.h"
 
 #include <QDir>
 #include <QFile>
@@ -63,7 +63,7 @@ std::optional<QJsonObject> openEnvelope(const QByteArray& envelope, const Server
         const auto key = keys.constFind(readString(s[u"kid"]));
         const auto signature = fromBase64Url(readString(s[u"sig"]));
         return key != keys.constEnd() && signature && readString(s[u"alg"]) == u"Ed25519"
-            && verifyEd25519(*key, *payload, *signature);
+            && platform::SignatureVerifier::system()->verify(*payload, *signature, *key);
     });
     if (!isSigned) {
         qCWarning(lcDirectory) << "no valid signature on" << list;

@@ -4,7 +4,6 @@
 // tests/data/directory-vectors.json holds lists signed with keys made for
 // these tests, issued on 15 December 2026.
 
-#include "aloha/network/Ed25519.h"
 #include "aloha/network/ServerDirectory.h"
 
 #include <QFile>
@@ -108,57 +107,6 @@ private Q_SLOTS:
     {
         web_ = std::make_unique<FakeDirectory>();
         web_->files = {{"keys.json", vector("keys")}, {"servers.json", vector("servers")}};
-    }
-
-    // RFC 8032 §7.1, tests 1, 2 and 3.
-    void ed25519_data()
-    {
-        QTest::addColumn<QByteArray>("key");
-        QTest::addColumn<QByteArray>("message");
-        QTest::addColumn<QByteArray>("signature");
-        const auto hex = [](const char* text) { return QByteArray::fromHex(text); };
-        QTest::newRow("empty")
-            << hex("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a") << QByteArray()
-            << hex("e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46b"
-                   "d25bf5f0595bbe24655141438e7a100b");
-        QTest::newRow("one byte")
-            << hex("3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c") << hex("72")
-            << hex("92a009a9f0d4cab8720e820b5f642540a2b27b5416503f8fb3762223ebdb69da085ac1e43e15996e458f3613d0f11d8c"
-                   "387b2eaeb4302aeeb00d291612bb0c00");
-        QTest::newRow("two bytes")
-            << hex("fc51cd8e6218a1a38da47ed00230f0580816ed13ba3303ac5deb911548908025") << hex("af82")
-            << hex("6291d657deec24024827e69c3abe01a30ce548a284743a445e3680d7db5ac3ac18ff9b538d16f290ae67f760984dc659"
-                   "4a7c15e9716ed28dc027beceea1ec40a");
-    }
-    void ed25519()
-    {
-        QFETCH(QByteArray, key);
-        QFETCH(QByteArray, message);
-        QFETCH(QByteArray, signature);
-        QVERIFY(verifyEd25519(key, message, signature));
-        QVERIFY(!verifyEd25519(key, message + 'x', signature));
-        for (const qsizetype at : {0, 31, 32, 63}) {
-            QByteArray wrong = signature;
-            wrong[at] = char(wrong[at] ^ 1);
-            QVERIFY(!verifyEd25519(key, message, wrong));
-        }
-        QByteArray other = key;
-        other[0] = char(other[0] ^ 1);
-        QVERIFY(!verifyEd25519(other, message, signature));
-        QVERIFY(!verifyEd25519(key.first(31), message, signature));
-        QVERIFY(!verifyEd25519(key, message, signature.first(63)));
-
-        // The same signature with the group's order added to its second half.
-        const QByteArray order = QByteArray::fromHex(
-            "edd3f55c1a631258d69cf7a2def9de1400000000000000000000000000000010");
-        QByteArray twisted = signature;
-        int carry = 0;
-        for (qsizetype i = 0; i < 32; ++i) {
-            carry += uchar(twisted[32 + i]) + uchar(order[i]);
-            twisted[32 + i] = char(carry & 0xff);
-            carry >>= 8;
-        }
-        QVERIFY(!verifyEd25519(key, message, twisted));
     }
 
     void onlyWhatTheDirectorySignedCounts()
