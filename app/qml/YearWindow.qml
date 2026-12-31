@@ -184,7 +184,7 @@ ServerPageWindow {
                                 Text {
                                     textFormat: Text.PlainText
                                     text: ({ by_reblogs: qsTr("Boosted most"), by_replies: qsTr("Most replied to"),
-                                             by_favourites: qsTr("Liked most") })[best.modelData.kind]
+                                             by_favourites: qsTr("Most favorited") })[best.modelData.kind]
                                     color: Theme.accent
                                     font.pointSize: Theme.caption
                                 }

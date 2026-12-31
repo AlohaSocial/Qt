@@ -636,7 +636,7 @@ Item {
                         icon: "like"; activeIcon: "like-filled"; glyph: "★"; count: Theme.showCounts ? root.favouritesCount : ""
                         celebrates: true
                         active: root.favourited; activeColor: Theme.favourite
-                        description: root.favourited ? qsTr("Unlike") : qsTr("Like")
+                        description: root.favourited ? qsTr("Remove from favorites") : qsTr("Favorite")
                         onTriggered: root.app.toggleFavourite(root.statusId)
                     }
                     ActionButton {

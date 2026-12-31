@@ -429,7 +429,7 @@ Window {
                         onToggled: root.prefs.showCounts = checked
                     }
                     SettingsHint {
-                        text: qsTr("How many likes, boosts, replies and followers there are. "
+                        text: qsTr("How many favorites, boosts, replies and followers there are. "
                                    + "On a Nextcloud server this follows you to every app.")
                     }
 
@@ -452,7 +452,7 @@ Window {
                         onToggled: root.prefs.playSounds = checked
                     }
                     SettingsHint {
-                        text: qsTr("A soft tick on like and boost, and a short note when a post goes out.")
+                        text: qsTr("A soft tick when you favorite or boost, and a short note when a post goes out.")
                     }
                     CheckBox {
                         Layout.fillWidth: true

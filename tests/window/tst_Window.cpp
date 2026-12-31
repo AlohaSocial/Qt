@@ -480,7 +480,7 @@ private slots:
         start();
         app_->eval(QStringLiteral("window.showMode(1)"));
         double before = 0;
-        for (const char* name : {"All", "Mentions", "Favourites", "Boosts", "Follows", "Polls", "Edits"}) {
+        for (const char* name : {"All", "Mentions", "Favorites", "Boosts", "Follows", "Polls", "Edits"}) {
             QQuickItem* chip = nullptr;
             QTRY_VERIFY2((chip = app_->named(QString::fromUtf8(name), QAccessible::RadioButton)) != nullptr, name);
             QTRY_VERIFY2(chip->mapToScene({}).x() > before, name);

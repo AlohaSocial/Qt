@@ -37,7 +37,7 @@ ColumnLayout {
     CheckBox {
         Layout.fillWidth: true
         visible: !root.prefs.notificationDigest
-        text: qsTr("Bundle likes, boosts and follows into one notification an hour")
+        text: qsTr("Bundle favorites, boosts and follows into one notification an hour")
         checked: root.prefs.hourlyBundles
         onToggled: root.prefs.hourlyBundles = checked
     }

@@ -24,7 +24,8 @@ aloha_test(tst_AlohaCatalog
 if(TARGET tst_AlohaCatalog)
     target_compile_definitions(tst_AlohaCatalog PRIVATE
         ALOHA_EN_QM="${CMAKE_BINARY_DIR}/app/alohasocial_en.qm"
-        ALOHA_DE_QM="${CMAKE_BINARY_DIR}/app/alohasocial_de.qm")
+        ALOHA_DE_QM="${CMAKE_BINARY_DIR}/app/alohasocial_de.qm"
+        ALOHA_DE_TS="${CMAKE_SOURCE_DIR}/app/i18n/alohasocial_de.ts")
     add_dependencies(tst_AlohaCatalog release_translations)
 endif()
 

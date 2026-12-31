@@ -72,7 +72,7 @@ ColumnLayout {
         Text {
             visible: root.favouritesNumber > 0
             textFormat: Text.PlainText
-            text: qsTr("Liked by %n person(s)", "", root.favouritesNumber)
+            text: qsTr("Favorited by %n person(s)", "", root.favouritesNumber)
             color: Theme.secondaryLabel
             font.pointSize: Theme.caption
             font.underline: likedHover.hovered

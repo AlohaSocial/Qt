@@ -18,7 +18,7 @@ Dialog {
 
     modal: true
     title: root.group ? qsTr("Everyone in this activity")
-         : root.boosts ? qsTr("Boosted by") : qsTr("Liked by")
+         : root.boosts ? qsTr("Boosted by") : qsTr("Favorited by")
     standardButtons: Dialog.Close
 
     ColumnLayout {
@@ -30,7 +30,7 @@ Dialog {
             visible: !root.group
             spacing: 0
             Button {
-                text: qsTr("Likes")
+                text: qsTr("Favorites")
                 checkable: true
                 checked: !root.boosts
                 flat: root.boosts
@@ -82,7 +82,7 @@ Dialog {
                 width: list.width - Theme.s6
                 visible: list.count === 0 && !root.people.loading
                 error: root.people.error
-                empty: root.boosts ? qsTr("No boosts yet") : qsTr("No likes yet")
+                empty: root.boosts ? qsTr("No boosts yet") : qsTr("No favorites yet")
                 onRetry: root.people.reload()
             }
         }

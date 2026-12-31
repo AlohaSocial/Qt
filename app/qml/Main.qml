@@ -714,7 +714,7 @@ ApplicationWindow {
         Text {
             width: redraftConfirm.availableWidth
             text: qsTr("The post is deleted and opens in the composer with its text and media. "
-                       + "Its likes, boosts and replies are not carried over.")
+                       + "Its favorites, boosts and replies are not carried over.")
             color: Theme.secondaryLabel
             font.pointSize: Theme.footnote
             wrapMode: Text.Wrap
@@ -813,7 +813,7 @@ ApplicationWindow {
         standardButtons: Dialog.Close
         readonly property var listKeys: [
             { title: qsTr("Next post"), keys: "J  ↓" }, { title: qsTr("Previous post"), keys: "K  ↑" },
-            { title: qsTr("Open the post"), keys: "O  ↵" }, { title: qsTr("Like"), keys: "L" },
+            { title: qsTr("Open the post"), keys: "O  ↵" }, { title: qsTr("Favorite"), keys: "L" },
             { title: qsTr("Boost"), keys: "B" }, { title: qsTr("Reply"), keys: "R" },
             { title: qsTr("Bookmark"), keys: "D" },
             { title: qsTr("Show or hide what a warning covers"), keys: "X" },

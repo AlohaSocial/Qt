@@ -31,7 +31,7 @@ const QList<ActionSpec>& ActionTable::all()
     // QKeySequence renders Ctrl as ⌘ on macOS automatically, so the table is
     // written once with Ctrl and reads correctly on every platform. Menu
     // titles are title case, as menus are on every desktop; the words are
-    // the web app's (My Feed, Videos, Activities, Like).
+    // the web app's (My Feed, Videos, Activities, Favorite).
     static const QList<ActionSpec> table{
         make("file.newPost",    "File", QT_TRANSLATE_NOOP("ActionTable", "New Post"),        "Ctrl+N"),
         make("file.newWindow", "File", QT_TRANSLATE_NOOP("ActionTable", "New Window"), "Ctrl+Shift+N"),   // G09
@@ -69,7 +69,7 @@ const QList<ActionSpec>& ActionTable::all()
         // on the one open in the thread pane.
         make("post.reply",      "Post", QT_TRANSLATE_NOOP("ActionTable", "Reply"),           "",  "R"),
         make("post.boost",      "Post", QT_TRANSLATE_NOOP("ActionTable", "Boost"),           "",  "B"),
-        make("post.favourite",  "Post", QT_TRANSLATE_NOOP("ActionTable", "Like"),            "",  "L"),
+        make("post.favourite",  "Post", QT_TRANSLATE_NOOP("ActionTable", "Favorite"),        "",  "L"),
         make("post.bookmark",   "Post", QT_TRANSLATE_NOOP("ActionTable", "Bookmark"),        "",  "D"),
         make("post.open",       "Post", QT_TRANSLATE_NOOP("ActionTable", "Open"),            "",  "O", true),   // G02
         make("post.translate",  "Post", QT_TRANSLATE_NOOP("ActionTable", "Translate"),       "",  "", true),

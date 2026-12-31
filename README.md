@@ -26,7 +26,7 @@ ActivityPub — in a window that looks like it belongs on your desktop.
   vertical shorts, podcasts and news — each with a view made for it.
 - 🧘 **Built to be calm.** Focus mode, Catch up, a break reminder, no counts if you'd
   rather not see them, and a timeline that never jumps under your eyes.
-- ⌨️ **Made for a keyboard and a mouse.** J/K to move, L to like, Space to peek,
+- ⌨️ **Made for a keyboard and a mouse.** J/K to move, L to favorite, Space to peek,
   Ctrl+K to go anywhere, right-click for everything, drag and drop in and out.
 - ☁️ **Best with Nextcloud.** Attach from your Files, back up your account into them,
   start a Talk call, bridge to Bluesky, and — only if you switch it on — let your own
@@ -128,7 +128,7 @@ title bars, menus, controls, fonts, accent colour, light and dark.
 </div>
 
 Themes over your system's look, three densities, serif body text, a reading-column
-width, text from 80 % to 200 %, reduced motion, optional sounds. How many likes,
+width, text from 80 % to 200 %, reduced motion, optional sounds. How many favorites,
 boosts and followers there are stays out of sight until you switch *Show the numbers*
 on. Settings are searchable.
 

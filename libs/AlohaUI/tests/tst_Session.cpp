@@ -358,7 +358,7 @@ private slots:
                                  TimelineModel::FavouritesCountRole).toString(),
                  before);
         QVERIFY(!toasts.isEmpty());
-        QVERIFY(toasts.last().at(0).toString().startsWith(QStringLiteral("Couldn't like")));
+        QVERIFY(toasts.last().at(0).toString().startsWith(QStringLiteral("Couldn't favorite")));
     }
 
     void aGuestIsAskedToSignInAndNothingChanges()
@@ -674,7 +674,7 @@ private slots:
             const QVariantMap entry = v.toMap();
             if (entry.value(QStringLiteral("id")).toString() == QLatin1String("post.favourite")) {
                 found = true;
-                QCOMPARE(entry.value(QStringLiteral("title")).toString(), QStringLiteral("Like"));
+                QCOMPARE(entry.value(QStringLiteral("title")).toString(), QStringLiteral("Favorite"));
             }
         }
         QVERIFY(found);

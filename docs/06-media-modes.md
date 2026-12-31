@@ -224,14 +224,14 @@ costs nothing twice.
   | Apple gesture | Here |
   |---|---|
   | Vertical swipe | Wheel / trackpad scroll, `J`/`K`, `↑`/`↓`, Page Up/Down |
-  | Double-tap to favourite | Double-click, or `L` |
+  | Double-tap to favorite | Double-click, or `L` |
   | Long-press to pause and scrub | Click to pause; the scrubber appears on hover over the lower third |
   | Edge swipe to the profile | Click the avatar, or `P` |
   | Tap to unmute | `M`, or the rail's speaker |
 
-  The heart burst on favourite is kept, and respects Reduce Motion.
+  The heart burst on favorite is kept, and respects Reduce Motion.
 - Action rail on the trailing edge: avatar (click → profile, with a follow
-  badge), favourite, boost, comment count → thread panel, share, more.
+  badge), favorite, boost, comment count → thread panel, share, more.
 - Caption overlay at the bottom: author handle, body truncated to two lines and
   expandable, hashtags clickable.
 - Sensitive shorts are **not** autoplayed under `default` or `hide_all` policy;
@@ -440,6 +440,6 @@ plays in a docked mini player with the system's media controls
 (`NowPlayingService`: Now Playing on macOS, MPRIS on Linux); videos open a
 watch page with Continue watching, and every video has one transport
 (`VideoControls`: speed, subtitles, sound tracks, Pop out, Full screen).
-Photos reveal sensitive pictures on click and like on double click; emoji
+Photos reveal sensitive pictures on click and favorite on double click; emoji
 reactions and quotes where the server has them; a stories rail and player
 over Photos (`StoriesController`), with posting a story.

@@ -800,7 +800,7 @@ QVariantList SettingsController::notificationKinds() const
     const QHash<QString, QString> names{
         {QStringLiteral("mentions"), tr("Mentions and replies")},
         {QStringLiteral("follows"),  tr("Follows and follow requests")},
-        {QStringLiteral("likes"),    tr("Likes")},
+        {QStringLiteral("likes"),    tr("Favorites")},
         {QStringLiteral("boosts"),   tr("Boosts")},
         {QStringLiteral("polls"),    tr("Polls")},
         {QStringLiteral("posts"),    tr("New posts")},

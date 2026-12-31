@@ -204,10 +204,10 @@
         </translation>
     </message>
     <message numerus="yes">
-        <source>%n likes</source>
+        <source>%n favorites</source>
         <translation>
-            <numerusform>%n like</numerusform>
-            <numerusform>%n likes</numerusform>
+            <numerusform>%n favorite</numerusform>
+            <numerusform>%n favorites</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -296,10 +296,10 @@
 <context>
     <name>PostDetail</name>
     <message numerus="yes">
-        <source>Liked by %n person(s)</source>
+        <source>Favorited by %n person(s)</source>
         <translation>
-            <numerusform>Liked by %n person</numerusform>
-            <numerusform>Liked by %n people</numerusform>
+            <numerusform>Favorited by %n person</numerusform>
+            <numerusform>Favorited by %n people</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -438,10 +438,10 @@
         </translation>
     </message>
     <message numerus="yes">
-        <source>%n like(s)</source>
+        <source>%n favorite(s)</source>
         <translation>
-            <numerusform>%n like</numerusform>
-            <numerusform>%n likes</numerusform>
+            <numerusform>%n favorite</numerusform>
+            <numerusform>%n favorites</numerusform>
         </translation>
     </message>
     <message numerus="yes">
