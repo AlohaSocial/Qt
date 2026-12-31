@@ -31,7 +31,7 @@ const QList<ActionSpec>& ActionTable::all()
     // QKeySequence renders Ctrl as ⌘ on macOS automatically, so the table is
     // written once with Ctrl and reads correctly on every platform. Menu
     // titles are title case, as menus are on every desktop; the words are
-    // the web app's (My Feed, Videos, Activities, Like).
+    // the web app's (My Feed, Videos, Activities, Favorite).
     static const QList<ActionSpec> table{
         make("file.newPost",    "File", QT_TRANSLATE_NOOP("ActionTable", "New Post"),        "Ctrl+N"),
         make("file.newWindow", "File", QT_TRANSLATE_NOOP("ActionTable", "New Window"), "Ctrl+Shift+N"),   // G09
@@ -54,8 +54,8 @@ const QList<ActionSpec>& ActionTable::all()
         make("view.photos",     "View", QT_TRANSLATE_NOOP("ActionTable", "Photos"),          "Ctrl+2"),
         make("view.video",      "View", QT_TRANSLATE_NOOP("ActionTable", "Videos"),          "Ctrl+3"),
         make("view.shorts",     "View", QT_TRANSLATE_NOOP("ActionTable", "Shorts"),          "Ctrl+4"),
-        make("view.news",       "View", QT_TRANSLATE_NOOP("ActionTable", "News"),            "Ctrl+5"),
         make("view.audio",      "View", QT_TRANSLATE_NOOP("ActionTable", "Audio"),           "Ctrl+6"),           // G22
+        make("view.news",       "View", QT_TRANSLATE_NOOP("ActionTable", "News"),            "Ctrl+5"),
         make("view.notifications", "View", QT_TRANSLATE_NOOP("ActionTable", "Activities"),   "Ctrl+0", "", true),
         make("view.refresh",    "View", QT_TRANSLATE_NOOP("ActionTable", "Refresh"),         "Ctrl+R", "", true),
         make("view.sidebar",    "View", QT_TRANSLATE_NOOP("ActionTable", "Toggle Sidebar"),  "Ctrl+Shift+S", "", true),
@@ -69,7 +69,7 @@ const QList<ActionSpec>& ActionTable::all()
         // on the one open in the thread pane.
         make("post.reply",      "Post", QT_TRANSLATE_NOOP("ActionTable", "Reply"),           "",  "R"),
         make("post.boost",      "Post", QT_TRANSLATE_NOOP("ActionTable", "Boost"),           "",  "B"),
-        make("post.favourite",  "Post", QT_TRANSLATE_NOOP("ActionTable", "Like"),            "",  "L"),
+        make("post.favourite",  "Post", QT_TRANSLATE_NOOP("ActionTable", "Favorite"),        "",  "L"),
         make("post.bookmark",   "Post", QT_TRANSLATE_NOOP("ActionTable", "Bookmark"),        "",  "D"),
         make("post.open",       "Post", QT_TRANSLATE_NOOP("ActionTable", "Open"),            "",  "O", true),   // G02
         make("post.translate",  "Post", QT_TRANSLATE_NOOP("ActionTable", "Translate"),       "",  "", true),

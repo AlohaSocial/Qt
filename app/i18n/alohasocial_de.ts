@@ -129,11 +129,11 @@
         <translation>Als anderes Konto</translation>
     </message>
     <message>
-        <source>The post is looked up on that account&apos;s server, then liked, boosted or bookmarked there.</source>
+        <source>The post is looked up on that account&apos;s server, then favorited, boosted or bookmarked there.</source>
         <translation>Der Beitrag wird auf dem Server dieses Kontos gesucht und dort favorisiert, geteilt oder als Lesezeichen gespeichert.</translation>
     </message>
     <message>
-        <source>Like</source>
+        <source>Favorite</source>
         <translation>Favorisieren</translation>
     </message>
     <message>
@@ -276,7 +276,7 @@
         <translation>Teilen</translation>
     </message>
     <message>
-        <source>Like</source>
+        <source>Favorite</source>
         <translation>Favorisieren</translation>
     </message>
     <message>
@@ -2002,8 +2002,8 @@
         </translation>
     </message>
     <message>
-        <source>Changed on two devices at once. This is the older version, kept so nothing is lost.</source>
-        <translation>Auf zwei Geräten gleichzeitig geändert. Das ist die ältere Fassung, aufgehoben, damit nichts verloren geht.</translation>
+        <source>Changed in two places at once. This is the older version, kept so nothing is lost.</source>
+        <translation>An zwei Orten gleichzeitig geändert. Das ist die ältere Fassung, aufgehoben, damit nichts verloren geht.</translation>
     </message>
     <message numerus="yes">
         <source>%n attachment(s) stayed on the device this was written on.</source>
@@ -2473,7 +2473,7 @@
         <translation>Über Für dich</translation>
     </message>
     <message>
-        <source>For you learns from the hashtags of posts you open, and of posts you like, boost, reply to or save. Scrolling quickly past a post counts a little against its hashtags. What it learns stays on your server and is never shown to anyone else. You can change this any time in Settings → Feeds.</source>
+        <source>For you learns from the hashtags of posts you open, and of posts you favorite, boost, reply to or save. Scrolling quickly past a post counts a little against its hashtags. What it learns stays on your server and is never shown to anyone else. You can change this any time in Settings → Feeds.</source>
         <translation>Für dich lernt aus den Hashtags der Beiträge, die du öffnest, favorisierst, teilst, beantwortest oder speicherst. Schnell an einem Beitrag vorbeizuscrollen zählt ein wenig gegen seine Hashtags. Was gelernt wird, bleibt auf deinem Server und wird niemandem gezeigt. Du kannst das jederzeit unter Einstellungen → Feeds ändern.</translation>
     </message>
     <message>
@@ -2632,11 +2632,11 @@
         <translation>Geteilt von</translation>
     </message>
     <message>
-        <source>Liked by</source>
+        <source>Favorited by</source>
         <translation>Favorisiert von</translation>
     </message>
     <message>
-        <source>Likes</source>
+        <source>Favorites</source>
         <translation>Favoriten</translation>
     </message>
     <message>
@@ -2648,7 +2648,7 @@
         <translation>Noch nicht geteilt</translation>
     </message>
     <message>
-        <source>No likes yet</source>
+        <source>No favorites yet</source>
         <translation>Noch keine Favoriten</translation>
     </message>
 </context>
@@ -2975,7 +2975,7 @@
         <translation>Löschen und neu entwerfen</translation>
     </message>
     <message>
-        <source>The post is deleted and opens in the composer with its text and media. Its likes, boosts and replies are not carried over.</source>
+        <source>The post is deleted and opens in the composer with its text and media. Its favorites, boosts and replies are not carried over.</source>
         <translation>Der Beitrag wird gelöscht und mit Text und Medien im Editor geöffnet. Favoriten, Geteilt-Angaben und Antworten gehen nicht mit.</translation>
     </message>
     <message>
@@ -3023,7 +3023,7 @@
         <translation>Beitrag öffnen</translation>
     </message>
     <message>
-        <source>Like</source>
+        <source>Favorite</source>
         <translation>Favorisieren</translation>
     </message>
     <message>
@@ -3384,7 +3384,7 @@
     </message>
     <message>
         <source>Save…</source>
-        <translation>Sichern …</translation>
+        <translation>Speichern …</translation>
     </message>
     <message>
         <source>Open</source>
@@ -3849,8 +3849,8 @@
         <translation>Entwürfe abgleichen</translation>
     </message>
     <message>
-        <source>Keeps your drafts in the Aloha Social/Drafts folder of your Nextcloud, so a post started on one device can be finished on another. Photos already uploaded go with them.</source>
-        <translation>Hält deine Entwürfe im Ordner Aloha Social/Drafts deiner Nextcloud, damit du einen Beitrag auf einem Gerät anfangen und auf einem anderen fertig schreiben kannst. Schon hochgeladene Fotos kommen mit.</translation>
+        <source>Keeps your drafts in the Aloha Social/Drafts folder of your Nextcloud, so a post started here can be finished in the browser or on another device. Photos already uploaded go with them.</source>
+        <translation>Hält deine Entwürfe im Ordner Aloha Social/Drafts deiner Nextcloud, damit du einen Beitrag hier anfangen und im Browser oder auf einem anderen Gerät fertig schreiben kannst. Schon hochgeladene Fotos kommen mit.</translation>
     </message>
     <message>
         <source>Syncing drafts…</source>
@@ -3950,14 +3950,14 @@
         <translation>Neue Follower</translation>
     </message>
     <message numerus="yes">
-        <source>%n likes</source>
+        <source>%n favorites</source>
         <translation>
-            <numerusform>%n Mal favorisiert</numerusform>
-            <numerusform>%n Mal favorisiert</numerusform>
+            <numerusform>%n Favorit</numerusform>
+            <numerusform>%n Favoriten</numerusform>
         </translation>
     </message>
     <message>
-        <source>Likes</source>
+        <source>Favorites</source>
         <translation>Favoriten</translation>
     </message>
     <message numerus="yes">
@@ -4038,7 +4038,7 @@
         <translation>In einer Zusammenfassung</translation>
     </message>
     <message>
-        <source>Bundle likes, boosts and follows into one notification an hour</source>
+        <source>Bundle favorites, boosts and follows into one notification an hour</source>
         <translation>Favoriten, geteilte Beiträge und neue Follower zu einer Benachrichtigung pro Stunde bündeln</translation>
     </message>
     <message>
@@ -4120,7 +4120,7 @@
         <translation>Geteilte Beiträge</translation>
     </message>
     <message>
-        <source>Favourites</source>
+        <source>Favorites</source>
         <translation>Favoriten</translation>
     </message>
     <message>
@@ -4364,7 +4364,7 @@
         <translation>Lesezeichen</translation>
     </message>
     <message>
-        <source>Favourites</source>
+        <source>Favorites</source>
         <translation>Favoriten</translation>
     </message>
     <message>
@@ -4538,7 +4538,7 @@
         <translation>Zeigt den Bearbeitungsverlauf</translation>
     </message>
     <message numerus="yes">
-        <source>Liked by %n person(s)</source>
+        <source>Favorited by %n person(s)</source>
         <translation>
             <numerusform>Von %n Person favorisiert</numerusform>
             <numerusform>Von %n Personen favorisiert</numerusform>
@@ -5025,7 +5025,7 @@
         <translation>Welche gespeicherten Beiträge angezeigt werden</translation>
     </message>
     <message>
-        <source>Favourites</source>
+        <source>Favorites</source>
         <translation>Favoriten</translation>
     </message>
     <message>
@@ -5141,11 +5141,11 @@
     </message>
     <message>
         <source>%1 reacted to your short</source>
-        <translation>%1 hat auf deine Story reagiert</translation>
+        <translation>%1 hat auf dein Short reagiert</translation>
     </message>
     <message>
         <source>%1 replied to your short</source>
-        <translation>%1 hat auf deine Story geantwortet</translation>
+        <translation>%1 hat auf dein Short geantwortet</translation>
     </message>
     <message>
         <source>%1 tagged you in a photo</source>
@@ -5180,7 +5180,7 @@
         <translation>Dein Jahresrückblick ist da</translation>
     </message>
     <message>
-        <source>%1 liked your boost</source>
+        <source>%1 favorited your boost</source>
         <translation>%1 hat dein Geteiltes favorisiert</translation>
     </message>
     <message>
@@ -5219,7 +5219,7 @@
         <translation>%1 und andere</translation>
     </message>
     <message>
-        <source>%1 liked your post</source>
+        <source>%1 favorited your post</source>
         <translation>%1 hat deinen Beitrag favorisiert</translation>
     </message>
     <message>
@@ -5323,7 +5323,7 @@
         <translation>Geteilte Beiträge</translation>
     </message>
     <message>
-        <source>Favourites</source>
+        <source>Favorites</source>
         <translation>Favoriten</translation>
     </message>
     <message>
@@ -5953,8 +5953,8 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Zahlen anzeigen</translation>
     </message>
     <message>
-        <source>How many likes, boosts, replies and followers there are. On a Nextcloud server this follows you to every app.</source>
-        <translation>Wie viele Likes, Boosts, Antworten und Follower es gibt. Auf einem Nextcloud-Server gilt das in jeder App.</translation>
+        <source>How many favorites, boosts, replies and followers there are. On a Nextcloud server this follows you to every app.</source>
+        <translation>Wie viele Favoriten, Boosts, Antworten und Follower es gibt. Auf einem Nextcloud-Server gilt das in jeder App.</translation>
     </message>
     <message>
         <source>Reduce motion</source>
@@ -5969,12 +5969,12 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Töne abspielen</translation>
     </message>
     <message>
-        <source>A soft tick on like and boost, and a short note when a post goes out.</source>
+        <source>A soft tick when you favorite or boost, and a short note when a post goes out.</source>
         <translation>Ein leises Ticken beim Favorisieren und Teilen und ein kurzer Ton, wenn ein Beitrag rausgeht.</translation>
     </message>
     <message>
         <source>Play the next short when one ends</source>
-        <translation>Nächsten Short abspielen, wenn einer endet</translation>
+        <translation>Nächstes Short abspielen, wenn eines endet</translation>
     </message>
     <message>
         <source>Open where I left off</source>
@@ -6568,7 +6568,7 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     </message>
     <message>
         <source>Save…</source>
-        <translation>Sichern …</translation>
+        <translation>Speichern …</translation>
     </message>
     <message>
         <source>PNG image (*.png)</source>
@@ -6576,7 +6576,7 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     </message>
     <message>
         <source>Saved</source>
-        <translation>Gesichert</translation>
+        <translation>Gespeichert</translation>
     </message>
     <message>
         <source>Couldn&apos;t write there.</source>
@@ -6594,11 +6594,11 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Profil von %1 öffnen</translation>
     </message>
     <message>
-        <source>Unlike</source>
-        <translation>Nicht mehr favorisieren</translation>
+        <source>Remove from favorites</source>
+        <translation>Aus Favoriten entfernen</translation>
     </message>
     <message>
-        <source>Like</source>
+        <source>Favorite</source>
         <translation>Favorisieren</translation>
     </message>
     <message>
@@ -6654,7 +6654,7 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Weiter zurück suchen</translation>
     </message>
     <message>
-        <source>J/K move  ·  Space play  ·  L like  ·  B boost  ·  M mute</source>
+        <source>J/K move  ·  Space play  ·  L favorite  ·  B boost  ·  M mute</source>
         <translation>J/K wechseln  ·  Leertaste abspielen  ·  L favorisieren  ·  B teilen  ·  M stumm</translation>
     </message>
 </context>
@@ -7003,14 +7003,6 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         </translation>
     </message>
     <message>
-        <source>Show all</source>
-        <translation>Alle anzeigen</translation>
-    </message>
-    <message>
-        <source>Show all starter packs</source>
-        <translation>Alle Starterpakete anzeigen</translation>
-    </message>
-    <message>
         <source>No starter packs</source>
         <translation>Keine Starterpakete</translation>
     </message>
@@ -7130,7 +7122,7 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Reaktionen</translation>
     </message>
     <message>
-        <source>Likes</source>
+        <source>Favorites</source>
         <translation>Favoriten</translation>
     </message>
     <message>
@@ -7241,7 +7233,7 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Ein Beitrag ohne Worte</translation>
     </message>
     <message numerus="yes">
-        <source>%n like(s)</source>
+        <source>%n favorite(s)</source>
         <translation>
             <numerusform>%n Favorit</numerusform>
             <numerusform>%n Favoriten</numerusform>
@@ -7370,11 +7362,11 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Teilen</translation>
     </message>
     <message>
-        <source>Unlike</source>
-        <translation>Nicht mehr favorisieren</translation>
+        <source>Remove from favorites</source>
+        <translation>Aus Favoriten entfernen</translation>
     </message>
     <message>
-        <source>Like</source>
+        <source>Favorite</source>
         <translation>Favorisieren</translation>
     </message>
     <message>
@@ -7404,28 +7396,28 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
 <context>
     <name>StoriesRail</name>
     <message>
-        <source>Post a story</source>
-        <translation>Story posten</translation>
+        <source>New short</source>
+        <translation>Neues Short</translation>
     </message>
     <message>
         <source>Posting…</source>
         <translation>Wird gepostet …</translation>
     </message>
     <message>
-        <source>Your story</source>
-        <translation>Deine Story</translation>
+        <source>Your short</source>
+        <translation>Dein Short</translation>
     </message>
     <message>
         <source>You</source>
         <translation>Du</translation>
     </message>
     <message>
-        <source>Stories from %1</source>
-        <translation>Storys von %1</translation>
+        <source>Shorts from %1</source>
+        <translation>Shorts von %1</translation>
     </message>
     <message>
-        <source>No stories right now</source>
-        <translation>Gerade keine Storys</translation>
+        <source>No shorts right now</source>
+        <translation>Gerade keine Shorts</translation>
     </message>
 </context>
 <context>
@@ -7439,8 +7431,8 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Antworten …</translation>
     </message>
     <message>
-        <source>Reply to this story</source>
-        <translation>Auf diese Story antworten</translation>
+        <source>Reply to this short</source>
+        <translation>Auf dieses Short antworten</translation>
     </message>
     <message>
         <source>Send</source>
@@ -7496,8 +7488,8 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Das Bild konnte nicht erstellt werden.</translation>
     </message>
     <message>
-        <source>New story</source>
-        <translation>Neue Story</translation>
+        <source>New short</source>
+        <translation>Neues Short</translation>
     </message>
     <message>
         <source>Your picture. Arrow keys move it, plus and minus zoom.</source>
@@ -7536,8 +7528,8 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Sag etwas …</translation>
     </message>
     <message>
-        <source>Text of the story</source>
-        <translation>Text der Story</translation>
+        <source>Text of the short</source>
+        <translation>Text des Shorts</translation>
     </message>
     <message>
         <source>Background %1</source>
@@ -7592,12 +7584,12 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Sekunden</translation>
     </message>
     <message>
-        <source>Stories stop at 30 seconds; the server keeps the start.</source>
-        <translation>Storys enden nach 30 Sekunden; der Server behält den Anfang.</translation>
+        <source>A 24-hour short stops at 30 seconds; the server keeps the start.</source>
+        <translation>Ein 24-Stunden-Short endet nach 30 Sekunden; der Server behält den Anfang.</translation>
     </message>
     <message>
-        <source>A story is gone after 24 hours.</source>
-        <translation>Eine Story verschwindet nach 24 Stunden.</translation>
+        <source>This short is gone after 24 hours.</source>
+        <translation>Dieses Short verschwindet nach 24 Stunden.</translation>
     </message>
     <message>
         <source>Posting…</source>
@@ -7612,8 +7604,8 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Teilen</translation>
     </message>
     <message>
-        <source>A picture or a video for your story</source>
-        <translation>Ein Bild oder Video für deine Story</translation>
+        <source>A picture or a video for your short</source>
+        <translation>Ein Bild oder Video für dein Short</translation>
     </message>
     <message>
         <source>Images and video (*.png *.jpg *.jpeg *.gif *.webp *.heic *.mp4 *.mov *.webm)</source>
@@ -7635,16 +7627,16 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Jetzt beenden</translation>
     </message>
     <message>
-        <source>End this story now</source>
-        <translation>Diese Story jetzt beenden</translation>
+        <source>End this short now</source>
+        <translation>Dieses Short jetzt beenden</translation>
     </message>
     <message>
         <source>Close</source>
         <translation>Schließen</translation>
     </message>
     <message>
-        <source>End this story?</source>
-        <translation>Diese Story beenden?</translation>
+        <source>End this short?</source>
+        <translation>Dieses Short beenden?</translation>
     </message>
     <message>
         <source>It goes away for everybody, now rather than tomorrow.</source>
@@ -8015,7 +8007,7 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Kommentare</translation>
     </message>
     <message>
-        <source>Like</source>
+        <source>Favorite</source>
         <translation>Favorisieren</translation>
     </message>
     <message>
@@ -8156,7 +8148,7 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Die meisten Antworten</translation>
     </message>
     <message>
-        <source>Liked most</source>
+        <source>Most favorited</source>
         <translation>Am häufigsten favorisiert</translation>
     </message>
     <message>
@@ -9037,11 +9029,11 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Nur für dich.</translation>
     </message>
     <message>
-        <source>Favourites</source>
+        <source>Favorites</source>
         <translation>Favoriten</translation>
     </message>
     <message>
-        <source>Posts you liked. The author can see this.</source>
+        <source>Posts you favorited. The author can see this.</source>
         <translation>Beiträge, die du favorisiert hast. Wer sie geschrieben hat, kann das sehen.</translation>
     </message>
 </context>
@@ -9169,7 +9161,7 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     </message>
     <message>
         <source>Save media</source>
-        <translation>Medien sichern</translation>
+        <translation>Medien speichern</translation>
     </message>
     <message>
         <source>Saving…</source>
@@ -9185,7 +9177,7 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     </message>
     <message>
         <source>Saved</source>
-        <translation>Gesichert</translation>
+        <translation>Gespeichert</translation>
     </message>
 </context>
 <context>
@@ -9282,7 +9274,7 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Senden</translation>
     </message>
     <message>
-        <source>Like</source>
+        <source>Favorite</source>
         <translation>Favorisieren</translation>
     </message>
     <message>
@@ -9306,7 +9298,7 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Das konnte nicht als gelesen markiert werden</translation>
     </message>
     <message>
-        <source>The post wasn&apos;t liked</source>
+        <source>The post wasn&apos;t favorited</source>
         <translation>Der Beitrag wurde nicht favorisiert</translation>
     </message>
     <message>
@@ -9735,7 +9727,7 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Deine Antwort konnte nicht gesendet werden. Dein Text bleibt erhalten. %1</translation>
     </message>
     <message>
-        <source>Sign in to like posts.</source>
+        <source>Sign in to favorite posts.</source>
         <translation>Melde dich an, um Beiträge zu favorisieren.</translation>
     </message>
     <message>
@@ -9747,12 +9739,12 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Melde dich an, um Lesezeichen zu setzen.</translation>
     </message>
     <message>
-        <source>Couldn&apos;t like this post: %1</source>
+        <source>Couldn&apos;t favorite this post: %1</source>
         <translation>Favorisieren fehlgeschlagen: %1</translation>
     </message>
     <message>
-        <source>Couldn&apos;t unlike this post: %1</source>
-        <translation>Favorit entfernen fehlgeschlagen: %1</translation>
+        <source>Couldn&apos;t remove this post from favorites: %1</source>
+        <translation>Aus Favoriten entfernen fehlgeschlagen: %1</translation>
     </message>
     <message>
         <source>Couldn&apos;t boost this post: %1</source>
@@ -9875,7 +9867,7 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Als @%1 als Lesezeichen gespeichert</translation>
     </message>
     <message>
-        <source>Liked as @%1</source>
+        <source>Favorited as @%1</source>
         <translation>Als @%1 favorisiert</translation>
     </message>
     <message>
@@ -9884,7 +9876,7 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
     </message>
     <message>
         <source>Saved</source>
-        <translation>Gesichert</translation>
+        <translation>Gespeichert</translation>
     </message>
     <message>
         <source>Cache cleared</source>
@@ -10051,7 +10043,7 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Neue Follower und Anfragen</translation>
     </message>
     <message>
-        <source>Likes</source>
+        <source>Favorites</source>
         <translation>Favoriten</translation>
     </message>
     <message>
@@ -10143,8 +10135,8 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Dort weitermachen, wo du aufgehört hast</translation>
     </message>
     <message>
-        <source>Stories</source>
-        <translation>Storys</translation>
+        <source>24-hour shorts</source>
+        <translation>24-Stunden-Shorts</translation>
     </message>
     <message>
         <source>Collections</source>
@@ -10205,28 +10197,28 @@ Wenn du deine Nextcloud verbindest und ihren Assistenten einschaltest, gilt dass
 <context>
     <name>aloha::ui::StoriesController</name>
     <message>
-        <source>Your story is up for a day</source>
-        <translation>Deine Story ist einen Tag lang online</translation>
+        <source>Your short is up for 24 hours</source>
+        <translation>Dein Short ist jetzt 24 Stunden lang zu sehen</translation>
     </message>
     <message>
-        <source>Couldn&apos;t post the story</source>
-        <translation>Die Story konnte nicht gepostet werden</translation>
+        <source>Couldn&apos;t post the short</source>
+        <translation>Das Short konnte nicht veröffentlicht werden</translation>
     </message>
     <message>
-        <source>That story couldn&apos;t be ended.</source>
-        <translation>Diese Story konnte nicht beendet werden.</translation>
+        <source>That short couldn&apos;t be ended.</source>
+        <translation>Dieses Short konnte nicht beendet werden.</translation>
     </message>
     <message>
         <source>The picture couldn&apos;t be made.</source>
         <translation>Das Bild konnte nicht erstellt werden.</translation>
     </message>
     <message>
-        <source>Couldn&apos;t upload the story: %1</source>
-        <translation>Die Story konnte nicht hochgeladen werden: %1</translation>
+        <source>Couldn&apos;t upload the short: %1</source>
+        <translation>Das Short konnte nicht hochgeladen werden: %1</translation>
     </message>
     <message>
-        <source>Couldn&apos;t post the story: %1</source>
-        <translation>Die Story konnte nicht veröffentlicht werden: %1</translation>
+        <source>Couldn&apos;t post the short: %1</source>
+        <translation>Das Short konnte nicht veröffentlicht werden: %1</translation>
     </message>
 </context>
 <context>
@@ -10240,12 +10232,12 @@ Wenn du deine Nextcloud verbindest und ihren Assistenten einschaltest, gilt dass
         <translation>Reaktion gesendet</translation>
     </message>
     <message>
-        <source>This story is no longer there.</source>
-        <translation>Diese Story gibt es nicht mehr.</translation>
+        <source>This short is no longer there.</source>
+        <translation>Dieses Short gibt es nicht mehr.</translation>
     </message>
     <message>
-        <source>You have answered this story often enough.</source>
-        <translation>Du hast auf diese Story schon oft genug geantwortet.</translation>
+        <source>You have answered this short often enough.</source>
+        <translation>Du hast auf dieses Short schon oft genug geantwortet.</translation>
     </message>
     <message>
         <source>That reply didn&apos;t send.</source>
@@ -10256,12 +10248,12 @@ Wenn du deine Nextcloud verbindest und ihren Assistenten einschaltest, gilt dass
         <translation>Diese Reaktion wurde nicht gesendet.</translation>
     </message>
     <message>
-        <source>Reactions to this story could not be loaded.</source>
-        <translation>Die Reaktionen auf diese Story konnten nicht geladen werden.</translation>
+        <source>Reactions to this short could not be loaded.</source>
+        <translation>Die Reaktionen auf dieses Short konnten nicht geladen werden.</translation>
     </message>
     <message>
-        <source>Who watched this story could not be loaded.</source>
-        <translation>Wer diese Story gesehen hat, konnte nicht geladen werden.</translation>
+        <source>Who watched this short could not be loaded.</source>
+        <translation>Wer dieses Short gesehen hat, konnte nicht geladen werden.</translation>
     </message>
 </context>
 <context>

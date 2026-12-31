@@ -614,7 +614,7 @@ Item {
                         spacing: 0
                         Accessible.name: qsTr("Which saved posts to show")
                         Button {
-                            text: qsTr("Favourites")
+                            text: qsTr("Favorites")
                             checkable: true
                             checked: root.profile.savedKind === "favourites"
                             flat: root.profile.savedKind !== "favourites"

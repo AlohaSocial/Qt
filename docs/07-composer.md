@@ -382,11 +382,12 @@ Unchanged from [Apple 07 §8](../../Apple/docs/07-composer.md).
   reply's warning;
   the three-way sensitive-media choice (Reading keeps its switch).
 
-## As built — drafts on several devices (G104, 2026-12-22)
+## As built — drafts in the browser and on several devices (G104, 2026-12-22)
 
 `DraftSync` keeps the drafts in step with `Aloha Social/Drafts/<ID>.json` in
 the account's Files, in the Apple app's format (`DraftFile`; its `docs/14` §7),
-so both apps can share the folder. It is a three-way merge against a ledger of
+which the web app and the Android app write as well, so all of them
+share the folder. It is a three-way merge against a ledger of
 what was last agreed (`accounts/<id>/draftSync`): a sent or deleted draft
 leaves a tombstone for 60 days, only an unchanged draft is replaced or deleted,
 and two different edits both survive, the older as a copy that says so. Fields
@@ -397,15 +398,15 @@ that were not uploaded yet, only their number.
 
 ## As built — Batches 10–13
 
-- **Quotes and who may quote (G35)**, **stories (G55)** and **Nextcloud's
+- **Quotes and who may quote (G35)**, **24-hour shorts (G55)** and **Nextcloud's
   fields (G56: reply policy, made with AI — the hashtag `#AIgenerated`, which
   is what the server reads — place, GIFs, Attach from your
   Nextcloud)** — Batches 10 and 11.
-- **A story of one's own** (`StoryComposer.qml`): a picture moved and zoomed
+- **A 24-hour short of one's own** (`StoryComposer.qml`): a picture moved and zoomed
   into 9:16 with emoji and text stickers, a few words on one of six grounds,
   or a video as it is. Pictures and words are drawn at 1080×1920 and uploaded
   as a JPEG from the private folder (`StoriesController::postPicture`); the
-  words of a text story are its description. The dialog stays until the story
+  words of a text short are its description. The dialog stays until the short
   is up. A picture Qt can't decode is uploaded unchanged. No camera, and no
   trimming: the server keeps a video's first 30 seconds.
 - **Pictures (G50).** "Edit picture" in the attachment tray: the eight

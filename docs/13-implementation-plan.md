@@ -169,7 +169,7 @@ rewrite, and to mastodon.social, from the same build, on all three platforms.
 - P3.5 Polls, threads with the mid-thread failure path, drafts with autosave,
   scheduled posts.
 - P3.6 `Idempotency-Key` handling and the offline send queue.
-- P3.7 Actions: favourite, boost, bookmark, pin, mute conversation, delete,
+- P3.7 Actions: favorite, boost, bookmark, pin, mute conversation, delete,
   edit via `/source`, delete-and-redraft — all optimistic with reconciliation.
 - P3.8 Relationship actions: follow, unfollow, bell, hide boosts, block, mute,
   domain block, note, add to list.
@@ -248,7 +248,7 @@ can.
 - P5.6 Audio mode with the docked mini-player and the three platforms' system
   media integration.
 - P5.7 News mode (Nextcloud only).
-- P5.8 Stories: the carousel, the player, seen reporting, posting, expiry.
+- P5.8 24-hour shorts: the carousel, the player, seen reporting, posting, expiry.
 
 **Acceptance**
 
@@ -277,7 +277,7 @@ can.
 - P6.3 The follow constellation, with its determinism and its 24-star cap.
 - P6.4 Lists: CRUD, membership, per-list timelines including the media modes.
 - P6.5 Followed hashtags, hashtag timelines, local tag groups.
-- P6.6 Bookmarks, favourites, conversations and direct messages with the
+- P6.6 Bookmarks, favorites, conversations and direct messages with the
   mutual-follows opener.
 - P6.7 v2 filters: management UI and client-side application.
 - P6.8 Translation ([10](10-ai-features.md)) — small enough to live here rather

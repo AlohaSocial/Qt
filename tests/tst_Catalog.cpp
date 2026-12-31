@@ -5,8 +5,11 @@
 // the app embeds, so a source string edited without its entry fails here
 // rather than on someone's screen.
 
+#include <QFile>
+#include <QRegularExpression>
 #include <QTest>
 #include <QTranslator>
+#include <QXmlStreamReader>
 
 class TestCatalog : public QObject {
     Q_OBJECT
@@ -65,6 +68,41 @@ private slots:
                  QStringLiteral("%n minute"));
         QCOMPARE(english_.translate(context, "%n minutes", nullptr, 20),
                  QStringLiteral("%n minutes"));
+    }
+
+    void favoritesAreCounted()
+    {
+        const char* context = "NotificationDelivery";
+        QCOMPARE(english_.translate(context, "%n favorites", nullptr, 1), QStringLiteral("%n favorite"));
+        QCOMPARE(german_.translate(context, "%n favorites", nullptr, 1), QStringLiteral("%n Favorit"));
+        QCOMPARE(german_.translate(context, "%n favorites", nullptr, 2), QStringLiteral("%n Favoriten"));
+    }
+
+    /// The words are the ones the web and the other Aloha apps use; every
+    /// string of the app is in the German catalog.
+    void noStringUsesAnotherWord()
+    {
+        QFile file(QStringLiteral(ALOHA_DE_TS));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        static const QRegularExpression other(QStringLiteral(
+            "\\b(likes|liked|unlike[sd]?|favourite[sd]?|quiet public|stor(y|ys|ies)|gefällt mir)\\b|^(like|gesichert)$"),
+            QRegularExpression::CaseInsensitiveOption | QRegularExpression::UseUnicodePropertiesOption);
+        QXmlStreamReader xml(&file);
+        int read = 0;
+        while (!xml.atEnd()) {
+            if (xml.readNext() != QXmlStreamReader::StartElement
+                || (xml.name() != u"source" && xml.name() != u"translation")) {
+                continue;
+            }
+            if (xml.name() == u"translation" && xml.attributes().hasAttribute(u"type")) {
+                QFAIL(qPrintable(QStringLiteral("not translated, line %1").arg(xml.lineNumber())));
+            }
+            const QString text = xml.readElementText(QXmlStreamReader::IncludeChildElements).trimmed();
+            ++read;
+            QVERIFY2(!other.match(text).hasMatch(), qPrintable(text));
+        }
+        QVERIFY(!xml.hasError());
+        QVERIFY(read > 4000);
     }
 
     void batchFivePluralsHaveASingular()

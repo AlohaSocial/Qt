@@ -666,7 +666,7 @@ private slots:
         model.setNotifications({makeNotification(NotificationKind::Favourite,
                                                  QStringLiteral("1"))});
         QCOMPARE(model.data(model.index(0), NotificationModel::SummaryRole).toString(),
-                 QStringLiteral("Alice liked your post"));
+                 QStringLiteral("Alice favorited your post"));
 
         model.setNotifications({makeNotification(NotificationKind::Follow,
                                                  QStringLiteral("2"))});

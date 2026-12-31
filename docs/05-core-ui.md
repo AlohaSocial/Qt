@@ -14,31 +14,27 @@ that a thread, a profile or a saved feed takes the content's place, with a Back
 button; Esc, Alt+Left and the menu's Back do the same. Below 700 px a button in
 the toolbar opens the sidebar over the window.
 
-- **Sidebar**: the modes, with Search as a row among them rather than a field
-  at the top; then Direct messages and Discover; then Lists, My interests and
-  Subscriptions; the account drawer at the bottom.
-- **Account drawer**: My profile, **Activities**, Follow requests, Liked posts,
-  Bookmarks, Archived posts, Statistics, Blocking, Settings, and the other
-  accounts to switch to.
-
-  Activities lives here rather than in the sidebar above: the sidebar is feeds —
-  things to read — and Activities is about you, like everything else in the
-  drawer. It is the one row that answers "what happened to me", so it sits
-  directly under the profile it happened to. ([Apple 05 §1](../../Apple/docs/05-core-ui.md).)
+- **Sidebar**: the web app's order — My Feed, Photos, Videos, Shorts, Activities,
+  Direct messages, Discover — then Search, a row rather than a field at the top,
+  and Lists; the account drawer at the bottom.
+- **Account drawer**: My profile, Follow requests, Your lists, Collections,
+  Statistics, Settings, and the other accounts to switch to.
 - **Content**: the selected timeline.
 - **Detail**: the selected status's thread, a profile, or the media viewer.
 
-*As built* (Batch 3, G83/G23): the sidebar lists My Feed, Activities, Photos,
-Videos, Shorts, News, Search, Direct messages and Lists. The feeds among them
-(My Feed, Photos, Videos, Shorts, and News where the server can pick it out)
-are chosen per account in Settings → Feeds; the last one cannot be switched
-off, and switching off the one on screen moves to the first left. Audio is not
-listed until it plays (G22). Mode ids stay fixed (News is 9) for `--mode`.
+*As built* (Batch 3, G83/G23): the sidebar lists My Feed, Photos, Videos,
+Shorts, Audio, News, Activities, Direct messages, Discover, Search and Lists.
+The feeds among them (My Feed, Photos, Videos, Shorts, Audio, and News where the
+server can pick it out) are chosen per account in Settings → Feeds; the last one
+cannot be switched off, and switching off the one on screen moves to the first
+left. Mode ids stay fixed (News is 9) for `--mode` and the page kept between
+launches; only `Sidebar.order` says where a page is listed.
 
 *As built* (Batch 5, G05/G57): the sidebar's **Saved** section (Bookmarks,
-Favourites) is gone — Saved is a tab of My profile, as on the web and in the
+Favorites) is gone — Saved is a tab of My profile, as on the web and in the
 Apple app. The account row at the bottom is the account menu: My profile,
-Follow requests, Your lists, Settings…, every account (the one showing
+Follow requests, Your lists, Collections, Statistics, Your year, Moderation,
+Bluesky, Focus, Settings…, every account (the one showing
 ticked, an expired one marked, with "Sign in again as …"), Add account… and
 Sign out…. Settings has no row of its own above it. Blocked and muted waits
 for G92.
@@ -138,7 +134,7 @@ never asks which OS it is on.
 - `Palette::forLook` gives each look its own neutrals (WinUI 3 over Mica,
   libadwaita 1.6, the Plasma colour scheme) with the person's accent, every
   text role brought to AA against both grounds whatever the accent (a yellow
-  accent is darkened, keeping its hue). Boost, favourite and bookmark stay
+  accent is darkened, keeping its hue). Boost, favorite and bookmark stay
   Aloha's. `appearance/systemColours` (on by default) switches back to
   Aloha's own palette — kept in `SettingsController`, **not yet offered in
   Settings**. A scheme chosen in the app is pushed to the style hints, so
@@ -228,7 +224,7 @@ content. No custom blur stacks, no reimplemented title bars.
 - Every role defined for light, dark, increased-contrast light and
   increased-contrast dark. Defined once in `Aloha.Design` as a JSON token file
   compiled into the binary, not scattered across QML.
-- The accent is a warm coral-to-amber; boost is green, favourite is amber,
+- The accent is a warm coral-to-amber; boost is green, favorite is amber,
   bookmark is violet — distinct at the smallest size a badge is drawn and
   distinguishable under the common colour-vision deficiencies, verified by the
   contrast test in [12 §5](12-conventions-quality.md).
@@ -266,7 +262,7 @@ theirs.
 
 `onAccent` follows the same rule, measured against the *adjusted* colour, and
 prefers the server's `color-text` only where that passes too. Boost green,
-favourite amber and bookmark violet never move: they carry meaning.
+favorite amber and bookmark violet never move: they carry meaning.
 
 A plain Mastodon, and a Nextcloud with the Theming app off, leave the app's own
 warm accent in place.
@@ -354,7 +350,7 @@ Rules, unchanged from [Apple 05 §3](../../Apple/docs/05-core-ui.md):
   "Always show sensitive media" uncovers it in rows, the Photos grid and
   Shorts, and otherwise one click reveals.
 - **Every action is addressed by status id**, never by a row of one model:
-  like, boost, bookmark, reply, report, translate, poll votes and links work
+  favorite, boost, bookmark, reply, report, translate, poll votes and links work
   the same in Home, the modes, a profile, a saved feed, search results and the
   Post menu, and a change is applied to every list showing that post.
 - **Rich content.** *As built:* the display name and body draw custom emoji;
@@ -464,7 +460,7 @@ confined it to the Mac.
 | Key | Action |
 |---|---|
 | `J` / `K` | Move a focus ring through the posts, scrolling it into view |
-| `L` | Favourite the focused post |
+| `L` | Favorite the focused post |
 | `B` | Boost |
 | `R` | Reply |
 | `D` | Bookmark |
@@ -496,7 +492,7 @@ Unchanged from [Apple 05 §4](../../Apple/docs/05-core-ui.md).
   behind "Show N more replies".
 - Edit history (`/history`) from the status's menu when `edited_at` is set,
   shown as a diff between versions.
-- Favourited-by / boosted-by / quotes / reactions are pushed views.
+- Favorited-by / boosted-by / quotes / reactions are pushed views.
 
 *As built* (`ThreadModel`, `ThreadPane.qml`): the thread is a `TimelineModel`,
 so every entry is the same `StatusRow` every list draws — actions, the post
@@ -508,8 +504,8 @@ more replies", and so does the tail of a top-level branch longer than eight
 (its first three show). A fold opens in place. Opening a thread reads the post
 again (fresh counts, the posting app) and fetches its link card where the
 server left it out. Under the opened post: the full time, "via *app*",
-"Edited *date*" (opens the history), "Liked by / Boosted by N people"
-(each opens a Likes / Boosts list of people), and a reply field that sends by
+"Edited *date*" (opens the history), "Favorited by / Boosted by N people"
+(each opens a Favorites / Boosts list of people), and a reply field that sends by
 the composer's rules — everyone the post names but the reader, the post's
 visibility and warning, the character limit, one idempotency key per text —
 or hands its words to the composer. The edit history lists versions oldest
@@ -528,7 +524,7 @@ Unchanged from [Apple 05 §5](../../Apple/docs/05-core-ui.md).
   `POST /accounts/{id}/follow` and enforces it in the timeline query, not by
   filtering a page), Add to list, Mention, Direct message, Block, Mute (with
   duration and "also mute notifications"), Report, Block domain, Add note.
-- Tabs: Posts · Posts & Replies · Media · Videos · Collections · Stories, the
+- Tabs: Posts · Posts & Replies · Media · Videos · Collections · Shorts, the
   last two where the server has them.
 - Own profile adds Edit profile (`PATCH /accounts/update_credentials`).
   **A Nextcloud with an external identity backend (LDAP, SAML) answers 422 for
@@ -547,7 +543,7 @@ profile asks first, like one from a post. Edit profile (`ProfileEditor`) reads
 `verify_credentials`' source, sends only what changed as multipart, re-encodes
 pictures from pixels (no EXIF or GPS) and can remove the picture and banner;
 when the server owns the name and picture the rest still saves. **Not built:**
-Posts & Replies and Stories tabs; Add to list and Mention from the
+Posts & Replies and Shorts tabs; Add to list and Mention from the
 menu wait for G76 and G46.
 
 ## 7. Notifications
@@ -559,21 +555,21 @@ filter chips across the top backed by `types`/`exclude_types`; unread count from
 `/api/v2/notifications/unread_count`; the read marker via `POST /api/v1/markers`
 and **markers never move backwards**; the policy screen with its five decisions
 and the footnote that on Nextcloud Social **`drop` behaves as `filter`**; the
-requests inbox with per-sender Accept/Dismiss and bulk actions.
+requests inbox with per-sender Accept/Dismiss and bulk actions. The chips are
+All, Mentions, Favorites, Boosts, Follows, Polls, Edits, in the web app's order.
 
 *As built* (Batch 3, G68/G15): the list pages older with `max_id` ten rows
 before the end ("Loading older activities"), below the oldest row's id (v1) or
 its `page_min_id` (v2); a poll adds what is new without dropping older pages.
 "Mark all as read" and "Refresh" sit beside the filter chips (Mark all as read
 only on All). Rows newer than the read marker are tinted and bold, with "You're
-caught up" under the last; see [08 §7](08-notifications-sync.md). The filter
-chips' labels are still untranslated literals.
+caught up" under the last; see [08 §7](08-notifications-sync.md).
 
 *As built* (Batch 4, G67/G64): `NotificationRow` is the one row, used here
 and in the tray popover. The avatar opens the person; the row opens the post,
 or the person where there is none (a follow, a request, a sign-up); a v2 group
 of more than one says "Show all 4 others" and opens "Everyone in this
-activity" (`/api/v2/notifications/:group_key/accounts`, in the Liked by
+activity" (`/api/v2/notifications/:group_key/accounts`, in the Favorited by
 dialog); a mention's row has a menu (right-click, or "⋯" on hover) with Mute
 conversation / Unmute conversation. Rows sit under the web app's day sections,
 Today · This week · Earlier (the web app's "New" heading is not drawn: the
@@ -654,8 +650,8 @@ shown and dead. None is left.
 |---|---|
 | **File** | New Post · New Window · Open Link… · Drafts… · Scheduled Posts… · Close Window · Quit |
 | **Edit** | Undo · Redo · Cut · Copy · Paste · Select All (sent to the focused text field) · Find… · Settings… |
-| **View** | My Feed · Photos · Videos · Shorts · News · Audio (`Ctrl/⌘1`–`6`; each enabled while its feed is in the sidebar) · Activities (`Ctrl/⌘0`) · Refresh (the list on screen) · Toggle Sidebar · Show Columns · Show Trends · Focus · Catch Up · Back (`Ctrl/⌘[`) |
-| **Post** | Reply · Boost · Like · Bookmark · Open · Translate · Copy Link · Copy Text · Open in Browser · Edit Post · Delete & Redraft… · Delete Post… (own posts; asks first) · Report Post… — on the post `J`/`K` are on, else on the one open in the thread pane |
+| **View** | My Feed · Photos · Videos · Shorts (`Ctrl/⌘1`–`4`) · Audio (`Ctrl/⌘6`) · News (`Ctrl/⌘5`), each enabled while its feed is in the sidebar · Activities (`Ctrl/⌘0`) · Refresh (the list on screen) · Toggle Sidebar · Show Columns · Show Trends · Focus · Catch Up · Back (`Ctrl/⌘[`) |
+| **Post** | Reply · Boost · Favorite · Bookmark · Open · Translate · Copy Link · Copy Text · Open in Browser · Edit Post · Delete & Redraft… · Delete Post… (own posts; asks first) · Report Post… — on the post `J`/`K` are on, else on the one open in the thread pane |
 | **Account** | My Profile · Follow Requests (opens Activities, where they wait) · Add Account… · Sign Out… (asks first) |
 | **Window** | Minimise · Mini Timeline · Zoom |
 | **Help** | Keyboard Shortcuts · Go to… (`Ctrl/⌘K`) · About This Server · Report an Issue · About Aloha Social |
@@ -678,7 +674,7 @@ The full design:
 | **File** | New Post · New Window · Open Link… · Open Draft… · Attach from Nextcloud… · Close Window · Quit |
 | **Edit** | Undo · Redo · Cut · Copy · Paste · Paste and Match Style · Select All · Find… |
 | **View** | Home / Photos / Video / Shorts / News / Audio · Notifications · Explore · Density (Compact/Comfortable/Spacious) · Text Size · Theme · Toggle Sidebar · Enter Full Screen |
-| **Post** | Reply · Boost · Favourite · Bookmark · Translate · Copy Link · Open in Browser · Report · Mute Conversation · Edit · Delete |
+| **Post** | Reply · Boost · Favorite · Bookmark · Translate · Copy Link · Open in Browser · Report · Mute Conversation · Edit · Delete |
 | **Account** | Switch to… · My Profile · Activities · Follow Requests · Add Account… · Sign Out |
 | **Window** | Minimise · Zoom · Bring All to Front (macOS) · the open-window list |
 | **Help** | Aloha Social Help · Keyboard Shortcuts · About This Server · Release Notes · Report an Issue |
@@ -719,7 +715,7 @@ platform-specific deltas marked:
   (Live / Frequent / Normal / Battery Saver / Manual, [08 §3](08-notifications-sync.md)).
   *As built* (Batch 4, G65): a **Notifications** tab — "Show desktop
   notifications" (per account), "Tell me about" with eight kinds (Mentions and
-  replies, Follows and follow requests, Likes, Boosts, Polls, New posts, Edits,
+  replies, Follows and follow requests, Favorites, Boosts, Polls, New posts, Edits,
   Notices from your server; per account), Quiet hours from/to in whole hours
   (the person's, not the account's; off, 22:00–07:00 when turned on), and
   "Pause notifications for an hour" / "Resume now". Desktop notification
@@ -731,7 +727,7 @@ platform-specific deltas marked:
   the wrong row. Keywords edited in place with `keywords_attributes[n][…]`,
   removals sent with `_destroy`. Saving refreshes the local store so a new
   filter takes effect over cached content immediately.
-- **Sound** — a tick on a like, a breath of air on a post, a two-note chime for
+- **Sound** — a tick on a favorite, a breath of air on a post, a two-note chime for
   a direct message. Device-local, never sent to the server, off until turned on.
   (The Apple section is "Sound & touch"; there is no haptics here.)
 - **Desktop** *(new)* — start at login, close to tray, tray icon style
@@ -905,8 +901,8 @@ here; GAPS.md numbers name each part.
 - **Search and Discover (G73, G74).** Search has All / People / Hashtags /
   Posts, recent searches on this computer, and "Look up on other servers"
   (resolve only when asked). Discover is a sidebar destination: People
-  (suggestions, directory), Hashtags, Posts, Links. Under Focus (G91) its
-  trends are hidden.
+  (suggestions, directory), Starter packs, Photos, Videos, Hashtags, as on the
+  web, then Posts and Links. Under Focus (G91) its trends are hidden.
 - **Keys (G02, G03, G109, G41).** J/K or the arrows, O/Return, L, B, R, D in
   every list (`ListKeys.js`); Space shows the selected post whole (Quick
   Look, `PeekPopup`); Ctrl+K "Go to…" over modes, menu items and accounts.
@@ -918,7 +914,7 @@ here; GAPS.md numbers name each part.
 - **Appearance (G81).** Colour scheme, and a theme over it: Standard, Warm,
   High contrast (all text 7:1), Dim and Black (dark only) —
   `Palette::withVariant`, tested per look. Density (row padding), serif body
-  text, "Show the numbers" (off until switched on: post, profile and story counts; synced with `/api/v1/social/counts` on
+  text, "Show the numbers" (off until switched on: post, profile and short counts; synced with `/api/v1/social/counts` on
   Nextcloud), reading column width (G113), Play sounds (G42).
 - **Settings.** Storage (G84: post cache and an on-disk image cache with
   Clear cache), About (G85: version, licences with their texts, source,
@@ -936,7 +932,7 @@ here; GAPS.md numbers name each part.
   saved at 2×); Translate thread / Show originals; event cards with Add to
   calendar (an RFC 5545 .ics), Add to Nextcloud Calendar, Take part.
 - **Celebrations (G42).** A small burst when the reader's own press turns
-  on a like or a boost; none under Reduce motion.
+  on a favorite or a boost; none under Reduce motion.
 - **Drag and drop (G110).** A post's address drags out from its time, media
   from its tile; anything dropped on the window starts a post with it.
 - **Focus (G91).** Account menu, tray and View: no numbers, no boosts, no
@@ -971,11 +967,11 @@ here; GAPS.md numbers name each part.
 - **Catch up (G27).** View → Catch Up: My Feed since the visit began, by
   person and kind, newest or most talked about.
 - **Pinned feeds (G26).** Lists, hashtag groups (any / all / none, local),
-  Bookmarks and Favourites pinned after My Feed / Local / Global, shown in
+  Bookmarks and Favorites pinned after My Feed / Local / Global, shown in
   the main column. Not done: another server's public timeline.
 - **Collections (G77)**, **the Bluesky bridge (G89)**, **moderation (G94,
   with its own sign-in for admin scopes, see 03)** and **acting as another
-  account (G11: like, boost, bookmark)** are windows or menu items of their
+  account (G11: favorite, boost, bookmark)** are windows or menu items of their
   own. A merged timeline over several accounts stays out (00 §7).
 - **The Nextcloud Assistant (G97–G99)**, off until switched on in Settings →
   Nextcloud: Rewrite in the composer, Describe in the attachment tray,

@@ -537,8 +537,8 @@ private slots:
     {
         models::Notification group = note(QStringLiteral("12"), models::NotificationKind::Favourite);
         group.groupCount = 5;
-        QCOMPARE(notificationSummary(group), QStringLiteral("bob and 4 others liked your post"));
-        QCOMPARE(notificationSummary(group, false), QStringLiteral("bob and others liked your post"));
+        QCOMPARE(notificationSummary(group), QStringLiteral("bob and 4 others favorited your post"));
+        QCOMPARE(notificationSummary(group, false), QStringLiteral("bob and others favorited your post"));
     }
 
     // ---- G78: filters, in Activities and on the desktop ------------------
@@ -838,13 +838,13 @@ private slots:
         QCOMPARE(d.post.size(), 1);
         QCOMPARE(d.post.first().title, QStringLiteral("4 notifications"));
         // The singular is the English catalogue's, which is not loaded here.
-        QCOMPARE(d.post.first().body, QStringLiteral("2 likes · 1 boosts · 1 follows"));
+        QCOMPARE(d.post.first().body, QStringLiteral("2 favorites · 1 boosts · 1 follows"));
         QCOMPARE(d.post.first().target, QStringLiteral("activities"));
         QVERIFY(!d.post.first().urgent);
         QCOMPARE(d.settled.size(), 3);
         in.showCounts = false;
         QCOMPARE(DesktopNotifier::decide(in).post.first().body,
-                 QStringLiteral("Likes · Boosts · Follows"));
+                 QStringLiteral("Favorites · Boosts · Follows"));
 
         // Quiet hours go first: the digest waits for them to end.
         in.quiet = true;
@@ -872,7 +872,7 @@ private slots:
         d = DesktopNotifier::decide(in);
         QVERIFY(d.bundleDelivered);
         QCOMPARE(d.post.size(), 1);
-        QCOMPARE(d.post.first().body, QStringLiteral("1 likes · 1 boosts"));
+        QCOMPARE(d.post.first().body, QStringLiteral("1 favorites · 1 boosts"));
 
         // One alone is said as itself.
         in.page = {note(QStringLiteral("15"), K::Favourite)};

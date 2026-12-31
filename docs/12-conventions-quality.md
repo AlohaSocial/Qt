@@ -41,7 +41,7 @@
 - Interfaces name the capability (`ImageLoading`, `NotificationService`), never
   `IFoo` and never `…Interface`.
 - **Wire types keep the server's word** (`Status`, `reblog`, `favouritesCount`);
-  UI-facing strings use the product's word (post, boost, favourite). The
+  UI-facing strings use the product's word (post, boost, favorite). The
   translation happens once, in the view model. This is the Apple rule and it is
   what keeps the two clients' code comparable.
 - Files are named for their primary type, one primary type per file.
@@ -160,7 +160,7 @@ It records every request (method, URL, body, bearer, Idempotency-Key) for a
 test to assert on, can refuse every bearer token with 401, can fail every
 status action (and delete, block, mute, the edit history) and refuse a post
 with 422. It serves a small thread tree (post 7) and a branch long enough to
-fold (post 70), posting, link cards, edit history, who liked and boosted,
+fold (post 70), posting, link cards, edit history, who favorited and boosted,
 pin / mute / delete, blocking and muting, and a poll read again.
 
 Batch 3 added: a timeline that pages like a real one (`setTimeline` /
@@ -224,11 +224,11 @@ carefully rather than less.
   the Shorts interaction set acceptable, and it is the direct descendant of the
   Apple app's Switch Control rule.
 - **Reduce Motion**, read from the OS ([05 §3](05-core-ui.md)): every transition
-  has a cross-fade alternative; Shorts auto-advance and the favourite burst are
+  has a cross-fade alternative; Shorts auto-advance and the favorite burst are
   disabled.
 - **Increased contrast** honoured by the colour role definitions, which carry
   high-contrast variants for light and dark.
-- **Differentiate without colour**: boost / favourite / bookmark states carry a
+- **Differentiate without colour**: boost / favorite / bookmark states carry a
   shape change, not only a tint.
 - **High-DPI** at 1×, 1.25×, 1.5×, 2× and mixed-DPI multi-monitor. A window
   dragged between a Retina display and a 1× display must not blur or relayout
@@ -277,7 +277,7 @@ A test target asserts:
   high-contrast dark.
 - Text-on-background contrast for every role pair meets WCAG AA — 4.5:1 for
   body, 3:1 for large text and UI components.
-- The boost / favourite / bookmark tints remain distinguishable under simulated
+- The boost / favorite / bookmark tints remain distinguishable under simulated
   protanopia, deuteranopia and tritanopia.
 - **The server-accent adjustment** ([05 §3](05-core-ui.md)) produces a 4.5:1
   colour or declines, over a corpus of real Nextcloud theming colours including

@@ -76,9 +76,9 @@ private slots:
                      QStringLiteral("Reaction sent"));
         }
         QCOMPARE(noticeAfter([&] { answers_->reply(friends_, QStringLiteral("One more")); }),
-                 QStringLiteral("You have answered this story often enough."));
+                 QStringLiteral("You have answered this short often enough."));
         QCOMPARE(noticeAfter([&] { answers_->reply(MockServer::storyId(9, 1), QStringLiteral("Hello")); }),
-                 QStringLiteral("This story is no longer there."));
+                 QStringLiteral("This short is no longer there."));
         QCOMPARE(replied.count(), 0);
         QVERIFY(!answers_->sending());
     }

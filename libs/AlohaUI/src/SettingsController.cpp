@@ -800,7 +800,7 @@ QVariantList SettingsController::notificationKinds() const
     const QHash<QString, QString> names{
         {QStringLiteral("mentions"), tr("Mentions and replies")},
         {QStringLiteral("follows"),  tr("Follows and follow requests")},
-        {QStringLiteral("likes"),    tr("Likes")},
+        {QStringLiteral("likes"),    tr("Favorites")},
         {QStringLiteral("boosts"),   tr("Boosts")},
         {QStringLiteral("polls"),    tr("Polls")},
         {QStringLiteral("posts"),    tr("New posts")},
@@ -983,7 +983,7 @@ QVariantList SettingsController::capabilityRows() const
     rows.append(row(tr("News mode"), capabilities_.onlyNewsFilter));
     rows.append(row(tr("Adaptive video (HLS)"), capabilities_.hlsLadder));
     rows.append(row(tr("Resume where you left off"), capabilities_.watchPositions));
-    rows.append(row(tr("Stories"), capabilities_.stories));
+    rows.append(row(tr("24-hour shorts"), capabilities_.stories));
     rows.append(row(tr("Collections"), capabilities_.collections));
     rows.append(row(tr("Emoji reactions"), capabilities_.emojiReactions));
     rows.append(row(tr("Quote posts"), capabilities_.quotePosts));

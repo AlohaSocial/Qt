@@ -121,7 +121,7 @@ ServerPageWindow {
 
             PageHeading { text: qsTr("Engagement") }
             Tiles {
-                Tile { value: root.number(page.d.engagement.likes); label: qsTr("Likes") }
+                Tile { value: root.number(page.d.engagement.likes); label: qsTr("Favorites") }
                 Tile { value: root.number(page.d.engagement.boosts); label: qsTr("Boosts") }
                 Tile { value: root.number(page.d.engagement.replies); label: qsTr("Replies") }
                 Tile { value: root.number(page.d.engagement.quotes); label: qsTr("Quotes") }
@@ -198,7 +198,7 @@ ServerPageWindow {
                             textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: [new Date(best.modelData.published_at).toLocaleDateString(Qt.locale(), Locale.ShortFormat),
-                                   qsTr("%n like(s)", "", best.modelData.likes), qsTr("%n boost(s)", "", best.modelData.boosts),
+                                   qsTr("%n favorite(s)", "", best.modelData.likes), qsTr("%n boost(s)", "", best.modelData.boosts),
                                    qsTr("%n reply(s)", "", best.modelData.replies)].join(" · ")
                             color: Theme.tertiaryLabel
                             font.pointSize: Theme.caption

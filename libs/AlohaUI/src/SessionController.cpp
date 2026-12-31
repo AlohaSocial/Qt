@@ -2116,7 +2116,7 @@ void SessionController::runInteraction(const QString& statusId,
     if (!signedIn()) {
         // Reading anonymously, or after the sign-in expired: the action
         // cannot reach the server, so nothing changes and the reason is said.
-        Q_EMIT toast(which == Interaction::Favourite ? tr("Sign in to like posts.")
+        Q_EMIT toast(which == Interaction::Favourite ? tr("Sign in to favorite posts.")
                      : which == Interaction::Boost   ? tr("Sign in to boost posts.")
                                                      : tr("Sign in to bookmark posts."));
         return;
@@ -2140,7 +2140,7 @@ void SessionController::runInteraction(const QString& statusId,
         QString what;
         switch (which) {
         case Interaction::Favourite:
-            what = on ? tr("Couldn't like this post: %1") : tr("Couldn't unlike this post: %1");
+            what = on ? tr("Couldn't favorite this post: %1") : tr("Couldn't remove this post from favorites: %1");
             break;
         case Interaction::Boost:
             what = on ? tr("Couldn't boost this post: %1")
@@ -2697,7 +2697,7 @@ void SessionController::actAs(const QString& localAccountId, const QString& stat
                 }
                 Q_EMIT toast(action == QLatin1String("reblog")     ? tr("Boosted as @%1").arg(handle)
                              : action == QLatin1String("bookmark") ? tr("Bookmarked as @%1").arg(handle)
-                                                                   : tr("Liked as @%1").arg(handle));
+                                                                   : tr("Favorited as @%1").arg(handle));
                 other->deleteLater();
             });
         });

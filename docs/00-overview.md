@@ -104,7 +104,7 @@ Everything in [Apple 00 §5](../../Apple/docs/00-overview.md), except as noted i
 - Composer: text with autocomplete, CWs, visibility, language, replies, threads,
   polls, media with alt text, the three games, the short-post card, the eight
   image adjustments, drafts, scheduled posts.
-- Six media modes, Stories, the shared media viewer.
+- Six media modes, 24-hour shorts, the shared media viewer.
 - Filters v2, domain blocks, blocked/muted management, the moderator surface.
 - **Live updates over WebSocket** where the server has streaming, with polling
   underneath — see [08](08-notifications-sync.md).

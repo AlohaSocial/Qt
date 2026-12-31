@@ -26,7 +26,7 @@ ActivityPub — in a window that looks like it belongs on your desktop.
   vertical shorts, podcasts and news — each with a view made for it.
 - 🧘 **Built to be calm.** Focus mode, Catch up, a break reminder, no counts if you'd
   rather not see them, and a timeline that never jumps under your eyes.
-- ⌨️ **Made for a keyboard and a mouse.** J/K to move, L to like, Space to peek,
+- ⌨️ **Made for a keyboard and a mouse.** J/K to move, L to favorite, Space to peek,
   Ctrl+K to go anywhere, right-click for everything, drag and drop in and out.
 - ☁️ **Best with Nextcloud.** Attach from your Files, back up your account into them,
   start a Talk call, bridge to Bluesky, and — only if you switch it on — let your own
@@ -73,14 +73,14 @@ title bars, menus, controls, fonts, accent colour, light and dark.
 
 - **My Feed** — the people and hashtags you follow, plus Local, Global, *For you*
   and feeds you pin yourself: lists, hashtag groups, bookmarks.
-- **Photos** — a full-bleed grid, as Pixelfed does it, with stories across the top.
+- **Photos** — a full-bleed grid, as Pixelfed does it, with 24-hour shorts across the top.
 - **Videos** — a watch page with *Continue watching*, and a pop-out player that
   floats above your work.
 - **Shorts** — vertical video, one at a time, J and K to move.
 - **Audio** — podcasts and music in a mini player that follows you through the app,
   with your system's media keys and Now Playing.
 - **News** — the links your people are sharing.
-- **Discover, Search, Lists, Direct messages, Activities** — all there.
+- **Activities, Direct messages, Discover, Search, Lists** — all there.
 
 ## Reading that respects your time
 
@@ -113,8 +113,9 @@ title bars, menus, controls, fonts, accent colour, light and dark.
 - Drop a picture or a link anywhere on the window to start a post — or turn on a
   shortcut that opens the composer from any app, or send selected text from the
   macOS Services menu.
-- With Nextcloud: attach from your Files, keep drafts in sync, add a place or a GIF,
-  post a story, and — only when you switch it on — ask your own Nextcloud Assistant to
+- With Nextcloud: attach from your Files, keep drafts in sync with the web and
+  your other devices, add a place or a GIF,
+  post a 24-hour short, and — only when you switch it on — ask your own Nextcloud Assistant to
   proofread, rephrase, describe a picture or summarise a thread.
 
 <br clear="right">
@@ -128,7 +129,7 @@ title bars, menus, controls, fonts, accent colour, light and dark.
 </div>
 
 Themes over your system's look, three densities, serif body text, a reading-column
-width, text from 80 % to 200 %, reduced motion, optional sounds. How many likes,
+width, text from 80 % to 200 %, reduced motion, optional sounds. How many favorites,
 boosts and followers there are stays out of sight until you switch *Show the numbers*
 on. Settings are searchable.
 

@@ -2,9 +2,9 @@
 #pragma once
 
 // G104 — keeps an account's drafts in step with the "Aloha Social/Drafts"
-// folder of its own Nextcloud, where the Apple app keeps them too. What is
-// done about each draft is decided in DraftFile; here is when, over WebDAV,
-// and how it went. One run at a time, one request at a time: the folder is
+// folder of its own Nextcloud, where the web and the other Aloha apps
+// keep them too. What is done about each draft is decided in DraftFile; here
+// is when, over WebDAV, and how it went. One run at a time, one request at a time: the folder is
 // small, and the order is what keeps text from being lost.
 
 #include "aloha/ui/DraftFile.h"
