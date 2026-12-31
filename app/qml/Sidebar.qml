@@ -4,8 +4,9 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// 05 §1 — the feeds; then Search, Discover, Direct messages and Lists; the
-// account menu, with Settings in it, at the bottom.
+// 05 §1 — the feeds; then Activities, Direct messages, Discover, Search and
+// Lists, in the web app's order; the account menu, with Settings in it, at
+// the bottom.
 Rectangle {
     id: root
     /// GNOME: the window buttons on the left, if the person has any there.
@@ -38,8 +39,8 @@ Rectangle {
     //
     // G83 — `feed` names a feed the reader can switch off in Settings →
     // Feeds; those show only while on. The indices are the modes' ids (the
-    // shell and --mode use them) and never change; `order` is how they are
-    // listed. Audio (5) waits for playback (G22) and is listed nowhere.
+    // shell, --mode and the kept place use them) and never change; `order` is
+    // how they are listed.
     property var modes: [
         { name: qsTr("My Feed"),       icon: "home", glyph: "⌂", badge: false, signedIn: false, feed: "home" },
         { name: qsTr("Activities"),    icon: "activities", glyph: "⚑", badge: true,  signedIn: true,  feed: "" },
@@ -53,7 +54,7 @@ Rectangle {
         { name: qsTr("News"),          icon: "news", glyph: "▤", badge: false, signedIn: false, feed: "news" },
         { name: qsTr("Discover"),      icon: "globe", glyph: "◍", badge: false, signedIn: false, feed: "" }
     ]
-    readonly property var order: [0, 1, 2, 3, 4, 5, 9, 6, 10, 7, 8]
+    readonly property var order: [0, 2, 3, 4, 5, 9, 1, 7, 10, 6, 8]
     // Indices into `modes`, named so the shell does not carry magic numbers.
     readonly property int homeMode: 0
     readonly property int notificationsMode: 1
@@ -416,6 +417,12 @@ Rectangle {
             enabled: root.app.signedIn
             onTriggered: root.choose(root.listsMode)
         }
+        MenuItem {
+            visible: root.app.collectionsAvailable
+            height: visible ? implicitHeight : 0
+            text: qsTr("Collections")
+            onTriggered: root.app.showCollections()
+        }
         // G62, G63 — Nextcloud Social's own.
         MenuItem {
             visible: root.app.signedIn && root.app.isNextcloud()
@@ -440,12 +447,6 @@ Rectangle {
             height: visible ? implicitHeight : 0
             text: qsTr("Bluesky")
             onTriggered: root.app.showBluesky()
-        }
-        MenuItem {
-            visible: root.app.collectionsAvailable
-            height: visible ? implicitHeight : 0
-            text: qsTr("Collections")
-            onTriggered: root.app.showCollections()
         }
         // G91 — Focus, from the account menu as from the tray.
         MenuItem {

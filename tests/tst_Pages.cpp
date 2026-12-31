@@ -149,6 +149,7 @@ private:
         a.serverAccountId = QStringLiteral("1");
         a.capabilities.apiBase = a.apiBase;
         a.capabilities.softwareName = QStringLiteral("nextcloud social");
+        a.capabilities.collections = true;
         const QString id = accounts.upsert(a);
         const QString token = QStringLiteral("mock-access-token");
         credentials_->store(QString::fromLatin1(platform::CredentialStore::kTokenService), id, token);
@@ -567,6 +568,8 @@ private Q_SLOTS:
     {
         start();
         Q_EMIT app_->session->modeRequested(10);
+        QTRY_VERIFY(shows(window(), QStringLiteral("Suggested for you")));
+        press(window(), QStringLiteral("Starter packs"));
         QTRY_VERIFY(shows(window(), QStringLiteral("Nextcloud people")));
         picture(window(), QStringLiteral("discover"));
         press(window(), QStringLiteral("Photographers"));
@@ -581,10 +584,46 @@ private Q_SLOTS:
         QTRY_VERIFY(titled(QStringLiteral("Starter packs")) == w);
         QTRY_VERIFY(shows(w, QStringLiteral("Nextcloud people")));
 
+        // The web app's tabs in its order, then the two only this app has.
+        double before = 0;
+        for (const char* name : {"People", "Starter packs", "Photos", "Videos", "Hashtags", "Posts", "Links"}) {
+            const QQuickItem* tab = find(window(), QString::fromUtf8(name), true);
+            QVERIFY2(tab != nullptr, name);
+            QVERIFY2(tab->mapToScene({}).x() > before, name);
+            before = tab->mapToScene({}).x();
+        }
+
         press(window(), QStringLiteral("Videos"));   // the tab, not the feed beside it
         // Two pages of a grid that the first did not fill, and the empty one that ends it.
         QTRY_COMPARE(server_->requestsTo("GET", QStringLiteral("/api/v2/discover/posts")).size(), 3);
         picture(window(), QStringLiteral("discover-videos"));
+    }
+
+    /// The web and Apple apps' names first, then what only this app has.
+    void theAccountMenuIsInOrder()
+    {
+        start();
+        QQuickItem* sidebar = nullptr;
+        walk(window()->contentItem(), [&](QQuickItem* item) {
+            if (item->metaObject()->indexOfMethod("openAccountMenu()") >= 0) {
+                sidebar = item;
+            }
+            return sidebar == nullptr;
+        });
+        QVERIFY(sidebar != nullptr);
+        QVERIFY(QMetaObject::invokeMethod(sidebar, "openAccountMenu"));
+        QTRY_VERIFY(shows(window(), QStringLiteral("My profile")));
+        QTest::qWait(200);
+        picture(window(), QStringLiteral("account-menu"));
+        double above = 0;
+        for (const char* name : {"My profile", "Follow requests", "Your lists", "Collections", "Statistics", "Your year",
+                                 "Bluesky", "Focus", "Settings…", "Add account…", "Sign out…"}) {
+            const QQuickItem* entry = find(window(), QString::fromUtf8(name), true);
+            QVERIFY2(entry != nullptr, name);
+            const double y = entry->mapToScene({}).y();
+            QVERIFY2(y > above, name);
+            above = y;
+        }
     }
 
     void hashtagsAreFeaturedOnOnesOwnProfile()

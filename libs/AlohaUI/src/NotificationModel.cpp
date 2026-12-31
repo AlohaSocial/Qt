@@ -353,7 +353,7 @@ QVariant NotificationModel::data(const QModelIndex& index, int role) const
 QStringList NotificationModel::filterNames()
 {
     return {QObject::tr("All"),       QObject::tr("Mentions"),
-            QObject::tr("Boosts"),    QObject::tr("Favourites"),
+            QObject::tr("Favourites"), QObject::tr("Boosts"),
             QObject::tr("Follows"),   QObject::tr("Polls"),
             QObject::tr("Edits")};
 }

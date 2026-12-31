@@ -40,7 +40,6 @@ ServerPageWindow {
         id: list
         visible: root.slug.length === 0
         automatic: false
-        saysWhenEmpty: true
         onOpened: (slug) => root.choose(slug)
     }
 

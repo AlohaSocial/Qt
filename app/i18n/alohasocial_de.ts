@@ -6932,14 +6932,6 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         </translation>
     </message>
     <message>
-        <source>Show all</source>
-        <translation>Alle anzeigen</translation>
-    </message>
-    <message>
-        <source>Show all starter packs</source>
-        <translation>Alle Starterpakete anzeigen</translation>
-    </message>
-    <message>
         <source>No starter packs</source>
         <translation>Keine Starterpakete</translation>
     </message>

@@ -643,6 +643,19 @@ private slots:
         QCOMPARE(platform::ActionTable::forMenu(QStringLiteral("Help")).size(), 5);
     }
 
+    /// The sidebar's order, each page on the key it has always had.
+    void theViewMenuFollowsTheSidebar()
+    {
+        QStringList pages;
+        for (const platform::ActionSpec& spec : platform::ActionTable::forMenu(QStringLiteral("View")).first(7)) {
+            pages.append(spec.id + u' ' + spec.shortcut.toString(QKeySequence::PortableText));
+        }
+        QCOMPARE(pages, (QStringList{QStringLiteral("view.home Ctrl+1"), QStringLiteral("view.photos Ctrl+2"),
+                                     QStringLiteral("view.video Ctrl+3"), QStringLiteral("view.shorts Ctrl+4"),
+                                     QStringLiteral("view.audio Ctrl+6"), QStringLiteral("view.news Ctrl+5"),
+                                     QStringLiteral("view.notifications Ctrl+0")}));
+    }
+
     void aDisabledMenuItemDoesNothing()
     {
         platform::MenuBar bar;

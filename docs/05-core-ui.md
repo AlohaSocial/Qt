@@ -14,31 +14,27 @@ that a thread, a profile or a saved feed takes the content's place, with a Back
 button; Esc, Alt+Left and the menu's Back do the same. Below 700 px a button in
 the toolbar opens the sidebar over the window.
 
-- **Sidebar**: the modes, with Search as a row among them rather than a field
-  at the top; then Direct messages and Discover; then Lists, My interests and
-  Subscriptions; the account drawer at the bottom.
-- **Account drawer**: My profile, **Activities**, Follow requests, Liked posts,
-  Bookmarks, Archived posts, Statistics, Blocking, Settings, and the other
-  accounts to switch to.
-
-  Activities lives here rather than in the sidebar above: the sidebar is feeds —
-  things to read — and Activities is about you, like everything else in the
-  drawer. It is the one row that answers "what happened to me", so it sits
-  directly under the profile it happened to. ([Apple 05 §1](../../Apple/docs/05-core-ui.md).)
+- **Sidebar**: the web app's order — My Feed, Photos, Videos, Shorts, Activities,
+  Direct messages, Discover — then Search, a row rather than a field at the top,
+  and Lists; the account drawer at the bottom.
+- **Account drawer**: My profile, Follow requests, Your lists, Collections,
+  Statistics, Settings, and the other accounts to switch to.
 - **Content**: the selected timeline.
 - **Detail**: the selected status's thread, a profile, or the media viewer.
 
-*As built* (Batch 3, G83/G23): the sidebar lists My Feed, Activities, Photos,
-Videos, Shorts, News, Search, Direct messages and Lists. The feeds among them
-(My Feed, Photos, Videos, Shorts, and News where the server can pick it out)
-are chosen per account in Settings → Feeds; the last one cannot be switched
-off, and switching off the one on screen moves to the first left. Audio is not
-listed until it plays (G22). Mode ids stay fixed (News is 9) for `--mode`.
+*As built* (Batch 3, G83/G23): the sidebar lists My Feed, Photos, Videos,
+Shorts, Audio, News, Activities, Direct messages, Discover, Search and Lists.
+The feeds among them (My Feed, Photos, Videos, Shorts, Audio, and News where the
+server can pick it out) are chosen per account in Settings → Feeds; the last one
+cannot be switched off, and switching off the one on screen moves to the first
+left. Mode ids stay fixed (News is 9) for `--mode` and the page kept between
+launches; only `Sidebar.order` says where a page is listed.
 
 *As built* (Batch 5, G05/G57): the sidebar's **Saved** section (Bookmarks,
 Favourites) is gone — Saved is a tab of My profile, as on the web and in the
 Apple app. The account row at the bottom is the account menu: My profile,
-Follow requests, Your lists, Settings…, every account (the one showing
+Follow requests, Your lists, Collections, Statistics, Your year, Moderation,
+Bluesky, Focus, Settings…, every account (the one showing
 ticked, an expired one marked, with "Sign in again as …"), Add account… and
 Sign out…. Settings has no row of its own above it. Blocked and muted waits
 for G92.
@@ -559,15 +555,15 @@ filter chips across the top backed by `types`/`exclude_types`; unread count from
 `/api/v2/notifications/unread_count`; the read marker via `POST /api/v1/markers`
 and **markers never move backwards**; the policy screen with its five decisions
 and the footnote that on Nextcloud Social **`drop` behaves as `filter`**; the
-requests inbox with per-sender Accept/Dismiss and bulk actions.
+requests inbox with per-sender Accept/Dismiss and bulk actions. The chips are
+All, Mentions, Favourites, Boosts, Follows, Polls, Edits, in the web app's order.
 
 *As built* (Batch 3, G68/G15): the list pages older with `max_id` ten rows
 before the end ("Loading older activities"), below the oldest row's id (v1) or
 its `page_min_id` (v2); a poll adds what is new without dropping older pages.
 "Mark all as read" and "Refresh" sit beside the filter chips (Mark all as read
 only on All). Rows newer than the read marker are tinted and bold, with "You're
-caught up" under the last; see [08 §7](08-notifications-sync.md). The filter
-chips' labels are still untranslated literals.
+caught up" under the last; see [08 §7](08-notifications-sync.md).
 
 *As built* (Batch 4, G67/G64): `NotificationRow` is the one row, used here
 and in the tray popover. The avatar opens the person; the row opens the post,
@@ -654,7 +650,7 @@ shown and dead. None is left.
 |---|---|
 | **File** | New Post · New Window · Open Link… · Drafts… · Scheduled Posts… · Close Window · Quit |
 | **Edit** | Undo · Redo · Cut · Copy · Paste · Select All (sent to the focused text field) · Find… · Settings… |
-| **View** | My Feed · Photos · Videos · Shorts · News · Audio (`Ctrl/⌘1`–`6`; each enabled while its feed is in the sidebar) · Activities (`Ctrl/⌘0`) · Refresh (the list on screen) · Toggle Sidebar · Show Columns · Show Trends · Focus · Catch Up · Back (`Ctrl/⌘[`) |
+| **View** | My Feed · Photos · Videos · Shorts (`Ctrl/⌘1`–`4`) · Audio (`Ctrl/⌘6`) · News (`Ctrl/⌘5`), each enabled while its feed is in the sidebar · Activities (`Ctrl/⌘0`) · Refresh (the list on screen) · Toggle Sidebar · Show Columns · Show Trends · Focus · Catch Up · Back (`Ctrl/⌘[`) |
 | **Post** | Reply · Boost · Like · Bookmark · Open · Translate · Copy Link · Copy Text · Open in Browser · Edit Post · Delete & Redraft… · Delete Post… (own posts; asks first) · Report Post… — on the post `J`/`K` are on, else on the one open in the thread pane |
 | **Account** | My Profile · Follow Requests (opens Activities, where they wait) · Add Account… · Sign Out… (asks first) |
 | **Window** | Minimise · Mini Timeline · Zoom |
@@ -905,8 +901,8 @@ here; GAPS.md numbers name each part.
 - **Search and Discover (G73, G74).** Search has All / People / Hashtags /
   Posts, recent searches on this computer, and "Look up on other servers"
   (resolve only when asked). Discover is a sidebar destination: People
-  (suggestions, directory), Hashtags, Posts, Links. Under Focus (G91) its
-  trends are hidden.
+  (suggestions, directory), Starter packs, Photos, Videos, Hashtags, as on the
+  web, then Posts and Links. Under Focus (G91) its trends are hidden.
 - **Keys (G02, G03, G109, G41).** J/K or the arrows, O/Return, L, B, R, D in
   every list (`ListKeys.js`); Space shows the selected post whole (Quick
   Look, `PeekPopup`); Ctrl+K "Go to…" over modes, menu items and accounts.

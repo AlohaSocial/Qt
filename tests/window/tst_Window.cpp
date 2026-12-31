@@ -410,6 +410,84 @@ private slots:
         app_->shot(QStringLiteral("mode-%1").arg(mode));
     }
 
+    /// The web app's order, from the top; and each row opens its own page.
+    void theSidebarListsThePagesInOrder()
+    {
+        start();
+        QQuickItem* sidebar = app_->item(QStringLiteral("sidebar"));
+        const QList<std::pair<QString, int>> pages{
+            {QStringLiteral("My Feed"), 0},         {QStringLiteral("Photos"), 2},   {QStringLiteral("Videos"), 3},
+            {QStringLiteral("Shorts"), 4},          {QStringLiteral("Activities"), 1},
+            {QStringLiteral("Direct messages"), 7}, {QStringLiteral("Discover"), 10}, {QStringLiteral("Search"), 6},
+            {QStringLiteral("Lists"), 8}};
+        app_->shot(QStringLiteral("sidebar-order"));
+        double above = 0;
+        for (const auto& [name, mode] : pages) {
+            QQuickItem* row = nullptr;
+            for (QQuickItem* i : WindowApp::items(sidebar)) {
+                if (i->isVisible() && WindowApp::accessibleRole(i) == QAccessible::Button
+                    && (WindowApp::accessibleName(i) == name
+                        || WindowApp::accessibleName(i).startsWith(name + QStringLiteral(", ")))) {
+                    row = i;
+                    break;
+                }
+            }
+            QVERIFY2(row != nullptr, qPrintable(name));
+            const double y = row->mapToScene({}).y();
+            QVERIFY2(y > above, qPrintable(name));
+            above = y;
+            app_->click(row);
+            QCOMPARE(sidebar->property("currentMode").toInt(), mode);
+        }
+    }
+
+    /// What is kept between launches is the page, not its place in the list.
+    void theKeptPageOpensAgain()
+    {
+        start();
+        QQuickItem* sidebar = app_->item(QStringLiteral("sidebar"));
+        app_->session->settings()->setRestorePlace(true);
+        for (const auto& [name, mode] : {std::pair{QStringLiteral("Activities"), 1}, std::pair{QStringLiteral("Search"), 6},
+                                         std::pair{QStringLiteral("Discover"), 10}}) {
+            app_->session->settings()->setPlace(QStringLiteral("mode"), mode);
+            app_->eval(QStringLiteral("window.placeRestored = false"));
+            app_->eval(QStringLiteral("window.restorePlace()"));
+            QCOMPARE(sidebar->property("currentMode").toInt(), mode);
+            QCOMPARE(app_->eval(QStringLiteral("sidebar.modes[sidebar.currentMode].name")).toString(), name);
+        }
+    }
+
+    void theAccountMenuIsInOrder()
+    {
+        start();
+        app_->eval(QStringLiteral("sidebar.openAccountMenu()"));
+        QTRY_VERIFY(app_->named(QStringLiteral("My profile")) != nullptr);
+        QTest::qWait(200);
+        app_->shot(QStringLiteral("account-menu"));
+        double above = 0;
+        for (const char* name : {"My profile", "Follow requests", "Your lists", "Focus", "Settings…", "Add account…",
+                                 "Sign out…"}) {
+            QQuickItem* entry = app_->named(QString::fromUtf8(name), QAccessible::MenuItem);
+            QVERIFY2(entry != nullptr, name);
+            const double y = entry->mapToScene({}).y();
+            QVERIFY2(y > above, name);
+            above = y;
+        }
+    }
+
+    void theActivitiesFiltersAreInOrder()
+    {
+        start();
+        app_->eval(QStringLiteral("window.showMode(1)"));
+        double before = 0;
+        for (const char* name : {"All", "Mentions", "Favourites", "Boosts", "Follows", "Polls", "Edits"}) {
+            QQuickItem* chip = nullptr;
+            QTRY_VERIFY2((chip = app_->named(QString::fromUtf8(name), QAccessible::RadioButton)) != nullptr, name);
+            QTRY_VERIFY2(chip->mapToScene({}).x() > before, name);
+            before = chip->mapToScene({}).x();
+        }
+    }
+
     void theSidebarIsWalkedWithTheArrows()
     {
         start();
@@ -419,7 +497,6 @@ private slots:
         QVERIFY(home != nullptr);
         home->forceActiveFocus(Qt::TabFocusReason);
         app_->shot(QStringLiteral("sidebar-ring"));
-        QTest::keyClick(app_->window, Qt::Key_Down);
         QTest::keyClick(app_->window, Qt::Key_Down);
         QCOMPARE(app_->window->activeFocusItem(), photos);
         QCOMPARE(app_->item(QStringLiteral("sidebar"))->property("currentMode").toInt(), 0);

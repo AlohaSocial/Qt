@@ -6,7 +6,9 @@ import QtQuick.Layouts
 import "ListKeys.js" as ListKeys
 
 // G74 — Discover: people to follow (the server's suggestions and its
-// profile directory), the hashtags, posts and links being shared now.
+// profile directory), its starter packs, the photos and videos people look
+// at and the hashtags being used, in the web app's order; then the posts and
+// links being shared now.
 Item {
     id: root
     readonly property var search: session.search
@@ -30,7 +32,7 @@ Item {
             Layout.fillWidth: true
             Layout.margins: Theme.s3
             Layout.bottomMargin: 0
-            visible: desktop.focusMode && tabs.currentIndex > 0
+            visible: desktop.focusMode && tabs.currentIndex >= tabs.firstTrend
             text: qsTr("Trends are hidden while Focus is on.")
             color: Theme.secondaryLabel
             font.pointSize: Theme.footnote
@@ -40,13 +42,26 @@ Item {
             id: tabs
             Layout.fillWidth: true
             Layout.margins: Theme.s3
-            TabButton { text: qsTr("People") }
-            TabButton { text: qsTr("Hashtags") }
-            TabButton { text: qsTr("Posts") }
-            TabButton { text: qsTr("Links") }
+            /// People and Starter packs are no trends.
+            readonly property int firstTrend: 2
+            /// What the names leave free, for each tab; without any, the bar
+            /// scrolls and no name is cut short.
+            readonly property real spare: {
+                let names = 0, shown = 0
+                for (const tab of tabs.contentChildren) {
+                    if (tab.visible) { names += tab.implicitWidth; shown += 1 }
+                }
+                return Math.max(0, (tabs.availableWidth - names - tabs.spacing * (shown - 1)) / shown)
+            }
+            component Tab: TabButton { width: visible ? implicitWidth + tabs.spare : 0 }
+            Tab { text: qsTr("People") }
+            Tab { text: qsTr("Starter packs"); visible: session.pages.available }
             // What people are looking at: Nextcloud Social's own ranking.
-            TabButton { text: qsTr("Photos"); visible: root.pictures; width: visible ? undefined : 0 }
-            TabButton { text: qsTr("Videos"); visible: root.pictures; width: visible ? undefined : 0 }
+            Tab { text: qsTr("Photos"); visible: root.pictures }
+            Tab { text: qsTr("Videos"); visible: root.pictures }
+            Tab { text: qsTr("Hashtags") }
+            Tab { text: qsTr("Posts") }
+            Tab { text: qsTr("Links") }
         }
 
         StackLayout {
@@ -61,16 +76,6 @@ Item {
                 ColumnLayout {
                     width: parent.width
                     spacing: 0
-                    SearchSection {
-                        Layout.fillWidth: true
-                        visible: packs.visible && !!packs.packs
-                        title: qsTr("Starter packs")
-                    }
-                    StarterPacks {
-                        id: packs
-                        atMost: 3
-                        onOpened: (slug) => session.pages.open("starter-packs", { pack: slug })
-                    }
                     SearchSection {
                         Layout.fillWidth: true
                         visible: root.search.suggestions.count > 0
@@ -149,6 +154,18 @@ Item {
                 }
             }
 
+            ScrollView {
+                clip: true
+                contentWidth: availableWidth
+                StarterPacks {
+                    width: parent.width
+                    onOpened: (slug) => session.pages.open("starter-packs", { pack: slug })
+                }
+            }
+
+            PopularMedia { kind: "image"; onOpenStatus: (id) => root.openStatus(id) }
+            PopularMedia { kind: "video"; onOpenStatus: (id) => root.openStatus(id) }
+
             // Hashtags being used now.
             ListView {
                 clip: true
@@ -206,9 +223,6 @@ Item {
                     font.pointSize: Theme.footnote
                 }
             }
-
-            PopularMedia { kind: "image"; onOpenStatus: (id) => root.openStatus(id) }
-            PopularMedia { kind: "video"; onOpenStatus: (id) => root.openStatus(id) }
         }
     }
 }

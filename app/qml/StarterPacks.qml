@@ -5,17 +5,13 @@ import QtQuick.Controls
 import QtQuick.Layouts
 
 // The starter packs a server offers: a name, what it is for, and how many
-// people are in it. Nothing at all where there are none, unless the list is
-// a page of its own.
+// people are in it; a line saying so where there are none.
 ServerSection {
     id: root
-    /// How many are shown before "Show all"; 0 for all of them.
-    property int atMost: 0
-    property bool saysWhenEmpty: false
     property var packs: null
     signal opened(string slug)
 
-    visible: session.pages.available && (root.saysWhenEmpty || root.packs === null || root.packs.length > 0)
+    visible: session.pages.available
     onLoadRequested: root.ask(session.pages.starterPacks(), (data) => root.packs = data)
     onCleared: root.packs = null
 
@@ -26,7 +22,7 @@ ServerSection {
     }
 
     Repeater {
-        model: !root.packs ? [] : root.atMost > 0 ? root.packs.slice(0, root.atMost) : root.packs
+        model: root.packs || []
         delegate: ItemDelegate {
             id: pack
             required property var modelData
@@ -70,16 +66,9 @@ ServerSection {
             }
         }
     }
-    Button {
-        visible: root.atMost > 0 && !!root.packs && root.packs.length > root.atMost
-        text: qsTr("Show all")
-        Accessible.name: qsTr("Show all starter packs")
-        flat: true
-        onClicked: session.pages.open("starter-packs")
-    }
     ColumnLayout {
         Layout.fillWidth: true
-        visible: root.saysWhenEmpty && !!root.packs && root.packs.length === 0
+        visible: !!root.packs && root.packs.length === 0
         PageHeading { text: qsTr("No starter packs") }
         SettingsHint { text: qsTr("Your administrator hasn't put any together yet.") }
     }
