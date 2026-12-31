@@ -2401,19 +2401,19 @@
     </message>
     <message>
         <source>Asking the Aloha Directory…</source>
-        <translation>Aloha-Verzeichnis wird gefragt …</translation>
+        <translation>Aloha Directory wird gefragt …</translation>
     </message>
     <message>
         <source>The Aloha Directory could not be reached.</source>
-        <translation>Das Aloha-Verzeichnis ist nicht erreichbar.</translation>
+        <translation>Das Aloha Directory ist nicht erreichbar.</translation>
     </message>
     <message>
         <source>The Aloha Directory lists no server with free accounts right now. Please look again later.</source>
-        <translation>Im Aloha-Verzeichnis steht gerade kein Server mit kostenlosen Konten. Schau bitte später noch einmal nach.</translation>
+        <translation>Im Aloha Directory steht gerade kein Server mit kostenlosen Konten. Schau bitte später noch einmal nach.</translation>
     </message>
     <message>
         <source>Open the Aloha Directory</source>
-        <translation>Aloha-Verzeichnis öffnen</translation>
+        <translation>Aloha Directory öffnen</translation>
     </message>
     <message>
         <source>Find a Mastodon server</source>
