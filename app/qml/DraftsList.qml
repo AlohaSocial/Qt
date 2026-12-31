@@ -212,7 +212,7 @@ ColumnLayout {
                     // G104 — what a sync between two devices left to say.
                     SettingsHint {
                         visible: !!entry.modelData.conflictCopy
-                        text: qsTr("Changed on two devices at once. This is the older version, kept so nothing is lost.")
+                        text: qsTr("Changed in two places at once. This is the older version, kept so nothing is lost.")
                     }
                     SettingsHint {
                         visible: entry.modelData.attachmentsLeft > 0
