@@ -52,7 +52,11 @@ public:
 
     /// Registers the app if needed, opens the browser, waits for the
     /// redirect, exchanges the code, and verifies the token.
-    void start(const QUrl& apiBase, const QString& instanceHost);
+    ///
+    /// With `signupPage`, the browser goes to that page of the same server
+    /// first: Aloha Social takes the authorisation request along (its
+    /// `return`) and comes back to it once the account exists.
+    void start(const QUrl& apiBase, const QString& instanceHost, const QUrl& signupPage = {});
     void cancel();
 
     [[nodiscard]] bool isRunning() const { return running_; }
@@ -83,6 +87,7 @@ private:
     LoopbackReceiver* receiver_ = nullptr;
 
     QUrl apiBase_;
+    QUrl signupPage_;
     QString host_;
     AuthorisationServer endpoints_;
     ClientRegistration registration_;

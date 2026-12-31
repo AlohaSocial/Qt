@@ -42,6 +42,10 @@ struct Instance {
     int  statusCount = 0;
     bool registrationsEnabled = false;
     bool approvalRequired     = false;
+    /// Where an account is created, in a browser. Empty when the server
+    /// takes nobody or does not say.
+    QUrl registrationUrl;
+    QString contactEmail;
 
     /// 08 §1 — an empty urls object is Nextcloud Social saying "do not wait
     /// for a socket". Absent here means exactly that.

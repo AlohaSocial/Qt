@@ -114,6 +114,10 @@ the job.
   offers one.
 - The update check contacts one host, api.github.com, stated in Settings →
   About, and can be turned off. Only the packages for direct download have it.
+- "Find a server with free accounts" asks directory.aloha.social for its list
+  ([03 §10](03-auth-and-accounts.md)), when that page is opened and at no other
+  time. The request carries the app's name and version, and nothing about the
+  person. A server is asked for its own details when somebody looks at it.
 - The Nextcloud Desktop account lookup ([03 §9](03-auth-and-accounts.md)) reads
   one local file and contacts nothing.
 

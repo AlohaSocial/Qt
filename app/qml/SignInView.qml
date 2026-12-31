@@ -4,11 +4,12 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// G06, 03 §10 — the whole of signing in: one field, one button, then the
-// server's own page in the browser. Exactly one thing here is prominent,
-// Continue; everything else is small, muted text. The content area when
-// nothing is signed in; the body of the sign-in dialog for another account
-// (G04) or an expired one.
+// G06, 03 §10 — the first screen: what this app is, and three ways to start:
+// an account that exists, a server with free accounts, a server of one's own.
+// Signing in is one field and one button, then the server's own page in the
+// browser. The content area when nothing is signed in; the body of the
+// sign-in dialog for another account (G04) or an expired one, which begin at
+// the field.
 Item {
     id: root
 
@@ -16,6 +17,8 @@ Item {
     property var flow: null
     /// session.pledge — Continue agrees to the community rules (G95).
     property var pledge: null
+    /// session.serverFinder.
+    property var finder: null
     /// The window's own screen, not a dialog over it: offers reading a
     /// server without an account, and a Cancel of its own while waiting.
     property bool standalone: false
@@ -27,11 +30,40 @@ Item {
     readonly property bool working: root.flow !== null && root.flow.working
     readonly property string purpose: root.flow ? root.flow.purpose : "first"
     property bool copied: false
+    /// "choose" (the three ways), "signIn" (the field) or "find" (servers).
+    property string page: "choose"
+    readonly property bool showsServer: root.page === "find" && find.showsOne
 
     implicitWidth: 440
     implicitHeight: column.implicitHeight + Theme.s6 * 2
 
-    function focusField() { if (!root.working) field.forceActiveFocus() }
+    function focusField() { if (!root.working && root.page === "signIn") field.forceActiveFocus() }
+
+    function turnTo(page) {
+        root.page = page
+        scroll.contentY = 0
+        root.focusField()
+        if (page === "find") {
+            root.finder.showList()
+            root.finder.load()
+        }
+    }
+
+    function goBack() {
+        if (root.showsServer) root.finder.showList()
+        else root.turnTo(root.purpose === "add" && root.page === "find" ? "signIn" : "choose")
+    }
+
+    function createAccount(domain) {
+        if (root.working) return
+        if (root.pledge) root.pledge.accept()
+        root.copied = false
+        // The same page as signing in: it says what it is waiting for, and
+        // what went wrong.
+        root.turnTo("signIn")
+        field.text = domain
+        root.flow.createAccountAt(domain)
+    }
 
     function submit(look) {
         if (root.working) return
@@ -51,22 +83,11 @@ Item {
         target: root.flow
         function onStarted(address) {
             field.text = address
+            root.page = root.purpose === "first" && address.length === 0 ? "choose" : "signIn"
             manualField.text = ""
             advanced.shown = false
             root.copied = false
         }
-    }
-
-    CommunityRulesDialog {
-        id: rulesDialog
-        parent: Overlay.overlay
-        anchors.centerIn: parent
-    }
-    AccountHelpDialog {
-        id: accountHelp
-        parent: Overlay.overlay
-        anchors.centerIn: parent
-        onLinkRequested: (address) => session.openContentLink(address)
     }
 
     /// A small text button: the second thing to do, never the first.
@@ -94,10 +115,20 @@ Item {
             ColumnLayout {
                 id: column
                 anchors.centerIn: parent
-                width: Math.min(360, parent.width - Theme.s5 * 2)
+                width: Math.min(root.page === "signIn" ? 360 : 420, parent.width - Theme.s5 * 2)
                 spacing: Theme.s3
 
+                QuietButton {
+                    // Where the choices were: nothing to go back to while
+                    // the browser is out, or for an expired sign-in.
+                    visible: !root.working && (root.page === "find"
+                             || (root.page === "signIn" && root.purpose === "first"))
+                    text: "‹ " + qsTr("Back")
+                    Accessible.name: qsTr("Back")
+                    onClicked: root.goBack()
+                }
                 Image {
+                    visible: !root.showsServer
                     Layout.alignment: Qt.AlignHCenter
                     Layout.preferredWidth: 64
                     Layout.preferredHeight: 64
@@ -107,10 +138,13 @@ Item {
                 }
                 Text {
                     Layout.fillWidth: true
+                    visible: !root.showsServer
                     horizontalAlignment: Text.AlignHCenter
-                    text: root.purpose === "again" ? qsTr("Sign in again")
+                    text: root.page === "choose" ? qsTr("A calmer and better social network")
+                        : root.page === "find" ? qsTr("Servers with free accounts")
+                        : root.purpose === "again" ? qsTr("Sign in again")
                         : root.purpose === "add" ? qsTr("Add account")
-                        : qsTr("A calmer client for the social web.")
+                        : qsTr("Sign in to your server")
                     textFormat: Text.PlainText
                     color: Theme.label
                     font.pointSize: Theme.title3
@@ -119,6 +153,67 @@ Item {
                     Accessible.role: Accessible.Heading
                     Accessible.name: text
                 }
+                Text {
+                    Layout.fillWidth: true
+                    visible: root.page === "choose"
+                    horizontalAlignment: Text.AlignHCenter
+                    text: qsTr("A client for the social web")
+                    textFormat: Text.PlainText
+                    color: Theme.secondaryLabel
+                    font.pointSize: Theme.body
+                    wrapMode: Text.Wrap
+                }
+
+                // -- The three ways to start ------------------------------
+                Text {
+                    Layout.fillWidth: true
+                    Layout.topMargin: Theme.s2
+                    visible: root.page === "choose"
+                    horizontalAlignment: Text.AlignHCenter
+                    text: qsTr("Your account lives on a server, and all the servers are connected: from any of "
+                               + "them you can follow and talk to people on all the others.")
+                    textFormat: Text.PlainText
+                    color: Theme.secondaryLabel
+                    font.pointSize: Theme.footnote
+                    wrapMode: Text.Wrap
+                }
+                ChoiceButton {
+                    Layout.fillWidth: true
+                    Layout.topMargin: Theme.s2
+                    visible: root.page === "choose"
+                    picture: "person"
+                    label: qsTr("I have an account")
+                    detail: qsTr("Sign in to your Aloha Social or Mastodon server.")
+                    onClicked: root.turnTo("signIn")
+                }
+                ChoiceButton {
+                    Layout.fillWidth: true
+                    visible: root.page === "choose"
+                    picture: "search"
+                    label: qsTr("Find a server with free accounts")
+                    detail: qsTr("No account yet? See who offers one, and pick a server you like.")
+                    onClicked: root.turnTo("find")
+                }
+                ChoiceButton {
+                    Layout.fillWidth: true
+                    visible: root.page === "choose"
+                    picture: "home"
+                    label: qsTr("Run your own server")
+                    detail: qsTr("Read how to host Aloha Social yourself.")
+                    leadsTo: "external"
+                    onClicked: session.openContentLink("https://aloha.social/docs/admin/")
+                }
+
+                FindServer {
+                    id: find
+                    Layout.fillWidth: true
+                    visible: root.page === "find"
+                    finder: root.finder
+                    onCreateRequested: (domain) => root.createAccount(domain)
+                    onLinkRequested: (address) => session.openContentLink(address)
+                    onPageTurned: scroll.contentY = 0
+                }
+
                 // Whose sign-in this is, so the page that follows is not a
                 // surprise, and so it is clear nothing was lost.
                 Text {
@@ -138,6 +233,7 @@ Item {
                     id: field
                     Layout.fillWidth: true
                     Layout.topMargin: Theme.s2
+                    visible: root.page === "signIn"
                     enabled: !root.working
                     placeholderText: qsTr("cloud.example.com or @you@cloud.example.com")
                     selectByMouse: true
@@ -151,7 +247,7 @@ Item {
                 Text {
                     id: errorLine
                     Layout.fillWidth: true
-                    visible: root.failed && text.length > 0
+                    visible: root.page === "signIn" && root.failed && text.length > 0
                     text: root.flow ? root.flow.errorMessage : ""
                     textFormat: Text.PlainText
                     color: Theme.destructive
@@ -166,6 +262,7 @@ Item {
                 Button {
                     id: continueButton
                     Layout.fillWidth: true
+                    visible: root.page === "signIn"
                     highlighted: true
                     text: root.working ? qsTr("Connecting…") : qsTr("Continue")
                     onClicked: root.submit(false)
@@ -181,10 +278,22 @@ Item {
                     }
                 }
 
+                Text {
+                    Layout.fillWidth: true
+                    visible: root.page === "signIn" && !root.working
+                    horizontalAlignment: Text.AlignHCenter
+                    text: qsTr("Your server's own page opens in the browser. You type your login and password "
+                               + "there, never in this app, and come straight back.")
+                    textFormat: Text.PlainText
+                    color: Theme.secondaryLabel
+                    font.pointSize: Theme.caption
+                    wrapMode: Text.Wrap
+                }
+
                 // -- Waiting ------------------------------------------------
                 ColumnLayout {
                     Layout.fillWidth: true
-                    visible: root.working
+                    visible: root.page === "signIn" && root.working
                     spacing: Theme.s1
                     Text {
                         Layout.fillWidth: true
@@ -192,6 +301,9 @@ Item {
                         horizontalAlignment: Text.AlignHCenter
                         text: root.flow && root.flow.browserDidNotOpen
                               ? qsTr("Your browser didn't open. Copy the link and open it yourself, then come back here.")
+                              : root.flow && root.flow.creatingAccount
+                              ? qsTr("Create your account in the browser and you'll come straight back here. "
+                                     + "If the server has to approve it first, sign in here once it is ready.")
                               : qsTr("Finish in the browser and you'll come straight back here.")
                         textFormat: Text.PlainText
                         color: Theme.secondaryLabel
@@ -219,7 +331,7 @@ Item {
                 // -- For whoever runs the server ---------------------------
                 ColumnLayout {
                     Layout.fillWidth: true
-                    visible: root.failed
+                    visible: root.page === "signIn" && root.failed
                     spacing: 0
                     QuietButton {
                         visible: root.flow !== null && root.flow.offersServerSnippet
@@ -264,6 +376,7 @@ Item {
                 Text {
                     Layout.fillWidth: true
                     Layout.topMargin: Theme.s3
+                    visible: root.page === "signIn"
                     horizontalAlignment: Text.AlignHCenter
                     text: qsTr("Works with Nextcloud and Mastodon servers.")
                     textFormat: Text.PlainText
@@ -271,39 +384,15 @@ Item {
                     font.pointSize: Theme.caption
                     wrapMode: Text.Wrap
                 }
-                // The whole line is the button: a link inside running text
-                // is too small a target.
-                AbstractButton {
-                    id: rulesLink
+                CommunityRulesLine {
                     Layout.alignment: Qt.AlignHCenter
                     Layout.maximumWidth: column.width
-                    padding: Theme.s1
-                    onClicked: rulesDialog.open()
-                    Accessible.role: Accessible.Link
-                    Accessible.name: rulesText.plain
-                    HoverHandler { cursorShape: Qt.PointingHandCursor }
-                    background: Rectangle {
-                        radius: 4
-                        color: "transparent"
-                        border.width: rulesLink.visualFocus ? 2 : 0
-                        border.color: Theme.accent
-                    }
-                    contentItem: Text {
-                        id: rulesText
-                        readonly property string plain: qsTr("By continuing you agree to the %1.")
-                                                            .arg(qsTr("community rules"))
-                        horizontalAlignment: Text.AlignHCenter
-                        text: qsTr("By continuing you agree to the %1.")
-                                  .arg("<font color=\"" + Theme.accent + "\">" + qsTr("community rules") + "</font>")
-                        textFormat: Text.StyledText
-                        color: Theme.secondaryLabel
-                        font.pointSize: Theme.caption
-                        wrapMode: Text.Wrap
-                    }
+                    visible: root.page === "signIn"
                 }
                 QuietButton {
                     id: whatIsAServer
                     Layout.alignment: Qt.AlignHCenter
+                    visible: root.page === "signIn"
                     text: qsTr("What's a server?")
                     onClicked: serverPopup.open()
                     Popup {
@@ -325,13 +414,13 @@ Item {
                 }
                 QuietButton {
                     Layout.alignment: Qt.AlignHCenter
-                    visible: root.purpose !== "again"
+                    visible: root.page === "signIn" && root.purpose !== "again" && !root.working
                     text: qsTr("Don't have an account yet?")
-                    onClicked: accountHelp.open()
+                    onClicked: root.turnTo("find")
                 }
                 QuietButton {
                     Layout.alignment: Qt.AlignHCenter
-                    visible: root.standalone && root.purpose === "first" && !root.working
+                    visible: root.page === "signIn" && root.standalone && root.purpose === "first" && !root.working
                     text: qsTr("Read without signing in")
                     onClicked: root.submit(true)
                 }

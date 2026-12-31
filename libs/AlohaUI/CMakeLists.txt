@@ -68,6 +68,7 @@ aloha_library(AlohaUI
         src/AccountsModel.cpp
         src/SafetyPledge.cpp
         src/SignInController.cpp
+        src/ServerFinder.cpp
         src/ProfileEditor.cpp
     HEADERS
         include/aloha/ui/TimelineModel.h
@@ -133,6 +134,7 @@ aloha_library(AlohaUI
         include/aloha/ui/AccountsModel.h
         include/aloha/ui/SafetyPledge.h
         include/aloha/ui/SignInController.h
+        include/aloha/ui/ServerFinder.h
         include/aloha/ui/ProfileEditor.h
     LINK AlohaModels AlohaHTML AlohaNetwork AlohaStore AlohaPlatform AlohaDesign AlohaIntelligence Qt6::Quick Qt6::Gui Qt6::Sql Qt6::Widgets)
 

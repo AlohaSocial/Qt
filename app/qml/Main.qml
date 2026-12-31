@@ -492,6 +492,7 @@ ApplicationWindow {
             id: dialogSignIn
             flow: window.app.signInFlow
             pledge: window.app.pledge
+            finder: window.app.serverFinder
         }
         footer: DialogButtonBox {
             Button {
@@ -1584,6 +1585,7 @@ ApplicationWindow {
                 visible: window.showSignIn
                 flow: window.app.signInFlow
                 pledge: window.app.pledge
+                finder: window.app.serverFinder
                 standalone: true
             }
 
