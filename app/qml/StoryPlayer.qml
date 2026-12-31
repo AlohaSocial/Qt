@@ -157,7 +157,7 @@ Popup {
                 visible: root.own
                 text: qsTr("End now")
                 contentItem: Icon { name: "trash"; fallback: "✕"; size: 16; color: "white" }
-                Accessible.name: qsTr("End this story now")
+                Accessible.name: qsTr("End this short now")
                 onClicked: endIt.open()
             }
             ToolButton {
@@ -231,7 +231,7 @@ Popup {
             anchors.centerIn: parent
             modal: true
             width: 320
-            title: qsTr("End this story?")
+            title: qsTr("End this short?")
             standardButtons: Dialog.Yes | Dialog.Cancel
             Component.onCompleted: endIt.standardButton(Dialog.Yes).text = qsTr("End now")
             contentItem: Text {

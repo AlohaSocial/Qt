@@ -116,7 +116,7 @@ Dialog {
     modal: true
     // A click beside it must not lose what was made.
     closePolicy: root.busy ? Popup.NoAutoClose : Popup.CloseOnEscape
-    title: qsTr("New story")
+    title: qsTr("New short")
 
     ListModel { id: stickers }
 
@@ -424,7 +424,7 @@ Dialog {
                         verticalAlignment: TextEdit.AlignTop
                         wrapMode: TextEdit.Wrap
                         onTextChanged: if (length > root.textLimit) remove(root.textLimit, length)
-                        Accessible.name: qsTr("Text of the story")
+                        Accessible.name: qsTr("Text of the short")
                     }
                     Text {
                         textFormat: Text.PlainText
@@ -579,7 +579,7 @@ Dialog {
                 Text {
                     Layout.fillWidth: true
                     visible: root.kind === "media" && root.isVideo && video.duration > 30
-                    text: qsTr("Stories stop at 30 seconds; the server keeps the start.")
+                    text: qsTr("A 24-hour short stops at 30 seconds; the server keeps the start.")
                     color: Theme.secondaryLabel
                     font.pointSize: Theme.caption
                     wrapMode: Text.Wrap
@@ -598,7 +598,7 @@ Dialog {
             }
             Text {
                 Layout.fillWidth: true
-                text: qsTr("A story is gone after 24 hours.")
+                text: qsTr("This short is gone after 24 hours.")
                 color: Theme.tertiaryLabel
                 font.pointSize: Theme.caption
                 wrapMode: Text.Wrap
@@ -616,7 +616,7 @@ Dialog {
 
     FileDialog {
         id: chooser
-        title: qsTr("A picture or a video for your story")
+        title: qsTr("A picture or a video for your short")
         nameFilters: [qsTr("Images and video (*.png *.jpg *.jpeg *.gif *.webp *.heic *.mp4 *.mov *.webm)")]
         onAccepted: root.take(selectedFile)
     }

@@ -73,7 +73,7 @@ title bars, menus, controls, fonts, accent colour, light and dark.
 
 - **My Feed** — the people and hashtags you follow, plus Local, Global, *For you*
   and feeds you pin yourself: lists, hashtag groups, bookmarks.
-- **Photos** — a full-bleed grid, as Pixelfed does it, with stories across the top.
+- **Photos** — a full-bleed grid, as Pixelfed does it, with 24-hour shorts across the top.
 - **Videos** — a watch page with *Continue watching*, and a pop-out player that
   floats above your work.
 - **Shorts** — vertical video, one at a time, J and K to move.
@@ -114,7 +114,7 @@ title bars, menus, controls, fonts, accent colour, light and dark.
   shortcut that opens the composer from any app, or send selected text from the
   macOS Services menu.
 - With Nextcloud: attach from your Files, keep drafts in sync, add a place or a GIF,
-  post a story, and — only when you switch it on — ask your own Nextcloud Assistant to
+  post a 24-hour short, and — only when you switch it on — ask your own Nextcloud Assistant to
   proofread, rephrase, describe a picture or summarise a thread.
 
 <br clear="right">

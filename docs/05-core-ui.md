@@ -524,7 +524,7 @@ Unchanged from [Apple 05 §5](../../Apple/docs/05-core-ui.md).
   `POST /accounts/{id}/follow` and enforces it in the timeline query, not by
   filtering a page), Add to list, Mention, Direct message, Block, Mute (with
   duration and "also mute notifications"), Report, Block domain, Add note.
-- Tabs: Posts · Posts & Replies · Media · Videos · Collections · Stories, the
+- Tabs: Posts · Posts & Replies · Media · Videos · Collections · Shorts, the
   last two where the server has them.
 - Own profile adds Edit profile (`PATCH /accounts/update_credentials`).
   **A Nextcloud with an external identity backend (LDAP, SAML) answers 422 for
@@ -543,7 +543,7 @@ profile asks first, like one from a post. Edit profile (`ProfileEditor`) reads
 `verify_credentials`' source, sends only what changed as multipart, re-encodes
 pictures from pixels (no EXIF or GPS) and can remove the picture and banner;
 when the server owns the name and picture the rest still saves. **Not built:**
-Posts & Replies and Stories tabs; Add to list and Mention from the
+Posts & Replies and Shorts tabs; Add to list and Mention from the
 menu wait for G76 and G46.
 
 ## 7. Notifications
@@ -914,7 +914,7 @@ here; GAPS.md numbers name each part.
 - **Appearance (G81).** Colour scheme, and a theme over it: Standard, Warm,
   High contrast (all text 7:1), Dim and Black (dark only) —
   `Palette::withVariant`, tested per look. Density (row padding), serif body
-  text, "Show the numbers" (off until switched on: post, profile and story counts; synced with `/api/v1/social/counts` on
+  text, "Show the numbers" (off until switched on: post, profile and short counts; synced with `/api/v1/social/counts` on
   Nextcloud), reading column width (G113), Play sounds (G42).
 - **Settings.** Storage (G84: post cache and an on-disk image cache with
   Clear cache), About (G85: version, licences with their texts, source,

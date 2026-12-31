@@ -77,10 +77,10 @@ void StoryAnswers::send(const Endpoint& endpoint, const QString& storyId, bool i
                 Q_EMIT replied(storyId);
             }
         } else if (r.error().httpStatus == 404) {
-            Q_EMIT notice(tr("This story is no longer there."));
+            Q_EMIT notice(tr("This short is no longer there."));
         } else if (r.error().serverMessage.contains(QLatin1String("already answered"))) {
             // Pixelfed's limit, and Nextcloud Social's: five to a story.
-            Q_EMIT notice(tr("You have answered this story often enough."));
+            Q_EMIT notice(tr("You have answered this short often enough."));
         } else {
             Q_EMIT notice(isReply ? tr("That reply didn't send.") : tr("That reaction didn't send."));
         }
@@ -114,8 +114,8 @@ void StoryAnswers::load(const Endpoint& endpoint, bool answers)
         }
         loading_ = false;
         if (!r) {
-            error_ = answers ? tr("Reactions to this story could not be loaded.")
-                             : tr("Who watched this story could not be loaded.");
+            error_ = answers ? tr("Reactions to this short could not be loaded.")
+                             : tr("Who watched this short could not be loaded.");
             Q_EMIT listChanged();
             return;
         }

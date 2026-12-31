@@ -165,14 +165,14 @@ void StoriesController::remove(const QString& storyId)
                 e.path = QStringLiteral("api/v1.1/stories/self-expire/%1").arg(storyId);
                 client_->send(e).then(this, [this](const network::Result<network::Response>& ended) {
                     if (!ended) {
-                        Q_EMIT message(tr("That story couldn't be ended."));
+                        Q_EMIT message(tr("That short couldn't be ended."));
                     }
                     refresh();
                 });
                 return;
             }
             if (!r) {
-                Q_EMIT message(tr("That story couldn't be ended."));
+                Q_EMIT message(tr("That short couldn't be ended."));
             }
             refresh();
         });
@@ -207,7 +207,7 @@ void StoriesController::post(const QUrl& localFile, const QString& caption, int 
     }
     if (const QString why = uploader_->rejectionReason(localFile); !why.isEmpty()) {
         privatemedia::release(localFile);
-        Q_EMIT message(tr("Couldn't upload the story: %1").arg(why));
+        Q_EMIT message(tr("Couldn't upload the short: %1").arg(why));
         return;
     }
     // The account it was made with, whichever is shown when it is ready.
@@ -231,7 +231,7 @@ void StoriesController::post(const QUrl& localFile, const QString& caption, int 
     Q_EMIT changed();
     const int handle = uploader_->upload(localFile, description.isEmpty() ? words : description);
     if (handle == 0) {
-        finish(tr("Couldn't post the story"), false);
+        finish(tr("Couldn't post the short"), false);
         return;
     }
     connect(uploader_, &network::MediaUploader::finished, job,
@@ -241,16 +241,16 @@ void StoriesController::post(const QUrl& localFile, const QString& caption, int 
                 }
                 client->send(network::Endpoint::stories::create(result.mediaId, words, seconds))
                     .then(job, [finish](const network::Result<network::Response>& r) {
-                        finish(r ? tr("Your story is up for a day")
+                        finish(r ? tr("Your short is up for 24 hours")
                                  : r.error().serverMessage.isEmpty()
-                                     ? tr("Couldn't post the story")
-                                     : tr("Couldn't post the story: %1").arg(r.error().serverMessage),
+                                     ? tr("Couldn't post the short")
+                                     : tr("Couldn't post the short: %1").arg(r.error().serverMessage),
                                r.has_value());
                     });
             });
     connect(uploader_, &network::MediaUploader::failed, job, [finish, handle](int done, const QString& why) {
         if (done == handle) {
-            finish(tr("Couldn't upload the story: %1").arg(why), false);
+            finish(tr("Couldn't upload the short: %1").arg(why), false);
         }
     });
     // Signed out meanwhile.
