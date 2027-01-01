@@ -242,6 +242,9 @@ public:
         QSize size{1180, 820};
         bool serverMenu = false;   ///< act as if the system shows the menus (macOS)
         bool nextcloud = false;
+        QString accountDisplayName = QStringLiteral("alice");
+        QString accountHandle = QStringLiteral("alice@cloud.example");
+        bool expiredAccount = false;
     };
 
     explicit WindowApp(const QmlModules& modules, const platform::LookChoice& look, Options options,
@@ -254,8 +257,8 @@ public:
         removeCache();
         platform::CredentialStore::setOverride(&credentials_);
         QSettings().setValue(QStringLiteral("onboarding/pledgeVersion"), 1);
-        if (options.signedIn) {
-            seedAccount(options.nextcloud);
+        if (options.signedIn || options.expiredAccount) {
+            seedAccount(options);
         }
         if (prepare) {
             prepare(server);
@@ -495,7 +498,7 @@ private:
             QFile::remove(path + QLatin1String(suffix));
         }
     }
-    void seedAccount(bool nextcloud)
+    void seedAccount(const Options& options)
     {
         store::Database db(store::Database::defaultFilePath());
         if (!db.open()) {
@@ -505,16 +508,19 @@ private:
         store::StoredAccount a;
         a.instanceHost = QStringLiteral("cloud.example");
         a.apiBase = QUrl(QStringLiteral("https://cloud.example/"));
-        a.handle = QStringLiteral("alice@cloud.example");
-        a.displayName = QStringLiteral("alice");
+        a.handle = options.accountHandle;
+        a.displayName = options.accountDisplayName;
+        a.needsReauthentication = options.expiredAccount;
         a.serverAccountId = QStringLiteral("1");
         a.capabilities.apiBase = a.apiBase;
-        if (nextcloud) a.capabilities.softwareName = QStringLiteral("nextcloud social");
+        if (options.nextcloud) a.capabilities.softwareName = QStringLiteral("nextcloud social");
         a.capabilities.onlyVideoFilter = true;
         a.capabilities.onlyMediaFilter = true;
         const QString id = accounts.upsert(a);
-        credentials_.store(QString::fromLatin1(platform::CredentialStore::kTokenService), id,
-                           QStringLiteral("mock-access-token"));
+        if (!options.expiredAccount) {
+            credentials_.store(QString::fromLatin1(platform::CredentialStore::kTokenService), id,
+                               QStringLiteral("mock-access-token"));
+        }
         QSettings().setValue(QStringLiteral("session/lastAccountId"), id);
     }
 

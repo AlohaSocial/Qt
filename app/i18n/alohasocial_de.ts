@@ -6736,10 +6736,6 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Kontomenü</translation>
     </message>
     <message>
-        <source>Account</source>
-        <translation>Konto</translation>
-    </message>
-    <message>
         <source>Not signed in</source>
         <translation>Nicht angemeldet</translation>
     </message>

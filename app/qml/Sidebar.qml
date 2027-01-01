@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Window
 
 // 05 §1 — the feeds; then Activities, Direct messages, Discover, Search and
 // Lists, in the web app's order; the account menu, with Settings in it, at
@@ -263,22 +264,54 @@ Rectangle {
         // as on the web.
         Rectangle {
             id: accountButton
+            objectName: "accountButton"
             Layout.fillWidth: true
             implicitHeight: footer.implicitHeight + Theme.s2 * 2
             radius: 6
             color: accountHover.hovered || accountMenu.visible ? Theme.sidebarHover
                                                                : "transparent"
+            readonly property string fullHandle: root.hasAccount && root.app.handle.length > 0
+                                                 ? "@" + root.app.handle.replace(/^@/, "") : ""
+            readonly property string accountName: root.hasAccount
+                                                  ? (root.app.displayName || fullHandle)
+                                                  : qsTr("Not signed in")
+            readonly property string accountStatus: root.app.sessionExpired ? qsTr("Needs a new sign-in")
+                                                     : root.app.signedIn ? ""
+                                                     : root.app.connected ? qsTr("Reading as a guest")
+                                                                          : qsTr("No server")
+            readonly property string identity: [accountName, fullHandle === accountName ? "" : fullHandle]
+                                               .filter(Boolean).join(" ")
+            readonly property string detail: [accountName, fullHandle === accountName ? "" : fullHandle,
+                                              accountStatus, root.app.syncText].filter(Boolean).join("\n")
             Accessible.role: Accessible.ButtonMenu
-            Accessible.name: root.hasAccount ? qsTr("%1, account menu").arg(root.app.displayName)
+            Accessible.name: root.hasAccount ? qsTr("%1, account menu").arg(identity)
                                              : qsTr("Account menu")
+            Accessible.description: [accountStatus, root.app.syncText].filter(Boolean).join(", ")
             HoverHandler { id: accountHover; cursorShape: Qt.PointingHandCursor }
             TapHandler {
                 onTapped: accountMenu.visible ? accountMenu.close() : root.openAccountMenu()
             }
             KeyboardPress { onPressed: accountMenu.visible ? accountMenu.close() : root.openAccountMenu() }
-            ToolTip.visible: accountHover.hovered && !accountMenu.visible
-            ToolTip.delay: 800
-            ToolTip.text: qsTr("Account")
+            // The compact footer may elide a long name or handle. It must
+            // still be possible to read both, including for an expired account.
+            ToolTip {
+                id: accountTip
+                objectName: "accountIdentityToolTip"
+                parent: accountButton
+                visible: accountHover.hovered && !accountMenu.visible
+                delay: 800
+                text: accountButton.detail
+                width: Math.min(360, root.Window.window ? root.Window.window.width - 12 : 360)
+                x: 0
+                y: -height - 4
+                contentItem: Text {
+                    text: accountTip.text
+                    textFormat: Text.PlainText
+                    color: accountTip.palette.toolTipText
+                    font: accountTip.font
+                    wrapMode: Text.Wrap
+                }
+            }
 
             RowLayout {
                 id: footer
@@ -296,8 +329,7 @@ Rectangle {
                     spacing: 0
                     Text {
                         textFormat: Text.PlainText
-                        text: root.hasAccount ? root.app.displayName
-                                              : qsTr("Not signed in")
+                        text: accountButton.accountName
                         color: Theme.label
                         font.pointSize: Theme.caption
                         font.bold: true
@@ -307,10 +339,7 @@ Rectangle {
                     Text {
                         // 03 §5 — an expired account is still this account.
                         textFormat: Text.PlainText
-                        text: root.app.signedIn ? root.app.handle
-                            : root.app.sessionExpired ? qsTr("Needs a new sign-in")
-                            : root.app.connected ? qsTr("Reading as a guest")
-                                                : qsTr("No server")
+                        text: root.app.signedIn ? accountButton.fullHandle : accountButton.accountStatus
                         color: Theme.tertiaryLabel
                         font.pointSize: Theme.caption
                         elide: Text.ElideRight
@@ -350,6 +379,7 @@ Rectangle {
             text: Theme.plain(accountItem.account.displayName ?? "")
             Accessible.name: (accountItem.account.displayName ?? "") + " "
                              + (accountItem.account.handle ?? "")
+            Accessible.description: accountItem.account.expired ? qsTr("Sign-in expired") : ""
             onTriggered: {
                 if (accountItem.account.active) accountItem.checked = true
                 else root.app.switchAccount(accountItem.account.accountId)
@@ -358,25 +388,36 @@ Rectangle {
                 spacing: Theme.s3
                 ColumnLayout {
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 0
                     Layout.leftMargin: accountItem.indicator ? accountItem.indicator.width + Theme.s2 : 0
                     spacing: 0
                     Text {
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         textFormat: Text.PlainText
                         text: accountItem.account.displayName ?? ""
                         color: Theme.label
                         font.pointSize: Theme.footnote
-                        elide: Text.ElideRight
+                        wrapMode: Text.Wrap
                     }
                     Text {
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         textFormat: Text.PlainText
-                        text: accountItem.account.expired ? qsTr("Sign-in expired")
-                                                          : (accountItem.account.handle ?? "")
-                        color: accountItem.account.expired ? Theme.destructive
-                                                           : Theme.tertiaryLabel
+                        text: accountItem.account.handle ?? ""
+                        color: Theme.tertiaryLabel
                         font.pointSize: Theme.caption
-                        elide: Text.ElideRight
+                        wrapMode: Text.Wrap
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        visible: accountItem.account.expired === true
+                        textFormat: Text.PlainText
+                        text: qsTr("Sign-in expired")
+                        color: Theme.destructive
+                        font.pointSize: Theme.caption
+                        wrapMode: Text.Wrap
                     }
                 }
                 Text {
@@ -400,7 +441,9 @@ Rectangle {
 
     Menu {
         id: accountMenu
-        width: Math.max(implicitWidth, 260)
+        // Long handles can exceed the sidebar width. Let the account rows
+        // wrap inside a menu that still fits compact windows.
+        width: Math.min(380, root.Window.window ? root.Window.window.width - 12 : 380)
 
         MenuItem {
             text: qsTr("My profile")
