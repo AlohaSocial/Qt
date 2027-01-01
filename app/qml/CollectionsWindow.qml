@@ -172,10 +172,12 @@ ApplicationWindow {
         id: confirmDelete
         property var target: null
         anchors.centerIn: parent
+        width: Math.min(400, root.width - Theme.s6)
         modal: true
         title: qsTr("Delete “%1”?").arg(Theme.plain(target ? target.title : ""))
         standardButtons: Dialog.Cancel | Dialog.Ok
         onAccepted: root.remove(target.id)
-        Text { text: qsTr("The collection goes away. Its posts stay."); color: Theme.label; font.pointSize: Theme.footnote }
+        Text { text: qsTr("The collection goes away. Its posts stay."); color: Theme.label; font.pointSize: Theme.footnote
+               wrapMode: Text.Wrap; width: confirmDelete.availableWidth }
     }
 }
