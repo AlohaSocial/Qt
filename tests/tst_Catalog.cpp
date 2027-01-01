@@ -35,6 +35,18 @@ private slots:
         QCOMPARE(german_.translate("ActionTable", "Quit"), QStringLiteral("Beenden"));
     }
 
+    void focusModeLabelsAreTranslated()
+    {
+        QCOMPARE(german_.translate("ActionTable", "Toggle Focus Mode"),
+                 QStringLiteral("Fokusmodus ein/aus"));
+        for (const char* context : {"Sidebar", "TrayPopover"}) {
+            QCOMPARE(german_.translate(context, "Turn on Focus mode"), QStringLiteral("Fokusmodus aktivieren"));
+            QCOMPARE(german_.translate(context, "Turn off Focus mode"), QStringLiteral("Fokusmodus deaktivieren"));
+        }
+        QCOMPARE(german_.translate("SettingsWindow", "Focus mode (reduce distractions)"),
+                 QStringLiteral("Fokusmodus (weniger Ablenkung)"));
+    }
+
     void germanPluralsPickTheirForm()
     {
         const char* context = "aloha::ui::SessionController";

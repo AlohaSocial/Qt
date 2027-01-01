@@ -450,7 +450,7 @@ Rectangle {
         }
         // G91 — Focus, from the account menu as from the tray.
         MenuItem {
-            text: desktop.focusMode ? qsTr("Turn Focus off") : qsTr("Focus")
+            text: desktop.focusMode ? qsTr("Turn off Focus mode") : qsTr("Turn on Focus mode")
             onTriggered: desktop.focusMode = !desktop.focusMode
         }
         MenuItem {

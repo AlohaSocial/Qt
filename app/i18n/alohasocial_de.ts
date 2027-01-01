@@ -256,8 +256,8 @@
         <translation>Trends anzeigen</translation>
     </message>
     <message>
-        <source>Focus</source>
-        <translation>Fokus</translation>
+        <source>Toggle Focus Mode</source>
+        <translation>Fokusmodus ein/aus</translation>
     </message>
     <message>
         <source>Catch Up</source>
@@ -5957,6 +5957,14 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Wie viele Favoriten, Boosts, Antworten und Follower es gibt. Auf einem Nextcloud-Server gilt das in jeder App.</translation>
     </message>
     <message>
+        <source>Focus mode (reduce distractions)</source>
+        <translation>Fokusmodus (weniger Ablenkung)</translation>
+    </message>
+    <message>
+        <source>Hides counts, boosted posts and trends, and pauses desktop notifications. Only affects this app; your saved preferences and other apps stay unchanged.</source>
+        <translation>Blendet Zahlen, geteilte Beiträge und Trends aus und pausiert Desktop-Benachrichtigungen. Gilt nur für diese App; deine gespeicherten Einstellungen und andere Apps bleiben unverändert.</translation>
+    </message>
+    <message>
         <source>Reduce motion</source>
         <translation>Bewegung reduzieren</translation>
     </message>
@@ -6788,12 +6796,12 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Sammlungen</translation>
     </message>
     <message>
-        <source>Turn Focus off</source>
-        <translation>Fokus ausschalten</translation>
+        <source>Turn off Focus mode</source>
+        <translation>Fokusmodus deaktivieren</translation>
     </message>
     <message>
-        <source>Focus</source>
-        <translation>Fokus</translation>
+        <source>Turn on Focus mode</source>
+        <translation>Fokusmodus aktivieren</translation>
     </message>
     <message>
         <source>Settings…</source>
@@ -7786,12 +7794,12 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Mehr</translation>
     </message>
     <message>
-        <source>Turn Focus off</source>
-        <translation>Fokus ausschalten</translation>
+        <source>Turn off Focus mode</source>
+        <translation>Fokusmodus deaktivieren</translation>
     </message>
     <message>
-        <source>Focus</source>
-        <translation>Fokus</translation>
+        <source>Turn on Focus mode</source>
+        <translation>Fokusmodus aktivieren</translation>
     </message>
     <message>
         <source>Resume notifications</source>

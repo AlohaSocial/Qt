@@ -654,7 +654,7 @@ private Q_SLOTS:
         picture(window(), QStringLiteral("account-menu"));
         double above = 0;
         for (const char* name : {"My profile", "Follow requests", "Your lists", "Collections", "Statistics", "Your year",
-                                 "Bluesky", "Focus", "Settings…", "Add account…", "Sign out…"}) {
+                                 "Bluesky", "Turn on Focus mode", "Settings…", "Add account…", "Sign out…"}) {
             const QQuickItem* entry = find(window(), QString::fromUtf8(name), true);
             QVERIFY2(entry != nullptr, name);
             const double y = entry->mapToScene({}).y();

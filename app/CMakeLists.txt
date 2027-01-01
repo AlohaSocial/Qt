@@ -85,6 +85,7 @@ set(ALOHA_QML
     ProfileCount.qml
     SettingsWindow.qml
     SettingsPage.qml
+    SettingsCheckBox.qml
     SettingsLabel.qml
     SettingsHint.qml
     SettingsSeparator.qml
