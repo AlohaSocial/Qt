@@ -214,9 +214,8 @@ void SearchController::runSearch(bool resolve, int offset)
     const bool looksRemote = trimmed.contains(u'@') || trimmed.startsWith(QLatin1String("http"));
     const bool doResolve = signedIn_ && (resolve || looksRemote);
     const QString type = scope == QLatin1String("all") ? QString() : scope;
-    const int limit = kResultLimit;
-    client_->send(network::Endpoint::misc::search(trimmed, type, doResolve, limit, offset))
-        .then(this, [this, generation, scope, offset, limit](const network::Result<network::Response>& r) {
+    client_->send(network::Endpoint::misc::search(trimmed, type, doResolve, kResultLimit, offset))
+        .then(this, [this, generation, scope, offset](const network::Result<network::Response>& r) {
             if (generation != searchGeneration_) {
                 return;   // query, scope, account or request has changed
             }
@@ -233,7 +232,7 @@ void SearchController::runSearch(bool resolve, int offset)
             const qsizetype got = scope == QLatin1String("accounts") ? accounts.size()
                                 : scope == QLatin1String("hashtags") ? tags.size()
                                 : statuses.size();
-            exhausted_ = got < limit;
+            exhausted_ = got < kResultLimit;
             if (offset == 0) {
                 accounts_.setAccounts(std::move(accounts));
                 tags_.setTags(std::move(tags));
