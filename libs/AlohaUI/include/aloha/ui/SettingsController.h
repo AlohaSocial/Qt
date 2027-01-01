@@ -163,6 +163,7 @@ public:
     [[nodiscard]] bool serifBody() const { return serif_; }
     void setSerifBody(bool);
     [[nodiscard]] bool showCounts() const { return showCounts_ && !focusHidesCounts_; }
+    [[nodiscard]] bool showCountsPreference() const { return showCounts_; }
     /// The person's choice as their server has it: nobody edited it here.
     void adoptShowCounts(bool show);
     /// Focus lies over the numbers and the boosts and changes neither choice;
@@ -303,6 +304,7 @@ private:
     void store(const QString& key, const QVariant& value) const;
     void storeDigestHours();
     [[nodiscard]] QString scopedKey(const QString& key) const;
+    [[nodiscard]] QString countsKey() const;
 
     design::DesignTokens* tokens_ = nullptr;
     network::StreamingClient* streaming_ = nullptr;

@@ -184,6 +184,35 @@ private Q_SLOTS:
         QVERIFY(ui::SettingsController(nullptr).showCounts());
     }
 
+    void serverNumbersAreCachedPerAccountAndFocusDoesNotChangeTheChoice()
+    {
+        models::ServerCapabilities nc;
+        nc.softwareName = QStringLiteral("nextcloud social");
+        ui::SettingsController settings(nullptr);
+        settings.setShowCounts(true);  // the existing device-only choice
+        settings.setAccountId(QStringLiteral("alice"));
+        settings.setCapabilities(nc);
+        QVERIFY(!settings.showCounts());
+        settings.adoptShowCounts(true);
+        settings.setFocus(true);
+        QVERIFY(!settings.showCounts());
+        QVERIFY(settings.showCountsPreference());
+        settings.setAccountId(QStringLiteral("bob"));
+        QVERIFY(!settings.showCountsPreference());
+        settings.setFocus(false);
+        QVERIFY(!settings.showCounts());
+        settings.setAccountId(QStringLiteral("alice"));
+        QVERIFY(settings.showCounts());
+        ui::SettingsController again(nullptr);
+        again.setAccountId(QStringLiteral("alice"));
+        again.setCapabilities(nc);
+        QVERIFY(again.showCounts());
+        again.setAccountId(QStringLiteral("bob"));
+        QVERIFY(!again.showCounts());
+        again.setCapabilities({});
+        QVERIFY(again.showCounts());  // non-Nextcloud keeps device appearance
+    }
+
     void pinnedFeedsAndThePlaceArePerAccount()
     {
         ui::SettingsController settings(nullptr);

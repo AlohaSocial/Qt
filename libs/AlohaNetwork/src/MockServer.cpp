@@ -17,6 +17,29 @@
 namespace aloha::network::testing {
 namespace {
 
+// The Social server's HideCountsMiddleware redacts these fields recursively
+// for a reader who has hidden numbers, including a boost's nested status.
+QJsonValue stripStatusCounts(QJsonValue value)
+{
+    if (value.isArray()) {
+        QJsonArray rows;
+        for (const QJsonValue& row : value.toArray()) rows.append(stripStatusCounts(row));
+        return rows;
+    }
+    if (!value.isObject()) return value;
+    QJsonObject object = value.toObject();
+    if (object.contains(u"favourites_count") && object.contains(u"reblogs_count")) {
+        for (const auto* key : {"favourites_count", "reblogs_count", "replies_count", "dislikes_count", "quotes_count"}) {
+            const QString name = QString::fromLatin1(key);
+            if (object.contains(name) && !object.value(name).isNull()) object[name] = 0;
+        }
+    }
+    for (auto it = object.begin(); it != object.end(); ++it) {
+        if (it.value().isArray() || it.value().isObject()) it.value() = stripStatusCounts(it.value());
+    }
+    return object;
+}
+
 /// A QNetworkReply that yields a canned payload on the next event-loop turn,
 /// so callers see the same asynchrony a real reply has.
 class MockReply : public QNetworkReply {
@@ -2053,8 +2076,11 @@ QNetworkReply* MockServer::createRequest(Operation op, const QNetworkRequest& re
         return reply;
     }
     if (const auto social = socialRoute(url.path(), QUrlQuery(url), logged)) {
-        return new MockReply(op, request, social->status, social->body, social->link,
-                             social->contentType, this);
+        const bool silent = !silent_.isEmpty() && url.path().contains(silent_);
+        auto* reply = new MockReply(op, request, social->status, social->body, social->link,
+                                    social->contentType, this, silent);
+        if (silent) waiting_.append(reply);
+        return reply;
     }
     if (const auto accounts = accountsRoute(url.path(), QUrlQuery(url), logged.method,
                                             logged.body)) {
@@ -2070,7 +2096,14 @@ QNetworkReply* MockServer::createRequest(Operation op, const QNetworkRequest& re
         return new MockReply(op, request, wellbeing->status, wellbeing->body,
                              wellbeing->link, wellbeing->contentType, this);
     }
-    const Route route = resolve(url.path(), QUrlQuery(url), op, logged.body);
+    Route route = resolve(url.path(), QUrlQuery(url), op, logged.body);
+    if ((flavour_ == Flavour::NextcloudRewritten || flavour_ == Flavour::NextcloudNoRewrite)
+        && logged.authorization.startsWith("Bearer ") && route.status >= 200 && route.status < 300
+        && social(QStringLiteral("counts")).toObject().value(u"hide").toBool()) {
+        const auto doc = QJsonDocument::fromJson(route.body);
+        if (doc.isArray()) route.body = QJsonDocument(stripStatusCounts(doc.array()).toArray()).toJson(QJsonDocument::Compact);
+        else if (doc.isObject()) route.body = QJsonDocument(stripStatusCounts(doc.object()).toObject()).toJson(QJsonDocument::Compact);
+    }
     const bool silent = !silent_.isEmpty() && url.path().contains(silent_);
     auto* reply = new MockReply(op, request, route.status, route.body, route.link,
                                 route.contentType, this, silent);

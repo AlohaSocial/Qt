@@ -72,7 +72,7 @@ private:
     }
 
     /// A signed-in account on the mock server, as a previous run left it.
-    void seedAccount(bool withToken = true)
+    void seedAccount(bool withToken = true, bool nextcloud = false)
     {
         store::Database db(store::Database::defaultFilePath());
         QVERIFY(db.open());
@@ -84,6 +84,7 @@ private:
         a.displayName = QStringLiteral("alice");
         a.serverAccountId = QStringLiteral("1");
         a.capabilities.apiBase = a.apiBase;
+        if (nextcloud) a.capabilities.softwareName = QStringLiteral("nextcloud social");
         a.capabilities.onlyVideoFilter = true;
         accountId_ = accounts.upsert(a);
         QVERIFY(!accountId_.isEmpty());
@@ -164,6 +165,95 @@ private slots:
         platform::CredentialStore::setOverride(nullptr);
         credentials_.reset();
         removeCache();
+    }
+
+    void showingNumbersWaitsForTheServerAndRecoversTheCachedRows()
+    {
+        const QString counts = QStringLiteral("/api/v1/social/counts");
+        server_->setSocial(QStringLiteral("counts"), QJsonObject{{QStringLiteral("hide"), true}});
+        // Hold the original GET (hide=true) and the user's subsequent PATCH
+        // response independently from the timeline. Release GET first.
+        server_->setSilent(counts);
+        seedAccount(true, true);
+        start();
+        QTRY_COMPARE(timeline_->rowCount(), 20);
+        const QString id = timeline_->statusIdAt(0);
+        QVERIFY(timeline_->statusById(id).has_value());
+        QCOMPARE(timeline_->statusById(id)->favouritesCount, 0);
+        auto* prefs = session_->settings();
+        QVERIFY(!prefs->showCounts());
+        const auto before = timeline_->statusById(id);
+        auto* profile = session_->profile()->timeline();
+        profile->setStatuses({*before});
+        thread_->setThread(*before, {}, {});
+        const int homeRequests = gets(QStringLiteral("/api/v1/timelines/home"));
+        prefs->setShowCounts(true);
+        QVERIFY(prefs->showCounts());
+        QVERIFY(!session_->statusCountsReady(id));
+        session_->requestStatusCounts(id);
+        QCOMPARE(gets(QStringLiteral("/api/v1/statuses/") + id), 0);
+        QTRY_COMPARE(server_->requestsTo("PATCH", counts).size(), 1);
+        QCOMPARE(QJsonDocument::fromJson(server_->requestsTo("PATCH", counts).front().body).object(),
+                 (QJsonObject{{QStringLiteral("hide"), false}}));
+        server_->setSilent({});
+        const auto request = [&] {
+            session_->requestStatusCounts(id);
+            return session_->statusCountsReady(id);
+        };
+        QTRY_VERIFY(request());
+        QVERIFY(prefs->showCounts());
+        QCOMPARE(timeline_->statusById(id)->favouritesCount, id.toInt() % 11);
+        QCOMPARE(profile->statusById(id)->favouritesCount, id.toInt() % 11);
+        QCOMPARE(thread_->focusedStatus()->favouritesCount, id.toInt() % 11);
+        QCOMPARE(timeline_->statusById(id)->content, before->content);
+        QCOMPARE(gets(QStringLiteral("/api/v1/timelines/home")), homeRequests);
+        QCOMPARE(gets(QStringLiteral("/api/v1/statuses/") + id), 1);
+        session_->requestStatusCounts(id);
+        QCOMPARE(gets(QStringLiteral("/api/v1/statuses/") + id), 1);
+        QCOMPARE(QSettings().value(QStringLiteral("accounts/%1/showCounts").arg(accountId_)).toBool(), true);
+    }
+
+    void anOlderServerKeepsTheNumbersSettingOnThisDevice()
+    {
+        const QString route = QStringLiteral("/api/v1/social/counts");
+        server_->answerNext("GET", route, 404);
+        seedAccount(true, true);
+        start();
+        QTRY_COMPARE(timeline_->rowCount(), 20);
+        QTRY_VERIFY(session_->statusCountsReady(timeline_->statusIdAt(0)));
+        session_->settings()->setShowCounts(true);
+        QVERIFY(session_->settings()->showCounts());
+        QVERIFY(QSettings().value(QStringLiteral("accounts/%1/showCounts").arg(accountId_)).toBool());
+        QCOMPARE(server_->requestsTo("PATCH", route).size(), 0);
+    }
+
+    void failedOrRapidCountsEditsReconcileWithoutLosingTheLatestChoice()
+    {
+        const QString route = QStringLiteral("/api/v1/social/counts");
+        server_->setSocial(QStringLiteral("counts"), QJsonObject{{QStringLiteral("hide"), true}});
+        seedAccount(true, true);
+        start();
+        QTRY_COMPARE(timeline_->rowCount(), 20);
+        auto* prefs = session_->settings();
+        QSignalSpy toast(session_.get(), &SessionController::toast);
+        server_->answerNext("PATCH", route, 500, R"({"error":"Saving failed"})");
+        prefs->setShowCounts(true);
+        QVERIFY(prefs->showCounts());
+        QTRY_VERIFY(!prefs->showCounts());
+        QTRY_VERIFY(!toast.isEmpty());
+        QCOMPARE(toast.last().at(0).toString(), QStringLiteral("Saving failed"));
+        QVERIFY(!QSettings().value(QStringLiteral("accounts/%1/showCounts").arg(accountId_)).toBool());
+        // The first write is waiting. The second choice must be sent only
+        // when the first reply arrives, not race it at the server.
+        server_->setSilent(route);
+        prefs->setShowCounts(true);
+        prefs->setShowCounts(false);
+        QTRY_COMPARE(server_->requestsTo("PATCH", route).size(), 2);
+        QVERIFY(!prefs->showCounts());
+        server_->setSilent({});
+        QTRY_COMPARE(server_->requestsTo("PATCH", route).size(), 3);
+        QTRY_VERIFY(server_->social(QStringLiteral("counts")).toObject().value(u"hide").toBool());
+        QVERIFY(!prefs->showCounts());
     }
 
     // ---- G28: bookmarks reach the server --------------------------------

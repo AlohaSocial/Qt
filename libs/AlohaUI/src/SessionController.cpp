@@ -118,18 +118,8 @@ SessionController::SessionController(TimelineModel* model, ThreadModel* thread,
     settings_->setTranslationService(translation_);
     // G81 [NC] — "Show the numbers" is the person's on a Nextcloud server,
     // in every app: written there when changed here.
-    connect(settings_, &SettingsController::showCountsEdited, this, [this](bool show) {
-        if (!signedIn() || !capabilities_.isNextcloudSocial()) {
-            return;
-        }
-        auto* call = new ApiCall(client_, QStringLiteral("PATCH"), QStringLiteral("/api/v1/social/counts"),
-                                 QVariantMap{{QStringLiteral("hide"), !show}}, this);
-        connect(call, &ApiCall::finished, this, [this](bool ok, const QVariant&, const QString& error) {
-            if (!ok) {
-                Q_EMIT toast(error);
-            }
-        });
-    });
+    connect(settings_, &SettingsController::showCountsEdited,
+            this, &SessionController::editCountsPreference);
 
     if (notifications_ != nullptr) {
         // "Alice and 3 others" is a number too.
@@ -493,7 +483,24 @@ void SessionController::rewireForAccount()
     backup_.setClient(signedIn() && capabilities_.isNextcloudSocial() ? client_ : nullptr);
     pages_.setAccount(signedIn() && capabilities_.isNextcloudSocial() ? client_ : nullptr, accountId_,
                       account_.handle.section(u'@', 0, 0));
-    pullCountsPreference();
+    countsConfirmed_ = settings_->showCountsPreference();
+    countsPreferenceReady_ = false;
+    countsLocalOnly_ = false;
+    countsWriting_ = false;
+    countsDesired_.reset();
+    ++countsEdit_;
+    resetStatusCounts(false);
+    // A quick account switch or exit may happen before the final choice
+    // reaches the server. Reconcile only that account's pending intent on its
+    // next visit, using its own bearer; never send it through another account.
+    if (signedIn() && capabilities_.isNextcloudSocial() && QSettings().contains(countsPendingKey())) {
+        const bool pending = QSettings().value(countsPendingKey()).toBool();
+        countsDesired_ = pending;
+        settings_->setShowCounts(pending);
+        writeCountsPreference();
+    } else {
+        pullCountsPreference();
+    }
     gettingStarted_.setAccount(client_, signedIn() ? accountId_ : QString(),
                                capabilities_.isNextcloudSocial());
     refreshRole();
@@ -2717,22 +2724,170 @@ void SessionController::allowModeration()
     Q_EMIT signInRequested();
 }
 
+QString SessionController::countsPendingKey() const
+{
+    return QStringLiteral("accounts/%1/countsPending").arg(accountId_);
+}
+
 void SessionController::pullCountsPreference()
 {
-    if (!signedIn() || !capabilities_.isNextcloudSocial()) {
-        return;
-    }
+    if (!signedIn() || !capabilities_.isNextcloudSocial()) return;
     auto* call = new ApiCall(client_, QStringLiteral("GET"), QStringLiteral("/api/v1/social/counts"), {}, this);
-    connect(call, &ApiCall::finished, this, [this, visit = accountVisit_](
+    connect(call, &ApiCall::finished, this, [this, call, visit = accountVisit_, edit = countsEdit_](
                                                 bool ok, const QVariant& data, const QString&) {
-        if (visit != accountVisit_) {
-            return;
-        }
-        const QVariantMap answer = data.toMap();
-        if (ok && answer.contains(QStringLiteral("hide"))) {
-            settings_->adoptShowCounts(!answer.value(QStringLiteral("hide")).toBool());
+        if (visit != accountVisit_ || edit != countsEdit_ || !signedIn()) return;
+        const QVariant hide = data.toMap().value(QStringLiteral("hide"));
+        countsPreferenceReady_ = true;
+        if (ok && hide.metaType().id() == QMetaType::Bool) {
+            countsConfirmed_ = !hide.toBool();
+            resetStatusCounts(countsConfirmed_);
+            settings_->adoptShowCounts(countsConfirmed_);
+        } else {
+            // Legacy servers without the preference endpoint keep the
+            // local display choice. A transport failure is not proof that
+            // a previously supported route disappeared.
+            countsLocalOnly_ = call->status() == 404 || call->status() == 405;
+            resetStatusCounts(false);
         }
     });
+}
+
+void SessionController::editCountsPreference(bool show)
+{
+    if (!capabilities_.isNextcloudSocial()) return;
+    if (!signedIn()) {
+        settings_->adoptShowCounts(show);
+        return;
+    }
+    ++countsEdit_;
+    if (countsLocalOnly_) {
+        countsConfirmed_ = show;
+        settings_->adoptShowCounts(show);
+        resetStatusCounts(false);
+        return;
+    }
+    countsDesired_ = show;
+    QSettings().setValue(countsPendingKey(), show);
+    // Never paint a hidden response as a real zero or start a count request
+    // before the server has applied the new preference.
+    countsPreferenceReady_ = false;
+    resetStatusCounts(false);
+    writeCountsPreference();
+}
+
+void SessionController::writeCountsPreference()
+{
+    if (countsWriting_ || !countsDesired_ || !signedIn()) return;
+    countsWriting_ = true;
+    const bool show = *countsDesired_;
+    const quint64 edit = countsEdit_;
+    auto* call = new ApiCall(client_, QStringLiteral("PATCH"), QStringLiteral("/api/v1/social/counts"),
+                             QVariantMap{{QStringLiteral("hide"), !show}}, this);
+    connect(call, &ApiCall::finished, this, [this, call, visit = accountVisit_, edit, show](
+                                               bool ok, const QVariant& data, const QString& error) {
+        if (visit != accountVisit_ || !signedIn()) return;
+        countsWriting_ = false;
+        const QVariant hide = data.toMap().value(QStringLiteral("hide"));
+        const bool valid = ok && hide.metaType().id() == QMetaType::Bool;
+        const bool legacy = call->status() == 404 || call->status() == 405;
+        if (valid) countsConfirmed_ = !hide.toBool();
+        if (legacy) {
+            countsLocalOnly_ = true;
+            countsConfirmed_ = countsDesired_.value_or(show);
+        }
+        // Serialize changes to the same server. If another edit is waiting,
+        // only its last value is written, never an older value after it.
+        if (!legacy && edit != countsEdit_ && (!valid || countsDesired_ != countsConfirmed_)) {
+            writeCountsPreference();
+            return;
+        }
+        countsDesired_.reset();
+        QSettings().remove(countsPendingKey());
+        countsPreferenceReady_ = true;
+        resetStatusCounts(countsConfirmed_ && !legacy && valid);
+        settings_->adoptShowCounts(countsConfirmed_);
+        if (!valid && !legacy) {
+            Q_EMIT toast(error.isEmpty() ? tr("Couldn't save whether the numbers are shown.") : error);
+            // Resolve an ambiguous failed write against the server's actual
+            // preference, without overwriting a subsequent edit.
+            pullCountsPreference();
+        }
+    });
+}
+
+void SessionController::resetStatusCounts(bool recover)
+{
+    ++countsRecoveryGeneration_;
+    countsRecovery_ = recover;
+    countsReadyIds_.clear();
+    countsRequestedIds_.clear();
+    countsQueue_.clear();
+    countsRequests_ = 0;
+    Q_EMIT statusCountsReset();
+}
+
+bool SessionController::statusCountsReady(const QString& statusId) const
+{
+    if (!signedIn() || !capabilities_.isNextcloudSocial() || countsLocalOnly_) return true;
+    return countsPreferenceReady_ && countsConfirmed_
+           && (!countsRecovery_ || countsReadyIds_.contains(statusId));
+}
+
+void SessionController::requestStatusCounts(const QString& statusId)
+{
+    if (statusId.isEmpty() || !signedIn() || !countsPreferenceReady_ || !countsConfirmed_
+        || !countsRecovery_ || !settings_->showCounts() || countsRequestedIds_.contains(statusId)) return;
+    countsRequestedIds_.insert(statusId);
+    countsQueue_.append(statusId);
+    pumpStatusCounts();
+}
+
+void SessionController::pumpStatusCounts()
+{
+    // Deduplicate every pane and keep at most four requests in flight. A
+    // long cached feed is not fetched all over again just because numbers
+    // were enabled; existing and subsequently recycled rows ask on demand.
+    constexpr int kCountsConcurrency = 4;
+    while (countsRequests_ < kCountsConcurrency && !countsQueue_.isEmpty()) {
+        if (!signedIn() || !countsPreferenceReady_ || !countsConfirmed_ || !countsRecovery_) return;
+        const QString id = countsQueue_.takeFirst();
+        ++countsRequests_;
+        const quint64 generation = countsRecoveryGeneration_;
+        const int visit = accountVisit_;
+        client_->status(Endpoint::statuses::fetch(id)).then(this,
+            [this, generation, visit, id](const network::Result<models::Status>& result) {
+                if (visit != accountVisit_ || generation != countsRecoveryGeneration_ || !signedIn()) return;
+                --countsRequests_;
+                if (result && result->displayed().id == id) {
+                    const auto& fresh = result->displayed();
+                    const auto apply = [&fresh](models::Status& status) {
+                        // Preserve interaction flags, text, translations,
+                        // quotes, and any local changes; only recover numbers.
+                        status.repliesCount = fresh.repliesCount;
+                        // If an optimistic interaction happened while this
+                        // read was travelling, preserve its one-count delta.
+                        status.reblogsCount = std::max(0, fresh.reblogsCount
+                            + static_cast<int>(status.reblogged) - static_cast<int>(fresh.reblogged));
+                        status.favouritesCount = std::max(0, fresh.favouritesCount
+                            + static_cast<int>(status.favourited) - static_cast<int>(fresh.favourited));
+                    };
+                    auto models = timelineModels();
+                    if (!models.contains(search_.trendingStatuses())) models.append(search_.trendingStatuses());
+                    for (auto* model : models) model->modifyStatus(id, apply);
+                    if (repo_) {
+                        if (auto cached = repo_->status(accountId_, id)) {
+                            apply(*cached);
+                            repo_->updateStatus(accountId_, *cached);
+                        }
+                    }
+                    countsReadyIds_.insert(id);
+                    Q_EMIT statusCountsRefreshed(id);
+                } else {
+                    countsRequestedIds_.remove(id); // retry when the row returns
+                }
+                pumpStatusCounts();
+            });
+    }
 }
 
 QObject* SessionController::nextcloudApi(const QString& method, const QString& path, const QVariant& body)

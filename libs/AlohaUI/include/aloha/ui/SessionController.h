@@ -682,11 +682,18 @@ public:
     /// (interactionsRequested). Switching kind for the same post reuses it.
     Q_INVOKABLE void openInteractions(const QString& statusId, const QString& kind);
 
+    /// Counts are redacted by Nextcloud while hidden. Recover them lazily
+    /// for the rows that are actually being displayed, without reloading lists.
+    Q_INVOKABLE [[nodiscard]] bool statusCountsReady(const QString& statusId) const;
+    Q_INVOKABLE void requestStatusCounts(const QString& statusId);
+
     /// Loads whatever is cached for this account before any network call, so
     /// a reconnect paints instantly — 01 §6.
     void loadFromCache();
 
 Q_SIGNALS:
+    void statusCountsReset();
+    void statusCountsRefreshed(const QString& statusId);
     void storeNoticeChanged();
     /// Another account is about to show, or none: windows holding the one
     /// that leaves close.
@@ -863,7 +870,24 @@ private:
     SettingsController* settings_ = nullptr;
     qint64 rolePermissions_ = 0;
     void refreshRole();
+    [[nodiscard]] QString countsPendingKey() const;
     void pullCountsPreference();
+    void editCountsPreference(bool show);
+    void writeCountsPreference();
+    void resetStatusCounts(bool recover);
+    void pumpStatusCounts();
+    bool countsConfirmed_ = false;
+    bool countsPreferenceReady_ = false;
+    bool countsLocalOnly_ = false;
+    bool countsWriting_ = false;
+    bool countsRecovery_ = false;
+    std::optional<bool> countsDesired_;
+    quint64 countsEdit_ = 0;
+    quint64 countsRecoveryGeneration_ = 0;
+    QSet<QString> countsReadyIds_;
+    QSet<QString> countsRequestedIds_;
+    QStringList countsQueue_;
+    int countsRequests_ = 0;
     BreakReminderClock* breakReminder_ = nullptr;
     BreakReminderPreference* breakReminderPreference_ = nullptr;
     ProfileController profile_;

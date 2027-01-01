@@ -97,6 +97,27 @@ Item {
     readonly property var prefs: settings
     readonly property var media: mediaActions
 
+    // The preference changes instantly, but Nextcloud redacts the counts
+    // from cached posts. Do not display them until this row has fresh data.
+    property bool countsReady: false
+    readonly property bool wantsCounts: Theme.showCounts && root.visible
+    function updateCounts() {
+        if (!root.app) return
+        root.countsReady = root.app.statusCountsReady(root.statusId)
+        if (root.wantsCounts && !root.countsReady)
+            root.app.requestStatusCounts(root.statusId)
+    }
+    onStatusIdChanged: updateCounts()
+    onWantsCountsChanged: updateCounts()
+    Component.onCompleted: updateCounts()
+    Connections {
+        target: root.app
+        function onStatusCountsReset() { root.updateCounts() }
+        function onStatusCountsRefreshed(id) {
+            if (id === root.statusId) root.countsReady = root.app.statusCountsReady(id)
+        }
+    }
+
     /// The reader's own post: Pin and Delete, not Block and Mute.
     readonly property bool own: root.app.signedIn && root.accountId.length > 0
                                 && root.accountId === root.app.selfAccountId
@@ -621,19 +642,19 @@ Item {
                     Accessible.role: Accessible.Grouping
 
                     ActionButton {
-                        icon: "reply"; glyph: "↩"; count: Theme.showCounts ? root.repliesCount : ""
+                        icon: "reply"; glyph: "↩"; count: Theme.showCounts && root.countsReady ? root.repliesCount : ""
                         description: qsTr("Reply")
                         onTriggered: root.app.reply(root.statusId)
                     }
                     ActionButton {
-                        icon: "boost"; glyph: "↻"; count: Theme.showCounts ? root.reblogsCount : ""
+                        icon: "boost"; glyph: "↻"; count: Theme.showCounts && root.countsReady ? root.reblogsCount : ""
                         celebrates: true
                         active: root.reblogged; activeColor: Theme.boost
                         description: root.reblogged ? qsTr("Undo boost") : qsTr("Boost")
                         onTriggered: root.app.toggleBoost(root.statusId)
                     }
                     ActionButton {
-                        icon: "like"; activeIcon: "like-filled"; glyph: "★"; count: Theme.showCounts ? root.favouritesCount : ""
+                        icon: "like"; activeIcon: "like-filled"; glyph: "★"; count: Theme.showCounts && root.countsReady ? root.favouritesCount : ""
                         celebrates: true
                         active: root.favourited; activeColor: Theme.favourite
                         description: root.favourited ? qsTr("Remove from favorites") : qsTr("Favorite")
@@ -725,8 +746,8 @@ Item {
                         application: root.application
                         applicationUrl: root.applicationUrl
                         editedAtText: root.editedAtText
-                        favouritesNumber: root.favouritesNumber
-                        reblogsNumber: root.reblogsNumber
+                        favouritesNumber: Theme.showCounts && root.countsReady ? root.favouritesNumber : 0
+                        reblogsNumber: Theme.showCounts && root.countsReady ? root.reblogsNumber : 0
                     }
                 }
             }
