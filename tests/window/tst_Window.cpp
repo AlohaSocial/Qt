@@ -500,8 +500,20 @@ private slots:
             } else {
                 QTRY_VERIFY((control = app_->named(selection, QAccessible::PageTab)) != nullptr);
             }
-            app_->click(control);
+            if (selection == QLatin1String("Global")) {
+                // The rightmost segment can start clipped by SourceSwitcher's
+                // horizontal Flickable on a wider platform font. Accessibility
+                // visibility alone does not mean its centre can be clicked.
+                // Focus reveals the segment; Return exercises its real keyboard
+                // handler, independent of platform toolbar geometry.
+                control->forceActiveFocus(Qt::TabFocusReason);
+                QTRY_VERIFY(control->hasActiveFocus());
+                QTest::keyClick(app_->window, Qt::Key_Return);
+            } else {
+                app_->click(control);
+            }
             QTRY_COMPARE(app_->session->source(), source);
+            QVERIFY(app_->window->property("placeRestored").toBool());
         }
         app_->server.setSilent({});
         QTRY_VERIFY(app_->timeline.rowCount() > 0);
