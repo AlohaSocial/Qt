@@ -23,7 +23,7 @@ class ChatController : public QObject {
     Q_PROPERTY(QString handles READ handles NOTIFY changed)
     /// [{id, mine, author, avatar, initials, hue, styled, plain, time,
     /// attachments, sensitive}]
-    Q_PROPERTY(QVariantList messages READ messages NOTIFY changed)
+    Q_PROPERTY(QVariantList messages READ messages NOTIFY messagesChanged)
     Q_PROPERTY(bool loading READ loading NOTIFY changed)
     Q_PROPERTY(bool sending READ sending NOTIFY changed)
     Q_PROPERTY(QString error READ error NOTIFY changed)
@@ -80,6 +80,7 @@ public:
 
 Q_SIGNALS:
     void changed();
+    void messagesChanged();
     void recipientsChanged();
     void draftChanged();
     void canSendChanged();
@@ -88,6 +89,7 @@ Q_SIGNALS:
 
 private:
     void load(const QString& statusId);
+    void setMessages(QVariantList);
     /// A conversation as the person left it.
     struct Talk {
         QString draft;

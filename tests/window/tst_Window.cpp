@@ -3,6 +3,9 @@
 // menu, the keyboard, a screen reader, and what other people write in it.
 #include "WindowFixture.h"
 
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QWheelEvent>
 
 #if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
@@ -305,6 +308,57 @@ private slots:
         QTest::keyClick(app_->window, Qt::Key_Escape);
         QTRY_VERIFY(!profile->isVisible());
         QVERIFY(app_->item(QStringLiteral("timeline"))->isVisible());
+    }
+
+    void aLongDirectConversationOpensAtTheNewestMessage()
+    {
+        start({.size = {900, 760}});
+        app_->eval(QStringLiteral("window.showMode(sidebar.messagesMode)"));
+        const auto findMessages = [this]() -> QQuickItem* {
+            for (QQuickItem* item : WindowApp::items(app_->window->contentItem())) {
+                if (item->objectName() == QLatin1String("conversationMessages")) {
+                    return item;
+                }
+            }
+            return nullptr;
+        };
+        QTRY_VERIFY(findMessages() != nullptr);
+        QQuickItem* messages = findMessages();
+        auto* chat = app_->session->chat();
+        chat->startNew(QStringLiteral("@bob"), QStringLiteral("Bob"));
+        QTRY_VERIFY(messages->isVisible());
+        QCOMPARE(messages->property("count").toInt(), 0);
+        const QJsonObject account{{QStringLiteral("id"), QStringLiteral("2")},
+                                  {QStringLiteral("username"), QStringLiteral("bob")}};
+        const auto status = [&account](int i) {
+            return QJsonObject{{QStringLiteral("id"), QString::number(i)},
+                               {QStringLiteral("visibility"), QStringLiteral("direct")},
+                               {QStringLiteral("account"), account},
+                               {QStringLiteral("content"), QStringLiteral("<p>%1</p>").arg(QStringLiteral("Message ").repeated(i % 25 + 1))}};
+        };
+        QJsonArray history;
+        for (int i = 1; i <= 1000; ++i) {
+            history.append(status(i));
+        }
+        app_->server.answerNext("GET", QStringLiteral("/api/v1/statuses/1001"), 200,
+                                QJsonDocument(status(1001)).toJson());
+        const QJsonObject context{{QStringLiteral("ancestors"), history},
+                                  {QStringLiteral("descendants"), QJsonArray()}};
+        app_->server.answerNext("GET", QStringLiteral("/api/v1/statuses/1001/context"), 200,
+                                QJsonDocument(context).toJson());
+        chat->openConversation(QStringLiteral("Bob"), QStringLiteral("@bob"), QStringLiteral("1001"));
+        QTRY_VERIFY(!chat->loading());
+        QTRY_COMPARE(messages->property("count").toInt(), 1001);
+        QTRY_VERIFY(messages->property("atYEnd").toBool());
+        chat->setDraft(QStringLiteral("A reply"));
+        QTRY_VERIFY(messages->property("atYEnd").toBool());
+        app_->window->resize(760, 700);
+        QTRY_VERIFY(messages->property("atYEnd").toBool());
+        chat->close();
+        QTRY_VERIFY(!messages->isVisible());
+        chat->startNew(QStringLiteral("@carol"), QStringLiteral("Carol"));
+        QTRY_VERIFY(messages->isVisible());
+        QCOMPARE(messages->property("count").toInt(), 0);
     }
 
     void aPostThatCannotBeLoadedSaysSo()
