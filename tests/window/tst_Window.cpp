@@ -923,6 +923,104 @@ private slots:
 
     // ---- 12 §3 — a screen reader -------------------------------------------
 
+    void keyboardNavigationAtLargeTextScale_data()
+    {
+        QTest::addColumn<int>("width");
+        QTest::addColumn<QString>("scheme");
+        QTest::newRow("wide-light") << 1180 << QStringLiteral("light");
+        QTest::newRow("wide-dark") << 1180 << QStringLiteral("dark");
+        QTest::newRow("compact-light") << 480 << QStringLiteral("light");
+        QTest::newRow("compact-dark") << 480 << QStringLiteral("dark");
+    }
+
+    void keyboardNavigationAtLargeTextScale()
+    {
+        QFETCH(int, width);
+        QFETCH(QString, scheme);
+        start({.size = {width, 820}});
+        auto* settings = app_->session->settings();
+        settings->setColourScheme(scheme);
+        settings->setThemeVariant(QStringLiteral("highContrast"));
+        settings->setTextScale(2.0);
+        settings->setReduceMotion(true);
+        QCOMPARE(settings->textScale(), 2.0);
+        QCOMPARE(settings->themeVariant(), QStringLiteral("highContrast"));
+        QVERIFY(settings->reduceMotion());
+
+        QQuickItem* sidebar = app_->item(QStringLiteral("sidebar"));
+        QVERIFY(sidebar != nullptr);
+        const auto openSidebar = [&] {
+            if (!sidebar->isVisible()) {
+                QQuickItem* toggle = app_->named(QStringLiteral("Show sidebar"), QAccessible::PushButton);
+                QVERIFY(toggle != nullptr);
+                toggle->forceActiveFocus(Qt::TabFocusReason);
+                QTest::keyClick(app_->window, Qt::Key_Space);
+                QTRY_VERIFY(sidebar->isVisible());
+            }
+        };
+        openSidebar();
+        QQuickItem* home = app_->named(QStringLiteral("My Feed"), QAccessible::Button);
+        QQuickItem* photos = app_->named(QStringLiteral("Photos"), QAccessible::Button);
+        QVERIFY(home != nullptr);
+        QVERIFY(photos != nullptr);
+        home->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(app_->window, Qt::Key_Down);
+        QCOMPARE(app_->window->activeFocusItem(), photos);
+        QTest::keyClick(app_->window, Qt::Key_Up);
+        QCOMPARE(app_->window->activeFocusItem(), home);
+        QTest::keyClick(app_->window, Qt::Key_Down);
+        QTRY_VERIFY(WindowApp::uncovered(photos));
+        QTest::keyClick(app_->window, Qt::Key_Return);
+        QTRY_COMPARE(sidebar->property("currentMode").toInt(), 2);
+
+        openSidebar();
+        home = app_->named(QStringLiteral("My Feed"), QAccessible::Button);
+        QVERIFY(home != nullptr);
+        auto* accessible = QAccessible::queryAccessibleInterface(home);
+        QVERIFY(accessible != nullptr);
+        QCOMPARE(accessible->text(QAccessible::Name), QStringLiteral("My Feed"));
+        auto* action = accessible->actionInterface();
+        QVERIFY(action != nullptr);
+        QVERIFY(action->actionNames().contains(QAccessibleActionInterface::pressAction()));
+        action->doAction(QAccessibleActionInterface::pressAction());
+        QTRY_COMPARE(sidebar->property("currentMode").toInt(), 0);
+    }
+
+    void mediaAltNamesAreNeverBlank()
+    {
+        start();
+        models::Status s = post(QStringLiteral("1"));
+        models::MediaAttachment described;
+        described.id = QStringLiteral("m1");
+        described.kind = models::AttachmentKind::Image;
+        described.url = QUrl(QStringLiteral("https://cloud.example/one.jpg"));
+        described.description = QStringLiteral("A red kite in flight");
+        models::MediaAttachment empty = described;
+        empty.id = QStringLiteral("m2");
+        empty.url = QUrl(QStringLiteral("https://cloud.example/two.jpg"));
+        empty.description.clear();
+        models::MediaAttachment whitespace = empty;
+        whitespace.id = QStringLiteral("m3");
+        whitespace.url = QUrl(QStringLiteral("https://cloud.example/three.jpg"));
+        whitespace.description = QStringLiteral("  \t\n  ");
+        s.attachments = {described, empty, whitespace};
+        show({s});
+        QTRY_VERIFY(app_->named(QStringLiteral("A red kite in flight"), QAccessible::Graphic) != nullptr);
+        const auto undescribed = [&] {
+            int count = 0;
+            for (QQuickItem* item : WindowApp::items(app_->window->contentItem())) {
+                if (item->isVisible() && WindowApp::accessibleRole(item) == QAccessible::Graphic
+                    && WindowApp::accessibleName(item) == QStringLiteral("Media without a description")) {
+                    ++count;
+                }
+            }
+            return count;
+        };
+        // Both absent and whitespace-only descriptions must be announced as
+        // missing, rather than producing a blank screen-reader name or ALT badge.
+        QTRY_COMPARE(undescribed(), 2);
+    }
+
     void whatHappensIsAnnounced()
     {
         static QStringList said;
