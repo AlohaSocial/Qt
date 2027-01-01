@@ -41,6 +41,11 @@ FocusScope {
     function close() {
         if (!open) return
         open = false
+        // The long-lived overlay must not keep an album (or its full-size
+        // decoded picture) after it has been dismissed.
+        attachments = []
+        authorName = ""
+        index = 0
         altVisible = false
         Qt.callLater(() => { if (root.before) root.before.forceActiveFocus(); root.before = null })
     }
@@ -101,7 +106,8 @@ FocusScope {
 
         Loader {
             anchors.fill: parent
-            active: root.current !== null && !root.current.isVideo
+            objectName: "mediaViewerPictureLoader"
+            active: root.open && root.current !== null && !root.current.isVideo
             visible: active
             sourceComponent: root.current && root.current.animated === true ? movingPicture : picture
         }
@@ -124,6 +130,10 @@ FocusScope {
                 source: root.current ? root.current.url : ""
                 fillMode: Image.PreserveAspectFit
                 asynchronous: true
+                // The viewer deliberately decodes the original for zooming.
+                // Unlike timeline thumbnails, do not keep that large pixmap
+                // in the shared image cache once the viewer is closed.
+                cache: false
                 scale: root.zoom
                 x: root.panX
                 y: root.panY
