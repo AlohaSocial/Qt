@@ -227,8 +227,8 @@ whole section rather than showing empty lists to everybody else.
 | Platform | Primary | Secondary |
 |---|---|---|
 | macOS | A disk image for Apple Silicon, macOS 15 or later | — |
-| Windows | An installer (Inno Setup), for one person by default | A portable zip |
-| Linux | A Flatpak bundle | An AppImage, and a source build for distribution packagers |
+| Windows (x86_64 and arm64) | An installer (Inno Setup), for one person by default | A portable zip |
+| Linux (x86_64 and aarch64) | A Flatpak bundle | An AppImage, and a source build for distribution packagers |
 
 `.github/workflows/release.yml` builds them by hand, on a pull request that
 touches them, and on a tag `v1.2.3`. A tag also makes a **draft** release with

@@ -145,25 +145,34 @@ jobs:
           if-no-files-found: error
 
   windows:
-    name: Windows
+    name: Windows (${{ matrix.arch }})
     needs: version
-    # This image has Inno Setup.
-    runs-on: windows-2022
-    timeout-minutes: 75
+    # Both images have Inno Setup. Build natively with matching Qt and libraries.
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: windows-2022, msvc_arch: x64, qt_host: windows, qt_arch: win64_msvc2022_64 }
+          - { arch: arm64, runner: windows-11-arm, msvc_arch: arm64, qt_host: windows_arm64, qt_arch: win64_msvc2022_arm64 }
     env:
       VERSION: ${{ needs.version.outputs.version }}
+      PACKAGE_ARCH: ${{ matrix.arch }}
+      LIB_ARCH: ${{ matrix.msvc_arch }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
         with:
-          arch: x64
+          arch: ${{ matrix.msvc_arch }}
       - name: Install Qt
         uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         with:
           version: ${{ env.QT_VERSION }}
-          arch: win64_msvc2022_64
+          host: ${{ matrix.qt_host }}
+          arch: ${{ matrix.qt_arch }}
           modules: ${{ env.QT_MODULES }}
           cache: true
           dir: ${{ runner.temp }}
@@ -171,14 +180,14 @@ jobs:
         shell: pwsh
         run: |
           $root = Join-Path $env:RUNNER_TEMP "libmpv"
-          app/packaging/windows/fetch-libmpv.ps1 -Destination $root
+          app/packaging/windows/fetch-libmpv.ps1 -Destination $root -Architecture $env:LIB_ARCH
           "MPV_ROOT=$($root -replace '\\', '/')" | Out-File -Append $env:GITHUB_ENV
       - name: Install OpenSSL
         shell: pwsh
         run: |
           $root = Join-Path $env:RUNNER_TEMP "openssl"
-          app/packaging/windows/fetch-openssl.ps1 -Destination $root
-          "OPENSSL_ROOT_DIR=$($root -replace '\\', '/')/x64" | Out-File -Append $env:GITHUB_ENV
+          app/packaging/windows/fetch-openssl.ps1 -Destination $root -Architecture $env:LIB_ARCH
+          "OPENSSL_ROOT_DIR=$($root -replace '\\', '/')/$env:LIB_ARCH" | Out-File -Append $env:GITHUB_ENV
       - name: Build
         shell: pwsh
         run: |
@@ -187,6 +196,20 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           cmake --build build
           exit $LASTEXITCODE
+      - name: Verify the native executable
+        shell: pwsh
+        run: |
+          $expected = if ($env:LIB_ARCH -eq 'arm64') { 0xAA64 } else { 0x8664 }
+          foreach ($file in @('build/bin/alohasocial.exe',
+              "$env:MPV_ROOT/bin/libmpv-2.dll",
+              "$env:OPENSSL_ROOT_DIR/bin/libcrypto-3-$env:LIB_ARCH.dll")) {
+            $bytes = [IO.File]::ReadAllBytes((Resolve-Path $file).Path)
+            $offset = [BitConverter]::ToInt32($bytes, 0x3c)
+            if ([BitConverter]::ToUInt32($bytes, $offset) -ne 0x4550 -or
+                [BitConverter]::ToUInt16($bytes, $offset + 4) -ne $expected) {
+              throw "Unexpected PE architecture: $file"
+            }
+          }
       - name: Unpack the signing certificate
         if: github.ref_type == 'tag'
         shell: pwsh
@@ -204,38 +227,103 @@ jobs:
         shell: pwsh
         env:
           WINDOWS_CERTIFICATE_PASSWORD: ${{ github.ref_type == 'tag' && secrets.WINDOWS_CERTIFICATE_PASSWORD || '' }}
-        run: app/packaging/windows/package.ps1 -Build build -Output dist -Version $env:VERSION -Installer
-      - name: Start the packaged app
-        shell: pwsh
-        run: |
-          Expand-Archive "dist/AlohaSocial-$env:VERSION-windows-x86_64.zip" $env:RUNNER_TEMP
-          # Without the Qt, libmpv and OpenSSL of this machine on the path.
-          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
-          Remove-Item Env:QT_PLUGIN_PATH, Env:QML2_IMPORT_PATH -ErrorAction SilentlyContinue
-          $env:QT_FORCE_STDERR_LOGGING = "1"
-          $app = Start-Process "$env:RUNNER_TEMP/AlohaSocial-$env:VERSION-windows-x86_64/alohasocial.exe" `
-            -PassThru -RedirectStandardError app.log -ArgumentList "--screenshot", "$PWD/app.png"
-          $done = $app.WaitForExit(90000)
-          Get-Content app.log
-          if (-not $done) { $app.Kill(); throw "the app did not finish" }
-          if (-not (Test-Path app.png)) { throw "no picture, exit code $($app.ExitCode)" }
+        run: app/packaging/windows/package.ps1 -Build build -Output dist -Version $env:VERSION -Architecture $env:LIB_ARCH -Installer
       - name: Remove the signing certificate
         if: always()
         shell: pwsh
-        run: Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $env:RUNNER_TEMP "certificate.pfx")
+        run: |
+          # Never run the package smoke test (or its CI-only renderer) with signing material present.
+          $certificate = Join-Path $env:RUNNER_TEMP "certificate.pfx"
+          if (Test-Path -LiteralPath $certificate) {
+            Remove-Item -LiteralPath $certificate -Force -ErrorAction Stop
+          }
+          if (Test-Path -LiteralPath $certificate) { throw 'Signing certificate was not removed' }
+          Remove-Item Env:WINDOWS_CERTIFICATE -ErrorAction SilentlyContinue
+          'WINDOWS_CERTIFICATE=' | Out-File -Append $env:GITHUB_ENV
+      - name: Start the packaged app
+        shell: pwsh
+        run: |
+          function Get-PackageHashes {
+            Get-ChildItem dist -File -Recurse | Sort-Object FullName | ForEach-Object {
+              "$($_.FullName):$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash)"
+            }
+          }
+          $before = @(Get-PackageHashes)
+          if ($before.Count -eq 0) { throw 'No release artifacts to test' }
+          Expand-Archive "dist/AlohaSocial-$env:VERSION-windows-${env:PACKAGE_ARCH}.zip" $env:RUNNER_TEMP
+          $renderer = Join-Path $env:RUNNER_TEMP "aloha-ci-opengl"
+          try {
+            if ($env:LIB_ARCH -eq 'arm64') {
+              # The hosted ARM VM lacks WGL acceleration and the Qt ARM SDK has
+              # no opengl32sw.dll. Supply a CI-only WGL implementation, not an
+              # app dependency: the archive and installer are already built.
+              # Mesa 26.3.2 + LLVM 23.1.7, build source fa6b6dc25704c945e648121731a0f7839fcfb648.
+              New-Item -ItemType Directory -Force $renderer | Out-Null
+              $archive = Join-Path $renderer 'mesa.7z'
+              $url = 'https://github.com/mmozeiko/build-mesa/releases/download/26.3.2/mesa-llvmpipe-arm64-26.3.2.7z'
+              curl.exe --location --fail --silent --show-error --retry 3 --retry-all-errors --output $archive $url
+              if ($LASTEXITCODE -ne 0) { throw 'CI OpenGL renderer download failed' }
+              if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne 'b71d3817287eb3ef0f4306b777f68a11e3674e9c1e869e5c83717b60adc15576') {
+                throw 'CI OpenGL renderer archive checksum mismatch'
+              }
+              & 7z x "-o$renderer" -y $archive opengl32.dll | Out-Null
+              if ($LASTEXITCODE -ne 0) { throw 'CI OpenGL renderer extraction failed' }
+              $dll = Join-Path $renderer 'opengl32.dll'
+              if ((Get-FileHash $dll -Algorithm SHA256).Hash -ne 'fdb38fcf926c19fa02d0b6fb6280d554243bfea772deef0534dffe423afaa6f1') {
+                throw 'CI OpenGL renderer DLL checksum mismatch'
+              }
+              $bytes = [IO.File]::ReadAllBytes($dll)
+              $offset = [BitConverter]::ToInt32($bytes, 0x3c)
+              if ([BitConverter]::ToUInt32($bytes, $offset) -ne 0x4550 -or
+                  [BitConverter]::ToUInt16($bytes, $offset + 4) -ne 0xAA64) {
+                throw 'CI OpenGL renderer is not native ARM64'
+              }
+              $env:QT_OPENGL = 'software'
+              # Qt loads this exact WGL library without changing the app's OpenGL backend.
+              $env:QT_OPENGL_DLL = $dll
+            }
+            # Without the Qt, libmpv and OpenSSL of this machine on the path.
+            $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+            Remove-Item Env:QT_PLUGIN_PATH, Env:QML2_IMPORT_PATH -ErrorAction SilentlyContinue
+            $env:QT_FORCE_STDERR_LOGGING = "1"
+            $app = Start-Process "$env:RUNNER_TEMP/AlohaSocial-$env:VERSION-windows-${env:PACKAGE_ARCH}/alohasocial.exe" `
+              -PassThru -RedirectStandardError app.log -ArgumentList "--screenshot", "$PWD/app.png"
+            $done = $app.WaitForExit(90000)
+            if (-not $done) { $app.Kill(); $app.WaitForExit() }
+            Get-Content app.log
+            if (-not $done) { throw "the app did not finish" }
+            if ($app.ExitCode -ne 0 -or -not (Test-Path app.png) -or (Get-Item app.png).Length -eq 0) {
+              throw "no valid picture, exit code $($app.ExitCode)"
+            }
+          } finally {
+            if ($env:LIB_ARCH -eq 'arm64') {
+              Remove-Item Env:QT_OPENGL, Env:QT_OPENGL_DLL -ErrorAction SilentlyContinue
+              Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $renderer
+            }
+          }
+          $after = @(Get-PackageHashes)
+          if ($after.Count -ne $before.Count -or (Compare-Object $before $after)) {
+            throw 'Release artifacts changed during the startup smoke test'
+          }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: package-windows
+          name: package-windows-${{ matrix.arch }}
           path: dist/*
           if-no-files-found: error
 
   appimage:
-    name: AppImage
+    name: AppImage (${{ matrix.arch }})
     needs: version
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-24.04, qt_host: linux, qt_arch: linux_gcc_64 }
+          - { arch: aarch64, runner: ubuntu-24.04-arm, qt_host: linux_arm64, qt_arch: linux_gcc_arm64 }
     env:
-      APPIMAGE_FILE: AlohaSocial-${{ needs.version.outputs.version }}-linux-x86_64.AppImage
+      APPIMAGE_FILE: AlohaSocial-${{ needs.version.outputs.version }}-linux-${{ matrix.arch }}.AppImage
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -251,11 +339,16 @@ jobs:
             libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
             libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 \
             libpulse0 libpulse-mainloop-glib0 libva2 libva-drm2 libva-x11-2 libvdpau1 \
-            libgtk-3-0t64 libcups2t64
+            libgtk-3-0t64 libcups2t64 \
+            libgstreamer-plugins-bad1.0-0 libgstreamer-plugins-good1.0-0
+          # The ARM Qt distribution also ships its GStreamer multimedia plugin;
+          # libgstplay (bad) and libgstphotography (good) must be present for make-appdir.py.
       - name: Install Qt
         uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         with:
           version: ${{ env.QT_VERSION }}
+          host: ${{ matrix.qt_host }}
+          arch: ${{ matrix.qt_arch }}
           modules: ${{ env.QT_MODULES }}
           cache: true
           dir: ${{ runner.temp }}
@@ -266,10 +359,15 @@ jobs:
             -DALOHA_BUILD_TESTS=OFF \
             -DALOHA_UPDATE_CHECK=ON
           cmake --build build
+      - name: Verify the native executable
+        run: |
+          test "$(uname -m)" = "${{ matrix.arch }}"
+          file build/bin/alohasocial
+          readelf -h build/bin/alohasocial | grep -E "Machine:.*${{ matrix.arch == 'aarch64' && 'AArch64' || 'X86-64' }}"
       - name: Package
         run: |
           app/packaging/linux/make-appdir.py build AppDir
-          app/packaging/linux/make-appimage.sh AppDir "$APPIMAGE_FILE"
+          app/packaging/linux/make-appimage.sh AppDir "$APPIMAGE_FILE" "${{ matrix.arch }}"
       - name: Start the packaged app
         run: |
           home=$(mktemp -d)
@@ -281,17 +379,23 @@ jobs:
           test -s "$home/app.png"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: package-appimage
+          name: package-appimage-${{ matrix.arch }}
           path: ${{ env.APPIMAGE_FILE }}
           if-no-files-found: error
 
   flatpak:
-    name: Flatpak
+    name: Flatpak (${{ matrix.arch }})
     needs: version
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-24.04 }
+          - { arch: aarch64, runner: ubuntu-24.04-arm }
     env:
-      FLATPAK_FILE: AlohaSocial-${{ needs.version.outputs.version }}-linux-x86_64.flatpak
+      FLATPAK_FILE: AlohaSocial-${{ needs.version.outputs.version }}-linux-${{ matrix.arch }}.flatpak
       FLATHUB: https://dl.flathub.org/repo/flathub.flatpakrepo
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -307,16 +411,20 @@ jobs:
           flatpak remote-add --user --if-not-exists flathub "$FLATHUB"
       - name: Build
         run: >
-          dbus-run-session flatpak-builder --user --install-deps-from=flathub
+          dbus-run-session flatpak-builder --user --arch=${{ matrix.arch }} --install-deps-from=flathub
           --disable-rofiles-fuse --force-clean --repo="$RUNNER_TEMP/repo"
           "$RUNNER_TEMP/flatpak" app/packaging/linux/com.nextcloud.AlohaSocial.yml
+      - name: Verify the native Flatpak executable
+        run: |
+          test "$(uname -m)" = "${{ matrix.arch }}"
+          readelf -h "$RUNNER_TEMP/flatpak/files/bin/alohasocial" | grep -E "Machine:.*${{ matrix.arch == 'aarch64' && 'AArch64' || 'X86-64' }}"
       - name: Package
         run: >
-          flatpak build-bundle --runtime-repo="$FLATHUB"
+          flatpak build-bundle --arch=${{ matrix.arch }} --runtime-repo="$FLATHUB"
           "$RUNNER_TEMP/repo" "$FLATPAK_FILE" com.nextcloud.AlohaSocial
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: package-flatpak
+          name: package-flatpak-${{ matrix.arch }}
           path: ${{ env.FLATPAK_FILE }}
           if-no-files-found: error
 

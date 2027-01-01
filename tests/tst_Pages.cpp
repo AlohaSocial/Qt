@@ -457,6 +457,7 @@ private Q_SLOTS:
         QQuickWindow* w = nullptr;
         QTRY_VERIFY((w = titled(QStringLiteral("On this day"))) != nullptr);
         QTRY_VERIFY(shows(w, QStringLiteral("1 year(s) ago")) || shows(w, QStringLiteral("1 year ago")));
+        QTRY_VERIFY(shows(w, QStringLiteral("2 year(s) ago")) || shows(w, QStringLiteral("2 years ago")));
         QVERIFY(!shows(window(), QStringLiteral("this week.")));
         press(w, QStringLiteral("Weekly recap"));
         QTRY_COMPARE(sent("POST", QStringLiteral("/api/v1/memories/recap")),
