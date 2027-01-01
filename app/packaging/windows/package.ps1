@@ -14,9 +14,12 @@ param(
     [Parameter(Mandatory)] [string] $Output,
     [Parameter(Mandatory)] [string] $Version,
     [ValidateSet("x64", "arm64")] [string] $Architecture = "x64",
-    [switch] $Installer
+    [switch] $Installer,
+    [switch] $Store
 )
 $ErrorActionPreference = "Stop"
+if ($Store -and $Installer) { throw "Store and Installer are separate packaging modes" }
+if ($Store -and $env:WINDOWS_CERTIFICATE) { throw "Do not use the direct-download signing certificate for Store packages" }
 $source = (Resolve-Path "$PSScriptRoot/../../..").Path
 New-Item -ItemType Directory -Force $Output | Out-Null
 $Output = (Resolve-Path $Output).Path
@@ -56,6 +59,15 @@ Get-ChildItem "$stage/plugins/sqldrivers/*.dll" | Where-Object Name -NotLike "qs
 $runtime = Get-ChildItem "$env:VCToolsRedistDir/$Architecture" -Directory -Filter "Microsoft.VC*.CRT"
 if (-not $runtime) { throw "the Visual C++ runtime was not found" }
 Copy-Item "$($runtime[0].FullName)/*.dll" $stage
+
+if ($Store) {
+    try {
+        & "$PSScriptRoot/package-store.ps1" -Stage $stage -Output $Output -Version $Version -Architecture $Architecture
+    } finally {
+        Remove-Item -LiteralPath (Split-Path -Parent $stage) -Recurse -Force
+    }
+    return
+}
 
 Add-Signature "$stage/alohasocial.exe"
 Compress-Archive -Force $stage "$Output/$name.zip"

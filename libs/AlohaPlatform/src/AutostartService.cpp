@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "aloha/platform/AutostartService.h"
+#include "aloha/platform/AppIdentity.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -173,6 +174,12 @@ std::unique_ptr<AutostartService> AutostartService::create()
 #if defined(Q_OS_MACOS)
     return createLoginItemAutostart();
 #elif defined(Q_OS_WIN)
+    // An MSIX install lives at a versioned immutable path, and the registry
+    // Run value is virtualized. Do not promise a startup entry that will fail.
+    if (hasWindowsPackageIdentity()) {
+        return std::make_unique<NullAutostart>(
+            QObject::tr("Opening at login is not available on this system."));
+    }
     return std::make_unique<RegistryAutostart>(
         std::make_unique<QSettings>(QString::fromLatin1(RegistryAutostart::kRunKey),
                                     QSettings::NativeFormat),

@@ -58,7 +58,7 @@ std::pair<QString, QString> pressed(const winrt::Windows::Foundation::IInspectab
 class WindowsNotificationService final : public NotificationService {
 public:
     explicit WindowsNotificationService(TrayService* tray)
-        : appId_(wide(QString::fromLatin1(kAppId))),
+        : appId_(wide(windowsAppUserModelId())),
           notifier_(toasts::ToastNotificationManager::CreateToastNotifier(appId_)),
           fallback_(tray)
     {
