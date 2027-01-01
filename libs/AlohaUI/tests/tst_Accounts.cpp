@@ -758,6 +758,12 @@ private slots:
         QVERIFY(profile->following());   // at once
         QTRY_COMPARE(requests("POST", QStringLiteral("/api/v1/accounts/7/follow")).size(), 1);
 
+        // Observe confirmations before issuing the first operation that emits
+        // one. A logged request does not mean its reply is still pending.
+        QSignalSpy toasts(session_.get(), &SessionController::toast);
+        QSignalSpy failures(profile, &ProfileController::actionFailed);
+        QVERIFY(toasts.isValid());
+        QVERIFY(failures.isValid());
         profile->toggleShowBoosts();
         QVERIFY(!profile->showingReblogs());
         QTRY_COMPARE(requests("POST", QStringLiteral("/api/v1/accounts/7/follow")).size(), 2);
@@ -776,7 +782,6 @@ private slots:
         QTRY_COMPARE(requests("POST", QStringLiteral("/api/v1/accounts/7/pin")).size(), 1);
         QTRY_VERIFY(profile->endorsedByMe());
 
-        QSignalSpy toasts(session_.get(), &SessionController::toast);
         profile->setNote(QStringLiteral("Met at FOSDEM"));
         QCOMPARE(profile->note(), QStringLiteral("Met at FOSDEM"));
         QTRY_COMPARE(requests("POST", QStringLiteral("/api/v1/accounts/7/note")).size(), 1);
@@ -784,6 +789,13 @@ private slots:
                      .queryItemValue(QStringLiteral("comment"), QUrl::FullyDecoded),
                  QStringLiteral("Met at FOSDEM"));
         QTRY_COMPARE(toasts.count(), 4);
+        // Every operation must actually be confirmed, in the order it reached
+        // the server, rather than only producing four arbitrary toasts.
+        QCOMPARE(toasts.at(0).at(0).toString(), QStringLiteral("Their boosts are hidden"));
+        QCOMPARE(toasts.at(1).at(0).toString(), QStringLiteral("You'll be notified when they post"));
+        QCOMPARE(toasts.at(2).at(0).toString(), QStringLiteral("Featured on your profile"));
+        QCOMPARE(toasts.at(3).at(0).toString(), QStringLiteral("Note saved"));
+        QCOMPARE(failures.count(), 0);
 
         profile->removeFromFollowers();
         QVERIFY(!profile->followedBy());
