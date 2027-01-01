@@ -82,6 +82,8 @@ public:
     [[nodiscard]] QFuture<Result<models::Instance>> instance();
 
 Q_SIGNALS:
+    /// A different server or Social OAuth bearer invalidates viewer-specific state.
+    void accountContextChanged();
     /// 03 §5 — a 401 marks the account, pauses its sync and its send queue,
     /// and prompts. Emitted once per transition, not per request.
     void authenticationFailed();

@@ -813,6 +813,103 @@ private slots:
         QTRY_VERIFY(!profile->muting());
     }
 
+    void aRelationshipIsSharedByEveryListAndTheProfile()
+    {
+        seedTwo();
+        start();
+        auto* profile = session_->profile();
+        auto* suggestions = session_->search()->suggestions();
+        auto* directory = session_->search()->directory();
+        models::Account account;
+        account.id = QStringLiteral("7");
+        account.username = QStringLiteral("person7");
+        account.acct = account.username;
+        suggestions->setAccounts({account});
+        directory->setAccounts({account});
+        session_->openProfile(account.id);
+        const auto role = [](AccountListModel* m, int r) { return m->data(m->index(0), r).toBool(); };
+        QTRY_VERIFY(profile->relationshipKnown());
+        QTRY_VERIFY(role(suggestions, AccountListModel::RelationshipKnownRole));
+        QTRY_VERIFY(role(directory, AccountListModel::RelationshipKnownRole));
+        QVERIFY(!profile->following());
+
+        profile->toggleFollow();
+        QVERIFY(role(suggestions, AccountListModel::FollowingRole));
+        QVERIFY(role(directory, AccountListModel::FollowingRole));
+        // Recreate a list while the write is still being reconciled.
+        directory->setAccounts({account});
+        QVERIFY(role(directory, AccountListModel::FollowingRole));
+        suggestions->toggleFollow(0);
+        QVERIFY(!profile->following());
+        QVERIFY(!role(directory, AccountListModel::FollowingRole));
+        QTRY_COMPARE(requests("POST", QStringLiteral("/accounts/7/unfollow")).size(), 1);
+        QTRY_VERIFY(!profile->following());
+        QTRY_COMPARE(requests("POST", QStringLiteral("/accounts/7/follow")).size(), 1);
+
+        suggestions->toggleMute(0);
+        QVERIFY(profile->muting());
+        QVERIFY(role(directory, AccountListModel::MutingRole));
+        profile->toggleMute();
+        QVERIFY(!role(suggestions, AccountListModel::MutingRole));
+        QTRY_COMPARE(requests("POST", QStringLiteral("/accounts/7/unmute")).size(), 1);
+
+        server_->setFailStatusActions(true);
+        QSignalSpy failure(profile, &ProfileController::actionFailed);
+        profile->toggleBlock();
+        QVERIFY(role(directory, AccountListModel::BlockingRole));
+        QTRY_COMPARE(failure.count(), 1);
+        QVERIFY(!role(directory, AccountListModel::BlockingRole));
+        QVERIFY(!profile->blocking());
+    }
+
+    void staleReadsAndOtherBearersCannotOverwriteRelationships()
+    {
+        network::ApiClient client;
+        client.setNetworkAccessManager(server_.get());
+        client.setApiBase(server_->expectedApiBase());
+        client.setAccessToken(kAliceToken);
+        auto* store = RelationshipStore::forClient(&client);
+        QCOMPARE(RelationshipStore::forClient(&client), store);
+        models::Relationship before;
+        before.id = QStringLiteral("7");
+        const quint64 oldRead = store->snapshot();
+        store->acceptRead(before, oldRead);
+        bool done = false;
+        store->mutate(before.id, network::Endpoint::accounts::follow(before.id, true, false),
+            [](models::Relationship& r) { r.following = true; }, this,
+            [&done](const network::Result<network::Response>& r) { done = bool(r); });
+        QVERIFY(store->value(before.id).relationship.following);
+        store->acceptRead(before, oldRead);
+        QVERIFY(store->value(before.id).relationship.following);
+        QTRY_VERIFY(done);
+        store->acceptRead(before, oldRead);
+        QVERIFY(store->value(before.id).relationship.following);
+
+        // Two concurrent GETs arriving out of order must also prefer the
+        // response whose request was dispatched more recently.
+        const quint64 firstRead = store->snapshot();
+        const quint64 secondRead = store->snapshot();
+        store->acceptRead(before, secondRead);
+        before.following = true;
+        store->acceptRead(before, firstRead);
+        QVERIFY(!store->value(before.id).relationship.following);
+        // SessionController re-arms authentication checks with the same
+        // bearer. Nextcloud app passwords cover distinct routes, not follows.
+        client.setAccessToken(kAliceToken);
+        client.setNextcloudLogin(QStringLiteral("alice"), QStringLiteral("mock-app-password"));
+        QVERIFY(store->value(before.id).known);
+        const quint64 previousViewer = store->snapshot();
+        client.setAccessToken(kBobToken);
+        QVERIFY(!store->value(before.id).known);
+        before.following = true;
+        store->acceptRead(before, previousViewer);
+        QVERIFY(!store->value(before.id).known);
+        before.following = false;
+        store->acceptRead(before, store->snapshot());
+        QVERIFY(store->value(before.id).known);
+        QVERIFY(!store->value(before.id).relationship.following);
+    }
+
     void aRefusedRelationshipChangeIsPutBackAndSaid()
     {
         seedTwo();

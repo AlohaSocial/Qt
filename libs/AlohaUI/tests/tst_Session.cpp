@@ -318,16 +318,37 @@ private slots:
                            .arg(timeline_->statusIdAt(3))), 0);
     }
 
+    void aTrendingPostCanBeActedOnEvenBeforeItIsOpened()
+    {
+        startSignedIn();
+        auto status = timeline_->statusById(timeline_->statusIdAt(0));
+        QVERIFY(status.has_value());
+        status->id = QStringLiteral("9090");
+        status->favourited = false;
+        auto* trending = session_->search()->trendingStatuses();
+        trending->setStatuses({*status});
+        session_->toggleFavourite(status->id);
+        QVERIFY(trending->isFavouritedAt(0));
+        QTRY_COMPARE(posts(QStringLiteral("/statuses/9090/favourite")), 1);
+    }
+
     void aPostIsUpdatedInEveryListShowingIt()
     {
         startSignedIn();
         const QString id = timeline_->statusIdAt(4);
+        auto* trending = session_->search()->trendingStatuses();
+        const auto status = timeline_->statusById(id);
+        QVERIFY(status.has_value());
+        trending->setStatuses({*status});
         session_->openThread(id);
         QTRY_COMPARE(thread_->focusedStatusId(), id);
 
         session_->toggleFavourite(id);
         QVERIFY(timeline_->isFavouritedAt(4));
         QCOMPARE(thread_->focusedStatus()->favourited, true);
+        QVERIFY(trending->isFavouritedAt(0));
+        session_->toggleBookmark(id);
+        QCOMPARE(trending->interaction(id, TimelineModel::Interaction::Bookmark), true);
     }
 
     void aClosedThreadStaysClosed()

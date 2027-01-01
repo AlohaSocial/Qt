@@ -11,6 +11,7 @@
 #include "aloha/models/Account.h"
 #include "aloha/models/Relationship.h"
 #include "aloha/network/ApiClient.h"
+#include "aloha/ui/RelationshipStore.h"
 
 #include <QAbstractListModel>
 
@@ -107,11 +108,14 @@ private:
     void append(QList<models::Account>, const QUrl& next);
     /// 05 §6 — one /relationships call for the whole page, never one per row.
     void resolveRelationships(int fromRow);
+    void changeRelationship(int row, const network::Endpoint&, RelationshipStore::Change);
+    void updateRelationship(const QString& id);
     void setState(bool loading, const QString& error);
     void touch(int row);
     [[nodiscard]] int indexOfAccount(const QString& id) const;
 
     network::ApiClient* client_ = nullptr;
+    QPointer<RelationshipStore> relationships_;
     network::Endpoint  source_;
     bool hasSource_ = false;
     QUrl nextCursor_;

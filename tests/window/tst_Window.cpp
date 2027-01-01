@@ -227,6 +227,46 @@ private slots:
         }
     }
 
+    void followingInEitherPaneUpdatesTheOtherWithoutReloading()
+    {
+        start({.size = {1280, 760}});
+        app_->eval(QStringLiteral("window.showMode(10)"));
+        auto* suggestions = app_->session->search()->suggestions();
+        QTRY_VERIFY(suggestions->rowCount() > 0);
+        const QString id = suggestions->accountIdAt(0);
+        const auto findRow = [&]() -> QQuickItem* {
+            for (auto* item : WindowApp::items(app_->window->contentItem())) {
+                if (item->isVisible() && WindowApp::isType(item, QStringLiteral("AccountRow"))
+                    && item->property("accountId").toString() == id) return item;
+            }
+            return nullptr;
+        };
+        const auto button = [](QQuickItem* pane, const QString& text) -> QQuickItem* {
+            if (!pane) return nullptr;
+            for (auto* item : WindowApp::items(pane)) {
+                if (item->isVisible() && item->property("text").toString() == text
+                    && WindowApp::accessibleRole(item) == QAccessible::PushButton) return item;
+            }
+            return nullptr;
+        };
+        QTRY_VERIFY(findRow() && findRow()->property("relationshipKnown").toBool());
+        app_->session->openProfile(id);
+        QQuickItem* profile = app_->item(QStringLiteral("profilePane"));
+        QTRY_VERIFY(button(profile, QStringLiteral("Follow")) != nullptr);
+        app_->click(button(profile, QStringLiteral("Follow")));
+        QTRY_VERIFY(findRow() && findRow()->property("following").toBool());
+        QTRY_VERIFY(button(findRow(), QStringLiteral("Following")) != nullptr);
+        app_->click(button(findRow(), QStringLiteral("Following")));
+        QTRY_VERIFY(button(profile, QStringLiteral("Follow")) != nullptr);
+        QTRY_VERIFY(findRow() && !findRow()->property("following").toBool());
+        QTRY_COMPARE(app_->server.requestsTo("POST", QStringLiteral("/accounts/") + id + QStringLiteral("/unfollow")).size(), 1);
+
+        app_->eval(QStringLiteral("window.showMode(0)"));
+        app_->eval(QStringLiteral("window.showMode(10)"));
+        QTRY_VERIFY(findRow() && findRow()->property("relationshipKnown").toBool());
+        QVERIFY(!findRow()->property("following").toBool());
+    }
+
     void aPostOpensFromAProfile_data() { aPostOpensAtEveryWidth_data(); }
     void aPostOpensFromAProfile()
     {

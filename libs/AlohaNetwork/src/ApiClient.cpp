@@ -98,18 +98,22 @@ void ApiClient::setNextcloudLogin(const QString& user, const QString& appPasswor
 
 void ApiClient::setApiBase(const QUrl& base)
 {
+    const QUrl previous = apiBase_;
     apiBase_ = base;
     // 03 §2 — the base always ends in '/', so Endpoint::resolve concatenates
     // rather than replacing the last path segment.
     if (!apiBase_.path().endsWith(u'/')) {
         apiBase_.setPath(apiBase_.path() + u'/');
     }
+    if (previous != apiBase_) Q_EMIT accountContextChanged();
 }
 
 void ApiClient::setAccessToken(const QString& token)
 {
+    const bool changed = token_ != token;
     token_ = token;
     authFailureReported_ = false;
+    if (changed) Q_EMIT accountContextChanged();
 }
 
 QNetworkRequest ApiClient::buildRequest(const QUrl& url, Endpoint::Auth auth,
