@@ -195,7 +195,9 @@ private slots:
         }
         QQuickItem* pane = app_->item(QStringLiteral("threadPane"));
         QQuickItem* list = app_->item(QStringLiteral("timeline"));
-        QCOMPARE(pane->isVisible(), beside);
+        QVERIFY(!pane->isVisible());
+        QVERIFY(!app_->item(QStringLiteral("detailColumn"))->isVisible());
+        const qreal readingWidth = list->width();
 
         const auto open = [&] {
             app_->eval(QStringLiteral("window.app.openThread('2')"));
@@ -204,6 +206,7 @@ private slots:
             QTest::qWait(50);
             QVERIFY(WindowApp::uncovered(app_->ofType(QStringLiteral("StatusRow"), pane)));
             QCOMPARE(list->isVisible(), beside);
+            if (beside) QVERIFY(list->width() < readingWidth);
         };
         open();
         app_->shot(QStringLiteral("thread-%1").arg(width));
@@ -215,14 +218,23 @@ private slots:
             app_->click(back);
             QTRY_VERIFY(!pane->isVisible());
             QVERIFY(list->isVisible());
+        } else {
+            QQuickItem* close = app_->named(QStringLiteral("Close thread"), QAccessible::Button);
+            QVERIFY(close != nullptr);
+            app_->click(close);
+            QTRY_VERIFY(!pane->isVisible());
+            QTRY_VERIFY(!app_->item(QStringLiteral("detailColumn"))->isVisible());
+            QTRY_COMPARE(list->width(), readingWidth);
         }
+        app_->shot(QStringLiteral("thread-closed-%1").arg(width));
         // Both keys go back too.
         for (const auto& key : {QPair<Qt::Key, Qt::KeyboardModifiers>{Qt::Key_Escape, {}},
                                 QPair<Qt::Key, Qt::KeyboardModifiers>{Qt::Key_Left, Qt::AltModifier}}) {
             open();
             QTest::keyClick(app_->window, key.first, key.second);
             QTRY_COMPARE(app_->eval(QStringLiteral("window.detailTop")).toString(), QString());
-            QCOMPARE(pane->isVisible(), beside);
+            QVERIFY(!pane->isVisible());
+            QVERIFY(!app_->item(QStringLiteral("detailColumn"))->isVisible());
             QVERIFY(list->isVisible());
         }
     }
@@ -267,6 +279,33 @@ private slots:
         app_->click(back);
         QTRY_VERIFY(!pane->isVisible());
         QVERIFY(app_->thread.error().isEmpty());
+    }
+
+    void aWideUncachedThreadCanBeDismissedBeforeLoadingOrAfterError()
+    {
+        start({.size = {1280, 760}});
+        app_->server.setSilent(QStringLiteral("/statuses/"));
+        app_->session->openThread(QStringLiteral("no-such-post"));
+        QTRY_VERIFY(app_->thread.loading());
+        QTRY_VERIFY(app_->item(QStringLiteral("detailColumn"))->isVisible());
+        QQuickItem* close = app_->named(QStringLiteral("Close thread"), QAccessible::Button);
+        QVERIFY(close != nullptr);
+        app_->click(close);
+        QTRY_VERIFY(!app_->item(QStringLiteral("detailColumn"))->isVisible());
+        app_->server.setSilent({});
+        QTest::qWait(100);
+        QVERIFY(!app_->item(QStringLiteral("detailColumn"))->isVisible());
+
+        app_->server.setOffline(true);
+        app_->session->openThread(QStringLiteral("no-such-post"));
+        QTRY_VERIFY(!app_->thread.error().isEmpty());
+        QTRY_VERIFY(app_->item(QStringLiteral("detailColumn"))->isVisible());
+        close = app_->named(QStringLiteral("Close thread"), QAccessible::Button);
+        QVERIFY(close != nullptr);
+        app_->click(close);
+        QTRY_VERIFY(!app_->item(QStringLiteral("detailColumn"))->isVisible());
+        QVERIFY(app_->thread.error().isEmpty());
+        QVERIFY(app_->item(QStringLiteral("timeline"))->isVisible());
     }
 
     void theSidebarOpensOverANarrowWindow()

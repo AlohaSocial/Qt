@@ -151,7 +151,10 @@ ApplicationWindow {
             else if (kind === "saved") window.app.saved.close()
         }
     }
-    onDetailTopChanged: sidebarSheet.close()
+    onDetailTopChanged: {
+        sidebarSheet.close()
+        if (window.detailTop === "") Qt.callLater(window.focusContent)
+    }
     // The keyboard goes where the eye does: into what was pushed over the
     // content, and back to the list when it is closed.
     onDetailPushedChanged: {
@@ -2196,7 +2199,7 @@ ApplicationWindow {
                                                  - window.readingMax - window.extraColumnsWidth)
             Layout.fillWidth: window.detailPushed
             Layout.fillHeight: true
-            visible: !window.showSignIn && (window.wide || window.detailPushed)
+            visible: !window.showSignIn && window.detailTop !== ""
             color: Theme.background
             readonly property int startInset: !window.detailPushed ? 0
                 : window.startInset + (detailStartControls.visible ? detailStartControls.width + Theme.s2 : 0)
@@ -2236,7 +2239,7 @@ ApplicationWindow {
                 onBackRequested: window.goBack()
                 leadingInset: detailColumn.startInset
                 trailingInset: detailControls.visible ? detailControls.width + Theme.s2 : 0
-                visible: window.detailTop === "thread" || window.detailTop === ""
+                visible: window.detailTop === "thread"
                 onMediaRequested: (a, i, who) => mediaViewer.show(a, i, who)
             }
             ProfilePane {
