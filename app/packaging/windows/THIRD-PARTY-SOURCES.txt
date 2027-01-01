@@ -13,6 +13,6 @@ libmpv-2.dll, with FFmpeg, libass, libplacebo and others linked into it
   Build instructions, which name the source of every library:
            https://github.com/shinchiro/mpv-winbuild-cmake
 
-libcrypto-3-x64.dll, of OpenSSL (Apache-2.0), version 3.5.10
+libcrypto-3-x64.dll or libcrypto-3-arm64.dll, of OpenSSL (Apache-2.0), version 3.5.10
   Binary:  https://kb.firedaemon.com/a/4000121705
   Source:  https://github.com/openssl/openssl/releases/tag/openssl-3.5.10

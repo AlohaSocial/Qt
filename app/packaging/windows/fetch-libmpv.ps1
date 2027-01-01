@@ -9,13 +9,19 @@
 # ACKNOWLEDGEMENTS.md.
 param(
     [Parameter(Mandatory)] [string] $Destination,
+    [ValidateSet("x64", "arm64")] [string] $Architecture = "x64",
     [string] $Download = (Join-Path ([IO.Path]::GetTempPath()) "aloha-libmpv")
 )
 $ErrorActionPreference = "Stop"
 # SourceForge keeps every build; the GitHub mirror drops them after a month.
-$name = "mpv-dev-x86_64-20261108-git-55d3feb45c.7z"
+if ($Architecture -eq "arm64") {
+    $name = "mpv-dev-aarch64-20261108-git-55d3feb45c.7z"
+    $sha256 = "f7d3b2d97d07b5758cb277412ed95dc55aac2112397b6d06161d0b58c3e941fc"
+} else {
+    $name = "mpv-dev-x86_64-20261108-git-55d3feb45c.7z"
+    $sha256 = "7c147cb7ceaba717414e782ef4398de728f679db6e86daaa8aeb175670cb7994"
+}
 $url = "https://downloads.sourceforge.net/project/mpv-player-windows/libmpv/$name"
-$sha256 = "7c147cb7ceaba717414e782ef4398de728f679db6e86daaa8aeb175670cb7994"
 
 New-Item -ItemType Directory -Force $Download, $Destination, "$Destination/lib", "$Destination/bin" | Out-Null
 $archive = Join-Path $Download $name
@@ -41,6 +47,6 @@ $names = & dumpbin /nologo /exports "$Destination/bin/libmpv-2.dll" |
     ForEach-Object { if ($_ -match '^\s+\d+\s+[0-9A-F]+\s+[0-9A-F]+\s+(mpv_\w+)') { $Matches[1] } }
 if ($names.Count -lt 40) { throw "dumpbin found only $($names.Count) mpv functions" }
 @("LIBRARY libmpv-2.dll", "EXPORTS") + $names | Set-Content -Encoding ascii "$Destination/lib/mpv.def"
-& lib /nologo /machine:x64 "/def:$Destination/lib/mpv.def" "/out:$Destination/lib/mpv.lib"
+& lib /nologo "/machine:$Architecture" "/def:$Destination/lib/mpv.def" "/out:$Destination/lib/mpv.lib"
 if ($LASTEXITCODE -ne 0) { throw "lib failed" }
 Write-Host "libmpv is in $Destination ($($names.Count) functions)"

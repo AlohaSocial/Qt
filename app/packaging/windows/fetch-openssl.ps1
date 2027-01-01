@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # 01 §1 — OpenSSL for Windows: one pinned build, checked against its hash. The
-# app uses only libcrypto-3-x64.dll of it.
+# app uses only the native libcrypto-3 DLL of it.
 #
 #   fetch-openssl.ps1 -Destination C:\openssl [-Download C:\cache]
 #
-# Needs 7z. Point OPENSSL_ROOT_DIR at the x64 folder in the destination
+# Needs 7z. Point OPENSSL_ROOT_DIR at the architecture folder in the destination
 # afterwards.
 param(
     [Parameter(Mandatory)] [string] $Destination,
+    [ValidateSet("x64", "arm64")] [string] $Architecture = "x64",
     [string] $Download = (Join-Path ([IO.Path]::GetTempPath()) "aloha-openssl")
 )
 $ErrorActionPreference = "Stop"
@@ -32,9 +33,9 @@ for ($try = 1; -not (Test-Archive); $try++) {
 }
 
 # The archive has the builds for the other processors too.
-& 7z x "-o$Destination" -y $archive "x64" "LICENSE.txt" | Out-Null
+& 7z x "-o$Destination" -y $archive $Architecture "LICENSE.txt" | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "7z failed" }
-foreach ($file in "bin/libcrypto-3-x64.dll", "lib/libcrypto.lib", "include/openssl/evp.h") {
-    if (-not (Test-Path "$Destination/x64/$file")) { throw "$name has no $file" }
+foreach ($file in "bin/libcrypto-3-$Architecture.dll", "lib/libcrypto.lib", "include/openssl/evp.h") {
+    if (-not (Test-Path "$Destination/$Architecture/$file")) { throw "$name has no $file" }
 }
-Write-Host "OpenSSL is in $Destination/x64"
+Write-Host "OpenSSL is in $Destination/$Architecture"

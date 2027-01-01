@@ -5,6 +5,15 @@
   #error Version is not defined
 #endif
 
+#ifndef Architecture
+  #define Architecture "x64"
+#endif
+#if Architecture == "arm64"
+  #define Architectures "arm64"
+#else
+  #define Architectures "x64compatible"
+#endif
+
 [Setup]
 AppId={{6E0B9E0C-3D0B-4F57-9B0E-6C1A7A5E2D41}
 AppName=Aloha Social
@@ -17,8 +26,8 @@ DefaultDirName={autopf}\Aloha Social
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
-ArchitecturesAllowed=x64compatible
-ArchitecturesInstallIn64BitMode=x64compatible
+ArchitecturesAllowed={#Architectures}
+ArchitecturesInstallIn64BitMode={#Architectures}
 MinVersion=10.0.17763
 LicenseFile={#Source}\LICENSES\GPL-3.0-or-later.txt
 SetupIconFile={#Icon}

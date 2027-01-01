@@ -40,8 +40,8 @@ Get it from the **[latest release](https://github.com/AlohaSocial/Qt/releases/la
 
 | | File | Needs |
 |---|---|---|
-| **Windows** | `…-windows-x86_64-setup.exe` to install, or the `.zip` to run without installing | Windows 11 |
-| **Linux** | `….flatpak`, or `….AppImage` | an x86-64 PC. The Flatpak runs on any distribution with Flatpak; the AppImage from Ubuntu 24.04, Debian 13 or Fedora 40 |
+| **Windows** | `…-windows-x86_64-setup.exe` or `…-windows-arm64-setup.exe` to install, or the matching `.zip` to run without installing | Windows 11 on x86-64 or ARM64 |
+| **Linux** | `…-linux-x86_64.flatpak` / `….AppImage`, or `…-linux-aarch64.flatpak` / `….AppImage` | a 64-bit x86 or ARM computer. The Flatpak runs on any distribution with Flatpak; the AppImage from Ubuntu 24.04, Debian 13 or Fedora 40 |
 | **macOS** | `…-macos-arm64.dmg` | macOS 15 on Apple Silicon; Intel Macs are not supported |
 
 **The packages are not signed yet**, so your system asks before the first start:
@@ -50,7 +50,7 @@ Get it from the **[latest release](https://github.com/AlohaSocial/Qt/releases/la
 - **macOS:** open the app once, then allow it in *System Settings → Privacy & Security*
   with *Open Anyway*.
 
-On Linux, install the Flatpak with `flatpak install --user AlohaSocial-*.flatpak`, or make
+On Linux, select the file matching your architecture (run `uname -m` if unsure). Install the Flatpak with `flatpak install --user AlohaSocial-*.flatpak`, or make
 the AppImage executable with `chmod +x AlohaSocial-*.AppImage` and start it. `SHA256SUMS`
 in the release has the checksum of every file.
 

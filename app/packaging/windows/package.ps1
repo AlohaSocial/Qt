@@ -13,13 +13,15 @@ param(
     [Parameter(Mandatory)] [string] $Build,
     [Parameter(Mandatory)] [string] $Output,
     [Parameter(Mandatory)] [string] $Version,
+    [ValidateSet("x64", "arm64")] [string] $Architecture = "x64",
     [switch] $Installer
 )
 $ErrorActionPreference = "Stop"
 $source = (Resolve-Path "$PSScriptRoot/../../..").Path
 New-Item -ItemType Directory -Force $Output | Out-Null
 $Output = (Resolve-Path $Output).Path
-$name = "AlohaSocial-$Version-windows-x86_64"
+$packageArch = if ($Architecture -eq "arm64") { "arm64" } else { "x86_64" }
+$name = "AlohaSocial-$Version-windows-$packageArch"
 $stage = Join-Path ([IO.Path]::GetTempPath()) ([IO.Path]::GetRandomFileName()) $name
 New-Item -ItemType Directory -Force $stage, "$stage/LICENSES" | Out-Null
 
@@ -38,7 +40,7 @@ function Add-Signature([string] $file) {
 
 Copy-Item "$Build/bin/alohasocial.exe" $stage
 Copy-Item "$env:MPV_ROOT/bin/libmpv-2.dll" $stage
-Copy-Item "$env:OPENSSL_ROOT_DIR/bin/libcrypto-3-x64.dll" $stage
+Copy-Item "$env:OPENSSL_ROOT_DIR/bin/libcrypto-3-$Architecture.dll" $stage
 Copy-Item "$source/LICENSES/*", "$source/ACKNOWLEDGEMENTS.md" "$stage/LICENSES"
 Copy-Item "$PSScriptRoot/THIRD-PARTY-SOURCES.txt" "$stage/LICENSES"
 Invoke-Checked windeployqt @("--release", "--no-compiler-runtime", "--translations", "de",
@@ -51,7 +53,7 @@ Set-Content -Encoding ascii "$stage/qt.conf" "[Paths]`nPrefix=.`nPlugins=plugins
 Get-ChildItem "$stage/plugins/sqldrivers/*.dll" | Where-Object Name -NotLike "qsqlite*" | Remove-Item
 
 # The runtime beside the app rather than an installer inside the installer.
-$runtime = Get-ChildItem "$env:VCToolsRedistDir/x64" -Directory -Filter "Microsoft.VC*.CRT"
+$runtime = Get-ChildItem "$env:VCToolsRedistDir/$Architecture" -Directory -Filter "Microsoft.VC*.CRT"
 if (-not $runtime) { throw "the Visual C++ runtime was not found" }
 Copy-Item "$($runtime[0].FullName)/*.dll" $stage
 
@@ -61,7 +63,7 @@ Compress-Archive -Force $stage "$Output/$name.zip"
 if ($Installer) {
     $iscc = "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe"
     if (-not (Test-Path $iscc)) { throw "Inno Setup 6 is not installed" }
-    Invoke-Checked $iscc @("/Qp", "/DVersion=$Version", "/DSource=$stage",
+    Invoke-Checked $iscc @("/Qp", "/DVersion=$Version", "/DArchitecture=$Architecture", "/DSource=$stage",
         "/DOutputDir=$Output", "/DOutputName=$name-setup",
         "/DIcon=$PSScriptRoot\alohasocial.ico", "$PSScriptRoot\alohasocial.iss")
     Add-Signature "$Output/$name-setup.exe"
