@@ -62,9 +62,12 @@ private slots:
         QVERIFY(FeedSource::serverNarrows(FeedMode::Photos, nextcloud()));
         QVERIFY(FeedSource::serverNarrows(FeedMode::Video, nextcloud()));
         QVERIFY(FeedSource::serverNarrows(FeedMode::News, nextcloud()));
-        // 06 §4 — there is no only_short anywhere, so Shorts is always the
-        // client's decision even when only_video narrows the fetch.
+        // Old Aloha servers still need local classification.
         QVERIFY(!FeedSource::serverNarrows(FeedMode::Shorts, nextcloud()));
+        auto caps = nextcloud();
+        caps.onlyShortFilter = true;
+        QVERIFY(FeedSource::serverNarrows(FeedMode::Shorts, caps));
+        QCOMPARE(FeedSource::overFetchFactor(FeedMode::Shorts, caps), 1);
     }
 
     void mastodonNarrowsNothing()

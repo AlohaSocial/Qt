@@ -252,6 +252,19 @@ ServerProbe::detectCapabilities(const QUrl& apiBase, const models::Instance& ins
     collections.path = QStringLiteral("api/v1/collections");
     probeRoute(collections, &models::ServerCapabilities::collections);
 
+    // Aloha's /api/v2/config explicitly advertises its Shorts classification
+    // and limits. A successful timeline request alone is no proof: generic
+    // Mastodon servers may silently ignore unknown filters.
+    Endpoint shortConfig;
+    shortConfig.path = QStringLiteral("api/v2/config");
+    ++pending->outstanding;
+    client->send(shortConfig).then(this, [caps, finishIfDone](const Result<Response>& r) {
+        if (r) {
+            caps->onlyShortFilter = models::ServerCapabilities::advertisesShortFilter(r->object());
+        }
+        finishIfDone();
+    });
+
     // 4 — the media narrowings. Mastodon accepts unknown query parameters
     // silently, so absence of a 422 is not proof; the flag is additionally
     // gated on the software name, which nodeinfo supplies above.

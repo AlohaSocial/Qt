@@ -53,6 +53,7 @@ void applyNarrowing(Endpoint& e, Endpoint::timelines::Narrowing n)
 {
     e.withQueryIf(n.onlyMedia, QStringLiteral("only_media"), QStringLiteral("true"));
     e.withQueryIf(n.onlyVideo, QStringLiteral("only_video"), QStringLiteral("true"));
+    e.withQueryIf(n.onlyShort, QStringLiteral("only_short"), QStringLiteral("true"));
     e.withQueryIf(n.onlyNews,  QStringLiteral("only_news"),  QStringLiteral("true"));
 }
 

@@ -134,6 +134,7 @@ private:
     void finish(const Search&, bool met, bool more, const QUrl& next);
     void failed(const network::ApiError&);
     [[nodiscard]] network::Endpoint endpoint() const;
+    [[nodiscard]] QString cacheKey() const;
     [[nodiscard]] bool picksLocally() const;
     [[nodiscard]] bool ranked() const { return source_ == QLatin1String("interests"); }
     void setState(bool loading, const QString& text);
@@ -153,6 +154,7 @@ private:
     QString source_ = QStringLiteral("federated");
     QString statusText_;
     bool available_ = true;
+    bool configured_ = false;
     bool loading_ = false;
     bool sparse_ = false;
     bool signedIn_ = false;

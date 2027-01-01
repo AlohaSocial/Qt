@@ -76,9 +76,9 @@ client wants too, reordered by what a desktop client gains:
    Push. Here it is comfortably the largest: it is the difference between this
    app's primary sync path and its fallback, and a desktop client is exactly the
    client that can hold a socket open and make it worth the server's while.
-2. **An `only_short` timeline narrowing**, decided on the write like
-   `only_video` and `only_news` are, from the stored media meta. It would turn
-   Shorts mode from a heuristic into an exact feed, for every client.
+2. **Dedicated Shorts filtering** is now available from Aloha Social and
+   used whenever the server advertises the feature and limits. Older and
+   generic servers still use the local classifier.
 3. **Fill `meta.original.{width,height,duration}` for every video attachment.**
    The Shorts classifier degrades to deferred reclassification without it, and
    every client that lays out media needs the aspect ratio to avoid layout

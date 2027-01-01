@@ -26,6 +26,15 @@ bool ServerCapabilities::supportsMode(FeedMode mode) const
     return true;
 }
 
+bool ServerCapabilities::advertisesShortFilter(const QJsonObject& config)
+{
+    const QJsonObject features = config.value(u"features").toObject();
+    const QJsonObject limits = config.value(u"limits").toObject();
+    return features.value(u"shorts").toBool(false)
+        && limits.value(u"short_max_duration").toDouble() > 0
+        && limits.value(u"short_max_aspect_ratio").toDouble() > 0;
+}
+
 ServerCapabilities ServerCapabilities::fromInstance(const Instance& instance,
                                                     const QUrl& apiBase)
 {
@@ -72,6 +81,7 @@ QJsonObject ServerCapabilities::toJson() const
     o[u"translation"]           = translation;
     o[u"only_media_filter"]     = onlyMediaFilter;
     o[u"only_video_filter"]     = onlyVideoFilter;
+    o[u"only_short_filter"]     = onlyShortFilter;
     o[u"only_news_filter"]      = onlyNewsFilter;
     o[u"hls_ladder"]            = hlsLadder;
     o[u"watch_positions"]       = watchPositions;
@@ -114,6 +124,7 @@ ServerCapabilities ServerCapabilities::fromJson(const QJsonObject& o)
     c.translation          = readBool(o[u"translation"]);
     c.onlyMediaFilter      = readBool(o[u"only_media_filter"]);
     c.onlyVideoFilter      = readBool(o[u"only_video_filter"]);
+    c.onlyShortFilter      = readBool(o[u"only_short_filter"]);
     c.onlyNewsFilter       = readBool(o[u"only_news_filter"]);
     c.hlsLadder            = readBool(o[u"hls_ladder"]);
     c.watchPositions       = readBool(o[u"watch_positions"]);

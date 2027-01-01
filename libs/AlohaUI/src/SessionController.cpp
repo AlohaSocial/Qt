@@ -965,6 +965,31 @@ void SessionController::showNoAccount()
 void SessionController::refreshInstance()
 {
     const QString accountId = account_.id;
+    const QUrl base = apiBase_;
+    // Existing accounts were saved before only_short was supported. Refresh
+    // this capability at login without requiring the person to sign in again.
+    network::Endpoint config;
+    config.path = QStringLiteral("api/v2/config");
+    client_->send(config).then(this, [this, accountId, base](const network::Result<network::Response>& r) {
+        if (accountId.isEmpty() || account_.id != accountId || apiBase_ != base || !signedIn()) {
+            return;
+        }
+        if (!r && r.error().httpStatus != 404) {
+            return; // transient errors do not erase a known capability
+        }
+        const bool available = r && models::ServerCapabilities::advertisesShortFilter(r->object());
+        if (available == capabilities_.onlyShortFilter) {
+            return;
+        }
+        capabilities_.onlyShortFilter = available;
+        account_.capabilities = capabilities_;
+        if (accounts_) {
+            accounts_->upsert(account_);
+        }
+        auto* shortsFeed = feed(models::FeedMode::Shorts);
+        shortsFeed->configure(capabilities_, repo_.get(), accountId_, signedIn(),
+                              settings_->feedSource(QStringLiteral("shorts")), expired_);
+    });
     client_->instance().then(this, [this, accountId](
                                        const network::Result<models::Instance>& r) {
         // A failed refresh keeps the stored value; an answer for an account

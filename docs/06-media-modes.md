@@ -28,7 +28,7 @@ Unchanged from [Apple 06 §2](../../Apple/docs/06-media-modes.md).
 | Home | `/timelines/{home,public}` | same |
 | Photos | `+ only_media=true` | filter to statuses whose attachments are all images, over-fetch ×3 |
 | Video | `+ only_video=true` | filter to statuses carrying a `video` attachment, over-fetch ×5 |
-| Shorts | `+ only_video=true`, then client-side classification | as Video, then classification, over-fetch ×8 |
+| Shorts | `+ only_media=true&only_short=true` when advertised | as Video, then classification, over-fetch ×8 |
 | News | `+ only_news=true` | **mode hidden** — there is no client-side equivalent worth faking |
 | Audio | filter to `audio` attachments | same |
 
@@ -178,12 +178,18 @@ controller), so a button there 404s on every video that has one.
 
 ## 4. Shorts mode
 
-For Loops-style short vertical video. **Still the mode with no server-side
-support anywhere**, so its classification rules are part of the contract.
+For Loops-style short vertical video. Aloha Social can supply an authoritative
+shorts feed: the client probes `/api/v2/config` for the advertised Shorts
+feature and limits, including on restored accounts. Where supported, Home,
+Local, Global and the server-ranked For You source use the dedicated
+`only_short=true` narrowing with `only_media=true`. These results do not
+undergo the local classifier, and use a separate timeline cache from legacy
+heuristic results. Other servers retain the local fallback. Stories are
+handled in the separate Stories view, not mixed into this kept-clips feed.
 
 ### Classification
 
-Unchanged, and it is a pure function in `AlohaModels` with the same fixture
+On servers without the dedicated filter, classification is a pure function in `AlohaModels` with the same fixture
 corpus the Apple app tests against. A status is a **short** when it carries
 exactly one attachment of kind `video` (or `gifv`) and:
 
@@ -202,11 +208,6 @@ provisionally excluded, and reclassified once the player reports dimensions and
 duration. Here that is mpv's `width`, `height` and `duration` properties on
 `file-loaded`. The reclassification is persisted to `status.content_kind` so it
 costs nothing twice.
-
-> **Server opportunity, not a requirement:** an `only_short` narrowing on
-> `/api/v1/timelines/{timeline}/`, decided on the write the same way
-> `only_video` and `only_news` are, would make this mode exact instead of
-> heuristic. Worth proposing upstream; the app must work without it.
 
 ### Experience
 

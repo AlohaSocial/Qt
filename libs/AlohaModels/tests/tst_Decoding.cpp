@@ -616,21 +616,31 @@ private slots:
         ServerCapabilities c;
         // The governing rule: unknown means absent.
         QVERIFY(!c.onlyVideoFilter);
+        QVERIFY(!c.onlyShortFilter);
         QVERIFY(!c.stories);
         QVERIFY(!c.supportsMode(FeedMode::News));   // hidden, not broken
         QVERIFY(c.supportsMode(FeedMode::Video));   // degrades to client-side
 
         c.softwareName = QStringLiteral("Nextcloud Social");
         c.onlyVideoFilter = true;
+        c.onlyShortFilter = true;
         c.streamingUrl = QUrl(QStringLiteral("wss://e.example"));
         c.translationLanguages.insert(QStringLiteral("en"), {QStringLiteral("de")});
         QVERIFY(c.isNextcloudSocial());
 
         const ServerCapabilities back = ServerCapabilities::fromJson(c.toJson());
         QVERIFY(back.onlyVideoFilter);
+        QVERIFY(back.onlyShortFilter);
         QCOMPARE(back.streamingUrl->toString(), QStringLiteral("wss://e.example"));
         QCOMPARE(back.translationLanguages.value(QStringLiteral("en")),
                  QStringList{QStringLiteral("de")});
+    }
+
+    void onlyExplicitShortCapabilityIsTrusted()
+    {
+        QVERIFY(!ServerCapabilities::advertisesShortFilter(obj(R"({"features":{"shorts":true}})")));
+        QVERIFY(!ServerCapabilities::advertisesShortFilter(obj(R"({"features":{"shorts":false},"limits":{"short_max_duration":180,"short_max_aspect_ratio":1}})")));
+        QVERIFY(ServerCapabilities::advertisesShortFilter(obj(R"({"features":{"shorts":true},"limits":{"short_max_duration":180,"short_max_aspect_ratio":1}})")));
     }
 
     // ---- Filters: 04 §6 -------------------------------------------------
