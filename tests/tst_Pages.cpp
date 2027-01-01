@@ -526,6 +526,42 @@ private Q_SLOTS:
         return nullptr;
     }
 
+    void pendingPollChoicesBelongToOnePoll()
+    {
+        start();
+        QQmlComponent component(app_->engine.get());
+        component.setData(R"QML(
+            import QtQuick
+            import Aloha
+            PollView {
+                poll: null
+                readonly property int choiceCount: pendingChoices.length
+                function showPoll(identifier) {
+                    poll = {id: identifier, options: [
+                        {title: "First", hasCounts: false, chosen: false, share: 0},
+                        {title: "Second", hasCounts: false, chosen: false, share: 0}
+                    ], multiple: false, showResults: false, votesCount: 0,
+                        votersCount: -1, expired: false, endsText: ""}
+                }
+                function selectFirstPoll() { showPoll("A"); pendingChoices = [1] }
+                function refreshFirstPoll() { showPoll("A") }
+                function reuseForSecondPoll() { showPoll("B") }
+                function removePoll() { pendingChoices = [0]; poll = null }
+            }
+        )QML", QUrl());
+        std::unique_ptr<QObject> view(component.create(app_->engine->rootContext()));
+        QVERIFY2(view != nullptr, qPrintable(component.errorString()));
+
+        QVERIFY(QMetaObject::invokeMethod(view.get(), "selectFirstPoll"));
+        QCOMPARE(view->property("choiceCount").toInt(), 1);
+        QVERIFY(QMetaObject::invokeMethod(view.get(), "refreshFirstPoll"));
+        QCOMPARE(view->property("choiceCount").toInt(), 1);
+        QVERIFY(QMetaObject::invokeMethod(view.get(), "reuseForSecondPoll"));
+        QCOMPARE(view->property("choiceCount").toInt(), 0);
+        QVERIFY(QMetaObject::invokeMethod(view.get(), "removePoll"));
+        QCOMPARE(view->property("choiceCount").toInt(), 0);
+    }
+
     void whoMayReplyAndQuoteIsInTheMenuOfOnesOwnPost()
     {
         start();
