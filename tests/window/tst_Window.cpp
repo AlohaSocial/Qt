@@ -457,6 +457,59 @@ private slots:
         }
     }
 
+    // A cold start can have no cached posts. A saved DM page must not
+    // steal navigation after the reader picks a feed, even My Feed again.
+    void delayedStartupRestoreRespectsNavigation_data()
+    {
+        QTest::addColumn<QString>("selection");
+        QTest::addColumn<QString>("source");
+        QTest::addColumn<int>("expectedMode");
+        QTest::newRow("passive-startup") << QString() << QStringLiteral("home") << 7;
+        QTest::newRow("local") << QStringLiteral("Local") << QStringLiteral("local") << 0;
+        QTest::newRow("global") << QStringLiteral("Global") << QStringLiteral("federated") << 0;
+        QTest::newRow("same-source") << QStringLiteral("My Feed") << QStringLiteral("home") << 0;
+        QTest::newRow("same-sidebar") << QStringLiteral("sidebar") << QStringLiteral("home") << 0;
+        QTest::newRow("already-queued") << QStringLiteral("queued") << QStringLiteral("local") << 0;
+    }
+
+    void delayedStartupRestoreRespectsNavigation()
+    {
+        QFETCH(QString, selection);
+        QFETCH(QString, source);
+        QFETCH(int, expectedMode);
+        app_ = std::make_unique<WindowApp>(modules_, look_, WindowApp::Options{}, [](auto& server) {
+            server.setSilent(QStringLiteral("/timelines/"));
+        });
+        QVERIFY(app_->window != nullptr);
+        QVERIFY(QTest::qWaitForWindowExposed(app_->window));
+        QTRY_VERIFY(app_->session->signedIn());
+        QCOMPARE(app_->timeline.rowCount(), 0);
+        QVERIFY(!app_->window->property("placeRestored").toBool());
+        app_->session->settings()->setRestorePlace(true);
+        app_->session->settings()->setPlace(QStringLiteral("mode"), 7);
+        if (selection == QLatin1String("queued")) {
+            // CountChanged has scheduled restorePlace for a later event-loop
+            // turn; the real switcher signal is delivered before that turn.
+            app_->timeline.setStatuses({post(QStringLiteral("99"))});
+            app_->eval(QStringLiteral("sourceSwitcher.chosen('local')"));
+            QCOMPARE(app_->session->source(), source);
+        } else if (!selection.isEmpty()) {
+            QQuickItem* control = nullptr;
+            if (selection == QLatin1String("sidebar")) {
+                QTRY_VERIFY((control = app_->named(QStringLiteral("My Feed"), QAccessible::Button)) != nullptr);
+            } else {
+                QTRY_VERIFY((control = app_->named(selection, QAccessible::PageTab)) != nullptr);
+            }
+            app_->click(control);
+            QTRY_COMPARE(app_->session->source(), source);
+        }
+        app_->server.setSilent({});
+        QTRY_VERIFY(app_->timeline.rowCount() > 0);
+        QTRY_VERIFY(app_->window->property("placeRestored").toBool());
+        QCOMPARE(app_->item(QStringLiteral("sidebar"))->property("currentMode").toInt(), expectedMode);
+        QCOMPARE(app_->session->source(), source);
+    }
+
     void theAccountMenuIsInOrder()
     {
         start();

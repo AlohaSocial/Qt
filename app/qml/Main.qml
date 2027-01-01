@@ -122,6 +122,7 @@ ApplicationWindow {
     /// Shows a mode, wherever the request came from: what is pushed over
     /// the content, and the sidebar over the window, make way for it.
     function showMode(mode) {
+        window.cancelPendingPlaceRestore()
         sidebar.currentMode = mode
         window.revealContent()
     }
@@ -194,6 +195,17 @@ ApplicationWindow {
     // the account): the mode, the open post and the top post of My Feed.
     // Written as they change, read back once the feed has arrived.
     property bool placeRestored: false
+    /// An explicit navigation wins over the saved startup place, even if
+    /// the first feed is empty or its response is still in flight. It also
+    /// invalidates a restore already queued by onCountChanged.
+    function cancelPendingPlaceRestore() {
+        if (window.placeRestored) return
+        window.placeRestored = true
+        settings.setPlace("mode", sidebar.currentMode)
+        settings.setPlace("thread", window.shownThread)
+        // The saved anchor belongs to the old feed, not the user's choice.
+        settings.setPlace("anchor", "")
+    }
     function restorePlace() {
         if (window.placeRestored) return
         window.placeRestored = true
@@ -526,7 +538,7 @@ ApplicationWindow {
         handle: window.app.handle
         parent: Overlay.overlay
         anchors.centerIn: parent
-        onLookAroundRequested: sidebar.currentMode = sidebar.discoverMode
+        onLookAroundRequested: window.showMode(sidebar.discoverMode)
         onMoveInRequested: settingsWindow.openPage("nextcloud")
         onBlueskyRequested: window.app.showBluesky()
     }
@@ -1393,7 +1405,7 @@ ApplicationWindow {
                 anchors.fill: parent
                 leadingButtons: window.sidebarDocked ? window.leadingButtons : []
                 raised: !window.sidebarDocked
-                onModeChosen: window.revealContent()
+                onModeChosen: { window.cancelPendingPlaceRestore(); window.revealContent() }
                 onSettingsRequested: { sidebarSheet.close(); settingsWindow.open() }
                 onStatisticsRequested: { sidebarSheet.close(); window.app.pages.open("statistics") }
                 onYearRequested: { sidebarSheet.close(); window.app.pages.open("year") }
@@ -1476,6 +1488,7 @@ ApplicationWindow {
                         choices: window.app.sourceChoices.concat(window.pinnedChoices)
                         current: window.pinnedKey.length > 0 ? window.pinnedKey : window.app.source
                         onChosen: (key) => {
+                            window.cancelPendingPlaceRestore()
                             if (key.startsWith("pinned:")) {
                                 window.pinnedKey = key
                                 window.app.showPinned(settings.pinnedFeeds[Number(key.substring(7))])
