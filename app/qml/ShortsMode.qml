@@ -24,11 +24,91 @@ Item {
     /// The page on screen, for the keys. var: its functions are its own.
     readonly property var currentPage: pager.currentItem
 
+    // Navigation is discrete: Flickable's pixel-based wheel movement can
+    // snap back to the same full-height delegate, and a short drag can
+    // leave the highlight and the visible page at different positions.
+    function movePage(direction) {
+        if (pager.count <= 0)
+            return
+        const destination = Math.max(0, Math.min(pager.count - 1, pager.currentIndex + direction))
+        pager.currentIndex = destination
+        pager.positionViewAtIndex(destination, ListView.Beginning)
+    }
+
+    // High-resolution wheels/trackpads report partial deltas. One phased
+    // gesture turns at most one page; ignore inertial momentum afterwards.
+    property real wheelRemainder: 0
+    property bool wheelPaged: false
+    property bool wheelPixels: false
+    Timer {
+        id: wheelIdle
+        interval: 180
+        onTriggered: root.wheelRemainder = 0
+    }
+
+    WheelHandler {
+        target: null
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        onWheel: function(event) {
+            event.accepted = true
+            if (event.phase === Qt.ScrollBegin) {
+                root.wheelRemainder = 0
+                root.wheelPaged = false
+            }
+            if (event.phase === Qt.ScrollEnd || event.phase === Qt.ScrollMomentum) {
+                root.wheelRemainder = 0
+                return
+            }
+            const pixels = event.pixelDelta.y !== 0
+            const delta = pixels ? event.pixelDelta.y : event.angleDelta.y
+            if (delta === 0)
+                return
+            const phased = event.phase !== Qt.NoScrollPhase
+            if (phased && root.wheelPaged)
+                return
+            if (root.wheelPixels !== pixels || root.wheelRemainder * delta < 0)
+                root.wheelRemainder = 0
+            root.wheelPixels = pixels
+            root.wheelRemainder += delta
+            if (!phased)
+                wheelIdle.restart()
+            const threshold = pixels ? 48 : 120
+            if (Math.abs(root.wheelRemainder) >= threshold) {
+                root.movePage(root.wheelRemainder < 0 ? 1 : -1)
+                root.wheelRemainder = 0
+                root.wheelPaged = phased
+            }
+        }
+    }
+
+    // Keep the visible page aligned until a deliberate vertical swipe has
+    // finished. A tap remains a playback action; a small/cancelled swipe
+    // never leaves two half-visible videos.
+    DragHandler {
+        target: null
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchScreen | PointerDevice.TouchPad
+        xAxis.enabled: false
+        property real swipeDistance: 0
+        // Qt resets activeTranslation before the exclusive ungrab signal.
+        onActiveTranslationChanged: if (active) swipeDistance = activeTranslation.y
+        onGrabChanged: function(transition, point) {
+            if (transition === PointerDevice.GrabExclusive) {
+                swipeDistance = 0
+            } else if (transition === PointerDevice.UngrabExclusive) {
+                const distance = swipeDistance
+                swipeDistance = 0
+                const threshold = Math.max(48, Math.min(96, pager.height * 0.15))
+                if (Math.abs(distance) >= threshold)
+                    root.movePage(distance < 0 ? 1 : -1)
+            }
+        }
+    }
+
     focus: true
     Keys.onPressed: (event) => {
         switch (event.key) {
-        case Qt.Key_J: case Qt.Key_Down: pager.incrementCurrentIndex(); break
-        case Qt.Key_K: case Qt.Key_Up:   pager.decrementCurrentIndex(); break
+        case Qt.Key_J: case Qt.Key_Down: root.movePage(1); break
+        case Qt.Key_K: case Qt.Key_Up:   root.movePage(-1); break
         case Qt.Key_M: root.muted = !root.muted; break
         case Qt.Key_Space: case Qt.Key_P:
             if (root.currentPage) root.currentPage.togglePlayback()
@@ -49,20 +129,25 @@ Item {
         anchors.fill: parent
         model: root.feed.model
         orientation: ListView.Vertical
-        snapMode: ListView.SnapOneItem
-        highlightRangeMode: ListView.StrictlyEnforceRange
-        preferredHighlightBegin: 0
-        preferredHighlightEnd: height
+        objectName: "shortsPager"
+        interactive: false
+        // Explicit paging owns position and never leaves half a page.
+        highlightMoveDuration: 0
         boundsBehavior: Flickable.StopAtBounds
         clip: true
         // 06 §4 — at most 3 live players; everything else is a poster.
         cacheBuffer: height * 2
-        // Reduce Motion replaces the paging animation with a cross-fade.
-        highlightMoveDuration: Theme.reduceMotion ? 0 : 220
         // A refresh resets the model, which leaves no current page until
         // the reader scrolls — and with none, nothing plays and the keys
         // act on nothing. The first short is the current one.
-        onCountChanged: if (count > 0 && currentIndex < 0) currentIndex = 0
+        onCountChanged: {
+            if (count > 0 && currentIndex < 0)
+                currentIndex = 0
+            if (currentIndex >= 0)
+                positionViewAtIndex(currentIndex, ListView.Beginning)
+        }
+        onHeightChanged: if (currentIndex >= 0)
+            positionViewAtIndex(currentIndex, ListView.Beginning)
         // One short is one screen: a handful before the last, more is asked for.
         FeedPaging { view: pager; feed: root.feed; ahead: 4 }
 
@@ -158,7 +243,7 @@ Item {
                     // G21 — a short loops, or hands over to the next one.
                     loop: !root.prefs.autoAdvanceShorts || root.prefs.reduceMotion
                     muted: root.muted
-                    onFinished: if (page.current && !loop) pager.incrementCurrentIndex()
+                    onFinished: if (page.current && !loop) root.movePage(1)
                     // Only the visible page plays, and only when it should.
                     onReadyChanged: if (ready) page.syncPlayback()
                 }

@@ -3,6 +3,8 @@
 // menu, the keyboard, a screen reader, and what other people write in it.
 #include "WindowFixture.h"
 
+#include <QWheelEvent>
+
 #if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
 #include <private/qguiapplication_p.h>
 #include <qpa/qplatformaccessibility.h>
@@ -690,6 +692,74 @@ private slots:
         app_->server.clearLog();
         QTest::keyClick(app_->window, Qt::Key_L);
         QTRY_VERIFY(!app_->server.requestsTo("POST", QStringLiteral("/favourite")).isEmpty());
+    }
+
+    void shortsWheelAndSwipesLandOnWholePages()
+    {
+        start();
+        app_->eval(QStringLiteral("window.showMode(4)"));
+        QTRY_VERIFY(!app_->session->shorts()->loading());
+        QList<models::Status> clips;
+        for (int i = 0; i < 12; ++i)
+            clips.append(post(QString::number(100 + i)));
+        app_->session->shorts()->model()->setStatuses(clips);
+
+        auto* pager = app_->window->findChild<QQuickItem*>(QStringLiteral("shortsPager"));
+        QVERIFY(pager != nullptr);
+        QTRY_COMPARE(pager->property("count").toInt(), 12);
+        const auto settled = [&](int expected) {
+            QTRY_COMPARE(pager->property("currentIndex").toInt(), expected);
+            QTRY_VERIFY(!pager->property("moving").toBool());
+            QTRY_VERIFY(qAbs(pager->property("contentY").toReal()
+                            - pager->property("originY").toReal()
+                            - expected * pager->height()) < 1.0);
+        };
+        const auto point = pager->mapToScene(QPointF(pager->width() * 0.4,
+                                                     pager->height() * 0.5)).toPoint();
+        const auto scroll = [&](int angle, int pixels = 0, Qt::ScrollPhase phase = Qt::NoScrollPhase) {
+            QWheelEvent event(point, app_->window->mapToGlobal(point), QPoint(0, pixels),
+                              QPoint(0, angle), Qt::NoButton, Qt::NoModifier, phase, false);
+            QCoreApplication::sendEvent(app_->window, &event);
+            QTest::qWait(50);
+        };
+        const auto swipe = [&](int dy) {
+            QTest::mousePress(app_->window, Qt::LeftButton, Qt::NoModifier, point);
+            for (int step = 1; step <= 6; ++step)
+                QTest::mouseMove(app_->window, point + QPoint(0, dy * step / 6), 30);
+            QTest::mouseRelease(app_->window, Qt::LeftButton, Qt::NoModifier,
+                                point + QPoint(0, dy));
+            QTest::qWait(50);
+        };
+
+        settled(0);
+        scroll(120);  // first-page bound
+        settled(0);
+        scroll(-120);
+        settled(1);
+        scroll(-60);
+        settled(1);   // a partial high-resolution wheel tick
+        scroll(-60);
+        settled(2);
+        scroll(120);
+        settled(1);
+        swipe(-30);
+        settled(1);   // a short swipe must not move or leave a partial page
+        swipe(-qRound(pager->height() * 0.4));
+        settled(2);
+        swipe(qRound(pager->height() * 0.4));
+        settled(1);
+
+        scroll(0, 0, Qt::ScrollBegin);
+        scroll(0, -25, Qt::ScrollUpdate);
+        settled(1);
+        scroll(0, -25, Qt::ScrollUpdate);
+        settled(2);
+        scroll(0, -120, Qt::ScrollUpdate);
+        scroll(0, -120, Qt::ScrollMomentum);
+        scroll(0, 0, Qt::ScrollEnd);
+        settled(2);   // one trackpad gesture, including inertia, is one page
+        QTest::keyClick(app_->window, Qt::Key_Up);
+        settled(1);   // pointer interactions don't break keyboard navigation
     }
 
     /// The bar in the window and GNOME's main menu are built from one table;
