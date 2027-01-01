@@ -280,7 +280,10 @@ jobs:
             libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
             libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 \
             libpulse0 libpulse-mainloop-glib0 libva2 libva-drm2 libva-x11-2 libvdpau1 \
-            libgtk-3-0t64 libcups2t64
+            libgtk-3-0t64 libcups2t64 \
+            libgstreamer-plugins-bad1.0-0 libgstreamer-plugins-good1.0-0
+          # The ARM Qt distribution also ships its GStreamer multimedia plugin;
+          # libgstplay (bad) and libgstphotography (good) must be present for make-appdir.py.
       - name: Install Qt
         uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         with:

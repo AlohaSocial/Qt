@@ -8,6 +8,7 @@
 #include "aloha/network/testing/MockServer.h"
 
 #include <QDate>
+#include <QDateTime>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -996,7 +997,17 @@ std::optional<MockServer::Route> MockServer::socialRoute(const QString& rawPath,
         return Route{200, QByteArrayLiteral("{}")};
     }
     if (path == QLatin1String("/api/v1/memories/on_this_day") && get) {
-        return Route{200, json(QJsonArray{aPost(601, QStringLiteral("A year ago")), aPost(602, QStringLiteral("Two years ago"))})};
+        const QDate today = QDate::currentDate();
+        const auto memory = [today](int id, const QString& text, int yearsAgo) {
+            QJsonObject post = aPost(id, text);
+            // Memories have a date relative to today, unlike the fixed sample posts.
+            // Local noon round-trips through UTC without changing its local date.
+            const QDateTime created(today.addYears(-yearsAgo), QTime(12, 0), QTimeZone::systemTimeZone());
+            post[QStringLiteral("created_at")] = created.toUTC().toString(Qt::ISODateWithMs);
+            return post;
+        };
+        return Route{200, json(QJsonArray{memory(601, QStringLiteral("A year ago"), 1),
+                                         memory(602, QStringLiteral("Two years ago"), 2)})};
     }
     if (path == QLatin1String("/api/v1/memories/recap")) {
         QJsonObject recap = state.value(u"recap").toObject();
