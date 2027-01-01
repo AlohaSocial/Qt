@@ -142,16 +142,24 @@ void SearchController::setQuery(const QString& value)
     if (query_ == value) {
         return;
     }
+    const bool termsChanged = query_.trimmed() != value.trimmed();
     query_ = value;
     Q_EMIT queryChanged();
+    if (!termsChanged) {
+        return;
+    }
 
+    // Invalidate immediately, not when the debounce eventually fires: a
+    // reply for the previous field value must never replace these rows.
+    clear();
     if (query_.trimmed().isEmpty()) {
-        debounce_.stop();
-        clear();
         loadDiscovery();
         return;
     }
-    debounce_.start();
+    if (client_ != nullptr) {
+        setState(true, {});
+        debounce_.start();
+    }
 }
 
 void SearchController::searchNow()
@@ -162,6 +170,7 @@ void SearchController::searchNow()
     const QString trimmed = query_.trimmed();
     if (trimmed.startsWith(u'#') && trimmed.size() > 1
         && !trimmed.mid(1).contains(u' ')) {
+        clear();
         Q_EMIT hashtagRequested(trimmed.mid(1));
         return;
     }
@@ -170,6 +179,9 @@ void SearchController::searchNow()
 
 void SearchController::clear()
 {
+    ++searchGeneration_;
+    debounce_.stop();
+    exhausted_ = false;
     accounts_.clear();
     tags_.clear();
     statuses_.setStatuses({});
@@ -183,11 +195,12 @@ void SearchController::runSearch(bool resolve, int offset)
     if (client_ == nullptr || trimmed.isEmpty()) {
         return;
     }
-    if (offset == 0 && !resolve && trimmed == lastRun_ && hasResults()) {
+    if (offset == 0 && !resolve && trimmed == lastRun_ && (searching_ || hasResults())) {
         return;   // the debounce fired on an unchanged string
     }
     lastRun_ = trimmed;
-    offset_ = offset;
+    const int generation = ++searchGeneration_;
+    const QString scope = scope_;
     if (offset == 0) {
         exhausted_ = false;
         remember(trimmed);
@@ -200,12 +213,12 @@ void SearchController::runSearch(bool resolve, int offset)
     // address, or when the person asks to look further.
     const bool looksRemote = trimmed.contains(u'@') || trimmed.startsWith(QLatin1String("http"));
     const bool doResolve = signedIn_ && (resolve || looksRemote);
-    const QString type = scope_ == QLatin1String("all") ? QString() : scope_;
-    const int limit = scope_ == QLatin1String("all") ? kResultLimit : 20;
+    const QString type = scope == QLatin1String("all") ? QString() : scope;
+    const int limit = kResultLimit;
     client_->send(network::Endpoint::misc::search(trimmed, type, doResolve, limit, offset))
-        .then(this, whileCurrent(generation_, [this, trimmed, offset, limit](const network::Result<network::Response>& r) {
-            if (lastRun_ != trimmed) {
-                return;   // a newer search has already been issued
+        .then(this, [this, generation, scope, offset, limit](const network::Result<network::Response>& r) {
+            if (generation != searchGeneration_) {
+                return;   // query, scope, account or request has changed
             }
             if (!r) {
                 setState(false, r.error().serverMessage.isEmpty()
@@ -217,8 +230,8 @@ void SearchController::runSearch(bool resolve, int offset)
             auto accounts = models::lossyArray<models::Account>(object.value(u"accounts").toArray());
             auto tags = models::lossyArray<models::Tag>(object.value(u"hashtags").toArray());
             auto statuses = models::lossyArray<models::Status>(object.value(u"statuses").toArray());
-            const qsizetype got = scope_ == QLatin1String("accounts") ? accounts.size()
-                                : scope_ == QLatin1String("hashtags") ? tags.size()
+            const qsizetype got = scope == QLatin1String("accounts") ? accounts.size()
+                                : scope == QLatin1String("hashtags") ? tags.size()
                                 : statuses.size();
             exhausted_ = got < limit;
             if (offset == 0) {
@@ -227,9 +240,9 @@ void SearchController::runSearch(bool resolve, int offset)
                 statuses_.setStatuses(std::move(statuses));
             } else {
                 // A further page of one scope: appended to it.
-                if (scope_ == QLatin1String("accounts")) {
+                if (scope == QLatin1String("accounts")) {
                     accounts_.appendAccounts(std::move(accounts));
-                } else if (scope_ == QLatin1String("hashtags")) {
+                } else if (scope == QLatin1String("hashtags")) {
                     auto all = tags_.tags();
                     all.append(tags);
                     tags_.setTags(std::move(all));
@@ -240,7 +253,7 @@ void SearchController::runSearch(bool resolve, int offset)
                 }
             }
             setState(false, {});
-        }));
+        });
 }
 
 void SearchController::setScope(const QString& scope)
@@ -251,8 +264,7 @@ void SearchController::setScope(const QString& scope)
         return;
     }
     scope_ = scope;
-    lastRun_.clear();
-    Q_EMIT stateChanged();
+    clear();
     runSearch();
 }
 
@@ -269,6 +281,7 @@ void SearchController::loadMore()
 
 void SearchController::lookUpElsewhere()
 {
+    debounce_.stop();
     lastRun_.clear();
     runSearch(true, 0);
 }
