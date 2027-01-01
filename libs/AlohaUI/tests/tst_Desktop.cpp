@@ -11,11 +11,14 @@
 
 #include <QTest>
 #include <QFile>
+#include <QGuiApplication>
+#include <QScreen>
 #include <QSettings>
 #include <QSignalSpy>
 #include <QSqlQuery>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include <QWindow>
 
 #include "aloha/network/testing/MockServer.h"
 #include "aloha/platform/ActionTable.h"
@@ -1242,11 +1245,67 @@ private slots:
 
     void thePopoverStaysOnScreenBesideTheIcon()
     {
+        const auto placement = DesktopController::popoverPlacement(
+            {QRect(0, 0, 1280, 800)}, {QRect(0, 24, 1280, 776)}, 0,
+            QRect(500, 0, 22, 22), QPoint(511, 11), false, true, QSize(380, 500));
+        QCOMPARE(placement.screenIndex, 0);
+        QVERIFY(placement.geometry.top() >= 22);
+        QVERIFY(placement.geometry.left() < 511 && placement.geometry.right() > 511);
+    }
+
+    void trayClickOnExternalWindowsMonitorOverridesStaleIconGeometry()
+    {
+        // Windows virtual desktops can contain logical-coordinate islands
+        // at negative origins when displays have different scale factors.
+        const QList<QRect> screens = {QRect(0, 0, 1920, 1080), QRect(-2560, -210, 1707, 960)};
+        const QList<QRect> work = {QRect(0, 0, 1920, 1032), QRect(-2560, -210, 1707, 912)};
+        const auto placement = DesktopController::popoverPlacement(
+            screens, work, 0, QRect(1880, 1050, 22, 22), QPoint(-900, 725),
+            true, false, QSize(380, 235));
+        QCOMPARE(placement.screenIndex, 1);
+        QCOMPARE(placement.geometry.size(), QSize(380, 235));
+        QVERIFY(work[1].contains(placement.geometry));
+        QVERIFY(placement.geometry.bottom() < 725);
+        // Actual height, rather than a fixed 560 px, is used at the bottom.
+        QCOMPARE(placement.geometry.bottom(), work[1].bottom() - 6);
+    }
+
+    void trayOverflowWithoutAnIconRectUsesTheClickMonitor()
+    {
+        const QList<QRect> screens = {QRect(0, 0, 1920, 1080), QRect(1920, 0, 1366, 768)};
+        const QList<QRect> work = {QRect(0, 0, 1920, 1032), QRect(1920, 0, 1366, 720)};
+        const auto placement = DesktopController::popoverPlacement(
+            screens, work, 0, QRect(), QPoint(3160, 660), true, false, QSize(380, 280));
+        QCOMPARE(placement.screenIndex, 1);
+        QVERIFY(work[1].contains(placement.geometry));
+        QCOMPARE(placement.geometry.bottom(), 653);
+    }
+
+    void sideTaskbarAndSmallWorkAreaAreRespected()
+    {
+        const QList<QRect> screens = {QRect(0, 0, 500, 330)};
+        const QList<QRect> work = {QRect(40, 0, 460, 330)};
+        const auto side = DesktopController::popoverPlacement(
+            screens, work, 0, QRect(8, 160, 20, 20), QPoint(13, 169),
+            true, false, QSize(380, 280));
+        QVERIFY(work[0].contains(side.geometry));
+        QCOMPARE(side.geometry.left(), 46);
+        const auto small = DesktopController::popoverPlacement(
+            {QRect(-400, -200, 200, 150)}, {QRect(-400, -200, 200, 150)}, 0,
+            QRect(), QPoint(-300, -100), true, false, QSize(380, 560));
+        QCOMPARE(small.geometry, QRect(-394, -194, 188, 138));
+    }
+
+    void nativePopoverWindowIsAssignedToTheChosenScreen()
+    {
         startSignedIn(0);
-        tray_->iconAt = QRect(500, 0, 22, 22);
-        const QPoint below = desktop_->popoverPosition(380, 500);
-        QVERIFY(below.y() >= 22);
-        QVERIFY(below.x() + 380 > 511 && below.x() < 511);
+        QWindow panel;
+        const QRect screen = QGuiApplication::primaryScreen()->availableGeometry();
+        tray_->iconAt = QRect(screen.topLeft(), QSize(20, 20));
+        const QRect bounds = desktop_->preparePopover(&panel, 380, 250);
+        QCOMPARE(panel.screen(), QGuiApplication::primaryScreen());
+        QVERIFY(screen.contains(bounds));
+        QCOMPARE(panel.geometry(), bounds);
     }
 
     // ---- G114: the badge -------------------------------------------------

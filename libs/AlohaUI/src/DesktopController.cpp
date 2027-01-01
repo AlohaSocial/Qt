@@ -13,11 +13,14 @@
 #include "aloha/ui/SessionController.h"
 #include "aloha/ui/SettingsController.h"
 
+#include <QCursor>
 #include <QGuiApplication>
 #include <QLocale>
 #include <QPointer>
 #include <QScreen>
 #include <QSettings>
+
+#include <algorithm>
 
 namespace aloha::ui {
 
@@ -528,37 +531,98 @@ bool DesktopController::startHidden(bool backgroundArgument) const
     return backgroundArgument && !closingKeepsRunning() && trayShown_ && trayAvailable();
 }
 
-QPoint DesktopController::popoverPosition(int width, int height) const
+DesktopController::PopoverPlacement DesktopController::popoverPlacement(
+    const QList<QRect>& screens, const QList<QRect>& workAreas, int primary,
+    const QRect& icon, const QPoint& cursor, bool cursorFirst, bool topTray,
+    const QSize& preferred)
 {
-    const QRect icon = services_.tray != nullptr ? services_.tray->geometry() : QRect();
-    QScreen* screen = nullptr;
-    if (qobject_cast<QGuiApplication*>(QCoreApplication::instance()) != nullptr) {
-        screen = icon.isValid() ? QGuiApplication::screenAt(icon.center()) : nullptr;
-        if (screen == nullptr) {
-            screen = QGuiApplication::primaryScreen();
+    const auto screenAt = [&screens](const QPoint& point) {
+        for (int i = 0; i < screens.size(); ++i) {
+            if (screens.at(i).contains(point)) {
+                return i;
+            }
+        }
+        return -1;
+    };
+    const int iconScreen = icon.isValid() ? screenAt(icon.center()) : -1;
+    const int cursorScreen = screenAt(cursor);
+    // Explorer can report an icon rectangle on the wrong screen (or no
+    // rectangle at all, for example in the overflow flyout). A Windows
+    // tray trigger has the cursor in the screen that received the click.
+    const int selected = cursorFirst && cursorScreen >= 0 ? cursorScreen
+        : iconScreen >= 0 ? iconScreen
+        : cursorScreen >= 0 ? cursorScreen : primary;
+    const QRect area = selected >= 0 && selected < workAreas.size()
+            && workAreas.at(selected).isValid()
+        ? workAreas.at(selected) : QRect(0, 0, 1280, 800);
+    constexpr int gap = 6;
+    const int marginX = std::min(gap, (area.width() - 1) / 2);
+    const int marginY = std::min(gap, (area.height() - 1) / 2);
+    const int width = std::clamp(preferred.width(), 1, area.width() - 2 * marginX);
+    const int height = std::clamp(preferred.height(), 1, area.height() - 2 * marginY);
+
+    QRect anchor;
+    if (icon.isValid() && iconScreen == selected
+            && (!cursorFirst || cursorScreen < 0 || icon.adjusted(-gap, -gap, gap, gap).contains(cursor))) {
+        anchor = icon;
+    } else if (cursorScreen >= 0 && cursorScreen == selected) {
+        anchor = QRect(cursor, QSize(1, 1));
+    }
+
+    QPoint at(area.right() + 1 - width - marginX,
+              topTray ? area.top() + marginY : area.bottom() + 1 - height - marginY);
+    if (anchor.isValid()) {
+        const QPoint centre = anchor.center();
+        if (centre.x() < area.left()) {
+            at = QPoint(anchor.right() + 1 + gap, centre.y() - height / 2);
+        } else if (centre.x() > area.right()) {
+            at = QPoint(anchor.left() - width - gap, centre.y() - height / 2);
+        } else {
+            // Top and bottom bars (including an overflow flyout within the
+            // available area) open toward the centre of the selected screen.
+            at = QPoint(centre.x() - width / 2,
+                        centre.y() < area.center().y() ? anchor.bottom() + 1 + gap
+                                                      : anchor.top() - height - gap);
         }
     }
-    const QRect area = screen != nullptr ? screen->availableGeometry()
-                                         : QRect(0, 0, 1280, 800);
-    const int gap = 6;
-    QPoint at;
-    if (icon.isValid()) {
-        // Under an icon in a bar along the top (macOS, GNOME, KDE at the
-        // top); over one along the bottom (Windows, most Linux panels).
-        at.setX(icon.center().x() - width / 2);
-        at.setY(icon.center().y() < area.center().y() ? icon.bottom() + gap
-                                                      : icon.top() - height - gap);
-    } else {
-        // A tray that does not say where its icon is: the corner trays live
-        // in on this desktop.
-        at.setX(area.right() - width - gap);
-        at.setY(closingKeepsRunning() ? area.top() + gap : area.bottom() - height - gap);
+    at.setX(std::clamp(at.x(), area.left() + marginX, area.right() + 1 - width - marginX));
+    at.setY(std::clamp(at.y(), area.top() + marginY, area.bottom() + 1 - height - marginY));
+    return {selected, QRect(at, QSize(width, height))};
+}
+
+QRect DesktopController::preparePopover(QWindow* window, int width, int height) const
+{
+    const QRect icon = services_.tray != nullptr ? services_.tray->geometry() : QRect();
+    QList<QScreen*> displays;
+    QList<QRect> screens;
+    QList<QRect> workAreas;
+    QPoint cursor;
+    int primary = -1;
+    if (qobject_cast<QGuiApplication*>(QCoreApplication::instance()) != nullptr) {
+        displays = QGuiApplication::screens();
+        primary = static_cast<int>(displays.indexOf(QGuiApplication::primaryScreen()));
+        cursor = QCursor::pos();
+        for (const QScreen* display : displays) {
+            screens.append(display->geometry());
+            workAreas.append(display->availableGeometry());
+        }
     }
-    at.setX(std::clamp(at.x(), area.left() + gap, std::max(area.left() + gap,
-                                                           area.right() - width - gap)));
-    at.setY(std::clamp(at.y(), area.top() + gap, std::max(area.top() + gap,
-                                                          area.bottom() - height - gap)));
-    return at;
+#if defined(Q_OS_WIN)
+    constexpr bool cursorFirst = true;
+#else
+    constexpr bool cursorFirst = false;
+#endif
+    const auto placement = popoverPlacement(screens, workAreas, primary, icon, cursor,
+                                            cursorFirst, closingKeepsRunning(), QSize(width, height));
+    // Set the native window's target screen first, so Qt picks that screen's
+    // scaling when it converts the subsequent logical geometry to native pixels.
+    if (window != nullptr) {
+        if (placement.screenIndex >= 0 && placement.screenIndex < displays.size()) {
+            window->setScreen(displays.at(placement.screenIndex));
+        }
+        window->setGeometry(placement.geometry);
+    }
+    return placement.geometry;
 }
 
 void DesktopController::onTrayMenu(const QString& id)

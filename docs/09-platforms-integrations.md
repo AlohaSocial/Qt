@@ -132,7 +132,7 @@ where it went — once, and never again.
   and "Aloha Social, 3 unread" as its tooltip. Off by default on macOS, on
   elsewhere; hidden, with a sentence in Settings → Desktop, where the desktop
   has no tray.
-- A click opens the popover, 380 px, beside the icon and kept on its screen:
+- A click opens the popover, normally 380 logical px, beside the icon and kept on its screen. On Windows the cursor monitor takes precedence over a stale tray rectangle; the native window is assigned that monitor before its position is applied. The available work area bounds the panel, and its content scrolls if necessary:
   "Activities" with the unread count and the account's handle, New Post, the
   newest six activities (the same model and `NotificationRow`), Apple's
   "What's happening?" field that opens the composer, then All Activities and

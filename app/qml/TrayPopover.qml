@@ -27,7 +27,7 @@ Window {
     signal compose()
 
     width: 380
-    height: Math.min(560, content.implicitHeight)
+    height: 560
     flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
     color: "transparent"
     title: qsTr("Aloha Social")
@@ -37,9 +37,11 @@ Window {
             root.hide()
             return
         }
-        const at = root.presence.popoverPosition(root.width, 560)
-        root.x = at.x
-        root.y = at.y
+        // Measure the actual content, then select the native screen before
+        // applying the bounded logical geometry (which may have another DPI).
+        root.width = 380
+        panel.contentY = 0
+        root.presence.preparePopover(root, root.width, Math.ceil(Math.min(560, content.implicitHeight)))
         root.show()
         root.raise()
         root.requestActivate()
@@ -60,141 +62,152 @@ Window {
         border.color: Theme.separator
         clip: true
 
-        ColumnLayout {
-            id: content
-            anchors { left: parent.left; right: parent.right; top: parent.top }
-            spacing: 0
+        Flickable {
+            id: panel
+            anchors.fill: parent
+            contentWidth: width
+            contentHeight: content.implicitHeight
+            clip: true
+            interactive: contentHeight > height
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: ScrollBar { }
 
-            // Header: whose activities, and New Post.
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.margins: Theme.s3
-                spacing: Theme.s2
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 0
-                    Text {
-                        text: qsTr("Activities")
-                        color: Theme.label
-                        font.pointSize: Theme.body
-                        font.weight: Font.Bold
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        visible: root.app.signedIn
-                        textFormat: Text.PlainText
-                        text: root.notes.unread > 0
-                              ? qsTr("%n unread", "", root.notes.unread) + " · " + root.app.handle
-                              : root.app.handle
-                        color: Theme.tertiaryLabel
-                        font.pointSize: Theme.caption
-                        elide: Text.ElideRight
-                    }
-                }
-                ToolButton {
-                    text: qsTr("New Post")
-                    enabled: root.app.signedIn
-                    font.pointSize: Theme.caption
-                    onClicked: { root.hide(); root.compose() }
-                }
-            }
-
-            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.separator }
-
-            // The newest six, as Apple's panel shows them.
-            ListView {
-                id: list
-                Layout.fillWidth: true
-                Layout.preferredHeight: Math.min(contentHeight, 360)
-                visible: root.app.signedIn && list.count > 0
-                clip: true
-                interactive: contentHeight > height
-                boundsBehavior: Flickable.StopAtBounds
-                model: root.notes
-                // Six rows, however many the list holds.
-                cacheBuffer: 0
-                delegate: NotificationRow {
-                    required property int index
-                    width: list.width
-                    visible: index < 6
-                    height: index < 6 ? implicitHeight : 0
-                    compact: true
-                    onOpenStatus: (id) => { root.hide(); root.openStatus(id) }
-                    onOpenProfile: (id) => { root.hide(); root.openProfile(id) }
-                    onOpenEvent: (kind, event) => { root.hide(); root.openEvent(kind, event) }
-                    onRequestAnswered: (id, accept) => accept ? root.app.acceptFollowRequest(id)
-                                                              : root.app.rejectFollowRequest(id)
-                }
-            }
-
-            Text {
-                Layout.fillWidth: true
-                Layout.margins: Theme.s4
-                visible: !root.app.signedIn || list.count === 0
-                horizontalAlignment: Text.AlignHCenter
-                textFormat: Text.PlainText
-                text: root.app.signedIn ? qsTr("Nothing new.")
-                                       : qsTr("Sign in to see your activities.")
-                color: Theme.tertiaryLabel
-                font.pointSize: Theme.footnote
-                wrapMode: Text.Wrap
-            }
-
-            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.separator }
-
-            // Apple's quick post field: the full composer opens on focus.
-            TextField {
-                Layout.fillWidth: true
-                Layout.margins: Theme.s3
-                visible: root.app.signedIn
-                Accessible.name: placeholderText
-                placeholderText: qsTr("What's happening?")
-                font.pointSize: Theme.footnote
-                onActiveFocusChanged: if (activeFocus) {
-                    focus = false
-                    root.hide()
-                    root.compose()
-                }
-            }
-
-            Text {
-                Layout.fillWidth: true
-                Layout.leftMargin: Theme.s3
-                Layout.rightMargin: Theme.s3
-                visible: root.presence.paused
-                textFormat: Text.PlainText
-                text: root.presence.pausedText
-                color: Theme.tertiaryLabel
-                font.pointSize: Theme.caption
-                wrapMode: Text.Wrap
-            }
-
-            // The foot: quiet links, then a menu for the rest (on macOS the
-            // icon has no right-click menu of its own).
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.margins: Theme.s2
+            ColumnLayout {
+                id: content
+                width: panel.width
                 spacing: 0
-                ToolButton {
-                    text: qsTr("All Activities")
-                    enabled: root.app.signedIn
-                    font.pointSize: Theme.caption
-                    onClicked: { root.hide(); root.showActivities() }
+
+                // Header: whose activities, and New Post.
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.margins: Theme.s3
+                    spacing: Theme.s2
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+                        Text {
+                            text: qsTr("Activities")
+                            color: Theme.label
+                            font.pointSize: Theme.body
+                            font.weight: Font.Bold
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            visible: root.app.signedIn
+                            textFormat: Text.PlainText
+                            text: root.notes.unread > 0
+                                  ? qsTr("%n unread", "", root.notes.unread) + " · " + root.app.handle
+                                  : root.app.handle
+                            color: Theme.tertiaryLabel
+                            font.pointSize: Theme.caption
+                            elide: Text.ElideRight
+                        }
+                    }
+                    ToolButton {
+                        text: qsTr("New Post")
+                        enabled: root.app.signedIn
+                        font.pointSize: Theme.caption
+                        onClicked: { root.hide(); root.compose() }
+                    }
                 }
-                ToolButton {
-                    text: qsTr("Direct messages")
-                    enabled: root.app.signedIn
-                    font.pointSize: Theme.caption
-                    onClicked: { root.hide(); root.showMessages() }
+
+                Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.separator }
+
+                // The newest six, as Apple's panel shows them.
+                ListView {
+                    id: list
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Math.min(contentHeight, 360)
+                    visible: root.app.signedIn && list.count > 0
+                    clip: true
+                    interactive: contentHeight > height
+                    boundsBehavior: Flickable.StopAtBounds
+                    model: root.notes
+                    // Six rows, however many the list holds.
+                    cacheBuffer: 0
+                    delegate: NotificationRow {
+                        required property int index
+                        width: list.width
+                        visible: index < 6
+                        height: index < 6 ? implicitHeight : 0
+                        compact: true
+                        onOpenStatus: (id) => { root.hide(); root.openStatus(id) }
+                        onOpenProfile: (id) => { root.hide(); root.openProfile(id) }
+                        onOpenEvent: (kind, event) => { root.hide(); root.openEvent(kind, event) }
+                        onRequestAnswered: (id, accept) => accept ? root.app.acceptFollowRequest(id)
+                                                                  : root.app.rejectFollowRequest(id)
+                    }
                 }
-                Item { Layout.fillWidth: true }
-                ToolButton {
-                    id: moreButton
-                    text: "⋯"
-                    contentItem: Icon { name: "more"; fallback: "⋯"; size: 16; color: Theme.label }
+
+                Text {
+                    Layout.fillWidth: true
+                    Layout.margins: Theme.s4
+                    visible: !root.app.signedIn || list.count === 0
+                    horizontalAlignment: Text.AlignHCenter
+                    textFormat: Text.PlainText
+                    text: root.app.signedIn ? qsTr("Nothing new.")
+                                           : qsTr("Sign in to see your activities.")
+                    color: Theme.tertiaryLabel
+                    font.pointSize: Theme.footnote
+                    wrapMode: Text.Wrap
+                }
+
+                Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.separator }
+
+                // Apple's quick post field: the full composer opens on focus.
+                TextField {
+                    Layout.fillWidth: true
+                    Layout.margins: Theme.s3
+                    visible: root.app.signedIn
+                    Accessible.name: placeholderText
+                    placeholderText: qsTr("What's happening?")
+                    font.pointSize: Theme.footnote
+                    onActiveFocusChanged: if (activeFocus) {
+                        focus = false
+                        root.hide()
+                        root.compose()
+                    }
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.s3
+                    Layout.rightMargin: Theme.s3
+                    visible: root.presence.paused
+                    textFormat: Text.PlainText
+                    text: root.presence.pausedText
+                    color: Theme.tertiaryLabel
                     font.pointSize: Theme.caption
-                    Accessible.name: qsTr("More")
-                    onClicked: moreMenu.popup(moreButton, 0, moreButton.height)
+                    wrapMode: Text.Wrap
+                }
+
+                // The foot: quiet links, then a menu for the rest (on macOS the
+                // icon has no right-click menu of its own).
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.margins: Theme.s2
+                    spacing: 0
+                    ToolButton {
+                        text: qsTr("All Activities")
+                        enabled: root.app.signedIn
+                        font.pointSize: Theme.caption
+                        onClicked: { root.hide(); root.showActivities() }
+                    }
+                    ToolButton {
+                        text: qsTr("Direct messages")
+                        enabled: root.app.signedIn
+                        font.pointSize: Theme.caption
+                        onClicked: { root.hide(); root.showMessages() }
+                    }
+                    Item { Layout.fillWidth: true }
+                    ToolButton {
+                        id: moreButton
+                        text: "⋯"
+                        contentItem: Icon { name: "more"; fallback: "⋯"; size: 16; color: Theme.label }
+                        font.pointSize: Theme.caption
+                        Accessible.name: qsTr("More")
+                        onClicked: moreMenu.popup(moreButton, 0, moreButton.height)
+                    }
                 }
             }
         }

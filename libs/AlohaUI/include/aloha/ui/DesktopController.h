@@ -20,9 +20,13 @@
 
 #include <QDateTime>
 #include <QHash>
+#include <QList>
 #include <QObject>
 #include <QPoint>
+#include <QRect>
+#include <QSize>
 #include <QTimer>
+#include <QWindow>
 
 #include <functional>
 
@@ -129,8 +133,17 @@ public:
     /// A click on a desktop notification (or a row in the popover): the
     /// window comes forward and the target opens.
     Q_INVOKABLE void activate(const QString& target);
-    /// Where the popover goes, beside the tray icon, kept on its screen.
-    Q_INVOKABLE [[nodiscard]] QPoint popoverPosition(int width, int height) const;
+    /// Select the monitor and set the bounded geometry before showing the window.
+    Q_INVOKABLE [[nodiscard]] QRect preparePopover(QWindow* window, int width, int height) const;
+    struct PopoverPlacement {
+        int screenIndex;
+        QRect geometry;
+    };
+    /// All coordinates are Qt logical desktop coordinates, including the cursor.
+    [[nodiscard]] static PopoverPlacement popoverPlacement(
+        const QList<QRect>& screens, const QList<QRect>& workAreas, int primary,
+        const QRect& icon, const QPoint& cursor, bool cursorFirst, bool topTray,
+        const QSize& preferred);
     Q_INVOKABLE void openLoginItems();
     /// The main window is being closed: true when it should only hide —
     /// macOS always; elsewhere with "Close to tray" on and the tray shown.
