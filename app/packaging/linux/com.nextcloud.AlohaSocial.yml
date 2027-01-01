@@ -41,6 +41,9 @@ modules:
   - name: libass
     config-opts:
       - --disable-static
+    # flatpak-builder 1.4.2 does not automatically install module licenses.
+    post-install:
+      - install -Dm0644 COPYING "$FLATPAK_DEST/share/licenses/$FLATPAK_ID/libass/COPYING"
     sources:
       - type: archive
         url: https://github.com/libass/libass/releases/download/0.17.5/libass-0.17.5.tar.gz
@@ -51,6 +54,14 @@ modules:
     config-opts:
       - --libdir=lib
       - -Ddemos=false
+    # Meson uses _flatpak_build; the pinned sources are one directory above.
+    # These submodules contribute generated OpenGL code, headers or compiled code.
+    post-install:
+      - install -Dm0644 ../LICENSE "$FLATPAK_DEST/share/licenses/$FLATPAK_ID/libplacebo/LICENSE"
+      - install -Dm0644 ../3rdparty/glad/LICENSE "$FLATPAK_DEST/share/licenses/$FLATPAK_ID/libplacebo/glad/LICENSE"
+      - install -Dm0644 ../3rdparty/fast_float/LICENSE-APACHE ../3rdparty/fast_float/LICENSE-BOOST ../3rdparty/fast_float/LICENSE-MIT -t "$FLATPAK_DEST/share/licenses/$FLATPAK_ID/libplacebo/fast_float"
+      - install -Dm0644 ../3rdparty/Vulkan-Headers/LICENSE.md "$FLATPAK_DEST/share/licenses/$FLATPAK_ID/libplacebo/Vulkan-Headers/LICENSE.md"
+      - install -Dm0644 ../3rdparty/Vulkan-Headers/LICENSES/Apache-2.0.txt ../3rdparty/Vulkan-Headers/LICENSES/MIT.txt -t "$FLATPAK_DEST/share/licenses/$FLATPAK_ID/libplacebo/Vulkan-Headers/LICENSES"
     sources:
       - type: git
         url: https://github.com/haasn/libplacebo.git
@@ -68,6 +79,8 @@ modules:
       - -Dbuild-date=false
       - -Dalsa=disabled
       - -Dmanpage-build=disabled
+    post-install:
+      - install -Dm0644 ../Copyright ../LICENSE.GPL ../LICENSE.LGPL -t "$FLATPAK_DEST/share/licenses/$FLATPAK_ID/libmpv"
     sources:
       - type: archive
         url: https://github.com/mpv-player/mpv/archive/refs/tags/v0.42.0.tar.gz

@@ -422,6 +422,23 @@ jobs:
           license_dir="$RUNNER_TEMP/flatpak/files/share/licenses/com.nextcloud.AlohaSocial"
           for license in LICENSES/*; do cmp "$license" "$license_dir/$(basename "$license")"; done
           cmp ACKNOWLEDGEMENTS.md "$license_dir/ACKNOWLEDGEMENTS.md"
+          # Hashes of the notices from the exact pinned dependency sources.
+          # Update alongside a dependency version change if its notice changes.
+          (cd "$license_dir" && sha256sum --check <<'LICENSE_CHECKSUMS'
+          f7e30699d02798351e7f839e3d3bfeb29ce65e44efa7735c225464c4fd7dfe9c  libass/COPYING
+          b3aa400aca6d2ba1f0bd03bd98d03d1fe7489a3bbb26969d72016360af8a5c9d  libplacebo/LICENSE
+          cbb325cd4ac5bd06717ffa34a322b984f9d285e4c67c8ca1b7380d6ef08c2a77  libplacebo/glad/LICENSE
+          097a889aa954d04e088b790b10a4014d6189561d0a6013935a73ce3d4ddaaf06  libplacebo/fast_float/LICENSE-APACHE
+          8d8291caf1cee26d23acf3eb67c9f9a2d58f1c681b16a4fbe8cbfb9e3c0b5a9b  libplacebo/fast_float/LICENSE-BOOST
+          e562f3f974ced7e69dd1db77b820b36bcf8f30377f1aa105723fba449c53c4e6  libplacebo/fast_float/LICENSE-MIT
+          ac24e5ea920e4318e4d02c4086ae51f53cfb03feed06c18df1019e7ada1ec7bc  libplacebo/Vulkan-Headers/LICENSE.md
+          cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30  libplacebo/Vulkan-Headers/LICENSES/Apache-2.0.txt
+          1ca3502222d967f3be5751c55f6b7ee735b5383909c3b501495f54b216dbf227  libplacebo/Vulkan-Headers/LICENSES/MIT.txt
+          bfe9ee4cceabcb8ecbfadf208d04156f73d801e6a57369a5606bb8341e204a23  libmpv/Copyright
+          edaef632cbb643e4e7a221717a6c441a4c1a7c918e6e4d56debc3d8739b233f6  libmpv/LICENSE.GPL
+          72b672113d642cbb8ef5dcc76938db801983c56e50b1400ab930f1a64d6dc8d9  libmpv/LICENSE.LGPL
+          LICENSE_CHECKSUMS
+          )
       - name: Package
         run: >
           flatpak build-bundle --arch=${{ matrix.arch }} --runtime-repo="$FLATHUB"
