@@ -1060,6 +1060,17 @@ private slots:
         app_->click(app_->named(QStringLiteral("I have an account")));
         QTRY_VERIFY(app_->named(QStringLiteral("Your server")) != nullptr);
         QTest::qWait(50);
+        const QString compatibility = QStringLiteral(
+            "Works with Aloha Social (via Nextcloud) and other Fediverse servers with a compatible Mastodon API.");
+        QQuickItem* compatibilityText = nullptr;
+        for (QQuickItem* item : WindowApp::items(app_->window->contentItem())) {
+            if (item->isVisible() && item->property("text").toString() == compatibility) {
+                compatibilityText = item;
+                break;
+            }
+        }
+        QVERIFY(compatibilityText != nullptr);
+        QVERIFY(compatibilityText->height() > 0);
         app_->shot(QStringLiteral("welcome-sign-in"));
         QVERIFY(app_->named(QStringLiteral("Your server"))->hasActiveFocus());
         app_->click(app_->named(QStringLiteral("Back")));

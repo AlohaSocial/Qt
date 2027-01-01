@@ -9,10 +9,10 @@
   <summary xml:lang="de">Texte, Fotos, Videos und Shorts aus dem ganzen Fediverse</summary>
   <developer id="com.nextcloud"><name>Nextcloud</name></developer>
   <description>
-    <p>Aloha Social is a client for Nextcloud Social, Mastodon and every server that speaks the Mastodon API.
-       Read your feed, photos, videos and shorts; post, reply and message; and get notified on your desktop.</p>
-    <p xml:lang="de">Aloha Social ist ein Client für Nextcloud Social, Mastodon und jeden Server, der die Mastodon-API spricht.
-       Lies deinen Feed, sieh dir Fotos, Videos und Shorts an, schreibe, antworte und lass dich auf dem Desktop benachrichtigen.</p>
+    <p>Aloha Social is a desktop client for Aloha Social (via Nextcloud), Mastodon and other Fediverse servers with a compatible Mastodon API.
+       Read your feed, photos, videos and shorts; post, reply and message; and get notified on your desktop. Available features depend on your server.</p>
+    <p xml:lang="de">Aloha Social ist eine Desktop-App für Aloha Social (über Nextcloud), Mastodon und andere Fediverse-Server mit kompatibler Mastodon-API.
+       Lies deinen Feed, sieh dir Fotos, Videos und Shorts an, schreibe, antworte und lass dich auf dem Desktop benachrichtigen. Welche Funktionen verfügbar sind, hängt von deinem Server ab.</p>
     <p>What it does:</p>
     <p xml:lang="de">Was die App kann:</p>
     <ul>

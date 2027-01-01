@@ -1015,9 +1015,8 @@ Window {
 
                     SettingsLabel { text: qsTr("What this server supports") }
                     SettingsHint {
-                        text: qsTr("Aloha treats anything it cannot detect as "
-                                   + "absent, and works with every one of "
-                                   + "these switched off.")
+                        text: qsTr("Available features depend on your server. Features that Aloha Social "
+                                   + "cannot detect are unavailable in this app.")
                     }
 
                     Repeater {

@@ -3,11 +3,12 @@
 
 # Aloha Social for desktop
 
-**The whole fediverse in one calm, fast, native app — for Windows, Linux and macOS.**
+**Aloha Social and the fediverse in one calm, fast, native app — for Windows, Linux and macOS.**
 
-Text, photos, video, shorts, audio and news from Mastodon, Nextcloud Social,
-Pixelfed, PeerTube, GoToSocial, Akkoma and everything else that speaks
-ActivityPub — in a window that looks like it belongs on your desktop.
+Sign in to Aloha Social (via Nextcloud), Mastodon or another Fediverse server
+with a compatible Mastodon API. Explore text, photos, video, shorts, audio and
+news from federated platforms such as Pixelfed and PeerTube through your server,
+subject to the features and federation it supports.
 
 <img src="docs/media/native-looks.gif" alt="Aloha Social on Windows 11, GNOME and KDE Plasma, in light and dark" width="900">
 
@@ -22,13 +23,13 @@ ActivityPub — in a window that looks like it belongs on your desktop.
 - 🪟 **Native on every desktop.** Fluent and Mica on Windows 11, libadwaita header
   bars on GNOME, Breeze and your colour scheme on KDE Plasma, the system menu bar
   on macOS. Your accent colour, your fonts, your dark mode — not a web page in a frame.
-- 🌈 **One app for the whole fediverse.** A timeline, a photo grid, a video channel,
+- 🌈 **One app for the fediverse.** A timeline, a photo grid, a video channel,
   vertical shorts, podcasts and news — each with a view made for it.
 - 🧘 **Built to be calm.** Focus mode, Catch up, a break reminder, no counts if you'd
   rather not see them, and a timeline that never jumps under your eyes.
 - ⌨️ **Made for a keyboard and a mouse.** J/K to move, L to favorite, Space to peek,
   Ctrl+K to go anywhere, right-click for everything, drag and drop in and out.
-- ☁️ **Best with Nextcloud.** Attach from your Files, back up your account into them,
+- ☁️ **Best with Aloha Social on Nextcloud.** Attach from your Files, back up your account into them,
   start a Talk call, bridge to Bluesky, and — only if you switch it on — let your own
   Nextcloud Assistant help you write.
 - 🔒 **Private by design.** No tracking, no analytics, no AI on your computer. Links
@@ -148,8 +149,9 @@ English and German, and right-to-left layouts.
 
 ## Nextcloud superpowers
 
-Aloha Social speaks the Mastodon API, so it works with any compatible server. On
-[Nextcloud Social](https://github.com/AlohaSocial/social) it does more:
+The desktop client connects to servers via the Mastodon API. Features vary by
+server; with [Aloha Social on Nextcloud](https://github.com/AlohaSocial/social)
+and the relevant Nextcloud apps enabled, it can do more:
 
 - **Your Files** — attach from them, save media into them, keep drafts in sync, and
   back up your whole account into them every day or week.

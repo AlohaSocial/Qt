@@ -215,7 +215,7 @@ void SignInController::discover(const QString& typed, Then then)
             for (const QUrl& c : ServerProbe::candidatesFor(typed)) {
                 tried.append(c.toString());
             }
-            fail(tr("No Nextcloud or Mastodon server answered at that address."), tried, true);
+            fail(tr("Could not find Aloha Social or a Mastodon-compatible API at that address."), tried, true);
             return;
         }
         attempted_ = r->attempted;

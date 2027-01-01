@@ -47,6 +47,29 @@ private slots:
                  QStringLiteral("Fokusmodus (weniger Ablenkung)"));
     }
 
+    void compatibilityCopyIsTranslated()
+    {
+        QCOMPARE(german_.translate("SignInView",
+                                   "Works with Aloha Social (via Nextcloud) and other Fediverse "
+                                   "servers with a compatible Mastodon API."),
+                 QStringLiteral("Funktioniert mit Aloha Social (über Nextcloud) und anderen "
+                                "Fediverse-Servern mit kompatibler Mastodon-API."));
+        QCOMPARE(german_.translate("SignInView",
+                                   "Sign in to Aloha Social or another Mastodon-compatible Fediverse server."),
+                 QStringLiteral("Melde dich bei Aloha Social oder einem anderen Mastodon-kompatiblen "
+                                "Fediverse-Server an."));
+        QCOMPARE(german_.translate("aloha::ui::SignInController",
+                                   "Could not find Aloha Social or a Mastodon-compatible API at that address."),
+                 QStringLiteral("Unter dieser Adresse wurde weder Aloha Social noch eine kompatible "
+                                "Mastodon-API gefunden."));
+        QCOMPARE(german_.translate("SettingsWindow",
+                                   "Available features depend on your server. Features that Aloha Social "
+                                   "cannot detect are unavailable in this app."),
+                 QStringLiteral("Welche Funktionen verfügbar sind, hängt von deinem Server ab. "
+                                "Funktionen, die Aloha Social nicht erkennen kann, sind in dieser "
+                                "App nicht verfügbar."));
+    }
+
     void germanPluralsPickTheirForm()
     {
         const char* context = "aloha::ui::SessionController";

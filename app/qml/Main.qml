@@ -1128,8 +1128,8 @@ ApplicationWindow {
             spacing: Theme.s2
             Text {
                 Layout.fillWidth: true
-                text: qsTr("Paste the address of a post or a profile on any server, "
-                           + "or a handle such as @name@server.")
+                text: qsTr("Paste a Fediverse post or profile address, or a handle such as @name@server. "
+                           + "Your server needs to be able to resolve it.")
                 color: Theme.secondaryLabel
                 font.pointSize: Theme.footnote
                 wrapMode: Text.Wrap

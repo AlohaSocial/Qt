@@ -2396,8 +2396,8 @@
 <context>
     <name>FindServer</name>
     <message>
-        <source>Pick a server and create your account there. You can follow people on every other server from it, and move to another one later.</source>
-        <translation>Such dir einen Server aus und leg dort dein Konto an. Du kannst von dort Leuten auf allen anderen Servern folgen und später umziehen.</translation>
+        <source>Pick a server and create your account there. You can follow people on other connected servers. Moving to a new server depends on the features your servers support.</source>
+        <translation>Such dir einen Server aus und leg dort dein Konto an. Du kannst Menschen auf anderen verbundenen Servern folgen. Ein späterer Umzug hängt davon ab, welche Funktionen deine Server unterstützen.</translation>
     </message>
     <message>
         <source>Asking the Aloha Directory…</source>
@@ -3127,8 +3127,8 @@
         <translation>Link öffnen</translation>
     </message>
     <message>
-        <source>Paste the address of a post or a profile on any server, or a handle such as @name@server.</source>
-        <translation>Füge die Adresse eines Beitrags oder Profils auf einem beliebigen Server ein, oder ein Handle wie @name@server.</translation>
+        <source>Paste a Fediverse post or profile address, or a handle such as @name@server. Your server needs to be able to resolve it.</source>
+        <translation>Füge die Adresse eines Fediverse-Beitrags oder -Profils ein, oder ein Handle wie @name@server. Dein Server muss die Adresse auflösen können.</translation>
     </message>
     <message>
         <source>Address</source>
@@ -6261,8 +6261,8 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Was dieser Server unterstützt</translation>
     </message>
     <message>
-        <source>Aloha treats anything it cannot detect as absent, and works with every one of these switched off.</source>
-        <translation>Was Aloha nicht erkennen kann, gilt als nicht vorhanden. Die App funktioniert auch, wenn all das fehlt.</translation>
+        <source>Available features depend on your server. Features that Aloha Social cannot detect are unavailable in this app.</source>
+        <translation>Welche Funktionen verfügbar sind, hängt von deinem Server ab. Funktionen, die Aloha Social nicht erkennen kann, sind in dieser App nicht verfügbar.</translation>
     </message>
     <message>
         <source>A filter folds or hides posts containing its words, in the places you choose. Filters are kept on your server and apply in every app.</source>
@@ -6866,16 +6866,16 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Dein Browser hat sich nicht geöffnet. Kopiere den Link, öffne ihn selbst und komm dann hierher zurück.</translation>
     </message>
     <message>
-        <source>Works with Nextcloud and Mastodon servers.</source>
-        <translation>Funktioniert mit Nextcloud- und Mastodon-Servern.</translation>
+        <source>Works with Aloha Social (via Nextcloud) and other Fediverse servers with a compatible Mastodon API.</source>
+        <translation>Funktioniert mit Aloha Social (über Nextcloud) und anderen Fediverse-Servern mit kompatibler Mastodon-API.</translation>
     </message>
     <message>
         <source>What&apos;s a server?</source>
         <translation>Was ist ein Server?</translation>
     </message>
     <message>
-        <source>A server is where your account lives. It can be a Nextcloud with Aloha Social, a Mastodon server, or any server that speaks the Mastodon API.</source>
-        <translation>Auf einem Server liegt dein Konto. Das kann eine Nextcloud mit Aloha Social sein, ein Mastodon-Server oder jeder andere Server, der die Mastodon-API spricht.</translation>
+        <source>A server is where your account lives. Sign in to Aloha Social on Nextcloud, Mastodon, or another Fediverse server with a compatible Mastodon API. The features available depend on your server.</source>
+        <translation>Auf einem Server liegt dein Konto. Melde dich bei Aloha Social auf Nextcloud, bei Mastodon oder einem anderen Fediverse-Server mit kompatibler Mastodon-API an. Welche Funktionen verfügbar sind, hängt von deinem Server ab.</translation>
     </message>
     <message>
         <source>Accounts are created on the server, not in this app.</source>
@@ -6914,16 +6914,16 @@ Dieser Server veröffentlicht keine Trends oder Vorschläge.</translation>
         <translation>Eine App für das soziale Web</translation>
     </message>
     <message>
-        <source>Your account lives on a server, and all the servers are connected: from any of them you can follow and talk to people on all the others.</source>
-        <translation>Dein Konto liegt auf einem Server, und alle Server sind verbunden: Von jedem aus kannst du Leuten auf allen anderen folgen und mit ihnen reden.</translation>
+        <source>Your account lives on a server. Through the Fediverse, you can follow and interact with people on other connected servers.</source>
+        <translation>Dein Konto liegt auf einem Server. Über das Fediverse kannst du Menschen auf anderen verbundenen Servern folgen und dich mit ihnen austauschen.</translation>
     </message>
     <message>
         <source>I have an account</source>
         <translation>Ich habe ein Konto</translation>
     </message>
     <message>
-        <source>Sign in to your Aloha Social or Mastodon server.</source>
-        <translation>Melde dich bei deinem Aloha-Social- oder Mastodon-Server an.</translation>
+        <source>Sign in to Aloha Social or another Mastodon-compatible Fediverse server.</source>
+        <translation>Melde dich bei Aloha Social oder einem anderen Mastodon-kompatiblen Fediverse-Server an.</translation>
     </message>
     <message>
         <source>Find a server with free accounts</source>
@@ -10186,8 +10186,8 @@ Wenn du deine Nextcloud verbindest und ihren Assistenten einschaltest, gilt dass
         <translation>Das sieht nicht wie eine Serveradresse aus.</translation>
     </message>
     <message>
-        <source>No Nextcloud or Mastodon server answered at that address.</source>
-        <translation>Unter dieser Adresse hat kein Nextcloud- oder Mastodon-Server geantwortet.</translation>
+        <source>Could not find Aloha Social or a Mastodon-compatible API at that address.</source>
+        <translation>Unter dieser Adresse wurde weder Aloha Social noch eine kompatible Mastodon-API gefunden.</translation>
     </message>
     <message>
         <source>That address couldn&apos;t be understood.</source>

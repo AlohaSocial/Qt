@@ -587,7 +587,7 @@ private slots:
                               QStringLiteral("https://elsewhere.example/apps/social/")}));
         QVERIFY(flow.offersServerSnippet());
         QCOMPARE(flow.errorMessage(),
-                 QStringLiteral("No Nextcloud or Mastodon server answered at that address."));
+                 QStringLiteral("Could not find Aloha Social or a Mastodon-compatible API at that address."));
         flow.copyServerSnippet();
         QCOMPARE(copied.count(), 1);
         QVERIFY(QGuiApplication::clipboard()->text().contains(
