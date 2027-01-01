@@ -469,11 +469,16 @@ Consequences, accepted:
 - macOS runs Qt Quick on CGL rather than Metal. Measured against the budgets in
   [12 §8](12-conventions-quality.md) this is adequate; it is re-measured every
   release.
-- Windows uses desktop OpenGL where the driver provides it and ANGLE otherwise,
-  which Qt selects automatically.
-- A machine with no usable GL context falls back to `QSGRendererInterface::Software`
-  and `MPV_RENDER_API_TYPE_SW`, which is slow but correct. The video modes warn
-  once and stay usable.
+- Windows uses WGL desktop OpenGL from the graphics driver. Qt can load an
+  alternative OpenGL library such as `opengl32sw.dll`; its ARM64 SDK does not
+  ship that fallback. Windows ARM64 therefore requires a compatible OpenGL
+  driver. The hosted ARM64 CI VM uses an external, version- and hash-pinned
+  Mesa llvmpipe library only for the package startup smoke test. No Mesa DLL
+  is added to the release archive or installer. The package's actual OpenGL
+  backend is retained; physical-device graphics and playback remain unverified.
+- A future fallback using `QSGRendererInterface::Software` and
+  `MPV_RENDER_API_TYPE_SW` could support machines with no usable GL context.
+  It is not implemented today.
 
 **This is the highest-risk decision in the specification** and the first thing
 Phase 0 proves. See [13 Phase 0](13-implementation-plan.md) and

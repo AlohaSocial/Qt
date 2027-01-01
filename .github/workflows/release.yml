@@ -228,24 +228,83 @@ jobs:
         env:
           WINDOWS_CERTIFICATE_PASSWORD: ${{ github.ref_type == 'tag' && secrets.WINDOWS_CERTIFICATE_PASSWORD || '' }}
         run: app/packaging/windows/package.ps1 -Build build -Output dist -Version $env:VERSION -Architecture $env:LIB_ARCH -Installer
-      - name: Start the packaged app
-        shell: pwsh
-        run: |
-          Expand-Archive "dist/AlohaSocial-$env:VERSION-windows-${env:PACKAGE_ARCH}.zip" $env:RUNNER_TEMP
-          # Without the Qt, libmpv and OpenSSL of this machine on the path.
-          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
-          Remove-Item Env:QT_PLUGIN_PATH, Env:QML2_IMPORT_PATH -ErrorAction SilentlyContinue
-          $env:QT_FORCE_STDERR_LOGGING = "1"
-          $app = Start-Process "$env:RUNNER_TEMP/AlohaSocial-$env:VERSION-windows-${env:PACKAGE_ARCH}/alohasocial.exe" `
-            -PassThru -RedirectStandardError app.log -ArgumentList "--screenshot", "$PWD/app.png"
-          $done = $app.WaitForExit(90000)
-          Get-Content app.log
-          if (-not $done) { $app.Kill(); throw "the app did not finish" }
-          if (-not (Test-Path app.png)) { throw "no picture, exit code $($app.ExitCode)" }
       - name: Remove the signing certificate
         if: always()
         shell: pwsh
-        run: Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $env:RUNNER_TEMP "certificate.pfx")
+        run: |
+          # Never run the package smoke test (or its CI-only renderer) with signing material present.
+          $certificate = Join-Path $env:RUNNER_TEMP "certificate.pfx"
+          if (Test-Path -LiteralPath $certificate) {
+            Remove-Item -LiteralPath $certificate -Force -ErrorAction Stop
+          }
+          if (Test-Path -LiteralPath $certificate) { throw 'Signing certificate was not removed' }
+          Remove-Item Env:WINDOWS_CERTIFICATE -ErrorAction SilentlyContinue
+          'WINDOWS_CERTIFICATE=' | Out-File -Append $env:GITHUB_ENV
+      - name: Start the packaged app
+        shell: pwsh
+        run: |
+          function Get-PackageHashes {
+            Get-ChildItem dist -File -Recurse | Sort-Object FullName | ForEach-Object {
+              "$($_.FullName):$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash)"
+            }
+          }
+          $before = @(Get-PackageHashes)
+          if ($before.Count -eq 0) { throw 'No release artifacts to test' }
+          Expand-Archive "dist/AlohaSocial-$env:VERSION-windows-${env:PACKAGE_ARCH}.zip" $env:RUNNER_TEMP
+          $renderer = Join-Path $env:RUNNER_TEMP "aloha-ci-opengl"
+          try {
+            if ($env:LIB_ARCH -eq 'arm64') {
+              # The hosted ARM VM lacks WGL acceleration and the Qt ARM SDK has
+              # no opengl32sw.dll. Supply a CI-only WGL implementation, not an
+              # app dependency: the archive and installer are already built.
+              # Mesa 26.3.2 + LLVM 23.1.7, build source fa6b6dc25704c945e648121731a0f7839fcfb648.
+              New-Item -ItemType Directory -Force $renderer | Out-Null
+              $archive = Join-Path $renderer 'mesa.7z'
+              $url = 'https://github.com/mmozeiko/build-mesa/releases/download/26.3.2/mesa-llvmpipe-arm64-26.3.2.7z'
+              curl.exe --location --fail --silent --show-error --retry 3 --retry-all-errors --output $archive $url
+              if ($LASTEXITCODE -ne 0) { throw 'CI OpenGL renderer download failed' }
+              if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne 'b71d3817287eb3ef0f4306b777f68a11e3674e9c1e869e5c83717b60adc15576') {
+                throw 'CI OpenGL renderer archive checksum mismatch'
+              }
+              & 7z x "-o$renderer" -y $archive opengl32.dll | Out-Null
+              if ($LASTEXITCODE -ne 0) { throw 'CI OpenGL renderer extraction failed' }
+              $dll = Join-Path $renderer 'opengl32.dll'
+              if ((Get-FileHash $dll -Algorithm SHA256).Hash -ne 'fdb38fcf926c19fa02d0b6fb6280d554243bfea772deef0534dffe423afaa6f1') {
+                throw 'CI OpenGL renderer DLL checksum mismatch'
+              }
+              $bytes = [IO.File]::ReadAllBytes($dll)
+              $offset = [BitConverter]::ToInt32($bytes, 0x3c)
+              if ([BitConverter]::ToUInt32($bytes, $offset) -ne 0x4550 -or
+                  [BitConverter]::ToUInt16($bytes, $offset + 4) -ne 0xAA64) {
+                throw 'CI OpenGL renderer is not native ARM64'
+              }
+              $env:QT_OPENGL = 'software'
+              # Qt loads this exact WGL library without changing the app's OpenGL backend.
+              $env:QT_OPENGL_DLL = $dll
+            }
+            # Without the Qt, libmpv and OpenSSL of this machine on the path.
+            $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+            Remove-Item Env:QT_PLUGIN_PATH, Env:QML2_IMPORT_PATH -ErrorAction SilentlyContinue
+            $env:QT_FORCE_STDERR_LOGGING = "1"
+            $app = Start-Process "$env:RUNNER_TEMP/AlohaSocial-$env:VERSION-windows-${env:PACKAGE_ARCH}/alohasocial.exe" `
+              -PassThru -RedirectStandardError app.log -ArgumentList "--screenshot", "$PWD/app.png"
+            $done = $app.WaitForExit(90000)
+            if (-not $done) { $app.Kill(); $app.WaitForExit() }
+            Get-Content app.log
+            if (-not $done) { throw "the app did not finish" }
+            if ($app.ExitCode -ne 0 -or -not (Test-Path app.png) -or (Get-Item app.png).Length -eq 0) {
+              throw "no valid picture, exit code $($app.ExitCode)"
+            }
+          } finally {
+            if ($env:LIB_ARCH -eq 'arm64') {
+              Remove-Item Env:QT_OPENGL, Env:QT_OPENGL_DLL -ErrorAction SilentlyContinue
+              Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $renderer
+            }
+          }
+          $after = @(Get-PackageHashes)
+          if ($after.Count -ne $before.Count -or (Compare-Object $before $after)) {
+            throw 'Release artifacts changed during the startup smoke test'
+          }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package-windows-${{ matrix.arch }}

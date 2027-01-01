@@ -50,6 +50,13 @@ Get it from the **[latest release](https://github.com/AlohaSocial/Qt/releases/la
 - **macOS:** open the app once, then allow it in *System Settings → Privacy & Security*
   with *Open Anyway*.
 
+On Windows ARM64, a graphics driver providing OpenGL 2.1 or later is required.
+Qt's ARM64 distribution does not include its software OpenGL fallback. If your
+GPU driver lacks OpenGL, try Microsoft's [OpenCL, OpenGL, and Vulkan Compatibility Pack](https://apps.microsoft.com/detail/9nqpsl29bfff).
+The ARM64 package startup test in CI uses a pinned, external Mesa llvmpipe WGL
+renderer (not included in the release); physical ARM64 devices and hardware
+video acceleration have not yet been verified.
+
 On Linux, select the file matching your architecture (run `uname -m` if unsure). Install the Flatpak with `flatpak install --user AlohaSocial-*.flatpak`, or make
 the AppImage executable with `chmod +x AlohaSocial-*.AppImage` and start it. `SHA256SUMS`
 in the release has the checksum of every file.
