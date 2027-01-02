@@ -416,13 +416,13 @@ Window {
                         onActivated: (index) => root.prefs.readingWidth = keys[index]
                         Accessible.name: qsTr("Reading column")
                     }
-                    CheckBox {
+                    SettingsCheckBox {
                         Layout.fillWidth: true
                         text: qsTr("Serif body text")
                         checked: root.prefs.serifBody
                         onToggled: root.prefs.serifBody = checked
                     }
-                    CheckBox {
+                    SettingsCheckBox {
                         Layout.fillWidth: true
                         text: qsTr("Show the numbers")
                         checked: root.prefs.showCounts
@@ -435,7 +435,23 @@ Window {
 
                     SettingsSeparator {}
 
-                    CheckBox {
+                    SettingsCheckBox {
+                        id: focusModeChoice
+                        Layout.fillWidth: true
+                        text: qsTr("Focus mode (reduce distractions)")
+                        checked: root.presence.focusMode
+                        onToggled: root.presence.focusMode = checked
+                        Accessible.description: focusModeHint.text
+                    }
+                    SettingsHint {
+                        id: focusModeHint
+                        text: qsTr("Hides counts, boosted posts and trends, and pauses desktop notifications. "
+                                   + "Only affects this app; your saved preferences and other apps stay unchanged.")
+                    }
+
+                    SettingsSeparator {}
+
+                    SettingsCheckBox {
                         Layout.fillWidth: true
                         text: qsTr("Reduce motion")
                         checked: root.prefs.reduceMotion
@@ -445,7 +461,7 @@ Window {
                         text: qsTr("Removes transitions and stops Shorts "
                                    + "advancing on their own.")
                     }
-                    CheckBox {
+                    SettingsCheckBox {
                         Layout.fillWidth: true
                         text: qsTr("Play sounds")
                         checked: root.prefs.playSounds
@@ -454,7 +470,7 @@ Window {
                     SettingsHint {
                         text: qsTr("A soft tick when you favorite or boost, and a short note when a post goes out.")
                     }
-                    CheckBox {
+                    SettingsCheckBox {
                         Layout.fillWidth: true
                         text: qsTr("Play the next short when one ends")
                         checked: root.prefs.autoAdvanceShorts
@@ -469,7 +485,7 @@ Window {
                     Layout.fillWidth: true
                     spacing: Theme.s2
 
-                    CheckBox {
+                    SettingsCheckBox {
                         Layout.fillWidth: true
                         text: qsTr("Open where I left off")
                         checked: root.prefs.restorePlace
@@ -478,13 +494,13 @@ Window {
                     SettingsHint {
                         text: qsTr("At launch, the feed, the open post and your place in My Feed come back.")
                     }
-                    CheckBox {
+                    SettingsCheckBox {
                         Layout.fillWidth: true
                         text: qsTr("Always expand content warnings")
                         checked: root.prefs.alwaysExpandContentWarnings
                         onToggled: root.prefs.alwaysExpandContentWarnings = checked
                     }
-                    CheckBox {
+                    SettingsCheckBox {
                         Layout.fillWidth: true
                         text: qsTr("Always show sensitive media")
                         checked: root.prefs.alwaysShowSensitiveMedia
@@ -497,13 +513,13 @@ Window {
 
                     SettingsSeparator {}
 
-                    CheckBox {
+                    SettingsCheckBox {
                         Layout.fillWidth: true
                         text: qsTr("Play videos automatically")
                         checked: root.prefs.autoplayVideo
                         onToggled: root.prefs.autoplayVideo = checked
                     }
-                    CheckBox {
+                    SettingsCheckBox {
                         Layout.fillWidth: true
                         text: qsTr("Ask before boosting")
                         checked: root.prefs.confirmBeforeBoosting
@@ -534,7 +550,7 @@ Window {
                         visible: root.prefs.translationAvailable
 
                         SettingsLabel { text: qsTr("Translation") }
-                        CheckBox {
+                        SettingsCheckBox {
                             Layout.fillWidth: true
                             text: qsTr("Offer to translate posts")
                             checked: root.prefs.translationEnabled
@@ -576,14 +592,14 @@ Window {
                         onActivated: root.prefs.defaultLanguage = currentValue
                         Accessible.name: qsTr("New posts are written in")
                     }
-                    CheckBox {
+                    SettingsCheckBox {
                         Layout.fillWidth: true
                         text: qsTr("Mark media as sensitive by default")
                         checked: root.prefs.defaultSensitive
                         onToggled: root.prefs.defaultSensitive = checked
                     }
                     SettingsSeparator {}
-                    CheckBox {
+                    SettingsCheckBox {
                         Layout.fillWidth: true
                         text: qsTr("Warn about missing descriptions")
                         checked: root.prefs.warnMissingDescriptions
@@ -594,14 +610,14 @@ Window {
                                    + "add one. Descriptions are how people using a screen reader "
                                    + "know what a picture shows.")
                     }
-                    CheckBox {
+                    SettingsCheckBox {
                         Layout.fillWidth: true
                         text: qsTr("Ask before posting")
                         checked: root.prefs.askBeforePosting
                         onToggled: root.prefs.askBeforePosting = checked
                     }
                     SettingsSeparator {}
-                    CheckBox {
+                    SettingsCheckBox {
                         Layout.fillWidth: true
                         text: qsTr("Start videos muted")
                         checked: root.prefs.startMuted
@@ -619,7 +635,7 @@ Window {
                     SettingsLabel { text: qsTr("Feeds") }
                     Repeater {
                         model: root.prefs.feedChoices
-                        delegate: CheckBox {
+                        delegate: SettingsCheckBox {
                             id: feedChoice
                             required property var modelData
                             Layout.fillWidth: true
@@ -651,13 +667,13 @@ Window {
                     SettingsSeparator {}
 
                     SettingsLabel { text: qsTr("My Feed") }
-                    CheckBox {
+                    SettingsCheckBox {
                         Layout.fillWidth: true
                         text: qsTr("Show boosts")
                         checked: root.prefs.showBoosts
                         onToggled: root.prefs.showBoosts = checked
                     }
-                    CheckBox {
+                    SettingsCheckBox {
                         Layout.fillWidth: true
                         text: qsTr("Show replies")
                         checked: root.prefs.showReplies
@@ -667,7 +683,7 @@ Window {
                         text: qsTr("Replies in a thread by its author, and replies to "
                                    + "you, always show.")
                     }
-                    CheckBox {
+                    SettingsCheckBox {
                         Layout.fillWidth: true
                         text: qsTr("Hold new posts behind a button")
                         checked: root.prefs.holdNewPosts
@@ -733,7 +749,7 @@ Window {
                     Layout.fillWidth: true
                     spacing: Theme.s2
 
-                    CheckBox {
+                    SettingsCheckBox {
                         id: showNotifications
                         Layout.fillWidth: true
                         text: qsTr("Show desktop notifications")
@@ -754,7 +770,7 @@ Window {
                     SettingsLabel { text: qsTr("Tell me about") }
                     Repeater {
                         model: root.prefs.notificationKinds
-                        delegate: CheckBox {
+                        delegate: SettingsCheckBox {
                             id: kindChoice
                             required property var modelData
                             Layout.fillWidth: true
@@ -778,7 +794,7 @@ Window {
 
                     SettingsSeparator {}
 
-                    CheckBox {
+                    SettingsCheckBox {
                         id: quiet
                         Layout.fillWidth: true
                         text: qsTr("Quiet hours")
@@ -859,7 +875,7 @@ Window {
                         Layout.fillWidth: true
                         spacing: Theme.s2
                         visible: root.presence.trayAvailable
-                        CheckBox {
+                        SettingsCheckBox {
                             id: trayShown
                             Layout.fillWidth: true
                             text: root.presence.trayStyle === "menuBar"
@@ -871,7 +887,7 @@ Window {
                             text: qsTr("The unread count, your newest activities and New "
                                        + "Post, from anywhere.")
                         }
-                        CheckBox {
+                        SettingsCheckBox {
                             Layout.fillWidth: true
                             visible: !root.presence.closingKeepsRunning
                             enabled: trayShown.checked
@@ -901,7 +917,7 @@ Window {
                     SettingsSeparator {}
 
                     // G115 — New Post from anywhere.
-                    CheckBox {
+                    SettingsCheckBox {
                         Layout.fillWidth: true
                         text: qsTr("New post from anywhere with %1").arg(root.presence.globalShortcutKey)
                         visible: root.presence.globalShortcutAvailable
@@ -923,7 +939,7 @@ Window {
 
                     SettingsSeparator {}
 
-                    CheckBox {
+                    SettingsCheckBox {
                         Layout.fillWidth: true
                         text: qsTr("Open at login")
                         enabled: root.presence.startAtLoginAvailable
@@ -1354,7 +1370,7 @@ Window {
                                 onClicked: updates.openReleasePage()
                             }
                         }
-                        CheckBox {
+                        SettingsCheckBox {
                             Layout.fillWidth: true
                             text: qsTr("Look for new versions once a day")
                             checked: updates.enabled

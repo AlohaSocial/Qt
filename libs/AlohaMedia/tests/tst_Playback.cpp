@@ -5,9 +5,12 @@
 
 #include "aloha/media/MpvPlayer.h"
 
+#include <QRegularExpression>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QtTest>
+
+#include <algorithm>
 
 using aloha::media::MpvPlayer;
 
@@ -41,9 +44,22 @@ public:
             connect(socket, &QTcpSocket::readyRead, socket, [socket] {
                 const QByteArray request = socket->readAll();
                 const QByteArray body = silence(request.contains("/long") ? 30 : 0.5);
-                socket->write("HTTP/1.1 200 OK\r\nContent-Type: audio/wav\r\nContent-Length: "
-                              + QByteArray::number(body.size()) + "\r\nConnection: close\r\n\r\n"
-                              + body);
+                // As a web server does. Without ranges libmpv can only go to
+                // what it has read already.
+                static const QRegularExpression range(QStringLiteral("range: bytes=(\\d+)-"),
+                                                      QRegularExpression::CaseInsensitiveOption);
+                const auto asked = range.match(QString::fromLatin1(request));
+                const qsizetype from =
+                    std::min(asked.captured(1).toLongLong(), qint64(body.size()) - 1);
+                const QByteArray size = QByteArray::number(body.size());
+                socket->write((asked.hasMatch()
+                                   ? "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes "
+                                         + QByteArray::number(from) + '-'
+                                         + QByteArray::number(body.size() - 1) + '/' + size + "\r\n"
+                                   : QByteArray("HTTP/1.1 200 OK\r\n"))
+                              + "Accept-Ranges: bytes\r\nContent-Type: audio/wav\r\nContent-Length: "
+                              + QByteArray::number(body.size() - from)
+                              + "\r\nConnection: close\r\n\r\n" + body.mid(from));
                 socket->disconnectFromHost();
             });
             connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);

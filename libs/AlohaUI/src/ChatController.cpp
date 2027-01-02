@@ -89,12 +89,15 @@ bool ChatController::canSend() const
 void ChatController::openConversation(const QString& title, const QString& handles,
                                       const QString& lastStatusId)
 {
+    ++generation_;
     ++conversation_;
+    loading_ = false;
+    lastStatusId_.clear();
     open_ = true;
     title_ = title;
     handles_ = handles.simplified();
     error_.clear();
-    messages_.clear();
+    setMessages({});
     Q_EMIT changed();
     Q_EMIT draftChanged();
     load(lastStatusId);
@@ -109,7 +112,7 @@ void ChatController::startNew(const QString& handles, const QString& title)
     title_ = title.isEmpty() ? handles : title;
     handles_ = handles.simplified();
     lastStatusId_.clear();
-    messages_.clear();
+    setMessages({});
     error_.clear();
     Q_EMIT changed();
     Q_EMIT draftChanged();
@@ -128,11 +131,20 @@ void ChatController::close()
     ++generation_;
     ++conversation_;
     open_ = false;
-    messages_.clear();
+    setMessages({});
     lastStatusId_.clear();
     error_.clear();
     loading_ = false;
     Q_EMIT changed();
+}
+
+void ChatController::setMessages(QVariantList messages)
+{
+    if (messages_ == messages) {
+        return;
+    }
+    messages_ = std::move(messages);
+    Q_EMIT messagesChanged();
 }
 
 void ChatController::reload()
@@ -164,20 +176,20 @@ void ChatController::load(const QString& statusId)
             }
             const QJsonObject last = focused->object();
             client_->send(network::Endpoint::statuses::context(statusId))
-                .then(this, [this, last, generation](const network::Result<network::Response>& context) {
-                    if (generation != generation_) {
-                        return;
-                    }
-                    loading_ = false;
+                // A long thread is not a GUI-thread workload. The worker only
+                // owns value data; the following continuation alone updates the
+                // controller, on its own thread and for the current conversation.
+                .then(QtFuture::Launch::Async, [last, self = self_](const network::Result<network::Response>& context) {
+                    const QJsonObject thread = context ? context->object() : QJsonObject();
                     QJsonArray all;
                     if (context) {
-                        for (const QJsonValue& v : context->object().value(u"ancestors").toArray()) {
+                        for (const QJsonValue& v : thread.value(u"ancestors").toArray()) {
                             all.append(v);
                         }
                     }
                     all.append(last);
                     if (context) {
-                        for (const QJsonValue& v : context->object().value(u"descendants").toArray()) {
+                        for (const QJsonValue& v : thread.value(u"descendants").toArray()) {
                             all.append(v);
                         }
                     }
@@ -197,12 +209,13 @@ void ChatController::load(const QString& statusId)
                                               < b.createdAt.value_or(QDateTime());
                                      });
                     QVariantList list;
+                    list.reserve(statuses.size());
                     const QDateTime now = QDateTime::currentDateTimeUtc();
                     for (const models::Status& s : std::as_const(statuses)) {
                         const html::RichText rich = html::Parser::parseStatus(s);
                         list.append(QVariantMap{
                             {QStringLiteral("id"), s.id},
-                            {QStringLiteral("mine"), s.account.id == self_},
+                            {QStringLiteral("mine"), s.account.id == self},
                             {QStringLiteral("author"), s.account.bestName()},
                             {QStringLiteral("avatar"), s.account.avatarStatic ? s.account.avatarStatic->toString() : QString()},
                             {QStringLiteral("initials"), avatarInitials(s.account)},
@@ -212,9 +225,17 @@ void ChatController::load(const QString& statusId)
                             {QStringLiteral("time"), s.createdAt ? relativeTime(*s.createdAt, now) : QString()},
                             {QStringLiteral("attachments"), attachmentMaps(s.attachments)},
                             {QStringLiteral("sensitive"), s.sensitive}});
-                        lastStatusId_ = s.id;
                     }
-                    messages_ = list;
+                    return list;
+                }).then(this, [this, generation](QVariantList list) {
+                    if (generation != generation_) {
+                        return;
+                    }
+                    loading_ = false;
+                    if (!list.isEmpty()) {
+                        lastStatusId_ = list.last().toMap().value(QStringLiteral("id")).toString();
+                    }
+                    setMessages(std::move(list));
                     Q_EMIT changed();
                 });
         });

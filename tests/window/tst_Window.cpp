@@ -3,7 +3,11 @@
 // menu, the keyboard, a screen reader, and what other people write in it.
 #include "WindowFixture.h"
 
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QWheelEvent>
+#include <algorithm>
 
 #if QT_VERSION < QT_VERSION_CHECK(6, 10, 0)
 #include <private/qguiapplication_p.h>
@@ -305,6 +309,57 @@ private slots:
         QTest::keyClick(app_->window, Qt::Key_Escape);
         QTRY_VERIFY(!profile->isVisible());
         QVERIFY(app_->item(QStringLiteral("timeline"))->isVisible());
+    }
+
+    void aLongDirectConversationOpensAtTheNewestMessage()
+    {
+        start({.size = {900, 760}});
+        app_->eval(QStringLiteral("window.showMode(sidebar.messagesMode)"));
+        const auto findMessages = [this]() -> QQuickItem* {
+            for (QQuickItem* item : WindowApp::items(app_->window->contentItem())) {
+                if (item->objectName() == QLatin1String("conversationMessages")) {
+                    return item;
+                }
+            }
+            return nullptr;
+        };
+        QTRY_VERIFY(findMessages() != nullptr);
+        QQuickItem* messages = findMessages();
+        auto* chat = app_->session->chat();
+        chat->startNew(QStringLiteral("@bob"), QStringLiteral("Bob"));
+        QTRY_VERIFY(messages->isVisible());
+        QCOMPARE(messages->property("count").toInt(), 0);
+        const QJsonObject account{{QStringLiteral("id"), QStringLiteral("2")},
+                                  {QStringLiteral("username"), QStringLiteral("bob")}};
+        const auto status = [&account](int i) {
+            return QJsonObject{{QStringLiteral("id"), QString::number(i)},
+                               {QStringLiteral("visibility"), QStringLiteral("direct")},
+                               {QStringLiteral("account"), account},
+                               {QStringLiteral("content"), QStringLiteral("<p>%1</p>").arg(QStringLiteral("Message ").repeated(i % 25 + 1))}};
+        };
+        QJsonArray history;
+        for (int i = 1; i <= 1000; ++i) {
+            history.append(status(i));
+        }
+        app_->server.answerNext("GET", QStringLiteral("/api/v1/statuses/1001"), 200,
+                                QJsonDocument(status(1001)).toJson());
+        const QJsonObject context{{QStringLiteral("ancestors"), history},
+                                  {QStringLiteral("descendants"), QJsonArray()}};
+        app_->server.answerNext("GET", QStringLiteral("/api/v1/statuses/1001/context"), 200,
+                                QJsonDocument(context).toJson());
+        chat->openConversation(QStringLiteral("Bob"), QStringLiteral("@bob"), QStringLiteral("1001"));
+        QTRY_VERIFY(!chat->loading());
+        QTRY_COMPARE(messages->property("count").toInt(), 1001);
+        QTRY_VERIFY(messages->property("atYEnd").toBool());
+        chat->setDraft(QStringLiteral("A reply"));
+        QTRY_VERIFY(messages->property("atYEnd").toBool());
+        app_->window->resize(760, 700);
+        QTRY_VERIFY(messages->property("atYEnd").toBool());
+        chat->close();
+        QTRY_VERIFY(!messages->isVisible());
+        chat->startNew(QStringLiteral("@carol"), QStringLiteral("Carol"));
+        QTRY_VERIFY(messages->isVisible());
+        QCOMPARE(messages->property("count").toInt(), 0);
     }
 
     void aPostThatCannotBeLoadedSaysSo()
@@ -611,7 +666,7 @@ private slots:
         QTest::qWait(200);
         app_->shot(QStringLiteral("account-menu"));
         double above = 0;
-        for (const char* name : {"My profile", "Follow requests", "Your lists", "Focus", "Settings…", "Add account…",
+        for (const char* name : {"My profile", "Follow requests", "Your lists", "Turn on Focus mode", "Settings…", "Add account…",
                                  "Sign out…"}) {
             QQuickItem* entry = app_->named(QString::fromUtf8(name), QAccessible::MenuItem);
             QVERIFY2(entry != nullptr, name);
@@ -619,6 +674,10 @@ private slots:
             QVERIFY2(y > above, name);
             above = y;
         }
+        app_->desktop->setFocusMode(true);
+        QTRY_VERIFY(app_->named(QStringLiteral("Turn off Focus mode"), QAccessible::MenuItem) != nullptr);
+        app_->desktop->setFocusMode(false);
+        QTRY_VERIFY(app_->named(QStringLiteral("Turn on Focus mode"), QAccessible::MenuItem) != nullptr);
     }
 
     void theActivitiesFiltersAreInOrder()
@@ -1172,6 +1231,91 @@ private slots:
             QTest::keyClick(settings, Qt::Key_Down);   // the next one
             QTest::qWait(50);
         }
+        settings->close();
+    }
+
+    void everySettingsPageCanReachItsLastRow()
+    {
+        start();
+        app_->eval(QStringLiteral("settingsWindow.open()"));
+        auto* settings = qobject_cast<QQuickWindow*>(app_->object(QStringLiteral("settingsWindow")));
+        QVERIFY(settings != nullptr);
+        settings->resize(460, 420);
+        QVERIFY(QTest::qWaitForWindowExposed(settings));
+        settings->requestActivate();
+        QTRY_VERIFY(settings->isActive());
+
+        const auto visiblePage = [&]() -> QQuickItem* {
+            for (QQuickItem* item : WindowApp::items(settings->contentItem())) {
+                if (item->objectName() == QLatin1String("settingsPage") && item->isVisible()) {
+                    return item;
+                }
+            }
+            return nullptr;
+        };
+        const auto scrollArea = [](QQuickItem* page) {
+            return page->property("contentItem").value<QQuickItem*>();
+        };
+        for (const char* name : {"accounts", "appearance", "reading", "posting", "feeds", "sync",
+                                 "notifications", "desktop", "server", "filters", "safety",
+                                 "nextcloud", "privacy", "storage", "about"}) {
+            app_->eval(QStringLiteral("settingsWindow.openPage('%1')").arg(QLatin1String(name)));
+            QTRY_VERIFY(visiblePage() != nullptr);
+            QQuickItem* page = visiblePage();
+            QQuickItem* flick = scrollArea(page);
+            QVERIFY(flick != nullptr);
+            QQuickItem* content = nullptr;
+            for (QQuickItem* item : WindowApp::items(page)) {
+                if (item->objectName() == QLatin1String("settingsPageContent")) {
+                    content = item;
+                    break;
+                }
+            }
+            QVERIFY(content != nullptr);
+            const auto lastRowVisible = [&] {
+                const qreal origin = flick->property("originY").toReal();
+                const qreal end = std::max(origin, origin + flick->property("contentHeight").toReal()
+                                                      - flick->height());
+                flick->setProperty("contentY", end);
+                return content->height() > 0
+                    && content->mapRectToItem(flick, content->boundingRect()).bottom()
+                        <= flick->height() - 15;
+            };
+            // The 16px bottom margin must remain even on pages with more
+            // rows than fit in the viewport, including server capabilities.
+            QTRY_VERIFY2(lastRowVisible(), name);
+        }
+
+        app_->eval(QStringLiteral("settingsWindow.openPage('appearance')"));
+        QTRY_VERIFY(visiblePage() != nullptr);
+        QQuickItem* flick = scrollArea(visiblePage());
+        QVERIFY(flick != nullptr);
+        QQuickItem* playSounds = app_->named(QStringLiteral("Play sounds"), QAccessible::CheckBox, settings);
+        QQuickItem* autoAdvance = app_->named(QStringLiteral("Play the next short when one ends"),
+                                             QAccessible::CheckBox, settings);
+        QVERIFY(playSounds != nullptr);
+        QVERIFY(autoAdvance != nullptr);
+        flick->setProperty("contentY", flick->property("originY"));
+        playSounds->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(settings, Qt::Key_Tab);
+        QTRY_VERIFY(autoAdvance->hasActiveFocus());
+        QTRY_VERIFY(autoAdvance->mapRectToItem(flick, autoAdvance->boundingRect()).bottom()
+                    <= flick->height());
+        auto* label = autoAdvance->property("contentItem").value<QQuickItem*>();
+        QVERIFY(label != nullptr);
+        QVERIFY(!label->property("truncated").toBool());
+        app_->shot(QStringLiteral("settings-appearance-bottom"));
+
+        // Focus is a local overlay, and this new accessible checkbox uses
+        // the very same state as the account and tray menu actions.
+        QQuickItem* focus = app_->named(QStringLiteral("Focus mode (reduce distractions)"),
+                                       QAccessible::CheckBox, settings);
+        QVERIFY(focus != nullptr);
+        focus->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(settings, Qt::Key_Space);
+        QTRY_VERIFY(app_->desktop->focusMode());
+        QTest::keyClick(settings, Qt::Key_Space);
+        QTRY_VERIFY(!app_->desktop->focusMode());
         settings->close();
     }
 

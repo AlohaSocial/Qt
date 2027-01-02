@@ -12,6 +12,7 @@
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include <QTimeZone>
 #include <QTest>
 #include <QUrlQuery>
 
@@ -875,6 +876,63 @@ private slots:
     }
 
     // ---- Conversations and stories ---------------------------------------------
+
+    void openingAnEmptyConversationInvalidatesPreviousLoad()
+    {
+        startSignedIn();
+        ChatController* chat = session_->chat();
+        const QByteArray old = R"({"id":"91","content":"<p>Old message</p>","visibility":"direct","account":{"id":"2","username":"bob"}})";
+        server_->answerNext("GET", QStringLiteral("/api/v1/statuses/91"), 200, old);
+        server_->answerNext("GET", QStringLiteral("/api/v1/statuses/91/context"), 200,
+                            R"({"ancestors":[],"descendants":[]})");
+        chat->openConversation(QStringLiteral("Bob"), QStringLiteral("@bob"), QStringLiteral("91"));
+        QVERIFY(chat->loading());
+        // MockReply finishes on the next event-loop turn, after the switch.
+        chat->openConversation(QStringLiteral("Carol"), QStringLiteral("@carol"), {});
+        QVERIFY(!chat->loading());
+        QTest::qWait(100);
+        QVERIFY(chat->messages().isEmpty());
+        QCOMPARE(chat->title(), QStringLiteral("Carol"));
+        chat->setDraft(QStringLiteral("Only for Carol"));
+        chat->sendDraft();
+        QTRY_COMPARE(creates().size(), 1);
+        QVERIFY(!server_->sentPosts().first().contains(u"in_reply_to_id"));
+    }
+
+    void openingLongConversationPublishesMessagesOnce()
+    {
+        startSignedIn();
+        ChatController* chat = session_->chat();
+        const QJsonObject account{{QStringLiteral("id"), QStringLiteral("2")},
+                                  {QStringLiteral("username"), QStringLiteral("bob")}};
+        const auto status = [&account](int i, const QString& visibility) {
+            return QJsonObject{{QStringLiteral("id"), QString::number(i)},
+                               {QStringLiteral("visibility"), visibility},
+                               {QStringLiteral("account"), account},
+                               {QStringLiteral("content"), QStringLiteral("<p>Message %1</p>").arg(i)},
+                               {QStringLiteral("created_at"), QDateTime::fromSecsSinceEpoch(i, QTimeZone::UTC).toString(Qt::ISODate)}};
+        };
+        QJsonArray history;
+        for (int i = 1000; i >= 1; --i) {
+            history.append(status(i, QStringLiteral("direct")));
+        }
+        history.append(status(1002, QStringLiteral("public")));
+        server_->answerNext("GET", QStringLiteral("/api/v1/statuses/1001"), 200,
+                            QJsonDocument(status(1001, QStringLiteral("direct"))).toJson());
+        const QJsonObject context{{QStringLiteral("ancestors"), history},
+                                  {QStringLiteral("descendants"), QJsonArray()}};
+        server_->answerNext("GET", QStringLiteral("/api/v1/statuses/1001/context"), 200,
+                            QJsonDocument(context).toJson());
+        QSignalSpy changes(chat, &ChatController::messagesChanged);
+        chat->openConversation(QStringLiteral("Bob"), QStringLiteral("@bob"), QStringLiteral("1001"));
+        QTRY_VERIFY(!chat->loading());
+        QCOMPARE(chat->messages().size(), 1001);
+        QCOMPARE(chat->messages().first().toMap().value(QStringLiteral("id")).toString(), QStringLiteral("1"));
+        QCOMPARE(chat->messages().last().toMap().value(QStringLiteral("id")).toString(), QStringLiteral("1001"));
+        QCOMPARE(changes.count(), 1);
+        chat->setDraft(QStringLiteral("Reply"));
+        QCOMPARE(changes.count(), 1);
+    }
 
     void aMessageStaysUntilItIsSent()
     {

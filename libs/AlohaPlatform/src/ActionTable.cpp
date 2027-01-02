@@ -61,7 +61,7 @@ const QList<ActionSpec>& ActionTable::all()
         make("view.sidebar",    "View", QT_TRANSLATE_NOOP("ActionTable", "Toggle Sidebar"),  "Ctrl+Shift+S", "", true),
         make("view.columns",    "View", QT_TRANSLATE_NOOP("ActionTable", "Show Columns")),                 // G113
         make("view.trends",     "View", QT_TRANSLATE_NOOP("ActionTable", "Show Trends")),                  // G113
-        make("view.focus",      "View", QT_TRANSLATE_NOOP("ActionTable", "Focus"), "", "", true),          // G91
+        make("view.focus",      "View", QT_TRANSLATE_NOOP("ActionTable", "Toggle Focus Mode"), "", "", true),          // G91
         make("view.catchUp",    "View", QT_TRANSLATE_NOOP("ActionTable", "Catch Up"), "Ctrl+Shift+U"),    // G27
         make("view.back",       "View", QT_TRANSLATE_NOOP("ActionTable", "Back"),            "Ctrl+["),
 

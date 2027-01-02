@@ -137,18 +137,46 @@ Item {
             }
             ListView {
                 id: chatList
+                objectName: "conversationMessages"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
                 spacing: Theme.s2
-                model: root.chat.messages
+                // Start with the newest index at the bottom instead of jumping
+                // across an arbitrarily large variable-height history.
+                model: root.chat.messages.slice().reverse()
+                verticalLayoutDirection: ListView.BottomToTop
                 /// At the newest message until somebody scrolls up: pictures
                 /// find their height late, and the tray takes some away.
                 property bool atNewest: true
-                onModelChanged: { atNewest = true; Qt.callLater(positionViewAtEnd) }
+                // Coalesce layout changes into one scroll per frame instead of
+                // repeatedly repositioning while the variable-height delegates
+                // are being measured. A user scroll always takes precedence.
+                function scheduleEnd() {
+                    if (count > 0 && atNewest && !moving && !scrollToEnd.running)
+                        scrollToEnd.start()
+                }
+                Timer {
+                    id: scrollToEnd
+                    interval: 16
+                    onTriggered: if (chatList.count > 0 && chatList.atNewest && !chatList.moving)
+                                     chatList.positionViewAtBeginning()
+                }
+                onModelChanged: scheduleEnd()
+                onMovementStarted: atNewest = false
                 onMovementEnded: atNewest = atYEnd
-                onContentHeightChanged: if (atNewest) Qt.callLater(positionViewAtEnd)
-                onHeightChanged: if (atNewest) Qt.callLater(positionViewAtEnd)
+                onHeightChanged: scheduleEnd()
+                Connections {
+                    target: root.chat
+                    function onChanged() {
+                        if (chatList.shownConversation !== root.chat.conversation) {
+                            chatList.shownConversation = root.chat.conversation
+                            chatList.atNewest = true
+                            chatList.scheduleEnd()
+                        }
+                    }
+                }
+                property int shownConversation: -1
                 ScrollBar.vertical: ScrollBar {}
                 delegate: Item {
                     id: bubble

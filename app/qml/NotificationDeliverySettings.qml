@@ -34,7 +34,7 @@ ColumnLayout {
         Item { Layout.fillWidth: true }
     }
 
-    CheckBox {
+    SettingsCheckBox {
         Layout.fillWidth: true
         visible: !root.prefs.notificationDigest
         text: qsTr("Bundle favorites, boosts and follows into one notification an hour")

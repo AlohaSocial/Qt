@@ -32,7 +32,7 @@ ColumnLayout {
         })
     }
 
-    CheckBox {
+    SettingsCheckBox {
         id: box
         enabled: root.enabled && !root.busy
         checked: root.value

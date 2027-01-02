@@ -215,7 +215,7 @@ Window {
         Menu {
             id: moreMenu
             MenuItem {
-                text: root.presence.focusMode ? qsTr("Turn Focus off") : qsTr("Focus")
+                text: root.presence.focusMode ? qsTr("Turn off Focus mode") : qsTr("Turn on Focus mode")
                 onTriggered: root.presence.focusMode = !root.presence.focusMode
             }
             MenuItem {

@@ -49,7 +49,7 @@ ColumnLayout {
         color: Theme.destructive
         font.pointSize: Theme.caption
     }
-    CheckBox {
+    SettingsCheckBox {
         visible: root.nc.connected
         text: qsTr("Sync drafts")
         checked: root.nc.syncDrafts
@@ -68,7 +68,7 @@ ColumnLayout {
         color: sync.error.length > 0 ? Theme.destructive : Theme.tertiaryLabel
     }
     // G97–G99 — the server's Assistant, never the app's own AI (docs/10).
-    CheckBox {
+    SettingsCheckBox {
         visible: root.nc.connected
         text: qsTr("Use your Nextcloud Assistant")
         checked: root.nc.assistantEnabled
@@ -115,7 +115,7 @@ ColumnLayout {
 
         SettingsSeparator {}
         SettingsLabel { text: qsTr("Backup") }
-        CheckBox {
+        SettingsCheckBox {
             Layout.fillWidth: true
             text: qsTr("Back up my account into my Files")
             enabled: !backup.b.saving
