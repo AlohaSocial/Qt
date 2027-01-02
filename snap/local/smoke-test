@@ -35,6 +35,15 @@ printf '%s\n' "$connections" | awk '
     $1 == "desktop" && $2 == "aloha-social:desktop" && $3 != "-" { connected = 1 }
     END { exit !connected }
 '
+# Check that the installed package retains both private SONAME dependencies
+# on the correct architecture before invoking the real executable.
+case "$arch" in
+    amd64) triplet=x86_64-linux-gnu ;;
+    arm64) triplet=aarch64-linux-gnu ;;
+    *) echo "Unsupported snap architecture" >&2; exit 1 ;;
+esac
+compgen -G "/snap/aloha-social/current/usr/lib/$triplet/pulseaudio/libpulsecommon-*.so" >/dev/null
+test -f "/snap/aloha-social/current/usr/lib/$triplet/libproxy/libpxbackend-1.0.so"
 # Local installations are unsigned but strictly confined; a store assertion
 # is not needed to exercise the runtime profile.
 snap run aloha-social --version
