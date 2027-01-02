@@ -543,7 +543,7 @@ private slots:
         const QStringList names = goRound(app_->window);
         QVERIFY2(names.contains(QStringLiteral("My Feed")), qPrintable(names.join(u'\n')));
         QVERIFY(!names.contains(QStringLiteral("Settings")));   // in the account menu
-        QVERIFY(names.contains(QStringLiteral("alice, account menu")));
+        QVERIFY(names.contains(QStringLiteral("alice @alice@cloud.example, account menu")));
         QVERIFY(QTest::currentTestFailed() || names.size() > 12);
         app_->shot(QStringLiteral("mode-%1").arg(mode));
     }
@@ -1060,6 +1060,116 @@ private slots:
         const double account = y(QStringLiteral("alice @alice@cloud.example"));
         QVERIFY(account > y(QStringLiteral("Settings…")));
         QVERIFY(account < y(QStringLiteral("Add account…")));
+    }
+
+    void longAccountIdentityCanBeRead_data()
+    {
+        QTest::addColumn<bool>("expired");
+        QTest::addColumn<bool>("compact");
+        QTest::newRow("signed-in-docked") << false << false;
+        QTest::newRow("expired-docked") << true << false;
+        QTest::newRow("signed-in-drawer") << false << true;
+        QTest::newRow("expired-drawer") << true << true;
+    }
+
+    void longAccountIdentityCanBeRead()
+    {
+        QFETCH(bool, expired);
+        QFETCH(bool, compact);
+        const QString name = QStringLiteral("Alice with a very long example display name");
+        const QString handle = QStringLiteral(
+            "alice.with.a.long.username@a-very-long-example-mastodon-instance.social");
+        const QString fullHandle = u'@' + handle;
+        start({.signedIn = !expired, .size = compact ? QSize{480, 760} : QSize{900, 760},
+               .accountDisplayName = name, .accountHandle = handle, .expiredAccount = expired});
+        QQuickItem* sidebar = app_->item(QStringLiteral("sidebar"));
+        QVERIFY(sidebar != nullptr);
+        if (compact) {
+            QQuickItem* show = app_->named(QStringLiteral("Show sidebar"), QAccessible::PushButton);
+            QVERIFY(show != nullptr);
+            app_->click(show);
+        }
+        QTRY_VERIFY(sidebar->isVisible());
+        const QString screenshotId = QStringLiteral("%1-%2").arg(compact).arg(expired);
+        auto* button = sidebar->findChild<QQuickItem*>(QStringLiteral("accountButton"));
+        QVERIFY(button != nullptr);
+        QCOMPARE(WindowApp::accessibleName(button), name + u' ' + fullHandle + QStringLiteral(", account menu"));
+        auto* tip = button->findChild<QObject*>(QStringLiteral("accountIdentityToolTip"));
+        QVERIFY(tip != nullptr);
+
+        // From somewhere else: the last case may have left the pointer right
+        // there, and a move to where it is already is none.
+        const QPoint over = WindowApp::settledCentre(button);
+        QTest::mouseMove(app_->window, QPoint(app_->window->width() - 1, 1));
+        QTest::mouseMove(app_->window, over);
+        QTRY_VERIFY(tip->property("opened").toBool());
+        const QString tooltip = tip->property("text").toString();
+        QVERIFY(tooltip.contains(name));
+        QVERIFY(tooltip.contains(fullHandle));
+        if (expired) {
+            QVERIFY(tooltip.contains(QStringLiteral("Needs a new sign-in")));
+        }
+        auto* tipText = tip->property("contentItem").value<QQuickItem*>();
+        QVERIFY(tipText != nullptr);
+        QVERIFY(!tipText->property("truncated").toBool());
+        app_->shot(QStringLiteral("account-full-tooltip-%1").arg(screenshotId));
+
+        app_->click(button);
+        QQuickItem* row = nullptr;
+        QTRY_VERIFY((row = app_->named(name + u' ' + fullHandle, QAccessible::MenuItem)) != nullptr);
+        QTRY_VERIFY(!tip->property("visible").toBool());
+        QQuickItem* handleText = nullptr;
+        bool showsExpiry = false;
+        for (auto* item : WindowApp::items(row)) {
+            if (item->isVisible() && item->property("text").toString() == fullHandle) {
+                handleText = item;
+            }
+            if (item->isVisible() && item->property("text").toString() == QStringLiteral("Sign-in expired")) {
+                showsExpiry = true;
+            }
+        }
+        QVERIFY(handleText != nullptr);
+        QTRY_VERIFY(handleText->property("lineCount").toInt() > 1);
+        QVERIFY(!handleText->property("truncated").toBool());
+        QVERIFY(handleText->property("contentWidth").toDouble() <= handleText->width() + 1);
+        QVERIFY(handleText->mapToItem(row, {0, handleText->height()}).y() <= row->height() + 1);
+        QCOMPARE(showsExpiry, expired);
+        app_->shot(QStringLiteral("account-full-menu-%1").arg(screenshotId));
+        QTest::keyClick(app_->window, Qt::Key_Escape);
+        QTRY_VERIFY(app_->named(name + u' ' + fullHandle, QAccessible::MenuItem) == nullptr);
+        // The same menu is available through the keyboard, without hovering.
+        button->forceActiveFocus();
+        QTest::keyClick(app_->window, Qt::Key_Return);
+        QTRY_VERIFY(app_->named(name + u' ' + fullHandle, QAccessible::MenuItem) != nullptr);
+    }
+
+    /// The sidebar over a narrow window: a click in it is not also one on the
+    /// post that lies under it.
+    void aClickInTheDrawerStaysThere_data()
+    {
+        QTest::addColumn<QString>("name");
+        QTest::newRow("a mode") << QStringLiteral("Lists");
+        QTest::newRow("the account") << QStringLiteral("alice @alice@cloud.example, account menu");
+    }
+
+    void aClickInTheDrawerStaysThere()
+    {
+        QFETCH(QString, name);
+        start({.size = {480, 760}});
+        QList<models::Status> posts;
+        for (int i = 0; i < 20; ++i) {
+            posts.append(post(QString::number(i + 1)));
+        }
+        show(posts);
+        QQuickItem* toggle = app_->named(QStringLiteral("Show sidebar"), QAccessible::PushButton);
+        QVERIFY(toggle != nullptr);
+        app_->click(toggle);
+        QTRY_VERIFY(app_->item(QStringLiteral("sidebar"))->isVisible());
+        QQuickItem* inside = app_->named(name);
+        QVERIFY(inside != nullptr);
+        app_->click(inside);
+        QTest::qWait(100);
+        QVERIFY(app_->thread.focusedStatusId().isEmpty());
     }
 
     /// The first screen: what this is, and three ways to start.

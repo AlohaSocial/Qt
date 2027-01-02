@@ -75,6 +75,7 @@ OURS = {
     ("SettingsWindow.qml", "modelData.label"),
     ("SettingsWindow.qml", 'qsTr("New post from anywhere with %1").arg(root.presence.globalShortcutKey)'),
     ("ServerSwitch.qml", "box.text"),  # whoever sets it is checked
+    ("Sidebar.qml", "accountButton.detail"),  # the tooltip draws it with a plain Text of its own
     ("SourceSwitcher.qml", "segment.modelData.description"),
     ("StatusRow.qml", "root.authorName"),  # DragOut: what is dragged out
     ("StatusRow.qml", "modelData"),  # the emoji on offer
