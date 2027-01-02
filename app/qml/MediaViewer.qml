@@ -224,7 +224,7 @@ FocusScope {
         // 06 §8 — an ALT badge on any attachment carrying a description.
         // Where one is missing the badge is absent, never a fake one.
         ViewerButton {
-            visible: root.current !== null && root.current.description.length > 0
+            visible: root.current !== null && root.current.description.trim().length > 0
             label: qsTr("ALT")
             onTriggered: root.altVisible = !root.altVisible
         }
@@ -254,7 +254,7 @@ FocusScope {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom
                   margins: Theme.s4 }
         visible: root.altVisible && root.current !== null
-                 && root.current.description.length > 0
+                 && root.current.description.trim().length > 0
         height: altText.implicitHeight + Theme.s4
         radius: Theme.radius
         color: Qt.rgba(0, 0, 0, 0.8)

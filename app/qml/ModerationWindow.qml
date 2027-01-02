@@ -268,12 +268,13 @@ ApplicationWindow {
         property string reportId: ""
         function ask(account, reportId) { suspendConfirm.target = account; suspendConfirm.reportId = reportId; open() }
         anchors.centerIn: parent
+        width: Math.min(400, root.width - Theme.s6)
         modal: true
         title: qsTr("Suspend %1?").arg(Theme.plain(root.handle(target)))
         standardButtons: Dialog.Cancel | Dialog.Ok
         onAccepted: root.act("api/v1/admin/accounts/" + target.id + "/action",
                              reportId ? { type: "suspend", report_id: reportId } : { type: "suspend" })
         Text { text: qsTr("Their posts and profile stop being shown, here and to the servers that follow them.")
-               color: Theme.label; font.pointSize: Theme.footnote; wrapMode: Text.Wrap; width: 320 }
+               color: Theme.label; font.pointSize: Theme.footnote; wrapMode: Text.Wrap; width: suspendConfirm.availableWidth }
     }
 }

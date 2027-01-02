@@ -240,7 +240,12 @@ which fails when something answers a click but not the keyboard, or has no role
 and name (`KeyboardPress` gives it all but the last two); and a tour that goes
 round every mode with Tab and asserts that each stop has an `Accessible.name`. These catch omissions,
 not quality; the manual pass in [13 Phase 8](13-implementation-plan.md) catches
-the rest.
+the rest. The window suite also exercises keyboard and accessible-action
+navigation at 2.0× text scale with high contrast and reduced motion, in light
+and dark at compact and wide widths. Media name regression tests verify both
+real descriptions and the explicit fallback for empty/whitespace-only alt text.
+These tests run through Qt's real accessibility interfaces; they are not a
+substitute for manual VoiceOver, Narrator/NVDA, and Orca verification.
 
 ## 4. Localisation
 

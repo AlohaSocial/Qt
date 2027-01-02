@@ -43,7 +43,7 @@ Item {
                 required property int index
                 readonly property var item: root.attachments[cell.index]
                 readonly property bool described:
-                    cell.item.description !== undefined && cell.item.description.length > 0
+                    typeof cell.item.description === "string" && cell.item.description.trim().length > 0
                 readonly property bool moving: cell.item.isVideo
                 readonly property bool gif: cell.item.animated === true
 
