@@ -20,6 +20,7 @@
 #include <QDBusVirtualObject>
 #include <QMutex>
 #include <QProcess>
+#include <QScopeGuard>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTemporaryDir>
@@ -348,15 +349,36 @@ private Q_SLOTS:
         QCOMPARE(autostart.state(), AutostartService::State::Off);
     }
 
+    void theMediaControlsCanAskForTheWindow_data()
+    {
+        QTest::addColumn<QByteArray>("snapName");
+        QTest::addColumn<QString>("serviceName");
+        QTest::newRow("native") << QByteArray()
+            << QStringLiteral("org.mpris.MediaPlayer2.alohasocial");
+        QTest::newRow("strict-snap") << QByteArray("aloha-social")
+            << QStringLiteral("org.mpris.MediaPlayer2.aloha-social");
+    }
+
     void theMediaControlsCanAskForTheWindow()
     {
+        QFETCH(QByteArray, snapName);
+        QFETCH(QString, serviceName);
+        const QByteArray original = qgetenv("SNAP_NAME");
+        qputenv("SNAP_NAME", snapName);
+        const auto restore = qScopeGuard([original] {
+            if (original.isNull()) {
+                qunsetenv("SNAP_NAME");
+            } else {
+                qputenv("SNAP_NAME", original);
+            }
+        });
         const auto service = NowPlayingService::create();
         QVERIFY(service->available());
         QSignalSpy raised(service.get(), &NowPlayingService::raiseRequested);
         QSignalSpy next(service.get(), &NowPlayingService::nextRequested);
-        const auto call = [this](const QString& interface, const QString& method) {
+        const auto call = [this, serviceName](const QString& interface, const QString& method) {
             desktopBus_->asyncCall(QDBusMessage::createMethodCall(
-                QStringLiteral("org.mpris.MediaPlayer2.alohasocial"),
+                serviceName,
                 QStringLiteral("/org/mpris/MediaPlayer2"), interface, method));
         };
         call(QStringLiteral("org.mpris.MediaPlayer2"), QStringLiteral("Raise"));

@@ -15,6 +15,18 @@ namespace {
 
 class LinuxNowPlaying;
 
+// The snapd MPRIS slot confines registration to the installed snap name.
+bool inAlohaSnap()
+{
+    return qEnvironmentVariable("SNAP_NAME") == QStringLiteral("aloha-social");
+}
+
+QString mprisServiceName()
+{
+    return inAlohaSnap() ? QStringLiteral("org.mpris.MediaPlayer2.aloha-social")
+                        : QStringLiteral("org.mpris.MediaPlayer2.alohasocial");
+}
+
 class MprisRoot : public QDBusAbstractAdaptor {
     Q_OBJECT
     Q_CLASSINFO("D-Bus Interface", "org.mpris.MediaPlayer2")
@@ -31,7 +43,11 @@ public:
     bool no() const { return false; }
     bool yes() const { return true; }
     QString identity() const { return QStringLiteral("Aloha Social"); }
-    QString desktopEntry() const { return QStringLiteral("com.nextcloud.AlohaSocial"); }
+    QString desktopEntry() const
+    {
+        return inAlohaSnap() ? QStringLiteral("aloha-social_com.nextcloud.AlohaSocial")
+                             : QStringLiteral("com.nextcloud.AlohaSocial");
+    }
     QStringList none() const { return {}; }
 public Q_SLOTS:
     void Raise() { Q_EMIT service_->raiseRequested(); }
@@ -121,9 +137,22 @@ public:
         new MprisRoot(holder_, this);
         player_ = new MprisPlayer(holder_, this);
         QDBusConnection bus = QDBusConnection::sessionBus();
-        registered_ = bus.isConnected()
-                   && bus.registerObject(QStringLiteral("/org/mpris/MediaPlayer2"), holder_)
-                   && bus.registerService(QStringLiteral("org.mpris.MediaPlayer2.alohasocial"));
+        serviceName_ = mprisServiceName();
+        if (bus.isConnected()
+            && bus.registerObject(QStringLiteral("/org/mpris/MediaPlayer2"), holder_)) {
+            registered_ = bus.registerService(serviceName_);
+            if (!registered_) {
+                bus.unregisterObject(QStringLiteral("/org/mpris/MediaPlayer2"));
+            }
+        }
+    }
+    ~LinuxNowPlaying() override
+    {
+        if (registered_) {
+            QDBusConnection bus = QDBusConnection::sessionBus();
+            bus.unregisterService(serviceName_);
+            bus.unregisterObject(QStringLiteral("/org/mpris/MediaPlayer2"));
+        }
     }
     void clear() override { player_->set({}); }
     void update(const NowPlaying& now) override { player_->set(now); }
@@ -132,6 +161,7 @@ public:
 private:
     QObject* holder_ = nullptr;
     MprisPlayer* player_ = nullptr;
+    QString serviceName_;
     bool registered_ = false;
 };
 

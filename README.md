@@ -62,6 +62,10 @@ On Linux, select the file matching your architecture (run `uname -m` if unsure).
 the AppImage executable with `chmod +x AlohaSocial-*.AppImage` and start it. `SHA256SUMS`
 in the release has the checksum of every file.
 
+Snap packaging is also prepared for amd64 and arm64 Linux systems. See the
+[Snap build, validation and release guide](docs/snap-store-release.md).
+A public Snap Store listing has not yet been established.
+
 The app tells you when there is a newer version; you download it yourself. The Flatpak
 does not look for new versions, so check the releases page now and then.
 
