@@ -486,7 +486,18 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           cd dist
-          sha256sum -- * >SHA256SUMS
+          version=${GITHUB_REF_NAME#v}
+          files=()
+          for arch in x86_64 arm64; do
+            files+=("AlohaSocial-$version-windows-$arch.zip"
+                    "AlohaSocial-$version-windows-$arch-setup.exe")
+          done
+          for arch in x86_64 aarch64; do
+            files+=("AlohaSocial-$version-linux-$arch.AppImage"
+                    "AlohaSocial-$version-linux-$arch.flatpak")
+          done
+          for file in "${files[@]}"; do test -s "$file"; done
+          sha256sum -- "${files[@]}" >SHA256SUMS
           cat SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes \
-            --title "Aloha Social ${GITHUB_REF_NAME#v}" -- *
+            --title "Aloha Social $version" -- "${files[@]}" SHA256SUMS

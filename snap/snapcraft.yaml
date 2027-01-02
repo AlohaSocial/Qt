@@ -40,7 +40,6 @@ apps:
       - opengl
       - audio-playback
       - home
-      - password-manager-service
     slots: [mpris]
 
 slots:

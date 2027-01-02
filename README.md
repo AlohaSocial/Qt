@@ -3,7 +3,11 @@
 
 # Aloha Social for desktop
 
-**Aloha Social and the fediverse in one calm, fast, native app — for Windows, Linux and macOS.**
+**Aloha Social and the fediverse in one calm, fast, native desktop app for Windows and Linux.**
+
+For macOS, use the separate [native Apple app](https://github.com/AlohaSocial/Apple).
+macOS builds remain available as CI artifacts, but this repository does not
+publish them as official desktop release downloads.
 
 Sign in to Aloha Social (via Nextcloud), Mastodon or another Fediverse server
 with a compatible Mastodon API. Explore text, photos, video, shorts, audio and
@@ -20,9 +24,9 @@ subject to the features and federation it supports.
 
 ## Why you'll like it
 
-- 🪟 **Native on every desktop.** Fluent and Mica on Windows 11, libadwaita header
-  bars on GNOME, Breeze and your colour scheme on KDE Plasma, the system menu bar
-  on macOS. Your accent colour, your fonts, your dark mode — not a web page in a frame.
+- 🪟 **Native on Windows and Linux.** Fluent and Mica on Windows 11, libadwaita
+  header bars on GNOME, Breeze and your colour scheme on KDE Plasma. Your accent
+  colour, your fonts, your dark mode — not a web page in a frame.
 - 🌈 **One app for the fediverse.** A timeline, a photo grid, a video channel,
   vertical shorts, podcasts and news — each with a view made for it.
 - 🧘 **Built to be calm.** Focus mode, Catch up, a break reminder, no counts if you'd
@@ -37,19 +41,17 @@ subject to the features and federation it supports.
 
 ## Download
 
-Get it from the **[latest release](https://github.com/AlohaSocial/Qt/releases/latest)**:
+Get it from the **[latest release](https://github.com/AlohaSocial/Desktop/releases/latest)**:
 
 | | File | Needs |
 |---|---|---|
 | **Windows** | `…-windows-x86_64-setup.exe` or `…-windows-arm64-setup.exe` to install, or the matching `.zip` to run without installing | Windows 11 on x86-64 or ARM64 |
 | **Linux** | `…-linux-x86_64.flatpak` / `….AppImage`, or `…-linux-aarch64.flatpak` / `….AppImage` | a 64-bit x86 or ARM computer. The Flatpak runs on any distribution with Flatpak; the AppImage from Ubuntu 24.04, Debian 13 or Fedora 40 |
-| **macOS** | `…-macos-arm64.dmg` | macOS 15 on Apple Silicon; Intel Macs are not supported |
 
-**The packages are not signed yet**, so your system asks before the first start:
+For macOS downloads, see [Aloha Social for Apple platforms](https://github.com/AlohaSocial/Apple).
 
-- **Windows:** in the blue SmartScreen window, choose *More info*, then *Run anyway*.
-- **macOS:** open the app once, then allow it in *System Settings → Privacy & Security*
-  with *Open Anyway*.
+**The direct-download Windows packages are not signed yet**, so Windows SmartScreen
+asks before the first start. Choose *More info*, then *Run anyway*.
 
 On Windows ARM64, a graphics driver providing OpenGL 2.1 or later is required.
 Qt's ARM64 distribution does not include its software OpenGL fallback. If your
@@ -123,8 +125,7 @@ title bars, menus, controls, fonts, accent colour, light and dark.
   a picture without a description.
 - Eight photo filters and a focal point, so crops keep what matters.
 - Drop a picture or a link anywhere on the window to start a post — or turn on a
-  shortcut that opens the composer from any app, or send selected text from the
-  macOS Services menu.
+  shortcut that opens the composer from any app.
 - With Nextcloud: attach from your Files, keep drafts in sync with the web and
   your other devices, add a place or a GIF,
   post a 24-hour short, and — only when you switch it on — ask your own Nextcloud Assistant to
@@ -177,6 +178,10 @@ and the relevant Nextcloud apps enabled, it can do more:
 
 ## Build it
 
+The public release targets Linux and Windows. The macOS Qt build and DMG remain
+available for development and CI testing; the native Apple app is the official
+macOS distribution.
+
 You need Qt 6.8 or newer (Qt Quick, Quick Controls, SVG, Multimedia, WebSockets,
 Network, Sql, Shader Tools and Linguist Tools, and DBus on Linux), CMake 3.28+,
 Ninja, a C++23 compiler (Clang 17, GCC 13 or Visual Studio 2022), OpenSSL 3.0 or
@@ -208,14 +213,14 @@ Want to change something? [CONTRIBUTING.md](CONTRIBUTING.md) is one page.
 
 ## Status
 
-**1.0 is the first public release.** The app is developed and tested on macOS, against a
-mock server written from the same specification as the servers it talks to, and every
-look is checked screen by screen. Every change is built and tested on Linux, Windows and
-macOS, but nobody has reported using it on a real Windows or Linux desktop yet. There
-the sign-in goes to Windows Credential Manager and the Secret Service (GNOME Keyring, KDE
-Wallet, KeePassXC); the Secret Service one is tested only against a stand-in service.
+The Qt desktop app is distributed for Windows and Linux. Development and CI
+retain macOS builds and DMG artifacts; the native Apple app is the macOS product.
+Every change is built and tested on Linux, Windows and macOS against a mock
+server. Sign-in goes to Windows Credential Manager and the Secret Service
+(GNOME Keyring, KDE Wallet, KeePassXC); the Secret Service is tested against a
+stand-in service.
 If something doesn't work for you, please
-[open an issue](https://github.com/AlohaSocial/Qt/issues).
+[open an issue](https://github.com/AlohaSocial/Desktop/issues).
 [docs/14](docs/14-open-questions.md) lists what live servers and real desktops still
 have to settle.
 

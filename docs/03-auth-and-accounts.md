@@ -139,7 +139,7 @@ never `Any`, and shuts down after 5 minutes whatever happens.
      client_name    = "Aloha Social"
      redirect_uris  = <the list above, newline-separated>
      scopes         = "read write follow push"
-     website        = "https://github.com/AlohaSocial/Qt"
+     website        = "https://github.com/AlohaSocial/Desktop"
    ```
    Cache `client_id`/`client_secret` **per instance host** in the credential
    store and reuse them for every subsequent account on that host. Re-register
@@ -237,6 +237,22 @@ QtKeychain:
   loop). KDE Wallet is reached through its Secret Service interface, not its
   own KWallet D-Bus API. When no provider answers, the memory store is used
   and Settings → Accounts shows "this session only".
+- In a sandbox, the Secret portal hands the app a per-installation secret
+  over a pipe. HKDF-SHA-256 derives the AES-256-GCM vault key, and each save
+  uses a fresh random nonce and an atomic replacement. No secrets are written
+  as plaintext. A refused, unavailable, or incorrect portal secret leaves the
+  existing encrypted vault untouched; a new sign-in remains session-only.
+  A transitional build with existing explicit Secret Service access copies
+  old credentials after a successful vault unlock. Without that existing
+  access, old keyring entries are left alone and sign-in is required again.
+  Sign-out normally records an authenticated deletion marker. If the portal
+  is locked or refuses access, the app cannot decrypt that account's token,
+  revoke an unreadable token on the server, or remove that entry from the
+  encrypted vault. Account metadata and caches may still be removed. Unlock
+  the desktop credential store before signing out; if already signed out,
+  revoke the old application authorization through the server's security
+  settings and reauthenticate if needed. Other accounts' secrets must never
+  be discarded merely because one stored credential cannot be read.
 - Non-secret account metadata — handle, display name, avatar URL, API base,
   capabilities — lives in SQLite, not the credential store.
 - Nothing that contains a token, code or verifier is ever logged. The network

@@ -36,7 +36,7 @@ QString withoutPrefix(const QString& tag)
 
 UpdateChecker::UpdateChecker(bool offered, const QString& version, QObject* parent)
     : QObject(parent), offered_(offered), version_(version),
-      endpoint_(QStringLiteral("https://api.github.com/repos/AlohaSocial/Qt/releases/latest")),
+      endpoint_(QStringLiteral("https://api.github.com/repos/AlohaSocial/Desktop/releases/latest")),
       clock_([] { return QDateTime::currentDateTimeUtc(); })
 {
     const QSettings settings;

@@ -2,6 +2,7 @@
 // G112 — MPRIS: org.mpris.MediaPlayer2 on the session bus, which GNOME's
 // and Plasma's media controls and the keyboard's media keys speak.
 #include "aloha/platform/NowPlayingService.h"
+#include "aloha/platform/AppIdentity.h"
 
 #include <QCoreApplication>
 #include <QDBusAbstractAdaptor>
@@ -24,7 +25,7 @@ bool inAlohaSnap()
 QString mprisServiceName()
 {
     return inAlohaSnap() ? QStringLiteral("org.mpris.MediaPlayer2.aloha-social")
-                        : QStringLiteral("org.mpris.MediaPlayer2.alohasocial");
+                        : QStringLiteral("org.mpris.MediaPlayer2.") + QString::fromLatin1(kAppId);
 }
 
 class MprisRoot : public QDBusAbstractAdaptor {
@@ -149,7 +150,7 @@ public:
     ~LinuxNowPlaying() override
     {
         if (registered_) {
-            QDBusConnection bus = QDBusConnection::sessionBus();
+            auto bus = QDBusConnection::sessionBus();
             bus.unregisterService(serviceName_);
             bus.unregisterObject(QStringLiteral("/org/mpris/MediaPlayer2"));
         }

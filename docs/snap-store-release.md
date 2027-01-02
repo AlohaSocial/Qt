@@ -48,20 +48,17 @@ native or Flatpak settings.
   system locations and removable media are not granted.
 - Qt uses its XDG Desktop Portal platform theme for supported file dialogs. A
   portal implementation on the host is required.
-- The existing Linux credential backend uses Secret Service. For local testing,
-  the non-auto-connected `password-manager-service` plug may be explicitly
-  connected by the user:
-
-  ```sh
-  sudo snap connect aloha-social:password-manager-service
-  ```
-
-  This is a sensitive host-keyring permission; it is **not** requested for
-  automatic connection. If disconnected or the keyring is unavailable, the
-  existing backend falls back to in-memory credentials, not plaintext passwords.
-  In particular, account credentials may be needed again after restarting the
-  application. A narrower portal-backed persistent credential path remains
-  preferable and must be validated before general Store distribution.
+- The snap uses the [Secret portal](https://snapcraft.io/docs/how-to-guides/snap-development/use-the-secret-portal/),
+  which the `desktop` interface grants access to, for a per-application key.
+  The credential vault is encrypted and authenticated inside the snap. No
+  broad `password-manager-service` plug is requested, and no existing host
+  keyring entries are migrated. A compatible Secret portal backend on the
+  host is required for persistence. If the portal is unavailable or denies
+  access, the app holds credentials in memory for the current session only;
+  an existing encrypted vault is not overwritten. Confirm actual persistence
+  and denial behavior on installed snaps before enabling publication.
+- Notifications use the scoped XDG Notification portal rather than the direct
+  host notification daemon. No direct fallback is attempted if denied.
 - Tray visibility and placement, notification delivery, and OAuth depend on
   host desktop services. See the acceptance checklist below; a passing start
   test is not a claim that these integrations work on every host.
@@ -83,7 +80,7 @@ publication:
 | Install / launch | Both architectures; ordinary strict install; GNOME and KDE |
 | Wayland / X11 | Main window, dialogs and focus work; close and relaunch |
 | OAuth | Open default browser, callback returns to correct account |
-| Credential storage | Restart with supported keyring/portal, then deny access and verify safe session-only behavior |
+| Credential storage | Restart with supported Secret portal, then deny access and verify safe session-only behavior |
 | Notifications and tray | Delivery, action click, correct monitor placement |
 | Start at login | Enable and disable login autostart; verify the snap launcher opens once |
 | Media | Play/seek audio and video; MPRIS and keyboard media controls; test acceleration on real GPU |

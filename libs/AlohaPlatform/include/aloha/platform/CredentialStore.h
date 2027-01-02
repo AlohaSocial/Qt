@@ -2,7 +2,7 @@
 #pragma once
 
 // 03 §5 — tokens, client ids and client secrets live in the OS credential
-// store, never in the database and never in a file.
+// store, never in the database or a plaintext file.
 //
 // Each OS store is used directly rather than through QtKeychain: it is a
 // handful of calls, it keeps the dependency list in 01 §1 shorter, and it is
@@ -11,7 +11,8 @@
 //   Windows  Credential Manager, through wincred.h
 //   Linux    the freedesktop Secret Service over the session bus (GNOME
 //            Keyring, KDE Wallet, KeePassXC), with the memory store when no
-//            provider is running
+//            provider is running; a sandbox uses the Secret portal and an
+//            authenticated encrypted local vault instead
 
 #include <QHash>
 #include <QString>

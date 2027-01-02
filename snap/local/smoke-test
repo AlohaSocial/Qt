@@ -14,6 +14,9 @@ with open(sys.argv[2]) as stream:
 assert meta["name"] == "aloha-social"
 assert meta["confinement"] == "strict"
 assert meta["architectures"] == [sys.argv[1]], meta["architectures"]
+plugs = meta["apps"]["aloha-social"]["plugs"]
+assert "desktop" in plugs, plugs
+assert "password-manager-service" not in plugs, plugs
 PY
 # The official GPU extension uses this content provider on core26.
 sudo snap install mesa-2604
@@ -24,7 +27,14 @@ if snap list aloha-social | tail -1 | grep -Eq 'devmode|classic'; then
     echo 'Unexpected non-strict installation' >&2
     exit 1
 fi
-snap connections aloha-social
+connections="$(snap connections aloha-social)"
+printf '%s\n' "$connections"
+# The desktop interface is required for the scoped Secret and Notification
+# portals. Verify the actual installed connection, not just manifest intent.
+printf '%s\n' "$connections" | awk '
+    $1 == "desktop" && $2 == "aloha-social:desktop" && $3 != "-" { connected = 1 }
+    END { exit !connected }
+'
 # Local installations are unsigned but strictly confined; a store assertion
 # is not needed to exercise the runtime profile.
 snap run aloha-social --version

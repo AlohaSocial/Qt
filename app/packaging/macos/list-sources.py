@@ -25,7 +25,7 @@ for library in (pathlib.Path(sys.argv[1]) / "Contents/Frameworks").glob("*.dylib
 print("Aloha Social carries these libraries, built by Homebrew (https://brew.sh)")
 print("from the sources named here. The build instructions are in")
 print("https://github.com/Homebrew/homebrew-core. Aloha Social's own source is at")
-print("https://github.com/AlohaSocial/Qt, Qt's at https://download.qt.io.")
+print("https://github.com/AlohaSocial/Desktop, Qt's at https://download.qt.io.")
 if names:
     answer = subprocess.run(["brew", "info", "--json=v2", "--formula", *sorted(names)],
                             check=True, capture_output=True, text=True).stdout
