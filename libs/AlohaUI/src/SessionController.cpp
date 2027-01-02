@@ -2042,6 +2042,7 @@ QList<TimelineModel*> SessionController::timelineModels()
     out.append(profile_.timeline());
     out.append(saved_.model());
     out.append(search_.statuses());
+    out.append(search_.trendingStatuses());
     out.append(&catchUp_);
     out.append(pinned_.model());
     // G30 — the open thread is a list like any other.
@@ -2411,7 +2412,19 @@ void SessionController::moderateAccount(const QString& accountId, bool block,
     const Endpoint endpoint = block ? Endpoint::accounts::block(accountId, true)
                                     : Endpoint::accounts::mute(accountId, notifications,
                                                                durationSeconds);
-    client_->send(endpoint).then(this, [this, session, accountId, block, name](
+    RelationshipStore::forClient(client_)->mutate(accountId, endpoint,
+        [block, notifications](models::Relationship& r) {
+            if (block) {
+                r.blocking = true;
+                r.following = false;
+                r.followedBy = false;
+                r.requested = false;
+                r.notifying = false;
+            } else {
+                r.muting = true;
+                r.mutingeNotifications = notifications;
+            }
+        }, this, [this, session, accountId, block, name](
                                            const network::Result<network::Response>& r) {
         if (account_.id != session) {
             return;
@@ -2426,10 +2439,6 @@ void SessionController::moderateAccount(const QString& accountId, bool block,
                                 : tr("The mute did not go through. Their posts will still "
                                      "appear. %1")).arg(why));
             return;
-        }
-        // The profile, when it shows them, says Blocked or Muted now.
-        if (profile_.accountId() == accountId) {
-            profile_.applyRelationship(r->object());
         }
         const bool threadAboutThem = thread_ != nullptr && thread_->focusedStatus()
                                   && thread_->focusedStatus()->account.id == accountId;

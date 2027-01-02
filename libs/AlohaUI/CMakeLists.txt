@@ -44,6 +44,7 @@ aloha_library(AlohaUI
         src/ComposerController.cpp
         src/AttachmentModel.cpp
         src/AvatarIdentity.cpp
+        src/RelationshipStore.cpp
         src/AccountListModel.cpp
         src/ProfileController.cpp
         src/SearchController.cpp
@@ -111,6 +112,7 @@ aloha_library(AlohaUI
         include/aloha/ui/PostingAccounts.h
         include/aloha/ui/AttachmentModel.h
         include/aloha/ui/AvatarIdentity.h
+        include/aloha/ui/RelationshipStore.h
         include/aloha/ui/AccountListModel.h
         include/aloha/ui/ProfileController.h
         include/aloha/ui/SearchController.h

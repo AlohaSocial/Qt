@@ -207,8 +207,6 @@ public:
     Q_INVOKABLE void removeFromFollowers();
     /// G60 — hides everyone on their server. Asked first by the shell.
     Q_INVOKABLE void blockDomain();
-    /// The answer to a block or a mute made elsewhere (the session's).
-    void applyRelationship(const QJsonObject&);
 
     Q_INVOKABLE void showFollowers();
     Q_INVOKABLE void showFollowing();
@@ -233,6 +231,7 @@ private:
     void setLoading(bool, const QString& error = {});
     void fetchAccount(const QString& accountId);
     void fetchRelationship();
+    void updateRelationship(const QString& id);
     void fetchExtras();
     void fetchStatuses(bool atHead);
     void applyAccount(const models::Account&, const QJsonObject& raw);
@@ -248,6 +247,7 @@ private:
     [[nodiscard]] static QString failure(const network::ApiError&);
 
     network::ApiClient* client_ = nullptr;
+    QPointer<RelationshipStore> relationships_;
     store::TimelineRepository* repo_ = nullptr;
     QString cacheAccountId_;
     QString selfAccountId_;

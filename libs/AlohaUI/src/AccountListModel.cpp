@@ -17,7 +17,28 @@ constexpr int kPageSize = 40;
 
 AccountListModel::AccountListModel(QObject* parent) : QAbstractListModel(parent) {}
 
-void AccountListModel::setClient(network::ApiClient* client) { client_ = client; }
+void AccountListModel::setClient(network::ApiClient* client)
+{
+    if (relationships_) disconnect(relationships_.data(), nullptr, this, nullptr);
+    client_ = client;
+    relationships_ = RelationshipStore::forClient(client);
+    if (relationships_) {
+        connect(relationships_.data(), &RelationshipStore::changed, this, &AccountListModel::updateRelationship);
+    }
+    for (const Row& row : std::as_const(rows_)) updateRelationship(row.account.id);
+}
+
+void AccountListModel::updateRelationship(const QString& id)
+{
+    const auto value = relationships_ ? relationships_->value(id) : RelationshipStore::Value{};
+    // The same person can appear more than once in cursor pages.
+    for (qsizetype i = 0; i < rows_.size(); ++i) {
+        if (rows_[i].account.id != id) continue;
+        rows_[i].relationship = value.relationship;
+        rows_[i].relationshipKnown = value.known;
+        touch(static_cast<int>(i));
+    }
+}
 
 int AccountListModel::rowCount(const QModelIndex& parent) const
 {
@@ -210,6 +231,11 @@ void AccountListModel::append(QList<models::Account> accounts, const QUrl& next)
         row.initials  = avatarInitials(account);
         row.hue       = avatarHue(account);
         row.account   = std::move(account);
+        if (relationships_) {
+            const auto value = relationships_->value(row.account.id);
+            row.relationship = value.relationship;
+            row.relationshipKnown = value.known;
+        }
         rows_.append(std::move(row));
     }
     endInsertRows();
@@ -262,6 +288,11 @@ void AccountListModel::insertAccount(int row, const models::Account& account)
     r.initials  = avatarInitials(account);
     r.hue       = avatarHue(account);
     r.account   = account;
+    if (relationships_) {
+        const auto value = relationships_->value(account.id);
+        r.relationship = value.relationship;
+        r.relationshipKnown = value.known;
+    }
     beginInsertRows({}, row, row);
     rows_.insert(row, std::move(r));
     endInsertRows();
@@ -283,149 +314,80 @@ void AccountListModel::resolveRelationships(int fromRow)
     if (ids.isEmpty()) {
         return;
     }
-    // One call for the page. A relationship request per row is the classic
-    // way a follower list of 200 turns into 200 requests.
+    if (!relationships_) return;
+    // One call for the page; a snapshot protects newer cross-pane changes.
+    const auto store = relationships_;
+    const quint64 snapshot = store->snapshot();
     client_->send(network::Endpoint::accounts::relationships(ids))
-        .then(this, whileCurrent(generation_, [this](const network::Result<network::Response>& r) {
-            if (!r) {
-                return;   // the list is still usable without follow state
-            }
+        .then(store.data(), [store, snapshot, ids](const network::Result<network::Response>& r) {
+            if (!r || !store) return;
             for (const models::Relationship& relationship :
                  models::lossyArray<models::Relationship>(r->array())) {
-                const int row = indexOfAccount(relationship.id);
-                if (row < 0) {
-                    continue;
-                }
-                rows_[row].relationship = relationship;
-                rows_[row].relationshipKnown = true;
-                touch(row);
+                if (ids.contains(relationship.id)) store->acceptRead(relationship, snapshot);
             }
-        }));
+        });
 }
 
 // ---- Actions. 05 §6 — optimistic, reconciled. -----------------------------
 
+void AccountListModel::changeRelationship(int row, const network::Endpoint& endpoint,
+                                          RelationshipStore::Change change)
+{
+    if (!relationships_ || row < 0 || row >= rows_.size()) return;
+    const QString id = rows_[row].account.id;
+    relationships_->mutate(id, endpoint, std::move(change), this,
+        [this](const network::Result<network::Response>& r) {
+            if (!r) Q_EMIT actionFailed(r.error().serverMessage.isEmpty()
+                                        ? r.error().toString() : r.error().serverMessage);
+        });
+}
+
 void AccountListModel::toggleFollow(int row)
 {
-    if (row < 0 || row >= rows_.size() || client_ == nullptr) {
-        return;
-    }
-    const QString id = rows_.at(row).account.id;
-    const bool wasFollowing = rows_.at(row).relationship.following
-                              || rows_.at(row).relationship.requested;
-    const models::Relationship before = rows_.at(row).relationship;
-
-    // A locked account answers a follow with `requested`, not `following`,
-    // so the optimistic state has to be the one the server will send back.
-    if (wasFollowing) {
-        rows_[row].relationship.following = false;
-        rows_[row].relationship.requested = false;
-    } else if (rows_.at(row).account.locked) {
-        rows_[row].relationship.requested = true;
-    } else {
-        rows_[row].relationship.following = true;
-    }
-    touch(row);
-
-    const network::Endpoint endpoint =
-        wasFollowing ? network::Endpoint::accounts::unfollow(id)
-                     : network::Endpoint::accounts::follow(id, true, false);
-    client_->send(endpoint).then(
-        this, whileCurrent(generation_, [this, id, before](const network::Result<network::Response>& r) {
-            const int current = indexOfAccount(id);
-            if (current < 0) {
-                return;
-            }
-            if (!r) {
-                rows_[current].relationship = before;
-                touch(current);
-                Q_EMIT actionFailed(r.error().serverMessage.isEmpty()
-                                        ? r.error().toString()
-                                        : r.error().serverMessage);
-                return;
-            }
-            // The server's Relationship is authoritative; the optimistic
-            // guess above is replaced rather than merely confirmed.
-            if (auto relationship = models::Relationship::fromJson(r->object())) {
-                rows_[current].relationship = *relationship;
-                rows_[current].relationshipKnown = true;
-                touch(current);
-            }
-        }));
+    if (row < 0 || row >= rows_.size() || !relationships_) return;
+    const QString id = rows_[row].account.id;
+    const auto& relationship = rows_[row].relationship;
+    const bool wasFollowing = relationship.following || relationship.requested;
+    const bool locked = rows_[row].account.locked;
+    const auto endpoint = wasFollowing ? network::Endpoint::accounts::unfollow(id)
+                                       : network::Endpoint::accounts::follow(id, true, false);
+    changeRelationship(row, endpoint, [wasFollowing, locked](models::Relationship& r) {
+        if (wasFollowing) {
+            r.following = false;
+            r.requested = false;
+            r.notifying = false;
+        } else if (locked) {
+            r.requested = true;
+        } else {
+            r.following = true;
+        }
+    });
 }
 
 void AccountListModel::toggleBlock(int row)
 {
-    if (row < 0 || row >= rows_.size() || client_ == nullptr) {
-        return;
-    }
-    const QString id = rows_.at(row).account.id;
-    const bool nowOn = !rows_.at(row).relationship.blocking;
-    const models::Relationship before = rows_.at(row).relationship;
-    rows_[row].relationship.blocking = nowOn;
-    if (nowOn) {
-        // 11 §2 — blocking ends the follow in both directions, and showing
-        // the row still following would be a lie about what just happened.
-        rows_[row].relationship.following = false;
-        rows_[row].relationship.followedBy = false;
-        rows_[row].relationship.requested = false;
-    }
-    touch(row);
-
-    client_->send(network::Endpoint::accounts::block(id, nowOn))
-        .then(this, whileCurrent(generation_, [this, id, before](const network::Result<network::Response>& r) {
-            const int current = indexOfAccount(id);
-            if (current < 0) {
-                return;
+    if (row < 0 || row >= rows_.size() || !relationships_) return;
+    const bool nowOn = !rows_[row].relationship.blocking;
+    changeRelationship(row, network::Endpoint::accounts::block(rows_[row].account.id, nowOn),
+        [nowOn](models::Relationship& r) {
+            r.blocking = nowOn;
+            if (nowOn) {
+                r.following = false;
+                r.followedBy = false;
+                r.requested = false;
+                r.notifying = false;
             }
-            if (!r) {
-                rows_[current].relationship = before;
-                touch(current);
-                Q_EMIT actionFailed(r.error().serverMessage.isEmpty()
-                                        ? r.error().toString()
-                                        : r.error().serverMessage);
-                return;
-            }
-            if (auto relationship = models::Relationship::fromJson(r->object())) {
-                rows_[current].relationship = *relationship;
-                touch(current);
-            }
-        }));
+        });
 }
 
 void AccountListModel::toggleMute(int row)
 {
-    if (row < 0 || row >= rows_.size() || client_ == nullptr) {
-        return;
-    }
-    const QString id = rows_.at(row).account.id;
-    const bool nowOn = !rows_.at(row).relationship.muting;
-    const models::Relationship before = rows_.at(row).relationship;
-    rows_[row].relationship.muting = nowOn;
-    touch(row);
-
-    const network::Endpoint endpoint =
-        nowOn ? network::Endpoint::accounts::mute(id, true, 0)
-              : network::Endpoint::accounts::unmute(id);
-    client_->send(endpoint).then(
-        this, whileCurrent(generation_, [this, id, before](const network::Result<network::Response>& r) {
-            const int current = indexOfAccount(id);
-            if (current < 0) {
-                return;
-            }
-            if (!r) {
-                rows_[current].relationship = before;
-                touch(current);
-                Q_EMIT actionFailed(r.error().serverMessage.isEmpty()
-                                        ? r.error().toString()
-                                        : r.error().serverMessage);
-                return;
-            }
-            if (auto relationship = models::Relationship::fromJson(r->object())) {
-                rows_[current].relationship = *relationship;
-                touch(current);
-            }
-        }));
+    if (row < 0 || row >= rows_.size() || !relationships_) return;
+    const QString id = rows_[row].account.id;
+    const bool nowOn = !rows_[row].relationship.muting;
+    const auto endpoint = nowOn ? network::Endpoint::accounts::mute(id, true, 0)
+                                : network::Endpoint::accounts::unmute(id);
+    changeRelationship(row, endpoint, [nowOn](models::Relationship& r) { r.muting = nowOn; });
 }
 
 }  // namespace aloha::ui

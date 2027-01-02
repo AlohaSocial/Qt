@@ -34,7 +34,13 @@ ProfileController::ProfileController(QObject* parent) : QObject(parent)
 
 void ProfileController::setClient(network::ApiClient* client)
 {
+    if (relationships_) disconnect(relationships_.data(), nullptr, this, nullptr);
     client_ = client;
+    relationships_ = RelationshipStore::forClient(client);
+    if (relationships_) {
+        connect(relationships_.data(), &RelationshipStore::changed, this, &ProfileController::updateRelationship);
+    }
+    updateRelationship(account_.id);
     people_.setClient(client);
 }
 
@@ -380,30 +386,27 @@ void ProfileController::applyAccount(const models::Account& account, const QJson
     setLoading(false);
 }
 
-void ProfileController::applyRelationship(const QJsonObject& object)
+void ProfileController::updateRelationship(const QString& id)
 {
-    if (auto relationship = models::Relationship::fromJson(object);
-        relationship && relationship->id == account_.id) {
-        relationship_ = *relationship;
-        relationshipKnown_ = true;
-        Q_EMIT relationshipChanged();
-    }
+    if (id != account_.id) return;
+    const auto value = relationships_ ? relationships_->value(id) : RelationshipStore::Value{};
+    relationship_ = value.relationship;
+    relationshipKnown_ = value.known;
+    Q_EMIT relationshipChanged();
 }
 
 void ProfileController::fetchRelationship()
 {
-    if (client_ == nullptr || !client_->hasToken() || account_.id.isEmpty() || isSelf()) {
-        return;
-    }
-    const int generation = generation_;
-    client_->send(network::Endpoint::accounts::relationships({account_.id}))
-        .then(this, [this, generation](const network::Result<network::Response>& r) {
-            if (generation != generation_ || !r) {
-                return;   // the profile is still readable without it
-            }
-            const QJsonArray all = r->array();
-            if (!all.isEmpty()) {
-                applyRelationship(all.first().toObject());
+    if (!relationships_ || !client_->hasToken() || account_.id.isEmpty() || isSelf()) return;
+    updateRelationship(account_.id);
+    const auto store = relationships_;
+    const quint64 snapshot = store->snapshot();
+    const QString id = account_.id;
+    client_->send(network::Endpoint::accounts::relationships({id}))
+        .then(store.data(), [store, snapshot, id](const network::Result<network::Response>& r) {
+            if (!r || !store) return;
+            for (const auto& relationship : models::lossyArray<models::Relationship>(r->array())) {
+                if (relationship.id == id) store->acceptRead(relationship, snapshot);
             }
         });
 }
@@ -683,28 +686,11 @@ void ProfileController::changeRelationship(
     const network::Endpoint& endpoint, const std::function<void(models::Relationship&)>& change,
     const QString& doneMessage)
 {
-    if (client_ == nullptr || account_.id.isEmpty()) {
-        return;
-    }
-    const models::Relationship before = relationship_;
-    change(relationship_);
-    Q_EMIT relationshipChanged();
-    const QString id = account_.id;
-    client_->send(endpoint).then(
-        this, [this, before, id, doneMessage](const network::Result<network::Response>& r) {
-            if (account_.id != id) {
-                return;
-            }
-            if (!r) {
-                relationship_ = before;
-                Q_EMIT relationshipChanged();
-                Q_EMIT actionFailed(failure(r.error()));
-                return;
-            }
-            applyRelationship(r->object());
-            if (!doneMessage.isEmpty()) {
-                Q_EMIT actionDone(doneMessage);
-            }
+    if (!relationships_ || account_.id.isEmpty()) return;
+    relationships_->mutate(account_.id, endpoint, change, this,
+        [this, doneMessage](const network::Result<network::Response>& r) {
+            if (!r) Q_EMIT actionFailed(failure(r.error()));
+            else if (!doneMessage.isEmpty()) Q_EMIT actionDone(doneMessage);
         });
 }
 
@@ -816,23 +802,13 @@ void ProfileController::blockDomain()
     if (client_ == nullptr || host.isEmpty()) {
         return;
     }
-    const models::Relationship before = relationship_;
-    relationship_.domainBlocking = true;
-    Q_EMIT relationshipChanged();
-    const QString id = account_.id;
-    client_->send(network::Endpoint::moderation::blockDomain(host))
-        .then(this, [this, before, id, host](const network::Result<network::Response>& r) {
-            if (account_.id != id) {
-                return;
-            }
-            if (!r) {
-                relationship_ = before;
-                Q_EMIT relationshipChanged();
-                Q_EMIT actionFailed(failure(r.error()));
-                return;
-            }
-            Q_EMIT actionDone(tr("Everyone on %1 is blocked").arg(host));
-        });
+    if (!relationships_) return;
+    relationships_->mutate(account_.id, network::Endpoint::moderation::blockDomain(host),
+        [](models::Relationship& r) { r.domainBlocking = true; }, this,
+        [this, host](const network::Result<network::Response>& r) {
+            if (!r) Q_EMIT actionFailed(failure(r.error()));
+            else Q_EMIT actionDone(tr("Everyone on %1 is blocked").arg(host));
+        }, false);
 }
 
 // ---- Followers and following ----------------------------------------------
