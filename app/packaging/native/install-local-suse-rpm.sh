@@ -16,9 +16,13 @@ if [[ "$package" != /* || "${package##*/}" != aloha-social-*.rpm || ! -f "$packa
   exit 1
 fi
 actual=$(sha256sum -- "$package")
-# Compare the complete digest record; do not interpret an externally supplied
-# list of paths or accept any extra checksum entries.
-if ! cmp -s "$checksum" <(printf '%s\n' "${actual%% *}"); then
+# Compare hashes of the complete canonical digest record, including the
+# single terminating newline. This needs only sha256sum (which already read
+# the RPM); minimal Leap/Tumbleweed runtime images do not contain diffutils.
+# Never interpret externally supplied paths or accept extra checksum bytes.
+expected_record=$(printf '%s\n' "${actual%% *}" | sha256sum)
+actual_record=$(sha256sum -- "$checksum")
+if [[ ${actual_record%% *} != "${expected_record%% *}" ]]; then
   echo 'Local RPM changed since the build container produced it' >&2
   exit 1
 fi

@@ -153,19 +153,33 @@ Item {
                 // repeatedly repositioning while the variable-height delegates
                 // are being measured. A user scroll always takes precedence.
                 function scheduleEnd() {
-                    if (count > 0 && atNewest && !moving && !scrollToEnd.running)
+                    if (visible && count > 0 && atNewest && !moving
+                            && !messageScrollBar.pressed && !scrollToEnd.running)
                         scrollToEnd.start()
                 }
                 Timer {
                     id: scrollToEnd
                     interval: 16
-                    onTriggered: if (chatList.count > 0 && chatList.atNewest && !chatList.moving)
-                                     chatList.positionViewAtBeginning()
+                    onTriggered: {
+                        if (!chatList.visible || chatList.count === 0 || !chatList.atNewest
+                                || chatList.moving || messageScrollBar.pressed)
+                            return
+                        // A model change can precede its delegates and the viewport
+                        // layout. Settle pending changes before anchoring index 0.
+                        chatList.forceLayout()
+                        if (!chatList.atYEnd)
+                            chatList.positionViewAtBeginning()
+                    }
                 }
                 onModelChanged: scheduleEnd()
+                onCountChanged: scheduleEnd()
+                onContentHeightChanged: scheduleEnd()
+                onOriginYChanged: scheduleEnd()
+                onVisibleChanged: scheduleEnd()
                 onMovementStarted: atNewest = false
                 onMovementEnded: atNewest = atYEnd
                 onHeightChanged: scheduleEnd()
+                onWidthChanged: scheduleEnd()
                 Connections {
                     target: root.chat
                     function onChanged() {
@@ -177,7 +191,13 @@ Item {
                     }
                 }
                 property int shownConversation: -1
-                ScrollBar.vertical: ScrollBar {}
+                ScrollBar.vertical: ScrollBar {
+                    id: messageScrollBar
+                    objectName: "conversationMessageScrollBar"
+                    // Dragging the scrollbar sets contentY directly, without
+                    // necessarily starting Flickable movement.
+                    onPressedChanged: chatList.atNewest = !pressed && chatList.atYEnd
+                }
                 delegate: Item {
                     id: bubble
                     required property var modelData

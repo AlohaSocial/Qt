@@ -4,6 +4,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import tempfile
@@ -65,7 +66,11 @@ class LocalSuseRpmTests(unittest.TestCase):
         zypper = self.root / 'zypper'
         zypper.write_text('#!/bin/bash\nprintf "%s\\n" "$@" > "$TEST_ZYPPER_LOG"\n')
         zypper.chmod(0o755)
-        self.env = {**os.environ, 'PATH': str(self.root) + os.pathsep + os.environ['PATH'],
+        # Do not let the development host hide a missing runtime utility.
+        # The minimal-image gate must use only Bash builtins, sha256sum and
+        # the Zypper entry point; no cmp, diffutils or other shell commands.
+        (self.root / 'sha256sum').symlink_to(shutil.which('sha256sum'))
+        self.env = {**os.environ, 'PATH': str(self.root),
                     'TEST_ZYPPER_LOG': str(self.log)}
         self.installer = Path(__file__).with_name('install-local-suse-rpm.sh')
 
@@ -98,6 +103,12 @@ class LocalSuseRpmTests(unittest.TestCase):
         self.checksum.write_text(digest + '\n')
         self.assertNotEqual(self.attempt().returncode, 0)
         self.checksum.write_text(digest.rstrip('\n'))
+        self.assertNotEqual(self.attempt().returncode, 0)
+        # Bash string input can silently discard NUL; exact byte-level
+        # integrity checks must reject even invisible extra bytes.
+        self.checksum.write_bytes(digest.encode() + b'\x00')
+        self.assertNotEqual(self.attempt().returncode, 0)
+        self.checksum.write_bytes(digest.encode()[:20] + b'\x00' + digest.encode()[20:])
         self.assertNotEqual(self.attempt().returncode, 0)
         self.assertFalse(self.log.exists())
 

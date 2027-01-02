@@ -18,7 +18,7 @@ case "$family" in
     package=${packages[0]}
     apt-get update
     apt-get install -y --no-install-recommends "$package"
-    apt-get install -y --no-install-recommends appstream desktop-file-utils python3 xvfb xauth dbus-daemon fonts-dejavu-core libgl1-mesa-dri passwd util-linux
+    apt-get install -y --no-install-recommends appstream desktop-file-utils python3 xvfb xauth dbus-daemon fonts-dejavu-core libgl1-mesa-dri libglx-mesa0 passwd util-linux
     test "$(dpkg-query -W -f='${Version}' aloha-social)" = "$version-1"
     ;;
   fedora)

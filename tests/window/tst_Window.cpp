@@ -372,6 +372,31 @@ private slots:
         QTRY_VERIFY(messages->property("atYEnd").toBool());
         app_->window->resize(760, 700);
         QTRY_VERIFY(messages->property("atYEnd").toBool());
+
+        // Scrollbar drags write contentY without necessarily emitting
+        // Flickable movement signals. Resizing must not pull the reader
+        // away from older messages and back to the newest one.
+        auto* bar = messages->findChild<QQuickItem*>(QStringLiteral("conversationMessageScrollBar"));
+        QVERIFY(bar != nullptr);
+        QTRY_VERIFY(bar->width() > 0 && bar->height() > 0);
+        const auto thumb = bar->mapToScene(QPointF(bar->width() / 2,
+                                                   bar->height() - bar->width() / 2)).toPoint();
+        const auto older = thumb - QPoint(0, qRound(bar->height() / 3));
+        QTest::mouseMove(app_->window, thumb);
+        QTest::mousePress(app_->window, Qt::LeftButton, Qt::NoModifier, thumb);
+        QVERIFY(bar->property("pressed").toBool());
+        for (int step = 1; step <= 6; ++step) {
+            QTest::mouseMove(app_->window, thumb + (older - thumb) * step / 6, 30);
+        }
+        QTest::mouseRelease(app_->window, Qt::LeftButton, Qt::NoModifier, older);
+        QTRY_VERIFY(!messages->property("atYEnd").toBool());
+        QVERIFY(!messages->property("atNewest").toBool());
+        const qreal height = messages->height();
+        app_->window->resize(780, 660);
+        QTRY_VERIFY(messages->height() != height);
+        QTest::qWait(100); // allow the coalesced re-anchor to run, if queued
+        QVERIFY(!messages->property("atYEnd").toBool());
+
         chat->close();
         QTRY_VERIFY(!messages->isVisible());
         chat->startNew(QStringLiteral("@carol"), QStringLiteral("Carol"));
