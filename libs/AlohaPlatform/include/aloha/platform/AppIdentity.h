@@ -10,7 +10,7 @@
 
 namespace aloha::platform {
 
-/// The Flatpak and AppStream id, the macOS bundle id and the Windows AUMID.
+/// The Flatpak and AppStream id, the macOS bundle id and the unpackaged Windows AUMID.
 inline constexpr auto kAppId = "com.nextcloud.AlohaSocial";
 /// The source, the issue tracker and the releases.
 inline constexpr auto kRepositoryUrl = "https://github.com/AlohaSocial/Qt";
@@ -24,5 +24,12 @@ inline constexpr auto kRepositoryUrl = "https://github.com/AlohaSocial/Qt";
 /// Windows: the AUMID, so the task bar groups the windows as one app and
 /// toasts carry its name. Before any window is shown. Elsewhere a no-op.
 void claimAppIdentity();
+
+#ifdef Q_OS_WIN
+/// A Store package owns its identity; never replace it with the installer ID.
+[[nodiscard]] bool hasWindowsPackageIdentity();
+/// The registered package AUMID, or the legacy installer ID when unpackaged.
+[[nodiscard]] QString windowsAppUserModelId();
+#endif
 
 }  // namespace aloha::platform

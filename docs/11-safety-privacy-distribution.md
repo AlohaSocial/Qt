@@ -233,13 +233,59 @@ whole section rather than showing empty lists to everybody else.
 `.github/workflows/release.yml` builds them by hand, on a pull request that
 touches them, and on a tag `v1.2.3`. A tag also makes a **draft** release with
 all of them and `SHA256SUMS`; a person tries it and publishes it. Nothing
-publishes by itself. Flathub, a Homebrew Cask and the Microsoft Store are not
-set up.
+publishes by itself. Flathub and a Homebrew Cask are not set up. Microsoft Store packages are
+prepared separately as described below; the Store listing still requires
+manual acceptance.
 
 The scripts are in `app/packaging/`, and each fails rather than ship a package
 that needs something from the machine it was built on. macOS 15 is the floor
 because Homebrew's libmpv is built for the runner's system. There is no package for
 Intel Macs: Homebrew no longer supports them, so there is no libmpv to ship.
+
+### Microsoft Store (manual submission)
+
+The separate `.github/workflows/store-windows.yml` workflow builds the native
+x64 and ARM64 Qt app with the GitHub update check **disabled**, packages both
+with the Windows SDK MakeAppx tool and produces a validated, unsigned
+`AlohaSocial-<version>.0.msixbundle` under the `microsoft-store-bundle`
+workflow artifact. The existing zip, installer, release draft and its signing
+remain separate. No Store credentials, signing certificates or upload API are
+used by this workflow. The fourth version component is 0 for Store use.
+
+Partner Center has assigned the package name `AlohaSocial.AlohaSocial`,
+publisher `CN=4CD82F92-1419-4A18-A236-A2052AAB5AFB` and publisher display
+name `Aloha Social`; its package family is
+`AlohaSocial.AlohaSocial_prdjeeytabjvg`. Store ID `9N10XTQZTGKT`:
+https://apps.microsoft.com/detail/9N10XTQZTGKT (not a claim that the listing is
+published).
+
+1. Build from the reviewed stable tag (or run the Store workflow for local
+   review), wait for both architecture packages and the bundle to pass.
+2. Download the bundle artifact and extract the `.msixbundle`. For local
+   installation testing, use a separately trusted **development** certificate
+   whose subject exactly matches the package publisher; do not distribute
+   these test-signed files. Keep the unsigned artifact for Partner Center.
+3. On real x64 and ARM64 Windows devices, test sign-in, timelines, video/audio,
+   URL activation, notifications, Windows App Certification Kit and uninstall/
+   upgrade. A packaged app uses the registered AUMID for toasts, not the
+   unpackaged shortcut ID. Open-at-login is intentionally unavailable for
+   MSIX until an actual StartupTask integration is implemented.
+4. Fill the existing Partner Center product's listing, privacy policy,
+   accessibility, age/content rating and review notes (including the reason
+   for the desktop full-trust capability and a test account if reviewers need
+   one). Upload the **unsigned** bundle to the Packages step, then review and
+   submit manually. Microsoft signs accepted Store packages; Store signing
+   requires no direct-download certificate. Passing MakeAppx validation is
+   not Store certification. Inspect the full third-party license/source
+   notices and installer behavior before submission.
+
+Official Microsoft guidance: [package requirements](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/app-package-requirements),
+[Microsoft Store readiness checklist](https://learn.microsoft.com/en-us/windows/apps/publish/store-readiness-checklist),
+[MakeAppx](https://learn.microsoft.com/en-us/windows/msix/package/create-app-package-with-makeappx-tool).
+The GPL/LGPL obligations remain the same for distribution via the Store;
+confirm the listing and distribution terms preserve users' license rights and
+the corresponding source and any required installation information are
+available. No certificate, account or listing was created by these scripts.
 
 ### Signing
 
