@@ -17,7 +17,12 @@ case "$family" in
     test "${#packages[@]}" -eq 1
     package=${packages[0]}
     apt-get update
-    apt-get install -y --no-install-recommends "$package"
+    # Ubuntu's container excludes most /usr/share/doc files by default.
+    # Install every shipped Aloha document so dpkg can verify the full
+    # package without ignoring missing files or weakening its checks.
+    deb_install_options=(-y --no-install-recommends
+      -o 'Dpkg::Options::=--path-include=/usr/share/doc/aloha-social/*')
+    apt-get install "${deb_install_options[@]}" "$package"
     apt-get install -y --no-install-recommends appstream desktop-file-utils python3 xvfb xauth dbus-daemon fonts-dejavu-core libgl1-mesa-dri libglx-mesa0 passwd util-linux
     test "$(dpkg-query -W -f='${Version}' aloha-social)" = "$version-1"
     ;;
@@ -44,11 +49,26 @@ useradd --create-home --shell /bin/bash smoker
 mkdir -p /out/evidence /home/smoker/.config/Nextcloud
 printf 'keep this test profile\n' > /home/smoker/.config/Nextcloud/native-package-sentinel
 chown -R smoker:smoker /out/evidence /home/smoker
+verify_deb_package() {
+  local report=$1 doc
+  echo "Verifying all installed Debian package files"
+  dpkg --verify aloha-social | tee "$report"
+  if [[ -s $report ]]; then
+    echo "Installed package integrity verification failed" >&2
+    return 1
+  fi
+  # dh_compress decides whether each documentation file is compressed.
+  for doc in README.md ACKNOWLEDGEMENTS.md; do
+    if [[ ! -s /usr/share/doc/aloha-social/$doc && ! -s /usr/share/doc/aloha-social/$doc.gz ]]; then
+      echo "Missing installed documentation: $doc" >&2
+      return 1
+    fi
+  done
+}
 if [[ $family == deb ]]; then
   runuser -u smoker -- /repo/debian/tests/installed-smoke
-  dpkg --verify aloha-social > /out/evidence/package-verify.txt
-  test ! -s /out/evidence/package-verify.txt
-  apt-get install -y --reinstall --no-install-recommends "$package"
+  verify_deb_package /out/evidence/package-verify.txt
+  apt-get install "${deb_install_options[@]}" --reinstall "$package"
 else
   runuser -u smoker -- /repo/app/packaging/rpm/smoke-installed.sh "$version" /out/evidence
   if [[ $family == fedora ]]; then
@@ -62,6 +82,7 @@ fi
 grep -Fx 'keep this test profile' /home/smoker/.config/Nextcloud/native-package-sentinel
 if [[ $family == deb ]]; then
   runuser -u smoker -- /repo/debian/tests/installed-smoke
+  verify_deb_package /out/evidence/package-reinstall-verify.txt
   apt-get purge -y aloha-social
 elif [[ $family == fedora ]]; then
   runuser -u smoker -- /repo/app/packaging/rpm/smoke-installed.sh "$version" /out/evidence/reinstalled
