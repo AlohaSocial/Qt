@@ -16,10 +16,14 @@ assert meta["confinement"] == "strict"
 assert meta["architectures"] == [sys.argv[1]], meta["architectures"]
 plugs = meta["apps"]["aloha-social"]["plugs"]
 assert "desktop" in plugs, plugs
+assert "icon-themes" in plugs, plugs
+assert meta["plugs"]["icon-themes"]["interface"] == "content"
 assert "password-manager-service" not in plugs, plugs
 PY
 # The official GPU extension uses this content provider on core26.
 sudo snap install mesa-2604
+# Exercise the standard shared theme provider as well as the packaged fallback.
+sudo snap install gtk-common-themes
 sudo snap install --dangerous "$artifact"
 trap 'sudo snap remove aloha-social --purge' EXIT
 snap list aloha-social
@@ -44,11 +48,33 @@ case "$arch" in
 esac
 compgen -G "/snap/aloha-social/current/usr/lib/$triplet/pulseaudio/libpulsecommon-*.so" >/dev/null
 test -f "/snap/aloha-social/current/usr/lib/$triplet/libproxy/libpxbackend-1.0.so"
+plugins="/snap/aloha-social/current/usr/lib/$triplet/qt6/plugins"
+test -f "$plugins/iconengines/libqsvgicon.so"
+test -f "$plugins/imageformats/libqsvg.so"
+themes="/snap/aloha-social/current/usr/share/icons"
+grep -qx 'Inherits=Adwaita' "$themes/default/index.theme"
+for cursor in left_ptr hand2 xterm sb_h_double_arrow; do
+    test -r "$themes/Adwaita/cursors/$cursor"
+done
+fonts="/snap/aloha-social/current/etc/fonts"
+grep -Fq '<dir prefix="relative">../../usr/share/fonts</dir>' "$fonts/fonts.conf"
+test -r "$fonts/conf.d/60-latin.conf"
 # Local installations are unsigned but strictly confined; a store assertion
 # is not needed to exercise the runtime profile.
 snap run aloha-social --version
 data="$HOME/snap/aloha-social/current"
 mkdir -p "$data"
+# Test actual Qt-rendered media icons and font selection with no shared theme
+# connected: glyph pictures cannot turn a missing SVG engine into a pass.
+if printf '%s\n' "$connections" | awk '$2 == "aloha-social:icon-themes" && $3 != "-" { found = 1 } END { exit !found }'; then
+    sudo snap disconnect aloha-social:icon-themes
+fi
+xvfb-run -a -f "$data/smoke.Xauthority" -s '-screen 0 1920x1080x24' \
+    timeout 90s snap run aloha-social --check-desktop-assets
+sudo snap connect aloha-social:icon-themes gtk-common-themes:icon-themes
+snap connections aloha-social | awk '$2 == "aloha-social:icon-themes" && $3 == "gtk-common-themes:icon-themes" { connected = 1 } END { exit !connected }'
+xvfb-run -a -f "$data/smoke.Xauthority" -s '-screen 0 1920x1080x24' \
+    timeout 90s snap run aloha-social --check-desktop-assets
 xvfb-run -a -f "$data/smoke.Xauthority" -s '-screen 0 1920x1080x24' \
     timeout 90s snap run aloha-social --screenshot "$data/snap-smoke.png"
 python3 - "$data/snap-smoke.png" <<'PY'

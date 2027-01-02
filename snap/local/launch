@@ -5,7 +5,15 @@ umask 077
 export XDG_CONFIG_HOME="$SNAP_USER_DATA/.config"
 export XDG_DATA_HOME="$SNAP_USER_DATA/.local/share"
 export XDG_CACHE_HOME="$SNAP_USER_COMMON/.cache"
-export XDG_DATA_DIRS="$SNAP/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+export XDG_DATA_DIRS="$SNAP/usr/share:$SNAP/data-dir:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+# Both X11 and Wayland use Xcursor theme lookup. Preserve the desktop's theme
+# and size settings; share installed themes via the optional content plug and
+# always provide the packaged default (Adwaita) if the chosen theme is absent.
+export XCURSOR_PATH="${XCURSOR_PATH:+$XCURSOR_PATH:}$SNAP/data-dir/icons:$SNAP/usr/share/icons"
+# Use the relocated fontconfig aliases and staged fonts, not the incomplete
+# font configuration of the core base. Keep the desktop's portal appearance.
+export FONTCONFIG_PATH="$SNAP/etc/fonts"
+export FONTCONFIG_FILE="$FONTCONFIG_PATH/fonts.conf"
 export QT_QPA_PLATFORMTHEME=xdgdesktopportal
 # Resolve staged Qt/libmpv libraries even if the host base has no desktop stack.
 case "${SNAP_ARCH:-}" in

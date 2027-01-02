@@ -47,7 +47,11 @@ native or Flatpak settings.
   non-hidden home files. Snap's filesystem policy still applies; arbitrary
   system locations and removable media are not granted.
 - Qt uses its XDG Desktop Portal platform theme for supported file dialogs. A
-  portal implementation on the host is required.
+  portal implementation on the host is required. The standard `icon-themes`
+  content plug supports common system icons and cursors. The snap also includes
+  Adwaita icon and cursor fallbacks, SVG Qt plugins and a relocated fontconfig
+  configuration for systems without a connected theme provider. The user's
+  selected cursor theme and size are not overwritten.
 - The snap uses the [Secret portal](https://snapcraft.io/docs/how-to-guides/snap-development/use-the-secret-portal/),
   which the `desktop` interface grants access to, for a per-application key.
   The credential vault is encrypted and authenticated inside the snap. No
@@ -68,8 +72,9 @@ native or Flatpak settings.
 The independent **Snap packages** workflow builds both amd64 and arm64 with
 Snapcraft's isolated build environment and the same staged dependencies. Its
 native smoke test checks the actual snap architecture and strict confinement,
-installs the local unsigned snap, invokes the executable and renders a real Qt
-login frame under Xvfb. Both package artifacts include SHA-256 checksums. The
+installs the local unsigned snap, checks native theme-icon rendering and default
+font selection with and without the shared icon provider, invokes the executable
+and renders a real Qt login frame under Xvfb. Both package artifacts include SHA-256 checksums. The
 login frame is a diagnostic output, not marketing material.
 
 The following must be exercised on real installed snaps before enabling Store
@@ -102,11 +107,12 @@ public privacy URL prior to submission.
 
 ## Initial Store setup (maintainer only)
 
-The intended snap name is `aloha-social`. The public Snap Store lookup returned
-no listing when packaging was prepared; this is **not** proof that the name is
-unreserved. A project maintainer must verify availability, create/use the
-official publisher account and register the name using the Store's
-[registration guide](https://snapcraft.io/docs/register-a-snap).
+The public [Aloha Social Snap Store listing](https://snapcraft.io/aloha-social)
+currently offers an edge-channel preview. Install it with
+`sudo snap install aloha-social --edge`. Do not advertise a stable channel until
+an approved stable release is available. Maintainers should use the existing
+publisher account and follow the Store's
+[registration guide](https://snapcraft.io/docs/register-a-snap) for new packages.
 
 Do not put passwords, API tokens or exported credentials into the repository.
 After registration, a maintainer can export limited Snapcraft Store credentials

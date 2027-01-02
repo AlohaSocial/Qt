@@ -4,6 +4,7 @@
 import os
 import pathlib
 import platform
+import runpy
 import subprocess
 import tempfile
 import sys
@@ -73,6 +74,55 @@ class PackagingTest(unittest.TestCase):
             self.assertTrue((root / "data/.config").is_dir())
             self.assertTrue((root / "common/.cache").is_dir())
 
+
+    def test_launcher_preserves_themes_and_relocates_fonts(self):
+        with tempfile.TemporaryDirectory() as location:
+            root = pathlib.Path(location)
+            package = root / "package"
+            binary = package / "usr/bin/alohasocial"
+            binary.parent.mkdir(parents=True)
+            binary.write_text(
+                '#!/bin/sh\nprintf "%s\\n" "$XDG_DATA_DIRS" "$XCURSOR_PATH" '
+                '"${XCURSOR_THEME:-}" "${XCURSOR_SIZE:-}" "$FONTCONFIG_PATH" "$FONTCONFIG_FILE"\n')
+            binary.chmod(0o755)
+            env = dict(os.environ, SNAP=str(package), SNAP_USER_DATA=str(root / "data"),
+                       SNAP_USER_COMMON=str(root / "common"), SNAP_ARCH="amd64",
+                       XDG_DATA_DIRS="/existing/share", XCURSOR_THEME="Breeze", XCURSOR_SIZE="48")
+            for previous in ["", "/existing/icons"]:
+                with self.subTest(previous=previous):
+                    env["XCURSOR_PATH"] = previous
+                    result = subprocess.check_output([ROOT / "snap/local/launch"], env=env, text=True)
+                    leading = f"{previous}:" if previous else ""
+                    self.assertEqual(result.splitlines(), [
+                        f"{package}/usr/share:{package}/data-dir:/existing/share",
+                        f"{leading}{package}/data-dir/icons:{package}/usr/share/icons",
+                        "Breeze", "48", f"{package}/etc/fonts", f"{package}/etc/fonts/fonts.conf",
+                    ])
+
+    def test_desktop_assets_relocate_absolute_fontconfig_links(self):
+        relocate = runpy.run_path(str(ROOT / "snap/local/desktop-assets.py"))["relocate"]
+        with tempfile.TemporaryDirectory() as location:
+            root = pathlib.Path(location)
+            fonts = root / "etc/fonts"
+            configs = fonts / "conf.d"
+            configs.mkdir(parents=True)
+            fonts_file = fonts / "fonts.conf"
+            fonts_file.write_text("<fontconfig><dir>/usr/share/fonts</dir></fontconfig>")
+            staged = root / "usr/share/fontconfig/conf.avail"
+            staged.mkdir(parents=True)
+            (staged / "60-latin.conf").write_text("font aliases")
+            linked = configs / "60-latin.conf"
+            linked.symlink_to("/usr/share/fontconfig/conf.avail/60-latin.conf")
+            relative = configs / "99-local.conf"
+            relative.symlink_to("../local.conf")
+            relocate(root)
+            relocate(root)  # repeated build must not duplicate font paths
+            self.assertEqual(linked.read_text(), "font aliases")
+            self.assertEqual(os.readlink(relative), "../local.conf")
+            self.assertEqual(fonts_file.read_text().count('<dir prefix="relative">../../usr/share/fonts</dir>'), 1)
+            self.assertEqual((root / "usr/share/icons/default/index.theme").read_text(),
+                             "[Icon Theme]\nInherits=Adwaita\n")
+            self.assertTrue((root / "data-dir/icons").is_dir())
 
     @unittest.skipUnless(sys.platform == "linux", "ELF dynamic-loader regression is Linux-specific")
     def test_launcher_resolves_transitive_private_library(self):
