@@ -16,9 +16,13 @@ with the versions the running app was built against (docs/11 §7).
 Settings → About shows the licence the loaded libmpv and FFmpeg report about
 themselves.
 
-Each package also carries what these libraries need. `THIRD-PARTY-SOURCES.txt`,
-beside the licence texts in the package, names every one of them with its
-version and where its source is.
+The Flatpak also includes libass (ISC), libplacebo (LGPL-2.1-or-later) and
+libmpv's original copyright and licence notices under
+`/app/share/licenses/com.nextcloud.AlohaSocial/`, including the notices for
+libplacebo's generated OpenGL code, fast_float and Vulkan headers. The
+Flatpak's `/app/manifest.json` identifies the module sources and revisions.
+Other package recipes identify their bundled sources in
+`THIRD-PARTY-SOURCES.txt` where that file is included.
 
 The app bundles no fonts and no third-party icon set: icons come from the
 platform (SF Symbols, Segoe Fluent Icons, the freedesktop icon theme), and

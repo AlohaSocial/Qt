@@ -405,7 +405,7 @@ jobs:
         run: |
           printf 'Acquire::Retries "5";\nAcquire::http::Timeout "20";\nAcquire::https::Timeout "20";\n' | sudo tee /etc/apt/apt.conf.d/80-retries >/dev/null
           sudo apt-get update
-          sudo apt-get install -y flatpak flatpak-builder
+          sudo apt-get install -y flatpak flatpak-builder xvfb xauth
           # Ubuntu 24.04 keeps bubblewrap from making its sandbox.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           flatpak remote-add --user --if-not-exists flathub "$FLATHUB"
@@ -418,10 +418,48 @@ jobs:
         run: |
           test "$(uname -m)" = "${{ matrix.arch }}"
           readelf -h "$RUNNER_TEMP/flatpak/files/bin/alohasocial" | grep -E "Machine:.*${{ matrix.arch == 'aarch64' && 'AArch64' || 'X86-64' }}"
+          # Preserve the app's complete license inventory in the exported application.
+          license_dir="$RUNNER_TEMP/flatpak/files/share/licenses/com.nextcloud.AlohaSocial"
+          for license in LICENSES/*; do cmp "$license" "$license_dir/$(basename "$license")"; done
+          cmp ACKNOWLEDGEMENTS.md "$license_dir/ACKNOWLEDGEMENTS.md"
+          # Hashes of the notices from the exact pinned dependency sources.
+          # Update alongside a dependency version change if its notice changes.
+          (cd "$license_dir" && sha256sum --check <<'LICENSE_CHECKSUMS'
+          f7e30699d02798351e7f839e3d3bfeb29ce65e44efa7735c225464c4fd7dfe9c  libass/COPYING
+          b3aa400aca6d2ba1f0bd03bd98d03d1fe7489a3bbb26969d72016360af8a5c9d  libplacebo/LICENSE
+          cbb325cd4ac5bd06717ffa34a322b984f9d285e4c67c8ca1b7380d6ef08c2a77  libplacebo/glad/LICENSE
+          097a889aa954d04e088b790b10a4014d6189561d0a6013935a73ce3d4ddaaf06  libplacebo/fast_float/LICENSE-APACHE
+          8d8291caf1cee26d23acf3eb67c9f9a2d58f1c681b16a4fbe8cbfb9e3c0b5a9b  libplacebo/fast_float/LICENSE-BOOST
+          e562f3f974ced7e69dd1db77b820b36bcf8f30377f1aa105723fba449c53c4e6  libplacebo/fast_float/LICENSE-MIT
+          ac24e5ea920e4318e4d02c4086ae51f53cfb03feed06c18df1019e7ada1ec7bc  libplacebo/Vulkan-Headers/LICENSE.md
+          cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30  libplacebo/Vulkan-Headers/LICENSES/Apache-2.0.txt
+          1ca3502222d967f3be5751c55f6b7ee735b5383909c3b501495f54b216dbf227  libplacebo/Vulkan-Headers/LICENSES/MIT.txt
+          bfe9ee4cceabcb8ecbfadf208d04156f73d801e6a57369a5606bb8341e204a23  libmpv/Copyright
+          edaef632cbb643e4e7a221717a6c441a4c1a7c918e6e4d56debc3d8739b233f6  libmpv/LICENSE.GPL
+          72b672113d642cbb8ef5dcc76938db801983c56e50b1400ab930f1a64d6dc8d9  libmpv/LICENSE.LGPL
+          LICENSE_CHECKSUMS
+          )
       - name: Package
         run: >
           flatpak build-bundle --arch=${{ matrix.arch }} --runtime-repo="$FLATHUB"
           "$RUNNER_TEMP/repo" "$FLATPAK_FILE" com.nextcloud.AlohaSocial
+      - name: Start the installed Flatpak bundle
+        run: |
+          app_id=com.nextcloud.AlohaSocial
+          flatpak install --user --noninteractive --bundle "$FLATPAK_FILE"
+          cache="$HOME/.var/app/$app_id/cache"
+          mkdir -p "$cache"
+          smoke_dir=$(mktemp -d "$cache/aloha-package-smoke.XXXXXXXX")
+          trap 'rm -rf -- "$smoke_dir"' EXIT
+          # Exercise the actual installed app with its ordinary sandbox permissions,
+          # a fresh settings directory, no account, and network access disabled.
+          # The runner has no physical display or GPU; use the runtime's software GL.
+          timeout --kill-after=10s 120s xvfb-run -a -s "-screen 0 1600x1000x24" \
+            dbus-run-session -- flatpak run --user --arch=${{ matrix.arch }} \
+            --unshare=network --env=QT_QPA_PLATFORM=xcb --env=LIBGL_ALWAYS_SOFTWARE=1 \
+            --env=ALOHA_SETTINGS_DIR="$smoke_dir/settings" "$app_id" \
+            --screenshot "$smoke_dir/app.png"
+          test -s "$smoke_dir/app.png"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package-flatpak-${{ matrix.arch }}
