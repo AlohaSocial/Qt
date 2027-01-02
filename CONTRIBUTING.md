@@ -46,7 +46,7 @@ change makes them wrong.
 
 ## Bugs and security
 
-Bugs go to the [issue tracker](https://github.com/AlohaSocial/Qt/issues), with the
+Bugs go to the [issue tracker](https://github.com/AlohaSocial/Desktop/issues), with the
 version from Settings → About. Please do not write up a security problem in a public
 issue: use "Report a vulnerability" on the repository's Security tab.
 

@@ -96,7 +96,7 @@ private Q_SLOTS:
         QTRY_COMPARE(found.count(), 1);
         QCOMPARE(checker.available(), QStringLiteral("0.2.0"));
         checker.openReleasePage();
-        QCOMPARE(opened_, QList<QUrl>{QUrl(QStringLiteral("https://github.com/AlohaSocial/Qt/releases/tag/v0.2.0"))});
+        QCOMPARE(opened_, QList<QUrl>{QUrl(QStringLiteral("https://github.com/AlohaSocial/Desktop/releases/tag/v0.2.0"))});
 
         // The next start still knows, without asking or saying it again.
         ui::UpdateChecker next(true, QStringLiteral("0.1.0"));

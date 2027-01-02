@@ -226,21 +226,21 @@ whole section rather than showing empty lists to everybody else.
 
 | Platform | Primary | Secondary |
 |---|---|---|
-| macOS | A disk image for Apple Silicon, macOS 15 or later | — |
 | Windows (x86_64 and arm64) | An installer (Inno Setup), for one person by default | A portable zip |
 | Linux (x86_64 and aarch64) | A Flatpak bundle | An AppImage, and a source build for distribution packagers |
 
 `.github/workflows/release.yml` builds them by hand, on a pull request that
-touches them, and on a tag `v1.2.3`. A tag also makes a **draft** release with
-all of them and `SHA256SUMS`; a person tries it and publishes it. Nothing
-publishes by itself. Flathub and a Homebrew Cask are not set up. Microsoft Store packages are
+touches them, and on a tag `v1.2.3`. The workflow also builds and smoke-tests the existing macOS
+DMG and keeps it as an Actions artifact. A tag makes a **draft** release with the
+Windows and Linux packages and `SHA256SUMS`; a person tries it and publishes it. Nothing
+publishes by itself. Flathub is not set up. Microsoft Store packages are
 prepared separately as described below; the Store listing still requires
 manual acceptance.
 
 The scripts are in `app/packaging/`, and each fails rather than ship a package
-that needs something from the machine it was built on. macOS 15 is the floor
-because Homebrew's libmpv is built for the runner's system. There is no package for
-Intel Macs: Homebrew no longer supports them, so there is no libmpv to ship.
+that needs something from the machine it was built on. Qt macOS builds,
+packaging and smoke tests are retained, but official Qt release downloads are
+Windows and Linux only. For macOS, use the [native Apple app](https://github.com/AlohaSocial/Apple).
 
 ### Microsoft Store (manual submission)
 
@@ -289,17 +289,13 @@ available. No certificate, account or listing was created by these scripts.
 
 ### Signing
 
-*As built:* a tag signs and notarises the disk image when the repository has
-the secrets `MACOS_CERTIFICATE` (a .p12 in base64), `MACOS_CERTIFICATE_PASSWORD`,
-`MACOS_SIGNING_IDENTITY`, `MACOS_NOTARY_KEY` (a .p8 in base64),
-`MACOS_NOTARY_KEY_ID` and `MACOS_NOTARY_ISSUER`, and signs the Windows app and
-installer with `WINDOWS_CERTIFICATE` (a .pfx in base64) and
-`WINDOWS_CERTIFICATE_PASSWORD`. **None of them is set, so today's packages are
-unsigned**: macOS and SmartScreen warn. What follows is the target.
-
-- **macOS**: Developer ID Application certificate, hardened runtime, `--timestamp`,
-  notarised and stapled. The signing identity lives only in CI secrets and a
-  hardware key; no developer machine holds it.
+*As built:* a tag signs the Windows app and installer with
+`WINDOWS_CERTIFICATE` (a .pfx in base64) and
+`WINDOWS_CERTIFICATE_PASSWORD`, when configured. Without them the direct
+Windows packages are unsigned and SmartScreen warns. The existing macOS DMG
+build can still sign and notarise its CI artifact when the macOS signing
+secrets are configured; it is not a public release download. What follows is
+the target.
 - **Windows**: an EV or OV code-signing certificate on a hardware token or in an
   HSM, invoked through Azure Trusted Signing or `signtool` in CI. An unsigned
   Windows build triggers SmartScreen and is not shipped.
@@ -313,8 +309,8 @@ unsigned**: macOS and SmartScreen warn. What follows is the target.
 
 ### Updates
 
-The app does not update itself. The packages for direct download (disk image,
-installer, zip, AppImage) look for a newer version and say so; the person
+The app does not update itself. The packages for direct download (installer,
+zip, AppImage) look for a newer version and say so; the person
 fetches it.
 
 - `UpdateChecker` asks the GitHub releases API of this repository at most once
@@ -327,7 +323,7 @@ fetches it.
 - It is compiled in only with `ALOHA_UPDATE_CHECK=ON`. The default is off, so
   the Flatpak, distributions' packages and a build of one's own contact nobody.
 
-Sparkle and WinSparkle were planned here. They would put a signing key and an
+WinSparkle was planned here. It would put a signing key and an
 appcast to look after behind every release; this can still be done later.
 
 ### Repository requirements

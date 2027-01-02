@@ -17,7 +17,7 @@ import urllib.parse
 import xml.etree.ElementTree as ET
 import zipfile
 
-REPO = "AlohaSocial/Qt"
+REPO = "AlohaSocial/Desktop"
 STORE_ID = "9N10XTQZTGKT"
 IDENTITY = "AlohaSocial.AlohaSocial"
 PUBLISHER = "CN=4CD82F92-1419-4A18-A236-A2052AAB5AFB"

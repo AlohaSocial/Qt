@@ -109,13 +109,23 @@ class StoreReleaseTests(unittest.TestCase):
             with self.subTest(tag=tag), self.assertRaises(m.ReleaseError):
                 m.version_from_tag(tag)
 
+    def test_renamed_upstream_is_required(self):
+        self.assertEqual(m.REPO, "AlohaSocial/Desktop")
+        for repository in ("AlohaSocial/Qt", "SchBenedikt/Qt", "Other/Desktop"):
+            with self.subTest(repository=repository), patch.dict(m.os.environ, {"GITHUB_REPOSITORY": repository}):
+                with patch.object(m, "gh_json") as api, self.assertRaises(m.ReleaseError):
+                    m.trusted_release("v1.2.3")
+                api.assert_not_called()
+
     def test_run_provenance(self):
         run = {"head_sha": SHA, "head_branch": "v1.2.3", "event": "push",
                "head_repository": {"full_name": m.REPO}, "repository": {"full_name": m.REPO},
                "path": ".github/workflows/store-windows.yml", "id": 3}
         for change in ({"head_sha": "b" * 40}, {"head_branch": "main"}, {"event": "pull_request"},
                        {"path": ".github/workflows/ci.yml"},
-                       {"head_repository": {"full_name": "Other/Qt"}}):
+                       {"head_repository": {"full_name": "Other/Desktop"}},
+                       {"repository": {"full_name": "AlohaSocial/Qt"}},
+                       {"head_repository": {"full_name": "AlohaSocial/Qt"}}):
             self.assertIsNone(m.pick_run([dict(run, **change)], "v1.2.3", SHA))
         latest = dict(run, id=4, status="completed", conclusion="failure")
         self.assertEqual(m.pick_run([run, latest], "v1.2.3", SHA), latest)
