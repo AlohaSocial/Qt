@@ -6,6 +6,11 @@
 
 #if defined(Q_OS_UNIX) && !defined(Q_OS_MACOS)
 #include "SecretServiceCredentialStore.h"
+#include "PortalCredentialStore.h"
+#include <QFile>
+#include <QStandardPaths>
+#include <QSettings>
+#include <memory>
 #endif
 
 namespace aloha::platform {
@@ -64,6 +69,23 @@ CredentialStore& CredentialStore::instance()
 #if defined(Q_OS_UNIX) && !defined(Q_OS_MACOS)
 CredentialStore& CredentialStore::platformInstance()
 {
+    if (QFile::exists(QStringLiteral("/.flatpak-info"))) {
+        // During a transition an existing installation may still already
+        // have explicit access to the host keyring. Copy existing items only
+        // under that permission. A minimal-permission sandbox never contacts
+        // the host keyring, and no new permission is requested.
+        static const bool legacyAllowed = [] {
+            QSettings metadata(QStringLiteral("/.flatpak-info"), QSettings::IniFormat);
+            return metadata.value(QStringLiteral("Session Bus Policy/org.freedesktop.secrets"))
+                .toString() == QLatin1String("talk");
+        }();
+        static std::unique_ptr<SecretServiceCredentialStore> legacy = legacyAllowed
+            ? std::make_unique<SecretServiceCredentialStore>() : nullptr;
+        static PortalCredentialStore vault(
+            QStandardPaths::writableLocation(QStandardPaths::AppDataLocation), 10000,
+            legacy.get());
+        return vault;
+    }
     // The system keyring when a Secret Service provider is there; otherwise
     // (a headless session, a container, a bare window manager) the sign-in
     // is held for this session only and Settings says so.

@@ -2,6 +2,7 @@
 // G112 — MPRIS: org.mpris.MediaPlayer2 on the session bus, which GNOME's
 // and Plasma's media controls and the keyboard's media keys speak.
 #include "aloha/platform/NowPlayingService.h"
+#include "aloha/platform/AppIdentity.h"
 
 #include <QCoreApplication>
 #include <QDBusAbstractAdaptor>
@@ -121,15 +122,27 @@ public:
         new MprisRoot(holder_, this);
         player_ = new MprisPlayer(holder_, this);
         QDBusConnection bus = QDBusConnection::sessionBus();
-        registered_ = bus.isConnected()
-                   && bus.registerObject(QStringLiteral("/org/mpris/MediaPlayer2"), holder_)
-                   && bus.registerService(QStringLiteral("org.mpris.MediaPlayer2.alohasocial"));
+        if (bus.isConnected() && bus.registerObject(QStringLiteral("/org/mpris/MediaPlayer2"), holder_)) {
+            registered_ = bus.registerService(serviceName());
+            if (!registered_) {
+                bus.unregisterObject(QStringLiteral("/org/mpris/MediaPlayer2"));
+            }
+        }
+    }
+    ~LinuxNowPlaying() override
+    {
+        if (registered_) {
+            auto bus = QDBusConnection::sessionBus();
+            bus.unregisterService(serviceName());
+            bus.unregisterObject(QStringLiteral("/org/mpris/MediaPlayer2"));
+        }
     }
     void clear() override { player_->set({}); }
     void update(const NowPlaying& now) override { player_->set(now); }
     [[nodiscard]] bool available() const override { return registered_; }
 
 private:
+    static QString serviceName() { return QStringLiteral("org.mpris.MediaPlayer2.") + QString::fromLatin1(kAppId); }
     QObject* holder_ = nullptr;
     MprisPlayer* player_ = nullptr;
     bool registered_ = false;

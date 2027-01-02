@@ -43,7 +43,8 @@ elseif(UNIX)
         src/PortalGlobalShortcut.cpp
         src/PortalRequest.cpp
         src/PowerState_linux.cpp
-        src/CredentialStore_secretservice.cpp)
+        src/CredentialStore_secretservice.cpp
+        src/PortalCredentialStore.cpp)
 elseif(WIN32)
     list(APPEND ALOHA_PLATFORM_SOURCES src/WindowChrome_win.cpp src/Icons_win.cpp
         src/GlobalShortcut_win.cpp src/CredentialStore_win.cpp
@@ -73,7 +74,7 @@ aloha_library(AlohaPlatform
         include/aloha/platform/WindowChrome.h
     LINK Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network)
 
-# 01 §1 — libcrypto for SignatureVerifier.cpp, and for nothing else.
+# 01 §1 — libcrypto for signature verification and the Linux portal vault.
 target_link_libraries(AlohaPlatform PRIVATE OpenSSL::Crypto)
 
 # The one version: PROJECT_VERSION, read by everything through AppIdentity.
@@ -144,18 +145,18 @@ if(TARGET Qt6::DBus AND NOT WIN32)
     if(APPLE)
         list(APPEND _aloha_desktop_sources src/NotificationService_linux.cpp
             src/NowPlayingService_linux.cpp src/PortalAutostart.cpp
-            src/PortalGlobalShortcut.cpp src/PortalRequest.cpp)
+            src/PortalGlobalShortcut.cpp src/PortalRequest.cpp src/PortalCredentialStore.cpp)
     endif()
     aloha_test(tst_AlohaLinuxDesktop
         SOURCES ${_aloha_desktop_sources}
-        LINK AlohaPlatform Qt6::DBus)
+        LINK AlohaPlatform Qt6::DBus OpenSSL::Crypto)
     if(TARGET tst_AlohaLinuxDesktop)
         target_include_directories(tst_AlohaLinuxDesktop PRIVATE src)
     endif()
     # The same for the buttons on a notification.
     set(_aloha_action_sources tests/tst_NotificationActions.cpp)
     if(APPLE)
-        list(APPEND _aloha_action_sources src/NotificationService_linux.cpp)
+        list(APPEND _aloha_action_sources src/NotificationService_linux.cpp src/PortalRequest.cpp)
     endif()
     aloha_test(tst_AlohaNotificationActions
         SOURCES ${_aloha_action_sources}
