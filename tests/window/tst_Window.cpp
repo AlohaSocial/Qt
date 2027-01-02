@@ -1097,7 +1097,11 @@ private slots:
         auto* tip = button->findChild<QObject*>(QStringLiteral("accountIdentityToolTip"));
         QVERIFY(tip != nullptr);
 
-        QTest::mouseMove(app_->window, WindowApp::settledCentre(button));
+        // From somewhere else: the last case may have left the pointer right
+        // there, and a move to where it is already is none.
+        const QPoint over = WindowApp::settledCentre(button);
+        QTest::mouseMove(app_->window, QPoint(app_->window->width() - 1, 1));
+        QTest::mouseMove(app_->window, over);
         QTRY_VERIFY(tip->property("opened").toBool());
         const QString tooltip = tip->property("text").toString();
         QVERIFY(tooltip.contains(name));
