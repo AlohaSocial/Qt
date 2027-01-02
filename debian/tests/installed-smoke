@@ -1,0 +1,38 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -eu
+
+# This test deliberately starts the installed binary, not a build-tree one.
+# Give it a disposable HOME and service bus; never sign in to a real server.
+tmpdir=$(mktemp -d)
+trap 'rm -rf "$tmpdir"' EXIT HUP INT TERM
+export HOME="$tmpdir/home" XDG_CONFIG_HOME="$tmpdir/config" XDG_DATA_HOME="$tmpdir/data"
+export XDG_CACHE_HOME="$tmpdir/cache" ALOHA_SETTINGS_DIR="$tmpdir/settings"
+export XDG_RUNTIME_DIR="$tmpdir/runtime"
+mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$ALOHA_SETTINGS_DIR"
+mkdir -m 700 "$XDG_RUNTIME_DIR"
+
+binary=/usr/bin/alohasocial
+[ -x "$binary" ]
+desktop-file-validate /usr/share/applications/com.nextcloud.AlohaSocial.desktop
+appstreamcli validate --no-net /usr/share/metainfo/com.nextcloud.AlohaSocial.metainfo.xml
+for size in 16 24 32 48 64 128 256 512; do
+    test -s "/usr/share/icons/hicolor/${size}x${size}/apps/com.nextcloud.AlohaSocial.png"
+done
+test -s /usr/share/doc/aloha-social/copyright
+
+# The exit status and a genuinely rendered screenshot catch missing Qt QML
+# modules, platform plugins and startup regressions. The regular compiled
+# test suite separately exercises the database and mock-server integration.
+xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- \
+    env QT_QPA_PLATFORM=xcb QT_QUICK_BACKEND=software timeout 90s "$binary" --screenshot "$tmpdir/start.png"
+python3 - "$tmpdir/start.png" <<'PY'
+import struct
+import sys
+with open(sys.argv[1], 'rb') as image:
+    header = image.read(24)
+assert header[:8] == b'\x89PNG\r\n\x1a\n', 'expected a rendered PNG'
+assert header[12:16] == b'IHDR', 'missing PNG header'
+width, height = struct.unpack('>II', header[16:24])
+assert width >= 480 and height >= 420, (width, height)
+PY
