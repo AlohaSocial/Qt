@@ -35,8 +35,8 @@ ColumnLayout {
         Layout.fillWidth: true
         visible: !root.showsOne
         horizontalAlignment: Text.AlignHCenter
-        text: qsTr("Pick a server and create your account there. You can follow people on every other "
-                   + "server from it, and move to another one later.")
+        text: qsTr("Pick a server and create your account there. You can follow people on other connected "
+                   + "servers. Moving to a new server depends on the features your servers support.")
         textFormat: Text.PlainText
         color: Theme.secondaryLabel
         font.pointSize: Theme.footnote

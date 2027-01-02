@@ -170,8 +170,8 @@ Item {
                     Layout.topMargin: Theme.s2
                     visible: root.page === "choose"
                     horizontalAlignment: Text.AlignHCenter
-                    text: qsTr("Your account lives on a server, and all the servers are connected: from any of "
-                               + "them you can follow and talk to people on all the others.")
+                    text: qsTr("Your account lives on a server. Through the Fediverse, you can follow and "
+                               + "interact with people on other connected servers.")
                     textFormat: Text.PlainText
                     color: Theme.secondaryLabel
                     font.pointSize: Theme.footnote
@@ -183,7 +183,7 @@ Item {
                     visible: root.page === "choose"
                     picture: "person"
                     label: qsTr("I have an account")
-                    detail: qsTr("Sign in to your Aloha Social or Mastodon server.")
+                    detail: qsTr("Sign in to Aloha Social or another Mastodon-compatible Fediverse server.")
                     onClicked: root.turnTo("signIn")
                 }
                 ChoiceButton {
@@ -378,7 +378,7 @@ Item {
                     Layout.topMargin: Theme.s3
                     visible: root.page === "signIn"
                     horizontalAlignment: Text.AlignHCenter
-                    text: qsTr("Works with Nextcloud and Mastodon servers.")
+                    text: qsTr("Works with Aloha Social (via Nextcloud) and other Fediverse servers with a compatible Mastodon API.")
                     textFormat: Text.PlainText
                     color: Theme.secondaryLabel
                     font.pointSize: Theme.caption
@@ -402,8 +402,9 @@ Item {
                         width: Math.min(320, column.width)
                         padding: Theme.s4
                         contentItem: Text {
-                            text: qsTr("A server is where your account lives. It can be a Nextcloud with Aloha "
-                                       + "Social, a Mastodon server, or any server that speaks the Mastodon API.")
+                            text: qsTr("A server is where your account lives. Sign in to Aloha Social on Nextcloud, "
+                                       + "Mastodon, or another Fediverse server with a compatible Mastodon API. "
+                                       + "The features available depend on your server.")
                                   + "\n\n" + qsTr("Accounts are created on the server, not in this app.")
                             textFormat: Text.PlainText
                             color: Theme.secondaryLabel
