@@ -1005,6 +1005,46 @@ private slots:
         settings->close();
     }
 
+    void showingNumbersInAppearanceRecoversTheVisiblePostWithoutReloading()
+    {
+        start({.size = {1280, 760}, .nextcloud = true}, [](network::testing::MockServer& server) {
+            server.setSocial(QStringLiteral("counts"), QJsonObject{{QStringLiteral("hide"), true}});
+        });
+        const auto findRow = [this](const QString& wanted = {}) -> QQuickItem* {
+            for (auto* item : WindowApp::items(app_->window->contentItem())) {
+                if (!item->isVisible() || !WindowApp::isType(item, QStringLiteral("StatusRow"))) continue;
+                const QString id = item->property("statusId").toString();
+                if ((!wanted.isEmpty() && id == wanted) || (wanted.isEmpty() && id.toInt() % 11 != 0)) return item;
+            }
+            return nullptr;
+        };
+        QTRY_VERIFY(findRow() != nullptr);
+        const QString id = findRow()->property("statusId").toString();
+        QVERIFY(!id.isEmpty());
+        QVERIFY(findRow(id)->property("favouritesCount").toString().isEmpty());
+        const qsizetype homes = app_->server.requestsTo("GET", QStringLiteral("/api/v1/timelines/home")).size();
+        app_->server.setSilent(QStringLiteral("/api/v1/statuses/"));
+        app_->eval(QStringLiteral("settingsWindow.openPage('appearance')"));
+        auto* settings = qobject_cast<QQuickWindow*>(app_->object(QStringLiteral("settingsWindow")));
+        QVERIFY(settings != nullptr);
+        QVERIFY(QTest::qWaitForWindowExposed(settings));
+        settings->requestActivate();
+        QTRY_VERIFY(settings->isActive());
+        QQuickItem* toggle = nullptr;
+        QTRY_VERIFY((toggle = app_->named(QStringLiteral("Show the numbers"), QAccessible::CheckBox, settings)) != nullptr);
+        QVERIFY(!toggle->property("checked").toBool());
+        toggle->forceActiveFocus();
+        QTest::keyClick(settings, Qt::Key_Space);
+        QTRY_VERIFY(toggle->property("checked").toBool());
+        QTRY_COMPARE(app_->server.requestsTo("PATCH", QStringLiteral("/api/v1/social/counts")).size(), 1);
+        settings->close();
+        QVERIFY(findRow(id) && !findRow(id)->property("countsReady").toBool());
+        app_->server.setSilent({});
+        QTRY_VERIFY(findRow(id) && findRow(id)->property("countsReady").toBool());
+        QCOMPARE(findRow(id)->property("favouritesCount").toString(), QString::number(id.toInt() % 11));
+        QCOMPARE(app_->server.requestsTo("GET", QStringLiteral("/api/v1/timelines/home")).size(), homes);
+    }
+
     void theSettingsSectionsAreAList()
     {
         start();

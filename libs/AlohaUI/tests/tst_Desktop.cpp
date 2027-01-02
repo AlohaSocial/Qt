@@ -1196,6 +1196,7 @@ private slots:
         seedAccount(3600, [](models::ServerCapabilities& c) { c.softwareName = QStringLiteral("nextcloud social"); });
         start();
         QTRY_VERIFY(!server_->requestsTo("GET", QStringLiteral("/api/v1/social/counts")).isEmpty());
+        QTRY_VERIFY(session_->settings()->showCounts());  // the GET is confirmed
         desktop_->setFocusMode(true);
         desktop_->setFocusMode(false);
         QTest::qWait(50);

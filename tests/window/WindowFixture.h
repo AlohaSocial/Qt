@@ -241,6 +241,7 @@ public:
         bool signedIn = true;
         QSize size{1180, 820};
         bool serverMenu = false;   ///< act as if the system shows the menus (macOS)
+        bool nextcloud = false;
     };
 
     explicit WindowApp(const QmlModules& modules, const platform::LookChoice& look, Options options,
@@ -254,7 +255,7 @@ public:
         platform::CredentialStore::setOverride(&credentials_);
         QSettings().setValue(QStringLiteral("onboarding/pledgeVersion"), 1);
         if (options.signedIn) {
-            seedAccount();
+            seedAccount(options.nextcloud);
         }
         if (prepare) {
             prepare(server);
@@ -494,7 +495,7 @@ private:
             QFile::remove(path + QLatin1String(suffix));
         }
     }
-    void seedAccount()
+    void seedAccount(bool nextcloud)
     {
         store::Database db(store::Database::defaultFilePath());
         if (!db.open()) {
@@ -508,6 +509,7 @@ private:
         a.displayName = QStringLiteral("alice");
         a.serverAccountId = QStringLiteral("1");
         a.capabilities.apiBase = a.apiBase;
+        if (nextcloud) a.capabilities.softwareName = QStringLiteral("nextcloud social");
         a.capabilities.onlyVideoFilter = true;
         a.capabilities.onlyMediaFilter = true;
         const QString id = accounts.upsert(a);

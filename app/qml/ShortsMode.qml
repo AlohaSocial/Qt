@@ -184,6 +184,27 @@ Item {
             readonly property bool live: Math.abs(index - pager.currentIndex) <= 1
             readonly property bool current: index === pager.currentIndex
 
+            // The currently visible short recovers the redacted counts the
+            // same way as a StatusRow, without restarting its video player.
+            property bool countsReady: false
+            readonly property bool wantsCounts: Theme.showCounts && page.current && page.visible
+            function updateCounts() {
+                if (!root.app) return
+                page.countsReady = root.app.statusCountsReady(page.statusId)
+                if (page.wantsCounts && !page.countsReady)
+                    root.app.requestStatusCounts(page.statusId)
+            }
+            onStatusIdChanged: updateCounts()
+            onWantsCountsChanged: updateCounts()
+            Component.onCompleted: updateCounts()
+            Connections {
+                target: root.app
+                function onStatusCountsReset() { page.updateCounts() }
+                function onStatusCountsRefreshed(id) {
+                    if (id === page.statusId) page.countsReady = root.app.statusCountsReady(id)
+                }
+            }
+
             // 06 §4 — a sensitive short shows the blurhash until clicked,
             // unless Settings → Reading says to show sensitive media.
             property bool revealed: false
@@ -326,19 +347,19 @@ Item {
                     Accessible.name: qsTr("Open %1's profile").arg(page.authorName)
                 }
                 ShortsRailButton {
-                    icon: "like-filled"; glyph: "★"; label: page.favouritesCount
+                    icon: "like-filled"; glyph: "★"; label: Theme.showCounts && page.countsReady ? page.favouritesCount : ""
                     active: page.favourited; activeColor: Theme.favourite
                     description: page.favourited ? qsTr("Remove from favorites") : qsTr("Favorite")
                     onTriggered: root.app.toggleFavourite(page.statusId)
                 }
                 ShortsRailButton {
-                    icon: "boost"; glyph: "↻"; label: page.reblogsCount
+                    icon: "boost"; glyph: "↻"; label: Theme.showCounts && page.countsReady ? page.reblogsCount : ""
                     active: page.reblogged; activeColor: Theme.boost
                     description: page.reblogged ? qsTr("Undo boost") : qsTr("Boost")
                     onTriggered: root.app.toggleBoost(page.statusId)
                 }
                 ShortsRailButton {
-                    icon: "reply"; glyph: "↩"; label: page.repliesCount
+                    icon: "reply"; glyph: "↩"; label: Theme.showCounts && page.countsReady ? page.repliesCount : ""
                     description: qsTr("Comments")
                     onTriggered: root.openStatus(page.statusId)
                 }

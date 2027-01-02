@@ -264,6 +264,37 @@ private slots:
         QCOMPARE(timeline_->rowCount(), 20);   // from her cache, at once
     }
 
+    void pendingCountsChoiceNeverLeaksToAnotherAccountAndIsReplayedOnReturn()
+    {
+        const QString route = QStringLiteral("/api/v1/social/counts");
+        server_->setSocial(QStringLiteral("counts"), QJsonObject{{QStringLiteral("hide"), true}});
+        seedTwo();
+        start();
+        QTRY_COMPARE(timeline_->rowCount(), 20);
+        server_->setSilent(route);
+        session_->settings()->setShowCounts(true);
+        QTRY_COMPARE(requests("PATCH", route).size(), 1);
+        const QString alicePending = QStringLiteral("accounts/%1/countsPending").arg(alice_);
+        QVERIFY(QSettings().value(alicePending).toBool());
+        // Bob has a different server preference. Its GET and Alice's old
+        // write response arrive after the account switch.
+        server_->setSocial(QStringLiteral("counts"), QJsonObject{{QStringLiteral("hide"), true}});
+        session_->switchAccount(bob_);
+        QCOMPARE(session_->accounts()->activeId(), bob_);
+        QVERIFY(!session_->settings()->showCounts());
+        server_->setSilent({});
+        QTRY_COMPARE(requests("GET", route).size(), 2);
+        QVERIFY(!session_->settings()->showCounts());
+        QVERIFY(!QSettings().contains(QStringLiteral("accounts/%1/countsPending").arg(bob_)));
+        QCOMPARE(requests("PATCH", route).size(), 1);
+        session_->switchAccount(alice_);
+        QTRY_COMPARE(requests("PATCH", route).size(), 2);
+        QCOMPARE(requests("PATCH", route).last().authorization, QByteArray("Bearer mock-access-token"));
+        QTRY_VERIFY(!QSettings().contains(alicePending));
+        QVERIFY(session_->settings()->showCounts());
+        QVERIFY(QSettings().value(QStringLiteral("accounts/%1/showCounts").arg(alice_)).toBool());
+    }
+
     void searchAndDiscoverAreEachAccountsOwn()
     {
         // What everybody at this computer shared before.

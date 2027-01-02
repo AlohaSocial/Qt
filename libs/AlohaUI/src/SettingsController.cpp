@@ -129,6 +129,17 @@ QString SettingsController::scopedKey(const QString& key) const
              key.mid(QStringLiteral("account/").size()));
 }
 
+QString SettingsController::countsKey() const
+{
+    // Nextcloud stores this per user; a cached choice for one signed-in
+    // account must never become another account's preference. Other servers
+    // retain the device-wide appearance preference.
+    return capabilities_.isNextcloudSocial() && !accountId_.isEmpty()
+           && accountId_ != QLatin1String("local-public")
+        ? scopedKey(QStringLiteral("account/showCounts"))
+        : QStringLiteral("appearance/showCounts");
+}
+
 void SettingsController::store(const QString& key, const QVariant& value) const
 {
     QSettings().setValue(scopedKey(key), value);
@@ -143,7 +154,7 @@ void SettingsController::load()
     variant_ = settings.value(QStringLiteral("appearance/variant"), QStringLiteral("standard")).toString();
     density_ = settings.value(QStringLiteral("appearance/density"), QStringLiteral("comfortable")).toString();
     serif_ = settings.value(QStringLiteral("appearance/serif"), false).toBool();
-    showCounts_ = settings.value(QStringLiteral("appearance/showCounts"), false).toBool();
+    showCounts_ = settings.value(countsKey(), false).toBool();
     readingWidth_ = settings.value(QStringLiteral("appearance/readingWidth"), QStringLiteral("medium")).toString();
     restorePlace_ = settings.value(QStringLiteral("appearance/restorePlace"), true).toBool();
     playSounds_ = settings.value(QStringLiteral("appearance/playSounds"), false).toBool();
@@ -236,8 +247,10 @@ void SettingsController::setAccountId(const QString& id)
     if (accountId_ == id) {
         return;
     }
+    const bool shown = showCounts();
     accountId_ = id;
     load();
+    if (shown != showCounts()) Q_EMIT appearanceChanged();
     Q_EMIT readingChanged();
     Q_EMIT syncChanged();
     Q_EMIT translationChanged();
@@ -247,7 +260,12 @@ void SettingsController::setAccountId(const QString& id)
 
 void SettingsController::setCapabilities(const models::ServerCapabilities& caps)
 {
+    const QString previousCountsKey = countsKey();
     capabilities_ = caps;
+    if (previousCountsKey != countsKey()) {
+        showCounts_ = QSettings().value(countsKey(), false).toBool();
+        Q_EMIT appearanceChanged();
+    }
     if (translation_ != nullptr) {
         translation_->setCapabilities(caps);
         // 10 §3 — availability is the administrator's decision, so a stored
@@ -367,7 +385,12 @@ void SettingsController::setShowCounts(bool show)
     focusHidesCounts_ = false;
     const bool edited = show != showCounts_;
     showCounts_ = show;
-    QSettings().setValue(QStringLiteral("appearance/showCounts"), show);
+    // A Nextcloud choice is persisted when the server confirms it. The
+    // session stores any pending intent separately, so a failed save cannot
+    // replace the last known value on disk.
+    if (countsKey() == QLatin1String("appearance/showCounts")) {
+        QSettings().setValue(countsKey(), show);
+    }
     Q_EMIT appearanceChanged();
     if (edited) {
         Q_EMIT showCountsEdited(show);
@@ -376,11 +399,9 @@ void SettingsController::setShowCounts(bool show)
 
 void SettingsController::adoptShowCounts(bool show)
 {
-    if (show == showCounts_) {
-        return;
-    }
+    QSettings().setValue(countsKey(), show);
+    if (show == showCounts_) return;
     showCounts_ = show;
-    QSettings().setValue(QStringLiteral("appearance/showCounts"), show);
     Q_EMIT appearanceChanged();
 }
 
