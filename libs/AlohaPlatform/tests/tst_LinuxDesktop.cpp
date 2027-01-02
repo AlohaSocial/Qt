@@ -6,6 +6,9 @@
 
 #include "PortalAutostart.h"
 #include "PortalGlobalShortcut.h"
+#include "PortalCredentialStore.h"
+#include <QDBusUnixFileDescriptor>
+#include <unistd.h>
 
 #include "aloha/platform/NotificationService.h"
 #include "aloha/platform/NowPlayingService.h"
@@ -28,6 +31,7 @@
 
 namespace aloha::platform {
 std::unique_ptr<NotificationService> createFreedesktopNotificationService(TrayService*);
+std::unique_ptr<NotificationService> createPortalNotificationService();
 }
 
 using namespace aloha::platform;
@@ -70,6 +74,10 @@ class FakeDesktop : public QDBusVirtualObject {
 public:
     mutable QMutex mutex;
     QList<QVariantList> notified;
+    QList<QVariantList> portalNotifications;
+    QVariantMap secretOptions;
+    QByteArray portalSecret = QByteArray("fake-only-app-master-secret-for-test");
+    bool denyNotifications = false;
     QStringList calls;
     QVariantMap background;
     /// What the person answers: 0 yes, 1 no.
@@ -90,6 +98,24 @@ public:
         } else if (member == QLatin1String("Notify")) {
             notified << args;
             conn.send(msg.createReply(QVariant(uint(41 + notified.size()))));
+        } else if (member == QLatin1String("AddNotification")) {
+            portalNotifications << args;
+            if (denyNotifications) {
+                conn.send(msg.createErrorReply(QDBusError::AccessDenied, QStringLiteral("denied")));
+            } else {
+                conn.send(msg.createReply());
+            }
+        } else if (member == QLatin1String("RemoveNotification")) {
+            conn.send(msg.createReply());
+        } else if (member == QLatin1String("RetrieveSecret")) {
+            secretOptions = qdbus_cast<QVariantMap>(args.value(1));
+            const auto fd = qvariant_cast<QDBusUnixFileDescriptor>(args.value(0));
+            if (answer == 0 && (!fd.isValid() || write(fd.fileDescriptor(), portalSecret.constData(),
+                    static_cast<size_t>(portalSecret.size())) != portalSecret.size())) {
+                conn.send(msg.createErrorReply(QDBusError::Failed, QStringLiteral("descriptor write failed")));
+            } else {
+                respond(msg, conn, secretOptions, {{QStringLiteral("token"), QStringLiteral("test-portal-token")}});
+            }
         } else if (member == QLatin1String("CloseNotification") || member == QLatin1String("Close")) {
             conn.send(msg.createReply());
         } else if (member == QLatin1String("Get")) {
@@ -174,7 +200,7 @@ private Q_SLOTS:
         // Before anything asks for the session bus: the code under test then
         // finds this one, never the person's.
         qputenv("DBUS_SESSION_BUS_ADDRESS", address);
-        QVERIFY(QDBusConnection::sessionBus().isConnected());
+        QVERIFY2(QDBusConnection::sessionBus().isConnected(), qPrintable(QString::fromUtf8(address) + u' ' + QDBusConnection::sessionBus().lastError().message()));
 
         desktopBus_ = QDBusConnection::connectToBus(QString::fromUtf8(address), QStringLiteral("desktop"));
         QVERIFY(desktopBus_->registerService(kNotifications));
@@ -207,6 +233,10 @@ private Q_SLOTS:
         if (fake_ != nullptr) {
             const QMutexLocker lock(&fake_->mutex);
             fake_->notified.clear();
+            fake_->portalNotifications.clear();
+            fake_->denyNotifications = false;
+            fake_->portalSecret = QByteArray("fake-only-app-master-secret-for-test");
+            fake_->secretOptions.clear();
             fake_->calls.clear();
             fake_->background.clear();
             fake_->answer = 0;
@@ -254,6 +284,172 @@ private Q_SLOTS:
         QTRY_COMPARE(activated.count(), 1);
         QCOMPARE(activated.at(0).at(0).toString(), QStringLiteral("status:7"));
         QCOMPARE(qgetenv("XDG_ACTIVATION_TOKEN"), QByteArray("tok-1"));
+    }
+
+    void portalNotificationActionsAndDenial()
+    {
+        auto service = createPortalNotificationService();
+        QVERIFY(service->available());
+        DesktopNotification n;
+        n.key = QStringLiteral("group");
+        n.title = QStringLiteral("Title");
+        n.body = QStringLiteral("<b>literal</b>");
+        n.target = QStringLiteral("status:7");
+        n.payload = QStringLiteral("local-only");
+        n.actions.append({QStringLiteral("reply"), QStringLiteral("Reply"), true, {}, {}});
+        QSignalSpy opened(service.get(), &NotificationService::activated);
+        QSignalSpy action(service.get(), &NotificationService::actionTriggered);
+        service->post(n);
+        QTRY_VERIFY(called(QStringLiteral("AddNotification")));
+        QString id;
+        {
+            const QMutexLocker lock(&fake_->mutex);
+            const auto args = fake_->portalNotifications.constFirst();
+            id = args.at(0).toString();
+            const auto fields = qdbus_cast<QVariantMap>(args.at(1));
+            QCOMPARE(fields.value(QStringLiteral("body")).toString(), n.body);
+            QVERIFY(!fields.contains(QStringLiteral("icon")));
+            QVERIFY(!fields.contains(QStringLiteral("markup-body")));
+            const auto buttons = qdbus_cast<QList<QVariantMap>>(fields.value(QStringLiteral("buttons")));
+            QCOMPARE(buttons.size(), 1);
+            QCOMPARE(buttons.first().value(QStringLiteral("action")).toString(), QStringLiteral("reply"));
+        }
+        const auto invoke = [this](const QString& key, const QString& name) {
+            auto signal = QDBusMessage::createSignal(kPortalPath, QStringLiteral("org.freedesktop.portal.Notification"),
+                                                     QStringLiteral("ActionInvoked"));
+            signal << key << name << QVariantList{};
+            desktopBus_->send(signal);
+        };
+        invoke(QStringLiteral("foreign"), QStringLiteral("default"));
+        invoke(id, QStringLiteral("unknown"));
+        invoke(id, QStringLiteral("default"));
+        invoke(id, QStringLiteral("reply"));
+        QTRY_COMPARE(opened.size(), 1);
+        QTRY_COMPARE(action.size(), 1);
+        QCOMPARE(action.at(0).at(1).toString(), n.payload);
+        QCOMPARE(action.at(0).at(2).toString(), QString());
+        service->withdraw(n.key);
+        QTRY_VERIFY(called(QStringLiteral("RemoveNotification")));
+        invoke(id, QStringLiteral("reply"));
+        QTest::qWait(50);
+        QCOMPARE(action.size(), 1);
+        {
+            const QMutexLocker lock(&fake_->mutex);
+            fake_->denyNotifications = true;
+        }
+        service->post(n);
+        QTRY_VERIFY(!service->available());
+        QVERIFY(!called(QStringLiteral("Notify")));
+    }
+
+    void transitionalVaultMigrationKeepsLegacyUntilSignOut()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        MemoryCredentialStore old;
+        const QString service = QStringLiteral("test");
+        const QString key = QStringLiteral("uuid");
+        const QString secret = QStringLiteral("old password");
+        QVERIFY(old.store(service, key, secret));
+        {
+            PortalCredentialStore transitional(directory.path(), 5000, &old);
+            QCOMPARE(transitional.retrieve(service, key).value_or(QString()), secret);
+            QCOMPARE(old.retrieve(service, key).value_or(QString()), secret);
+        }
+        {
+            PortalCredentialStore restricted(directory.path(), 5000);
+            QCOMPARE(restricted.retrieve(service, key).value_or(QString()), secret);
+            QVERIFY(restricted.remove(service, key));
+        }
+        PortalCredentialStore rollback(directory.path(), 5000, &old);
+        QVERIFY(!rollback.retrieve(service, key));
+        QVERIFY(!rollback.lastReadFailed());
+    }
+
+    void portalVaultSurvivesRestartAndRejectsTampering()
+    {
+        QTemporaryDir vaultDir;
+        QVERIFY(vaultDir.isValid());
+        const QString service = QStringLiteral("test-service");
+        const QString first = QStringLiteral("first");
+        const QString value = QStringLiteral("very private token");
+        {
+            PortalCredentialStore vault(vaultDir.path(), 5000);
+            QVERIFY(vault.store(service, first, value));
+            QVERIFY(vault.isSecure());
+            QVERIFY(vault.store(service, QStringLiteral("second"), QStringLiteral("second token")));
+            QCOMPARE(vault.retrieve(service, first).value_or(QString()), value);
+        }
+        QFile file(vaultDir.filePath(QStringLiteral("credentials.vault")));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const QByteArray original = file.readAll();
+        file.close();
+        QVERIFY(!original.contains(value.toUtf8()));
+        QVERIFY(!(file.permissions() & QFileDevice::ReadOther));
+        {
+            PortalCredentialStore vault(vaultDir.path(), 5000);
+            QCOMPARE(vault.retrieve(service, first).value_or(QString()), value);
+            const QMutexLocker lock(&fake_->mutex);
+            QCOMPARE(fake_->secretOptions.value(QStringLiteral("token")).toString(), QStringLiteral("test-portal-token"));
+        }
+        setAnswer(1);
+        {
+            PortalCredentialStore locked(vaultDir.path(), 5000);
+            QVERIFY(!locked.retrieve(service, first));
+            QVERIFY(locked.lastReadFailed());
+            QVERIFY(!locked.store(service, first, QStringLiteral("session-only")));
+            QCOMPARE(locked.retrieve(service, first).value_or(QString()), QStringLiteral("session-only"));
+        }
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QCOMPARE(file.readAll(), original);
+        file.close();
+        setAnswer(0);
+        {
+            const QMutexLocker lock(&fake_->mutex);
+            fake_->portalSecret = QByteArrayLiteral("short");
+        }
+        {
+            PortalCredentialStore incorrect(vaultDir.path(), 5000);
+            QVERIFY(!incorrect.retrieve(service, first));
+            QVERIFY(incorrect.lastReadFailed());
+            QVERIFY(!incorrect.store(service, first, QStringLiteral("new")));
+        }
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QCOMPARE(file.readAll(), original);
+        file.close();
+        {
+            const QMutexLocker lock(&fake_->mutex);
+            fake_->portalSecret = QByteArrayLiteral("different-valid-sized-secret-for-test");
+        }
+        {
+            PortalCredentialStore wrong(vaultDir.path(), 5000);
+            QVERIFY(!wrong.retrieve(service, first));
+            QVERIFY(wrong.lastReadFailed());
+            QVERIFY(!wrong.remove(service, first));
+        }
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QCOMPARE(file.readAll(), original);
+        file.close();
+        {
+            const QMutexLocker lock(&fake_->mutex);
+            fake_->portalSecret = QByteArrayLiteral("fake-only-app-master-secret-for-test");
+        }
+        {
+            PortalCredentialStore vault(vaultDir.path(), 5000);
+            QCOMPARE(vault.retrieve(service, first).value_or(QString()), value);
+            QVERIFY(vault.remove(service, first));
+            QVERIFY(!vault.retrieve(service, first));
+            QCOMPARE(vault.retrieve(service, QStringLiteral("second")).value_or(QString()), QStringLiteral("second token"));
+        }
+        QVERIFY(file.open(QIODevice::ReadWrite));
+        QVERIFY(file.seek(file.size() - 1));
+        const char flipped = static_cast<char>(file.read(1).at(0) ^ 1);
+        QVERIFY(file.seek(file.size() - 1));
+        QCOMPARE(file.write(&flipped, 1), 1);
+        file.close();
+        PortalCredentialStore corrupt(vaultDir.path(), 5000);
+        QVERIFY(!corrupt.retrieve(service, QStringLiteral("second")));
+        QVERIFY(corrupt.lastReadFailed());
     }
 
     void theShortcutIsGrantedWithTheKeyTheDesktopChose()
@@ -356,7 +552,7 @@ private Q_SLOTS:
         QSignalSpy next(service.get(), &NowPlayingService::nextRequested);
         const auto call = [this](const QString& interface, const QString& method) {
             desktopBus_->asyncCall(QDBusMessage::createMethodCall(
-                QStringLiteral("org.mpris.MediaPlayer2.alohasocial"),
+                QStringLiteral("org.mpris.MediaPlayer2.com.nextcloud.AlohaSocial"),
                 QStringLiteral("/org/mpris/MediaPlayer2"), interface, method));
         };
         call(QStringLiteral("org.mpris.MediaPlayer2"), QStringLiteral("Raise"));

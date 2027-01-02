@@ -79,12 +79,14 @@ default where the session offers it.
   (`Qt::FramelessWindowHint` is not forced).
 - **Notifications** over `org.freedesktop.Notifications`, with the daemon's
   capabilities queried once at startup — actions and inline reply are offered
-  only where advertised.
+  only where advertised. In the sandbox, notifications go through the XDG
+  Notification portal instead. Reply opens the conversation when inline text
+  is not provided, and refusal never falls back to the host daemon.
 - **Tray** via `QSystemTrayIcon`, which Qt implements over StatusNotifierItem
   where available. GNOME without an extension has no tray at all: the app
   detects the absence, tells the person once in Settings → Desktop, and hides
   the tray settings rather than offering a control that does nothing.
-- **MPRIS 2** (`org.mpris.MediaPlayer2.alohasocial`) for Audio mode — the full
+- **MPRIS 2** (`org.mpris.MediaPlayer2.com.nextcloud.AlohaSocial`) for Audio mode — the full
   `Player` interface including `Metadata`, `PlaybackStatus`, seek and the
   transport methods, so every desktop's media applet and every media-key daemon
   works without a special case.

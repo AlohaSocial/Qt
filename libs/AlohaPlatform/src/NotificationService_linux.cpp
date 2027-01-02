@@ -7,6 +7,12 @@
 
 #include "aloha/platform/NotificationService.h"
 #include "aloha/platform/TrayService.h"
+#include "PortalRequest.h"
+
+#include <QDBusMetaType>
+#include <QFile>
+#include <QSet>
+#include <QUuid>
 
 #include <QDBusConnection>
 #include <QDBusInterface>
@@ -24,6 +30,140 @@ const QString kPath = QStringLiteral("/org/freedesktop/Notifications");
 const QString kInterface = QStringLiteral("org.freedesktop.Notifications");
 
 const QString kInlineReply = QStringLiteral("inline-reply");
+
+const QString kNotificationPortal = QStringLiteral("org.freedesktop.portal.Notification");
+
+// Portal actions are application-local signals, not app.* actions that would
+// require activation of a D-Bus service after the application has quit.
+class PortalNotificationService final : public NotificationService {
+    Q_OBJECT
+    struct Shown {
+        QString target;
+        QString payload;
+        QSet<QString> actions;
+    };
+public:
+    PortalNotificationService() : bus_(QDBusConnection::sessionBus())
+    {
+        qDBusRegisterMetaType<QList<QVariantMap>>();
+        reachable_ = PortalRequest::offers(kNotificationPortal);
+        bus_.connect(PortalRequest::kService, PortalRequest::kPath, kNotificationPortal,
+                     QStringLiteral("ActionInvoked"), this, SLOT(onAction(QString,QString,QVariantList)));
+    }
+    ~PortalNotificationService() override
+    {
+        // The portal outlives the process. This application cannot handle
+        // clicks once stopped, so do not leave actionable stale notifications.
+        for (const QString& id : ids_) {
+            remove(id);
+        }
+    }
+    bool available() const override { return reachable_; }
+    QString unavailableReason() const override
+    {
+        return reachable_ ? QString() : QObject::tr("Your desktop did not allow notifications through the portal.");
+    }
+    void post(const DesktopNotification& n) override
+    {
+        // Do not fall back to the host daemon (nor to tray balloons) when
+        // the portal refuses a sandboxed app's request.
+        if (!reachable_) {
+            reachable_ = PortalRequest::offers(kNotificationPortal);
+            if (!reachable_) {
+                return;
+            }
+            Q_EMIT availabilityChanged();
+        }
+        // An opaque ID changes between launches, but is stable for the same
+        // key in this process. No account IDs or payloads are exported.
+        const QString id = ids_.value(n.key, QUuid::createUuid().toString(QUuid::WithoutBraces));
+        ids_.insert(n.key, id);
+        Shown shown{n.target, n.payload, {}};
+        QVariantMap fields{{QStringLiteral("title"), n.title},
+                           {QStringLiteral("body"), n.subtitle.isEmpty() ? n.body : n.subtitle + u'\n' + n.body},
+                           {QStringLiteral("priority"), n.urgent ? QStringLiteral("normal") : QStringLiteral("low")}};
+        if (!n.target.isEmpty()) {
+            fields.insert(QStringLiteral("default-action"), QStringLiteral("default"));
+        }
+        QList<QVariantMap> buttons;
+        for (const NotificationAction& action : n.actions) {
+            if (action.id.isEmpty() || action.id.startsWith(QLatin1String("app.")) || action.id == QLatin1String("default")) {
+                continue;
+            }
+            // V1 has no inline text input. A button with no text supplied
+            // is interpreted by the caller as opening the conversation.
+            buttons.append({{QStringLiteral("label"), action.title}, {QStringLiteral("action"), action.id}});
+            shown.actions.insert(action.id);
+        }
+        if (!buttons.isEmpty()) {
+            fields.insert(QStringLiteral("buttons"), QVariant::fromValue(buttons));
+        }
+        shown_.insert(id, shown);
+        const auto generation = ++serial_;
+        generations_.insert(id, generation);
+        QDBusMessage message = QDBusMessage::createMethodCall(PortalRequest::kService, PortalRequest::kPath,
+                                                               kNotificationPortal, QStringLiteral("AddNotification"));
+        message << id << fields;
+        auto* watcher = new QDBusPendingCallWatcher(bus_.asyncCall(message), this);
+        connect(watcher, &QDBusPendingCallWatcher::finished, this,
+                [this, id, generation](QDBusPendingCallWatcher* w) {
+                    const QDBusPendingReply<> reply = *w;
+                    if (reply.isError() && generations_.value(id) == generation) {
+                        shown_.remove(id);
+                        reachable_ = false;
+                        Q_EMIT availabilityChanged();
+                    }
+                    w->deleteLater();
+                });
+    }
+    void withdraw(const QString& key) override
+    {
+        const QString id = ids_.take(key);
+        shown_.remove(id);
+        generations_.remove(id);
+        if (!id.isEmpty()) {
+            remove(id);
+        }
+    }
+private Q_SLOTS:
+    void onAction(const QString& id, const QString& action, const QVariantList& parameters)
+    {
+        const auto it = shown_.constFind(id);
+        if (it == shown_.cend()) {
+            return;
+        }
+        const Shown shown = *it;
+        if (action == QLatin1String("default") && !shown.target.isEmpty()) {
+            // V2 supplies an activation token in platform-data. We place it
+            // in the environment only for a known notification being opened.
+            for (const QVariant& parameter : parameters) {
+                const QVariantMap map = qdbus_cast<QVariantMap>(parameter);
+                const QString token = map.value(QStringLiteral("activation-token")).toString();
+                if (!token.isEmpty()) {
+                    qputenv("XDG_ACTIVATION_TOKEN", token.toUtf8());
+                    break;
+                }
+            }
+            Q_EMIT activated(shown.target);
+        } else if (shown.actions.contains(action)) {
+            Q_EMIT actionTriggered(action, shown.payload, QString());
+        }
+    }
+private:
+    void remove(const QString& id)
+    {
+        QDBusMessage message = QDBusMessage::createMethodCall(PortalRequest::kService, PortalRequest::kPath,
+                                                               kNotificationPortal, QStringLiteral("RemoveNotification"));
+        message << id;
+        bus_.asyncCall(message);
+    }
+    QDBusConnection bus_;
+    bool reachable_ = false;
+    QHash<QString, QString> ids_;
+    QHash<QString, Shown> shown_;
+    QHash<QString, quint64> generations_;
+    quint64 serial_ = 0;
+};
 
 class FreedesktopNotificationService : public NotificationService {
     Q_OBJECT
@@ -184,8 +324,16 @@ private:
 
 }  // namespace
 
+std::unique_ptr<NotificationService> createPortalNotificationService()
+{
+    return std::make_unique<PortalNotificationService>();
+}
+
 std::unique_ptr<NotificationService> createFreedesktopNotificationService(TrayService* tray)
 {
+    if (QFile::exists(QStringLiteral("/.flatpak-info"))) {
+        return createPortalNotificationService();
+    }
     if (QDBusConnection::sessionBus().isConnected()) {
         auto service = std::make_unique<FreedesktopNotificationService>();
         if (service->available()) {
