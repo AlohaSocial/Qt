@@ -30,7 +30,7 @@ jobs:
       - run: python3 app/packaging/windows/test-store-release.py
 
   prepare:
-    if: github.repository == 'AlohaSocial/Qt' && ((github.event_name == 'release' && !github.event.release.prerelease) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    if: github.repository == 'AlohaSocial/Desktop' && ((github.event_name == 'release' && !github.event.release.prerelease) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-24.04
     needs: test
     timeout-minutes: 115
@@ -60,7 +60,7 @@ jobs:
   publish:
     # First release and credentials must be configured by maintainers.
     # PRs, forks and unconfigured repositories never obtain publishing credentials.
-    if: github.repository == 'AlohaSocial/Qt' && vars.MS_STORE_AUTO_PUBLISH == 'true'
+    if: github.repository == 'AlohaSocial/Desktop' && vars.MS_STORE_AUTO_PUBLISH == 'true'
     runs-on: ubuntu-24.04
     needs: prepare
     environment: microsoft-store

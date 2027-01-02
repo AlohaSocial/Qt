@@ -28,33 +28,33 @@
   </description>
   <launchable type="desktop-id">com.nextcloud.AlohaSocial.desktop</launchable>
   <url type="homepage">https://aloha.social</url>
-  <url type="bugtracker">https://github.com/AlohaSocial/Qt/issues</url>
-  <url type="vcs-browser">https://github.com/AlohaSocial/Qt</url>
+  <url type="bugtracker">https://github.com/AlohaSocial/Desktop/issues</url>
+  <url type="vcs-browser">https://github.com/AlohaSocial/Desktop</url>
   <screenshots>
     <screenshot type="default">
       <caption>Your feed</caption>
       <caption xml:lang="de">Dein Feed</caption>
-      <image type="source" width="1600" height="1025">https://raw.githubusercontent.com/AlohaSocial/Qt/main/docs/media/feed-adwaita-light.webp</image>
+      <image type="source" width="1600" height="1025">https://raw.githubusercontent.com/AlohaSocial/Desktop/main/docs/media/feed-adwaita-light.webp</image>
     </screenshot>
     <screenshot>
       <caption>Your feed in dark</caption>
       <caption xml:lang="de">Dein Feed in Dunkel</caption>
-      <image type="source" width="1600" height="1025">https://raw.githubusercontent.com/AlohaSocial/Qt/main/docs/media/feed-adwaita-dark.webp</image>
+      <image type="source" width="1600" height="1025">https://raw.githubusercontent.com/AlohaSocial/Desktop/main/docs/media/feed-adwaita-dark.webp</image>
     </screenshot>
     <screenshot>
       <caption>Photos</caption>
       <caption xml:lang="de">Fotos</caption>
-      <image type="source" width="1600" height="1025">https://raw.githubusercontent.com/AlohaSocial/Qt/main/docs/media/photos-adwaita-light.webp</image>
+      <image type="source" width="1600" height="1025">https://raw.githubusercontent.com/AlohaSocial/Desktop/main/docs/media/photos-adwaita-light.webp</image>
     </screenshot>
     <screenshot>
       <caption>Videos, on KDE Plasma</caption>
       <caption xml:lang="de">Videos, auf KDE Plasma</caption>
-      <image type="source" width="1600" height="1025">https://raw.githubusercontent.com/AlohaSocial/Qt/main/docs/media/videos-breeze-dark.webp</image>
+      <image type="source" width="1600" height="1025">https://raw.githubusercontent.com/AlohaSocial/Desktop/main/docs/media/videos-breeze-dark.webp</image>
     </screenshot>
     <screenshot>
       <caption>Writing a post</caption>
       <caption xml:lang="de">Einen Beitrag schreiben</caption>
-      <image type="source" width="1520" height="1160">https://raw.githubusercontent.com/AlohaSocial/Qt/main/docs/media/composer-adwaita-light.webp</image>
+      <image type="source" width="1520" height="1160">https://raw.githubusercontent.com/AlohaSocial/Desktop/main/docs/media/composer-adwaita-light.webp</image>
     </screenshot>
   </screenshots>
   <content_rating type="oars-1.1">
@@ -76,7 +76,7 @@
        version (tst_AlohaRelease checks it). -->
   <releases>
     <release version="1.0.0" date="2026-12-23">
-      <url type="details">https://github.com/AlohaSocial/Qt/releases</url>
+      <url type="details">https://github.com/AlohaSocial/Desktop/releases</url>
       <description>
         <p>The first public release of Aloha Social for the desktop.</p>
         <p xml:lang="de">Die erste öffentliche Version von Aloha Social für den Desktop.</p>

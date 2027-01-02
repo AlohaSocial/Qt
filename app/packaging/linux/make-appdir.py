@@ -134,7 +134,7 @@ def write_sources(copied, target):
     sources = {run("dpkg-query", "-W", "-f", "${source:Package}/${source:Version}", package)
                for package in packages}
     lines = ["Aloha Social carries these libraries. Its own source is at",
-             "https://github.com/AlohaSocial/Qt, Qt's at https://download.qt.io.",
+             "https://github.com/AlohaSocial/Desktop, Qt's at https://download.qt.io.",
              "", "From Ubuntu, with the source of each package:", ""]
     lines += [f"  https://launchpad.net/ubuntu/+source/{name}" for name in sorted(sources)]
     target.write_text("\n".join(lines) + "\n", encoding="utf-8")

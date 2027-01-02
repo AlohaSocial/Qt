@@ -13,7 +13,7 @@ namespace aloha::platform {
 /// The Flatpak and AppStream id, the macOS bundle id and the unpackaged Windows AUMID.
 inline constexpr auto kAppId = "com.nextcloud.AlohaSocial";
 /// The source, the issue tracker and the releases.
-inline constexpr auto kRepositoryUrl = "https://github.com/AlohaSocial/Qt";
+inline constexpr auto kRepositoryUrl = "https://github.com/AlohaSocial/Desktop";
 
 /// "1.0.0" — PROJECT_VERSION in the top CMakeLists.txt.
 [[nodiscard]] QString appVersion();

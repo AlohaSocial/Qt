@@ -3,7 +3,9 @@
 ## 1. What this is
 
 Aloha Social for desktop: a native client for the fediverse, built with Qt 6 and
-C++23, for **macOS, Windows and Linux**.
+C++23, distributed for **Windows and Linux**. macOS remains a development and
+testing platform; the separate [native Apple app](https://github.com/AlohaSocial/Apple)
+is the supported macOS client.
 
 It is the same product as [the Apple app](../../Apple/docs/00-overview.md) — the
 same server contract, the same data model, the same six content modes, the same
@@ -35,7 +37,7 @@ one-tap sign-in targets. See [03 §9](03-auth-and-accounts.md).
 
 | Platform | Minimum | Role |
 |---|---|---|
-| macOS | 15.0 (Sequoia), on Apple Silicon | Full feature set. Native menu bar, multi-window. |
+| macOS | 15.0 (Sequoia), on Apple Silicon | Development and testing only; no Qt release package. |
 | Windows | 11 (22H2) | Full feature set. |
 | Linux | the Flatpak anywhere; the AppImage from glibc 2.39 (Ubuntu 24.04, Debian 13, Fedora 40) | Full feature set. X11 and Wayland. |
 
@@ -111,7 +113,7 @@ Everything in [Apple 00 §5](../../Apple/docs/00-overview.md), except as noted i
 - Desktop integration: tray/menu-bar presence, native notifications, system
   media controls, drag-and-drop and file-handler registration, a global compose
   hotkey, URL-scheme and fediverse-link routing.
-- Native packaging and signed in-app updates on all three platforms.
+- Native release packaging for Windows and Linux, with update notifications.
 - Full keyboard access, screen-reader labelling, adjustable text scale, light and
   dark, seven themes.
 - Qt Linguist catalogs, English complete, RTL verified.
