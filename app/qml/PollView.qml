@@ -27,6 +27,11 @@ ColumnLayout {
     readonly property bool hasPoll: root.poll !== undefined && root.poll !== null
     readonly property bool showResults: root.hasPoll && root.poll.showResults
 
+    // Reused timeline rows represent different polls. A result refresh of
+    // the same poll must not discard a choice the reader has not sent yet.
+    readonly property string pollIdentity: root.hasPoll ? String(root.poll.id) : ""
+    onPollIdentityChanged: root.pendingChoices = []
+
     spacing: Theme.s1
 
     Repeater {
