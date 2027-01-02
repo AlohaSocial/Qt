@@ -24,6 +24,7 @@ struct TimelineNarrowing {
     bool onlyMedia = false;
     bool onlyVideo = false;
     bool onlyNews  = false;
+    bool onlyShort = false;
 };
 
 /// G61 — what a profile's list of posts asks for. `exclude_replies`,

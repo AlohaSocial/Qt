@@ -287,6 +287,94 @@ private slots:
         QCOMPARE(session_->source(), QStringLiteral("home"));   // My Feed's own
     }
 
+    void firstShortsVisitBeforeConfigureIsNotLost()
+    {
+        server_->setTimeline({1, 2});
+        server_->setTimelineKind(1, QStringLiteral("short"));
+        server_->setTimelineKind(2, QStringLiteral("video"));
+        network::ApiClient client;
+        client.setNetworkAccessManager(server_.get());
+        client.setApiBase(QUrl(QStringLiteral("https://cloud.example/")));
+        FeedController shorts(models::FeedMode::Shorts, &client);
+        shorts.refresh();
+        QVERIFY(gets(QStringLiteral("/api/v1/timelines/home")).isEmpty());
+        models::ServerCapabilities caps;
+        caps.onlyShortFilter = true;
+        shorts.configure(caps, nullptr, QStringLiteral("fixture-account"), true,
+                         QStringLiteral("home"));
+        QTRY_COMPARE(shorts.model()->rowCount(), 1);
+        QCOMPARE(shorts.model()->statusIdAt(0), QStringLiteral("1"));
+    }
+
+    void shortsAreNarrowedByServerBeforePagination()
+    {
+        // Hundreds of ordinary videos can hide a short beyond the local
+        // search budget, but the server returns the short on the first page.
+        server_->setTimeline(range(1, 260));
+        for (int n = 2; n <= 260; ++n) {
+            server_->setTimelineKind(n, QStringLiteral("video"));
+        }
+        server_->setTimelineKind(1, QStringLiteral("short"));
+        seedAccount([](models::ServerCapabilities& caps) { caps.onlyShortFilter = true; });
+        start();
+        FeedController* shorts = session_->shorts();
+        shorts->refresh();
+        QTRY_COMPARE(shorts->model()->rowCount(), 1);
+        QCOMPARE(shorts->model()->statusIdAt(0), QStringLiteral("1"));
+        bool narrowed = false;
+        for (const auto& request : gets(QStringLiteral("/api/v1/timelines/home"))) {
+            const QUrlQuery query(request.url);
+            if (query.hasQueryItem(QStringLiteral("only_short"))) {
+                narrowed = true;
+                QVERIFY(!query.hasQueryItem(QStringLiteral("only_video")));
+                QCOMPARE(query.queryItemValue(QStringLiteral("only_media")), QStringLiteral("true"));
+            }
+        }
+        QVERIFY(narrowed);
+    }
+
+    void serverShortsPaginationKeepsItsFilter()
+    {
+        server_->setTimeline(range(1, 100));
+        for (int n = 1; n <= 100; ++n) {
+            server_->setTimelineKind(n, n <= 42 ? QStringLiteral("short") : QStringLiteral("video"));
+        }
+        seedAccount([](models::ServerCapabilities& caps) { caps.onlyShortFilter = true; });
+        start();
+        FeedController* shorts = session_->shorts();
+        shorts->refresh();
+        QTRY_COMPARE(shorts->model()->rowCount(), 40);
+        QTRY_VERIFY(!shorts->loading());
+        shorts->loadOlder();
+        QTRY_COMPARE(shorts->model()->rowCount(), 42);
+        QCOMPARE(shorts->model()->statusIdAt(41), QStringLiteral("1"));
+        bool paginated = false;
+        for (const auto& request : gets(QStringLiteral("/api/v1/timelines/home"))) {
+            const QUrlQuery query(request.url);
+            if (query.hasQueryItem(QStringLiteral("only_short")) &&
+                query.hasQueryItem(QStringLiteral("max_id"))) {
+                paginated = true;
+            }
+        }
+        QVERIFY(paginated);
+    }
+
+    void existingAccountLearnsShortCapabilityAndRefreshesAnOpenMode()
+    {
+        server_->setTimeline(range(1, 260));
+        for (int n = 2; n <= 260; ++n) {
+            server_->setTimelineKind(n, QStringLiteral("video"));
+        }
+        server_->setTimelineKind(1, QStringLiteral("short"));
+        seedAccount(); // stored before only_short existed
+        start();
+        FeedController* shorts = session_->shorts();
+        shorts->refresh();
+        QTRY_COMPARE(shorts->model()->rowCount(), 1);
+        QCOMPARE(shorts->model()->statusIdAt(0), QStringLiteral("1"));
+        QVERIFY(shorts->timelineKey().contains(QStringLiteral("server-shorts-v1")));
+    }
+
     // ---- G14: the head, the pill, the gap --------------------------------
 
     void aRefreshDoesNotResetTheList()

@@ -10,9 +10,9 @@ bool FeedSource::serverNarrows(FeedMode mode, const ServerCapabilities& caps)
     case FeedMode::News:   return caps.onlyNewsFilter;
     case FeedMode::Video:  return caps.onlyVideoFilter;
     case FeedMode::Shorts:
-        // only_video narrows the fetch, but the short classification is
-        // still the client's — there is no only_short anywhere. 06 §4.
-        return false;
+        // The current Aloha server can classify before pagination. Older
+        // servers fall back to the client's measurements and tags.
+        return caps.onlyShortFilter;
     case FeedMode::Home:
     case FeedMode::Audio:
         return false;

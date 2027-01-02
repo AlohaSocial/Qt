@@ -213,7 +213,8 @@ QByteArray MockServer::timelinePage(const QUrlQuery& query, int idOffset) const
 {
     const bool numericIds = flavour_ != Flavour::Mastodon43;
     const bool onlyVideo =
-        query.queryItemValue(QStringLiteral("only_video")) == QLatin1String("true");
+        query.queryItemValue(QStringLiteral("only_video")) == QLatin1String("true")
+        || query.queryItemValue(QStringLiteral("only_short")) == QLatin1String("true");
     const int limit = query.hasQueryItem(QStringLiteral("limit"))
                           ? query.queryItemValue(QStringLiteral("limit")).toInt()
                           : 20;
@@ -836,6 +837,11 @@ MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& q
     const bool hasExtensions = flavour_ == Flavour::NextcloudRewritten
                             || flavour_ == Flavour::NextcloudNoRewrite
                             || flavour_ == Flavour::MalformedEntities;
+    if (path == QLatin1String("/api/v2/config")) {
+        return hasExtensions
+            ? Route{200, QByteArrayLiteral(R"({"features":{"shorts":true},"limits":{"short_max_duration":180,"short_max_aspect_ratio":1}})")}
+            : Route{404, QByteArrayLiteral(R"({"error":"Not Found"})")};
+    }
     if (path == QLatin1String("/api/v1/stories/carousel") && hasExtensions && storyPeople_ > 0) {
         QJsonArray stories;
         const QDateTime now = QDateTime::currentDateTimeUtc();
@@ -1108,7 +1114,8 @@ MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& q
             || path == QLatin1String("/api/v1/timelines/public")
             || path == QLatin1String("/api/v1/timelines/interests"))
         && !query.hasQueryItem(QStringLiteral("only_news"))
-        && (hasExtensions || !query.hasQueryItem(QStringLiteral("only_video")))) {
+        && (hasExtensions || (!query.hasQueryItem(QStringLiteral("only_video"))
+                              && !query.hasQueryItem(QStringLiteral("only_short"))))) {
         return worldPage(path, query);
     }
     if (path.startsWith(QLatin1String("/api/v1/timelines/"))) {
@@ -1116,6 +1123,7 @@ MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& q
         // without them answers 422 rather than silently ignoring the filter.
         const bool wantsExtensionFilter =
             query.hasQueryItem(QStringLiteral("only_video"))
+            || query.hasQueryItem(QStringLiteral("only_short"))
             || query.hasQueryItem(QStringLiteral("only_news"));
         if (wantsExtensionFilter && !hasExtensions) {
             return {422, QByteArrayLiteral(R"({"error":"Unknown parameter"})")};
@@ -1123,7 +1131,8 @@ MockServer::Route MockServer::resolve(const QString& rawPath, const QUrlQuery& q
         // Video pages are numbered apart from Home's, so the same row index
         // in Shorts and in Home is never the same post.
         const bool video = query.queryItemValue(QStringLiteral("only_video"))
-                           == QLatin1String("true");
+                           == QLatin1String("true")
+                        || query.queryItemValue(QStringLiteral("only_short")) == QLatin1String("true");
         const QByteArray page = timelinePage(query, video ? 500 : 0);
         QByteArray link;
         if (pageSize_ >= 20) {
@@ -1259,12 +1268,13 @@ MockServer::Route MockServer::worldPage(const QString& path, const QUrlQuery& qu
     };
     const bool onlyMedia = narrowedTo("only_media");
     const bool onlyVideo = narrowedTo("only_video");
+    const bool onlyShort = narrowedTo("only_short");
     sorted.removeIf([&](int n) {
         const QString kind = timelineKinds_.value(n);
         const bool video = kind == QLatin1String("video") || kind == QLatin1String("short");
         const bool media = video || kind == QLatin1String("photo")
                         || kind == QLatin1String("audio");
-        return (onlyVideo && !video) || (onlyMedia && !media);
+        return (onlyShort && kind != QLatin1String("short")) || (onlyVideo && !video) || (onlyMedia && !media);
     });
 
     // TimelineApiController::interests — ranked, and paged by a cursor of

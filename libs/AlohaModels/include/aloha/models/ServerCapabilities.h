@@ -34,6 +34,7 @@ struct ServerCapabilities {
     // Nextcloud Social extensions
     bool onlyMediaFilter = false;
     bool onlyVideoFilter = false;
+    bool onlyShortFilter = false;  // explicit /api/v2/config feature + limits
     bool onlyNewsFilter  = false;
     bool hlsLadder       = false;   // latched on first hls_url sighting
     bool watchPositions  = false;
@@ -64,6 +65,8 @@ struct ServerCapabilities {
     /// off, or restricted them to signed-in readers and nobody is.
     [[nodiscard]] bool feedSourceAvailable(const QString& source, bool signedIn) const;
 
+    /// Aloha advertises its server-side short rule explicitly in /api/v2/config.
+    [[nodiscard]] static bool advertisesShortFilter(const QJsonObject& config);
     static ServerCapabilities fromInstance(const Instance&, const QUrl& apiBase);
     [[nodiscard]] QJsonObject toJson() const;
     static ServerCapabilities fromJson(const QJsonObject&);

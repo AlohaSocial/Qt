@@ -174,6 +174,21 @@ private slots:
                     .toString().contains(QStringLiteral("only_video=true")));
     }
 
+    void shortFilterPassesToEverySource()
+    {
+        const QUrl base(QStringLiteral("https://e/index.php/apps/social/"));
+        const Endpoint::timelines::Narrowing narrow{.onlyMedia = true, .onlyShort = true};
+        for (const Endpoint& endpoint : {Endpoint::timelines::home(narrow),
+                                        Endpoint::timelines::pub(true, narrow),
+                                        Endpoint::timelines::pub(false, narrow),
+                                        Endpoint::timelines::interests(narrow)}) {
+            const QUrlQuery query(endpoint.resolve(base));
+            QCOMPARE(query.queryItemValue(QStringLiteral("only_short")), QStringLiteral("true"));
+            QCOMPARE(query.queryItemValue(QStringLiteral("only_media")), QStringLiteral("true"));
+            QVERIFY(!query.hasQueryItem(QStringLiteral("only_video")));
+        }
+    }
+
     void pagingClampsToTheServersCap()
     {
         // 02 §4 — default 20, cap 50.
@@ -361,6 +376,7 @@ private slots:
         QVERIFY(!caps->collections);
         QVERIFY(!caps->watchPositions);
         QVERIFY(!caps->onlyVideoFilter);
+        QVERIFY(!caps->onlyShortFilter);
         // 06 §9 rule 3 — News is hidden rather than broken.
         QVERIFY(!caps->supportsMode(aloha::models::FeedMode::News));
         QVERIFY(caps->supportsMode(aloha::models::FeedMode::Video));
@@ -380,6 +396,7 @@ private slots:
         QVERIFY(caps->collections);
         QVERIFY(caps->watchPositions);
         QVERIFY(caps->onlyVideoFilter);
+        QVERIFY(caps->onlyShortFilter);
         QVERIFY(caps->supportsMode(aloha::models::FeedMode::News));
     }
 

@@ -122,6 +122,18 @@ QVariantList FeedController::sourceChoices() const
     return sourceChoicesFor(capabilities_, signedIn_);
 }
 
+QString FeedController::cacheKey() const
+{
+    // Do not mix statuses guessed by the old local classifier with the
+    // server's authoritative Shorts classification. Keep "interests" at
+    // the end for the repository's server-ordered cursor handling.
+    QString key = sourceKey(source_);
+    if (mode_ == FeedMode::Shorts && capabilities_.onlyShortFilter) {
+        key.prepend(QStringLiteral("server-shorts-v1:"));
+    }
+    return FeedSource::timelineKey(mode_, key);
+}
+
 void FeedController::startOver()
 {
     ++generation_;
@@ -146,6 +158,8 @@ void FeedController::configure(const models::ServerCapabilities& caps,
     const QString keyBefore = timelineKey_;
     const QString accountBefore = accountId_;
     const bool wasWanted = wanted_;
+    const bool wasConfigured = configured_;
+    configured_ = true;
     frozen_ = frozen;
     capabilities_ = caps;
     repo_         = repo;
@@ -154,7 +168,7 @@ void FeedController::configure(const models::ServerCapabilities& caps,
 
     const QString before = source_;
     source_      = resolveSource(caps, signedIn, preferredSource);
-    timelineKey_ = FeedSource::timelineKey(mode_, sourceKey(source_));
+    timelineKey_ = cacheKey();
     available_   = FeedSource::isAvailable(mode_, caps);
     sparse_      = FeedSource::resultsMayBeSparse(mode_, caps);
     startOver();
@@ -168,7 +182,7 @@ void FeedController::configure(const models::ServerCapabilities& caps,
     if (before != source_) {
         Q_EMIT sourceChanged();
     }
-    if (same && wasWanted) {
+    if (wasWanted && (same || accountBefore == accountId_ || !wasConfigured)) {
         refresh();
     }
 }
@@ -179,7 +193,7 @@ void FeedController::setSource(const QString& source)
         return;
     }
     source_ = source;
-    timelineKey_ = FeedSource::timelineKey(mode_, sourceKey(source_));
+    timelineKey_ = cacheKey();
     startOver();
     // Never another source's posts under this one's name.
     model_.setStatuses({});
@@ -190,6 +204,7 @@ void FeedController::setSource(const QString& source)
 
 void FeedController::clear()
 {
+    configured_ = false;
     startOver();
     model_.setStatuses({});
     setState(false, {});
@@ -216,10 +231,12 @@ Endpoint FeedController::endpoint() const
 {
     Endpoint::timelines::Narrowing narrowing;
     // Only ever sent where the capability probe found them — 06 §2.
-    narrowing.onlyMedia = mode_ == FeedMode::Photos && capabilities_.onlyMediaFilter;
+    const bool serverShorts = mode_ == FeedMode::Shorts && capabilities_.onlyShortFilter;
+    narrowing.onlyMedia = serverShorts || (mode_ == FeedMode::Photos && capabilities_.onlyMediaFilter);
+    narrowing.onlyShort = serverShorts;
     narrowing.onlyNews  = mode_ == FeedMode::News   && capabilities_.onlyNewsFilter;
     narrowing.onlyVideo = (mode_ == FeedMode::Video || mode_ == FeedMode::Shorts)
-                       && capabilities_.onlyVideoFilter;
+                       && !serverShorts && capabilities_.onlyVideoFilter;
     return sourceEndpoint(source_, narrowing);
 }
 
@@ -236,6 +253,13 @@ void FeedController::showCache(const std::optional<QSet<QString>>& changed)
 
 void FeedController::refresh()
 {
+    // "Connected" can be emitted before the account's feeds are wired.
+    // Remember the first visit rather than querying with an empty cache
+    // key or the previous account's capabilities.
+    if (!configured_) {
+        wanted_ = true;
+        return;
+    }
     if (!available_) {
         return;
     }
