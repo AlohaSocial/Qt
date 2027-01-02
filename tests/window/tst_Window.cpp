@@ -1097,7 +1097,7 @@ private slots:
         auto* tip = button->findChild<QObject*>(QStringLiteral("accountIdentityToolTip"));
         QVERIFY(tip != nullptr);
 
-        QTest::mouseMove(app_->window, WindowApp::centre(button));
+        QTest::mouseMove(app_->window, WindowApp::settledCentre(button));
         QTRY_VERIFY(tip->property("opened").toBool());
         const QString tooltip = tip->property("text").toString();
         QVERIFY(tooltip.contains(name));
@@ -1137,6 +1137,35 @@ private slots:
         button->forceActiveFocus();
         QTest::keyClick(app_->window, Qt::Key_Return);
         QTRY_VERIFY(app_->named(name + u' ' + fullHandle, QAccessible::MenuItem) != nullptr);
+    }
+
+    /// The sidebar over a narrow window: a click in it is not also one on the
+    /// post that lies under it.
+    void aClickInTheDrawerStaysThere_data()
+    {
+        QTest::addColumn<QString>("name");
+        QTest::newRow("a mode") << QStringLiteral("Lists");
+        QTest::newRow("the account") << QStringLiteral("alice @alice@cloud.example, account menu");
+    }
+
+    void aClickInTheDrawerStaysThere()
+    {
+        QFETCH(QString, name);
+        start({.size = {480, 760}});
+        QList<models::Status> posts;
+        for (int i = 0; i < 20; ++i) {
+            posts.append(post(QString::number(i + 1)));
+        }
+        show(posts);
+        QQuickItem* toggle = app_->named(QStringLiteral("Show sidebar"), QAccessible::PushButton);
+        QVERIFY(toggle != nullptr);
+        app_->click(toggle);
+        QTRY_VERIFY(app_->item(QStringLiteral("sidebar"))->isVisible());
+        QQuickItem* inside = app_->named(name);
+        QVERIFY(inside != nullptr);
+        app_->click(inside);
+        QTest::qWait(100);
+        QVERIFY(app_->thread.focusedStatusId().isEmpty());
     }
 
     /// The first screen: what this is, and three ways to start.

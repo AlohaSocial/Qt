@@ -289,6 +289,8 @@ Rectangle {
             Accessible.description: [accountStatus, root.app.syncText].filter(Boolean).join(", ")
             HoverHandler { id: accountHover; cursorShape: Qt.PointingHandCursor }
             TapHandler {
+                // Keeps the click: in the drawer it would reach the post below.
+                gesturePolicy: TapHandler.ReleaseWithinBounds
                 onTapped: accountMenu.visible ? accountMenu.close() : root.openAccountMenu()
             }
             KeyboardPress { onPressed: accountMenu.visible ? accountMenu.close() : root.openAccountMenu() }

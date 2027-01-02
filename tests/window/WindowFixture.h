@@ -411,10 +411,10 @@ public:
     {
         return i->mapToScene(QPointF(i->width() / 2, i->height() / 2)).toPoint();
     }
-    void click(const QQuickItem* i, Qt::MouseButton button = Qt::LeftButton)
+    /// The middle of `i` once the layouts are done: what has just been shown
+    /// still stands at 0, 0.
+    static QPoint settledCentre(const QQuickItem* i)
     {
-        // Where it is once the layouts are done: what has just been shown
-        // still stands at 0, 0.
         QPoint at = centre(i);
         for (int still = 0, tries = 0; still < 2 && tries < 100; ++tries) {
             QTest::qWait(20);
@@ -422,6 +422,11 @@ public:
             still = now == at ? still + 1 : 0;
             at = now;
         }
+        return at;
+    }
+    void click(const QQuickItem* i, Qt::MouseButton button = Qt::LeftButton)
+    {
+        const QPoint at = settledCentre(i);
         QTest::mouseClick(i->window(), button, {}, at);
     }
     /// Whether the middle of `i` is really `i` (or part of it): nothing
