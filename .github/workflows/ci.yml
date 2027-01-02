@@ -110,6 +110,29 @@ jobs:
         run: cmake --build build -- -k 0
       - name: Test
         run: ctest --test-dir build --output-on-failure -j 4
+      - name: Capture the post detail panel states
+        if: matrix.lint
+        env:
+          QT_QPA_PLATFORM: offscreen
+          ALOHA_LOOK: adwaita
+          LC_ALL: C.UTF-8
+          ALOHA_WINDOW_SHOTS: ${{ runner.temp }}/post-detail-panel
+        run: |
+          build/bin/tst_AlohaWindow aPostOpensAtEveryWidth:1280
+          test -s "$ALOHA_WINDOW_SHOTS/adwaita-list-1280.png"
+          test -s "$ALOHA_WINDOW_SHOTS/adwaita-thread-1280.png"
+          test -s "$ALOHA_WINDOW_SHOTS/adwaita-thread-closed-1280.png"
+      - name: Keep the post detail panel pictures
+        if: matrix.lint && success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-post-detail-panel
+          path: |
+            ${{ runner.temp }}/post-detail-panel/adwaita-list-1280.png
+            ${{ runner.temp }}/post-detail-panel/adwaita-thread-1280.png
+            ${{ runner.temp }}/post-detail-panel/adwaita-thread-closed-1280.png
+          if-no-files-found: error
+          retention-days: 7
       - name: Test the video surface on a real OpenGL
         if: matrix.mpv == 'ON' && !cancelled()
         env:

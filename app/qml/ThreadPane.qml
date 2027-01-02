@@ -45,7 +45,10 @@ Item {
             implicitHeight: Theme.headerHeight
             color: Theme.background
             // On GNOME the header is the title bar and is always there.
-            visible: root.thread.count > 0 || Theme.headerBar || root.showsBack
+            // A pending or failed request must remain dismissible on wide
+            // non-GNOME windows, even before the first post arrives.
+            visible: root.thread.count > 0 || root.thread.loading || root.thread.error.length > 0
+                     || Theme.headerBar || root.showsBack
             HeaderBarArea { anchors.fill: parent }
             Rectangle {
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
