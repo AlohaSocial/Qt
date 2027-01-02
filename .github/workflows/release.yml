@@ -46,6 +46,104 @@ jobs:
           fi
           echo "version=$version" >>"$GITHUB_OUTPUT"
 
+  macos:
+    # Apple Silicon only: Homebrew no longer supports Intel, and libmpv is from there.
+    name: macOS
+    needs: version
+    runs-on: macos-15
+    timeout-minutes: 75
+    env:
+      DMG: AlohaSocial-${{ needs.version.outputs.version }}-macos-arm64.dmg
+      # Homebrew's libmpv runs on the system it was built for, and later.
+      MACOS_MINIMUM: "15.0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install libmpv, OpenSSL and ninja
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: |
+          # openssl@4 is the one FFmpeg brings, so the package has it once.
+          for formula in mpv openssl@4 ninja; do
+            brew list "$formula" >/dev/null 2>&1 || brew install --quiet "$formula"
+          done
+          echo "OPENSSL_ROOT_DIR=$(brew --prefix openssl@4)" >>"$GITHUB_ENV"
+      # Not in the default folder: that is ../Qt, which for a repository of this
+      # name is the checkout itself, and the cache would bring back old sources.
+      - name: Install Qt
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
+        with:
+          version: ${{ env.QT_VERSION }}
+          modules: ${{ env.QT_MODULES }}
+          cache: true
+          dir: ${{ runner.temp }}
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOS_MINIMUM" \
+            -DALOHA_BUILD_TESTS=OFF \
+            -DALOHA_UPDATE_CHECK=ON
+          cmake --build build
+      - name: Unlock the signing identity
+        if: github.ref_type == 'tag'
+        env:
+          CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+          KEY: ${{ secrets.MACOS_NOTARY_KEY }}
+          KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
+          ISSUER: ${{ secrets.MACOS_NOTARY_ISSUER }}
+        run: |
+          if [ -z "$CERTIFICATE" ]; then
+            echo "::warning::No signing certificate: the disk image is not signed."
+            exit 0
+          fi
+          keychain=$RUNNER_TEMP/signing.keychain-db
+          password=$(openssl rand -hex 24)
+          echo "$CERTIFICATE" | base64 --decode >"$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 7200 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" \
+            -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          rm "$RUNNER_TEMP/certificate.p12"
+          echo "CODESIGN_IDENTITY=$IDENTITY" >>"$GITHUB_ENV"
+          if [ -n "$KEY" ]; then
+            echo "$KEY" | base64 --decode >"$RUNNER_TEMP/notary.p8"
+            {
+              echo "NOTARY_KEY=$RUNNER_TEMP/notary.p8"
+              echo "NOTARY_KEY_ID=$KEY_ID"
+              echo "NOTARY_ISSUER=$ISSUER"
+            } >>"$GITHUB_ENV"
+          fi
+      - name: Package
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: app/packaging/macos/package.sh build "$DMG"
+      - name: Start the packaged app
+        run: |
+          home=$(mktemp -d)
+          mkdir "$home/image"
+          hdiutil attach -quiet -nobrowse -readonly -mountpoint "$home/image" "$DMG"
+          HOME=$home CFFIXED_USER_HOME=$home \
+            "$home/image/Aloha Social.app/Contents/MacOS/alohasocial" --screenshot "$home/app.png"
+          test -s "$home/app.png"
+      - name: Forget the signing identity
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/notary.p8"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-macos
+          path: ${{ env.DMG }}
+          if-no-files-found: error
+
   windows:
     name: Windows (${{ matrix.arch }})
     needs: version
@@ -371,7 +469,7 @@ jobs:
   draft:
     name: Draft release
     if: github.event_name == 'push' && github.ref_type == 'tag'
-    needs: [windows, appimage, flatpak]
+    needs: [macos, windows, appimage, flatpak]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

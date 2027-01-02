@@ -358,8 +358,9 @@ can.
   flow, the Nextcloud Desktop server list, mode selection.
 - P9.2 Safety: the report flow with instance rules, block/mute/domain-block
   management, the account-removal path, the moderator screens.
-- P9.3 Packaging: Windows installer and zip, Flatpak, AppImage. *Built by
-  `release.yml`; Flathub is open. macOS is development/CI only.*
+- P9.3 Packaging: Windows installer and zip, Flatpak, AppImage, and the macOS
+  DMG as a CI artifact. *Built by `release.yml`; Flathub is open. Official
+  macOS downloads are provided by the native Apple app.*
 - P9.4 Signing infrastructure: certificates in CI. *The workflow signs once the
   secrets exist; none does yet.*
 - P9.5 The notice that a newer version exists, compiled out where something else

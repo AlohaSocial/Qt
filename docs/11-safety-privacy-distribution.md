@@ -230,16 +230,17 @@ whole section rather than showing empty lists to everybody else.
 | Linux (x86_64 and aarch64) | A Flatpak bundle | An AppImage, and a source build for distribution packagers |
 
 `.github/workflows/release.yml` builds them by hand, on a pull request that
-touches them, and on a tag `v1.2.3`. A tag also makes a **draft** release with
-all of them and `SHA256SUMS`; a person tries it and publishes it. Nothing
+touches them, and on a tag `v1.2.3`. The workflow also builds and smoke-tests the existing macOS
+DMG and keeps it as an Actions artifact. A tag makes a **draft** release with the
+Windows and Linux packages and `SHA256SUMS`; a person tries it and publishes it. Nothing
 publishes by itself. Flathub is not set up. Microsoft Store packages are
 prepared separately as described below; the Store listing still requires
 manual acceptance.
 
 The scripts are in `app/packaging/`, and each fails rather than ship a package
-that needs something from the machine it was built on. Qt macOS builds are
-retained for development and CI only; release artifacts are Windows and
-Linux. For macOS, use the [native Apple app](https://github.com/AlohaSocial/Apple).
+that needs something from the machine it was built on. Qt macOS builds,
+packaging and smoke tests are retained, but official Qt release downloads are
+Windows and Linux only. For macOS, use the [native Apple app](https://github.com/AlohaSocial/Apple).
 
 ### Microsoft Store (manual submission)
 
@@ -291,7 +292,10 @@ available. No certificate, account or listing was created by these scripts.
 *As built:* a tag signs the Windows app and installer with
 `WINDOWS_CERTIFICATE` (a .pfx in base64) and
 `WINDOWS_CERTIFICATE_PASSWORD`, when configured. Without them the direct
-Windows packages are unsigned and SmartScreen warns. What follows is the target.
+Windows packages are unsigned and SmartScreen warns. The existing macOS DMG
+build can still sign and notarise its CI artifact when the macOS signing
+secrets are configured; it is not a public release download. What follows is
+the target.
 - **Windows**: an EV or OV code-signing certificate on a hardware token or in an
   HSM, invoked through Azure Trusted Signing or `signtool` in CI. An unsigned
   Windows build triggers SmartScreen and is not shipped.

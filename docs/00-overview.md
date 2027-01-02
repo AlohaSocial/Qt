@@ -37,7 +37,7 @@ one-tap sign-in targets. See [03 §9](03-auth-and-accounts.md).
 
 | Platform | Minimum | Role |
 |---|---|---|
-| macOS | 15.0 (Sequoia), on Apple Silicon | Development and testing only; no Qt release package. |
+| macOS | 15.0 (Sequoia), on Apple Silicon | Development, testing and CI DMG artifact; no official Qt release download. |
 | Windows | 11 (22H2) | Full feature set. |
 | Linux | the Flatpak anywhere; the AppImage from glibc 2.39 (Ubuntu 24.04, Debian 13, Fedora 40) | Full feature set. X11 and Wayland. |
 

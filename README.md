@@ -6,7 +6,8 @@
 **Aloha Social and the fediverse in one calm, fast, native desktop app for Windows and Linux.**
 
 For macOS, use the separate [native Apple app](https://github.com/AlohaSocial/Apple).
-This repository does not publish macOS release packages.
+macOS builds remain available as CI artifacts, but this repository does not
+publish them as official desktop release downloads.
 
 Sign in to Aloha Social (via Nextcloud), Mastodon or another Fediverse server
 with a compatible Mastodon API. Explore text, photos, video, shorts, audio and
@@ -173,8 +174,9 @@ and the relevant Nextcloud apps enabled, it can do more:
 
 ## Build it
 
-The public release targets Linux and Windows. macOS remains a development and
-CI test platform; it is not a distributed Qt build.
+The public release targets Linux and Windows. The macOS Qt build and DMG remain
+available for development and CI testing; the native Apple app is the official
+macOS distribution.
 
 You need Qt 6.8 or newer (Qt Quick, Quick Controls, SVG, Multimedia, WebSockets,
 Network, Sql, Shader Tools and Linguist Tools, and DBus on Linux), CMake 3.28+,
@@ -208,7 +210,7 @@ Want to change something? [CONTRIBUTING.md](CONTRIBUTING.md) is one page.
 ## Status
 
 The Qt desktop app is distributed for Windows and Linux. Development and CI
-retain macOS builds for testing only; the native Apple app is the macOS product.
+retain macOS builds and DMG artifacts; the native Apple app is the macOS product.
 Every change is built and tested on Linux, Windows and macOS against a mock
 server. Sign-in goes to Windows Credential Manager and the Secret Service
 (GNOME Keyring, KDE Wallet, KeePassXC); the Secret Service is tested against a
