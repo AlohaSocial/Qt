@@ -21,6 +21,10 @@ env:
   QT_CURRENT: 6.10.3
   QT_MODULES: qtwebsockets qtmultimedia qtshadertools
   QT_QPA_PLATFORM: offscreen
+  # Only test CI uses the compiler cache; release packaging remains unchanged.
+  SCCACHE_GHA_ENABLED: "true"
+  SCCACHE_GHA_VERSION: aloha-qt-ci-v1
+  SCCACHE_IGNORE_SERVER_IO_ERROR: "1"
 
 jobs:
   checks:
@@ -88,12 +92,20 @@ jobs:
           modules: ${{ env.QT_MODULES }}
           cache: true
           dir: ${{ runner.temp }}
+      # A missing cache or unavailable service must not prevent a normal build.
+      - name: Set up compiler cache
+        id: compiler-cache
+        continue-on-error: true
+        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+        with:
+          version: "v0.23.0"
       - name: Configure
         run: >
           cmake -S . -B build -G Ninja
           -DCMAKE_BUILD_TYPE=RelWithDebInfo
           -DALOHA_WARNINGS_AS_ERRORS=ON
           -DALOHA_WITH_MPV=${{ matrix.mpv }}
+          ${{ steps.compiler-cache.outcome == 'success' && '-DCMAKE_CXX_COMPILER_LAUNCHER=sccache' || '' }}
       - name: Build
         run: cmake --build build -- -k 0
       - name: Test
@@ -177,6 +189,13 @@ jobs:
           app/packaging/windows/fetch-openssl.ps1 -Destination $root -Download "$PWD/openssl-download"
           "OPENSSL_ROOT_DIR=$($root -replace '\\', '/')/x64" | Out-File -Append $env:GITHUB_ENV
           "$root\x64\bin" | Out-File -Append $env:GITHUB_PATH
+      # A missing cache or unavailable service must not prevent a normal build.
+      - name: Set up compiler cache
+        id: compiler-cache
+        continue-on-error: true
+        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+        with:
+          version: "v0.23.0"
       - name: Configure
         shell: pwsh
         # Warnings are not errors here yet: MSVC has not been this code's
@@ -185,6 +204,8 @@ jobs:
           cmake -S . -B build -G Ninja
           -DCMAKE_BUILD_TYPE=RelWithDebInfo
           -DCMAKE_CXX_COMPILER=cl
+          ${{ steps.compiler-cache.outcome == 'success' && '-DCMAKE_CXX_COMPILER_LAUNCHER=sccache' || '' }}
+          ${{ steps.compiler-cache.outcome == 'success' && '-DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded' || '' }}
       - name: Build
         shell: pwsh
         run: cmake --build build -- -k 0
@@ -258,12 +279,20 @@ jobs:
           modules: ${{ env.QT_MODULES }}
           cache: true
           dir: ${{ runner.temp }}
+      # A missing cache or unavailable service must not prevent a normal build.
+      - name: Set up compiler cache
+        id: compiler-cache
+        continue-on-error: true
+        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+        with:
+          version: "v0.23.0"
       - name: Configure
         run: >
           cmake -S . -B build -G Ninja
           -DCMAKE_BUILD_TYPE=RelWithDebInfo
           -DALOHA_WARNINGS_AS_ERRORS=ON
           -DALOHA_WITH_MPV=OFF
+          ${{ steps.compiler-cache.outcome == 'success' && '-DCMAKE_CXX_COMPILER_LAUNCHER=sccache' || '' }}
       - name: Build
         run: cmake --build build -- -k 0
       - name: Test
