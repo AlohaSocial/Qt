@@ -3,9 +3,11 @@
 // menu, the keyboard, a screen reader, and what other people write in it.
 #include "WindowFixture.h"
 
+#include <QImage>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QPointer>
 #include <QWheelEvent>
 #include <algorithm>
 
@@ -843,6 +845,38 @@ private slots:
         QVERIFY2(WindowApp::accessibleName(row).contains(QStringLiteral("Filtered: films")),
                  qPrintable(WindowApp::accessibleName(row)));
         QVERIFY(!WindowApp::accessibleName(row).contains(QStringLiteral("the ending")));
+    }
+
+    void closingMediaViewerReleasesTheOriginalPicture()
+    {
+        start();
+        QTemporaryDir images;
+        QVERIFY(images.isValid());
+        QImage photo(4096, 3072, QImage::Format_RGB32);
+        photo.fill(Qt::blue);
+        const QString path = images.filePath(QStringLiteral("original.png"));
+        QVERIFY(photo.save(path));
+        photo = {};
+        const QString url = QString::fromLatin1(QUrl::fromLocalFile(path).toEncoded());
+        const QString open = QStringLiteral(
+            "mediaViewer.show([{url: '%1', description: 'Photo', isVideo: false, animated: false}], 0, 'Bob')")
+            .arg(url);
+        QObject* loader = app_->window->findChild<QObject*>(QStringLiteral("mediaViewerPictureLoader"));
+        QVERIFY(loader != nullptr);
+        for (int visit = 0; visit < 2; ++visit) {
+            app_->eval(open);
+            QTRY_VERIFY(loader->property("item").value<QObject*>() != nullptr);
+            QPointer<QObject> picture = loader->property("item").value<QObject*>();
+            QTRY_COMPARE(picture->property("status").toInt(), 1); // Image.Ready
+            QCOMPARE(picture->property("sourceSize").toSize(), QSize(4096, 3072));
+            QCOMPARE(picture->property("cache").toBool(), false);
+
+            app_->eval(QStringLiteral("mediaViewer.close()"));
+            QTRY_VERIFY(loader->property("item").value<QObject*>() == nullptr);
+            QTRY_VERIFY(picture.isNull());
+            QCOMPARE(app_->eval(QStringLiteral("mediaViewer.attachments.length")).toInt(), 0);
+            QVERIFY(app_->eval(QStringLiteral("mediaViewer.authorName")).toString().isEmpty());
+        }
     }
 
     void escapeClosesTheTopLayerFirst()
