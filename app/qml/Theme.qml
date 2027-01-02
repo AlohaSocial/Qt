@@ -55,6 +55,8 @@ QtObject {
     /// One height for every column's header, so neighbouring headers line
     /// up — and on GNOME they are the window's title bar.
     readonly property int headerHeight: Theme.bridge.toolbarHeight
+    /// Space occupied by the interactive edge of a client-drawn window frame.
+    readonly property int windowResizeGrip: 6
 
     // The sidebar row, as each platform draws a navigation list: AppKit's
     // source list, WinUI's NavigationView, GTK's .navigation-sidebar,

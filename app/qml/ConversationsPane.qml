@@ -140,6 +140,10 @@ Item {
                 objectName: "conversationMessages"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                // In a client-drawn window the resize grip is on top of
+                // the rightmost pixels. Keep the actual scrollbar thumb
+                // clear of it, where it can be dragged instead of resizing.
+                Layout.rightMargin: Theme.headerBar ? Theme.windowResizeGrip : 0
                 clip: true
                 spacing: Theme.s2
                 // Start with the newest index at the bottom instead of jumping

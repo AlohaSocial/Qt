@@ -370,7 +370,13 @@ private slots:
         QTRY_VERIFY(messages->property("atYEnd").toBool());
         chat->setDraft(QStringLiteral("A reply"));
         QTRY_VERIFY(messages->property("atYEnd").toBool());
+        const QSizeF beforeResize = messages->size();
         app_->window->resize(760, 700);
+        // The window's native size changes immediately, but the QML layout
+        // is polished asynchronously. atYEnd may still describe the old
+        // viewport, and its scrollbar can still be outside the new window.
+        QTRY_VERIFY(messages->width() < beforeResize.width()
+                    && messages->height() < beforeResize.height());
         QTRY_VERIFY(messages->property("atYEnd").toBool());
 
         // Scrollbar drags write contentY without necessarily emitting
@@ -379,9 +385,16 @@ private slots:
         auto* bar = messages->findChild<QQuickItem*>(QStringLiteral("conversationMessageScrollBar"));
         QVERIFY(bar != nullptr);
         QTRY_VERIFY(bar->width() > 0 && bar->height() > 0);
-        const auto thumb = bar->mapToScene(QPointF(bar->width() / 2,
-                                                   bar->height() - bar->width() / 2)).toPoint();
+        auto* slider = bar->property("contentItem").value<QQuickItem*>();
+        QVERIFY(slider != nullptr);
+        const auto thumbCenter = [slider] {
+            return slider->mapToScene(QPointF(slider->width() / 2, slider->height() / 2)).toPoint();
+        };
+        QTRY_VERIFY(slider->width() > 0 && slider->height() > 0);
+        QTRY_VERIFY(QRect(QPoint{}, app_->window->size()).contains(thumbCenter()));
+        const auto thumb = thumbCenter();
         const auto older = thumb - QPoint(0, qRound(bar->height() / 3));
+        QVERIFY(QRect(QPoint{}, app_->window->size()).contains(older));
         QTest::mouseMove(app_->window, thumb);
         QTest::mousePress(app_->window, Qt::LeftButton, Qt::NoModifier, thumb);
         QVERIFY(bar->property("pressed").toBool());
