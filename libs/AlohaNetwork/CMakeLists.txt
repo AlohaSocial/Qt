@@ -45,3 +45,11 @@ aloha_test(tst_AlohaNetwork
 aloha_test(tst_AlohaServerDirectory
     SOURCES tests/tst_ServerDirectory.cpp
     LINK AlohaNetwork)
+
+if(TARGET tst_AlohaServerDirectory)
+    # QFINDTESTDATA depends on source filenames which distro reproducibility flags
+    # can remap. Embed the canonical signed vectors; rcc tracks fixture changes.
+    qt_add_resources(tst_AlohaServerDirectory "directory_test_vectors" PREFIX "/test-data"
+        BASE ${CMAKE_SOURCE_DIR}/libs/AlohaNetwork/tests/data
+        FILES ${CMAKE_SOURCE_DIR}/libs/AlohaNetwork/tests/data/directory-vectors.json)
+endif()

@@ -1,0 +1,30 @@
+#!/usr/bin/make -f
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+
+ifneq (,$(filter nocheck,$(DEB_BUILD_OPTIONS) $(DEB_BUILD_PROFILES)))
+ALOHA_TESTS = OFF
+# dh_auto_test honours DEB_BUILD_OPTIONS; keep profile and option consistent.
+export DEB_BUILD_OPTIONS := $(DEB_BUILD_OPTIONS) nocheck
+else
+ALOHA_TESTS = ON
+endif
+
+%:
+	dh $@ --buildsystem=cmake+ninja
+
+override_dh_auto_configure:
+	dh_auto_configure -- \
+		-DALOHA_BUILD_TESTS=$(ALOHA_TESTS) \
+		-DALOHA_WITH_MPV=ON \
+		-DALOHA_UPDATE_CHECK=OFF
+
+override_dh_auto_test:
+ifeq ($(ALOHA_TESTS),ON)
+	# No real accounts or host keyring; native tests use private mock services.
+	xvfb-run -a dbus-run-session -- dh_auto_test
+endif
+
+override_dh_auto_install:
+	dh_auto_install --destdir=debian/aloha-social

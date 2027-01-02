@@ -1,0 +1,86 @@
+Source: aloha-social
+Section: net
+Priority: optional
+Maintainer: Benedikt Schächner <benedikt.schaechner@web.de>
+Build-Depends:
+ debhelper-compat (= 13),
+ cmake (>= 3.28),
+ ninja-build,
+ libmpv-dev,
+ libssl-dev (>= 3.0),
+ qt6-base-dev (>= 6.8),
+ qt6-base-private-dev (>= 6.8) <!nocheck>,
+ qt6-declarative-dev (>= 6.8),
+ qt6-l10n-tools (>= 6.8),
+ qt6-multimedia-dev (>= 6.8),
+ qt6-shadertools-dev (>= 6.8),
+ qt6-svg-dev (>= 6.8),
+ qt6-tools-dev (>= 6.8),
+ qt6-websockets-dev (>= 6.8),
+ dbus-daemon <!nocheck>,
+ fonts-dejavu-core <!nocheck>,
+ libgl1-mesa-dri <!nocheck>,
+ libqt6sql6-sqlite <!nocheck>,
+ qt6-image-formats-plugins <!nocheck>,
+ qt6-svg-plugins <!nocheck>,
+ qml6-module-qt-labs-qmlmodels <!nocheck>,
+ qml6-module-qtcore <!nocheck>,
+ qml6-module-qtmultimedia <!nocheck>,
+ qml6-module-qtqml <!nocheck>,
+ qml6-module-qtqml-models <!nocheck>,
+ qml6-module-qtqml-workerscript <!nocheck>,
+ qml6-module-qtquick <!nocheck>,
+ qml6-module-qtquick-controls <!nocheck>,
+ qml6-module-qtquick-dialogs <!nocheck>,
+ qml6-module-qtquick-layouts <!nocheck>,
+ qml6-module-qtquick-shapes <!nocheck>,
+ qml6-module-qtquick-templates <!nocheck>,
+ qml6-module-qtquick-window <!nocheck>,
+ qt6-qpa-plugins <!nocheck>,
+ python3 <!nocheck>,
+ xauth <!nocheck>,
+ xvfb <!nocheck>,
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://aloha.social/
+Vcs-Browser: https://github.com/AlohaSocial/Desktop
+Vcs-Git: https://github.com/AlohaSocial/Desktop.git
+Testsuite: autopkgtest
+
+Package: aloha-social
+Architecture: amd64 arm64
+Depends:
+ ${shlibs:Depends},
+ ${misc:Depends},
+ ca-certificates,
+ libqt6sql6-sqlite,
+ qml6-module-qt-labs-qmlmodels,
+ qml6-module-qtcore,
+ qml6-module-qtmultimedia,
+ qml6-module-qtqml,
+ qml6-module-qtqml-models,
+ qml6-module-qtqml-workerscript,
+ qml6-module-qtquick,
+ qml6-module-qtquick-controls,
+ qml6-module-qtquick-dialogs,
+ qml6-module-qtquick-layouts,
+ qml6-module-qtquick-shapes,
+ qml6-module-qtquick-templates,
+ qml6-module-qtquick-window,
+ qt6-image-formats-plugins,
+ qt6-qpa-plugins,
+ qt6-svg-plugins,
+ qt6-wayland,
+Recommends:
+ default-dbus-session-bus | dbus-session-bus,
+ hicolor-icon-theme,
+ libgl1-mesa-dri,
+ xdg-utils,
+Description: desktop client for Aloha Social and the Fediverse
+ Aloha Social provides a native Qt desktop client for Aloha Social (via
+ Nextcloud), Mastodon and other Fediverse servers with a compatible Mastodon
+ API. Read timelines, browse photos, videos and shorts, post, reply and
+ exchange messages. Available features depend on the connected server.
+ .
+ The client includes desktop notifications, secure credential storage
+ where the desktop offers a keyring, and optional focus controls.

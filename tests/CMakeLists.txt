@@ -40,6 +40,16 @@ if(TARGET tst_AlohaRelease)
         ALOHA_METAINFO="${CMAKE_SOURCE_DIR}/app/packaging/linux/com.nextcloud.AlohaSocial.metainfo.xml")
 endif()
 
+# Screenshot tooling must wait for a real exposed framebuffer, report a
+# failed write, and stop if a window never becomes exposed.
+aloha_test(tst_AlohaScreenshotCapture
+    SOURCES tst_ScreenshotCapture.cpp
+    LINK Qt6::Quick)
+if(TARGET tst_AlohaScreenshotCapture)
+    set_tests_properties(tst_AlohaScreenshotCapture PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+endif()
+
 # The pages themselves, without a screen, against the mock server.
 aloha_test(tst_AlohaPages
     SOURCES tst_Pages.cpp
@@ -65,6 +75,11 @@ aloha_test(tst_AlohaWindow
     LINK AlohaUI AlohaPlatform AlohaStore AlohaNetwork AlohaMedia AlohaDesign
          Qt6::Quick Qt6::QuickControls2 Qt6::Widgets)
 if(TARGET tst_AlohaWindow)
+    # QFINDTESTDATA depends on source filenames which distro reproducibility flags
+    # can remap. Embed the canonical signed vectors; rcc tracks fixture changes.
+    qt_add_resources(tst_AlohaWindow "directory_test_vectors" PREFIX "/test-data"
+        BASE ${CMAKE_SOURCE_DIR}/libs/AlohaNetwork/tests/data
+        FILES ${CMAKE_SOURCE_DIR}/libs/AlohaNetwork/tests/data/directory-vectors.json)
     if(Qt6_VERSION VERSION_LESS 6.10)
         target_link_libraries(tst_AlohaWindow PRIVATE Qt6::GuiPrivate)
     endif()

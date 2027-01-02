@@ -300,8 +300,8 @@ private Q_SLOTS:
 
     void aServerFromTheDirectoryIsShownInFull()
     {
-        QFile file(QFINDTESTDATA("../../AlohaNetwork/tests/data/directory-vectors.json"));
-        QVERIFY(file.open(QIODevice::ReadOnly));
+        QFile file(QStringLiteral(":/test-data/directory-vectors.json"));
+        QVERIFY2(file.open(QIODevice::ReadOnly), qPrintable(file.errorString()));
         const QJsonObject vectors = QJsonDocument::fromJson(file.readAll()).object();
         const auto vector = [&vectors](const char* name) {
             return vectors.value(QLatin1String(name)).toString();

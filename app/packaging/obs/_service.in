@@ -1,0 +1,6 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Produced from the exact release commit by release.py. OBS verifies the
+     uploaded, immutable sources instead of downloading or tracking main. -->
+<services>
+  @SERVICES@
+</services>

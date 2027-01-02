@@ -17,7 +17,7 @@ Item {
     readonly property int radius: 12
     readonly property bool windowed: root.hostWindow !== null
                                      && root.hostWindow.visibility === Window.Windowed
-    readonly property int grip: 6
+    readonly property int grip: Theme.windowResizeGrip
 
     Rectangle {
         anchors.fill: parent

@@ -1,0 +1,5 @@
+aloha-social (1.0.0-1) UNRELEASED; urgency=medium
+
+  * Initial native Debian package for Aloha Social Desktop.
+
+ -- Benedikt Schächner <benedikt.schaechner@web.de>  Sat, 02 Jan 2027 11:00:00 +0100

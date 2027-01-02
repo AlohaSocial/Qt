@@ -79,6 +79,26 @@ The edge channel is a preview, not a stable release. See the
 The app tells you when there is a newer version; you download it yourself. The Flatpak
 does not look for new versions, so check the releases page now and then.
 
+### Native Linux packages
+
+DEB and RPM packaging and an Open Build Service release workflow are also
+provided for Debian 13, Ubuntu 26.04, Fedora 44, openSUSE Tumbleweed and
+openSUSE Leap 16.0 (amd64/x86_64 and arm64/aarch64). These are CI test
+targets, **not an announcement that packages have been published**. Check
+the successful package build and install-test artifacts for your exact
+distribution and architecture before use. Ubuntu 24.04's distribution Qt
+version is below the project's Qt 6.8 minimum; use the existing AppImage or
+Flatpak there.
+
+The [native Linux maintainer guide](docs/native-linux-obs.md) explains how
+to build and verify the packages, configure the signed OBS repositories,
+and enable release automation. Once a matching repository is actually
+published and its signing key is verified and installed, the usual
+`sudo apt install aloha-social`, `sudo dnf install aloha-social` or
+`sudo zypper install aloha-social` commands will work; the system package
+manager also handles updates. No third-party repository is added silently.
+
+
 ## Native on Windows, GNOME and KDE Plasma
 
 The posts look the same everywhere. Everything around them is your desktop's own:

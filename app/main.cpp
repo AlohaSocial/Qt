@@ -8,6 +8,7 @@
 
 #include <QApplication>
 #include <QCommandLineParser>
+#include <QDebug>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QDir>
@@ -26,6 +27,7 @@ Q_IMPORT_QML_PLUGIN(AlohaStylePlugin)
 #include <QTimer>
 #include <QTranslator>
 
+#include "ScreenshotCapture.h"
 #include "aloha/design/DesignTokens.h"
 #include "aloha/media/BlurHashProvider.h"
 #include "aloha/media/MpvPlayer.h"
@@ -481,15 +483,18 @@ int main(int argc, char* argv[])
         const QString path = parser.value(shotOption);
         auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
         if (window == nullptr) {
+            qCritical() << "Screenshot requested but no QQuickWindow was created";
             return 1;
         }
-        // Grab after the scene graph has actually painted once; grabbing on
-        // the first frame catches an unpopulated ListView.
+        // Grab after the scene graph has painted; a slow initial or re-exposed
+        // window may need longer than the tour's minimum settling time.
         const int settleMs = parser.isSet(connectOption) ? 9000 : 1200;
-        QTimer::singleShot(settleMs, &app, [window, path] {
-            const QImage frame = window->grabWindow();
-            const bool ok = !frame.isNull() && frame.save(path);
-            QCoreApplication::exit(ok ? 0 : 1);
+        aloha::app::scheduleScreenshot(window, path, settleMs, &app,
+                                      [](const QString& error) {
+            if (!error.isEmpty()) {
+                qCritical().noquote() << error;
+            }
+            QCoreApplication::exit(error.isEmpty() ? 0 : 1);
         });
     }
 

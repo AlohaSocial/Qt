@@ -1,0 +1,69 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -eu
+
+# This test deliberately starts the installed binary, not a build-tree one.
+# Give it a disposable HOME and service bus; never sign in to a real server.
+tmpdir=$(mktemp -d)
+trap 'rm -rf "$tmpdir"' EXIT HUP INT TERM
+export HOME="$tmpdir/home" XDG_CONFIG_HOME="$tmpdir/config" XDG_DATA_HOME="$tmpdir/data"
+export XDG_CACHE_HOME="$tmpdir/cache" ALOHA_SETTINGS_DIR="$tmpdir/settings"
+export XDG_RUNTIME_DIR="$tmpdir/runtime" XDG_STATE_HOME="$tmpdir/state"
+export LANG=C.UTF-8 LC_ALL=C.UTF-8
+export DBUS_SYSTEM_BUS_ADDRESS="unix:path=$tmpdir/no-system-bus"
+unset QT_PLUGIN_PATH QML_IMPORT_PATH QML2_IMPORT_PATH QT_QPA_PLATFORMTHEME \
+    QT_QUICK_BACKEND QSG_RHI_BACKEND QT_SCALE_FACTOR ALOHA_LOOK ALOHA_METAL || true
+mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME" \
+    "$XDG_STATE_HOME" "$ALOHA_SETTINGS_DIR"
+mkdir -m 700 "$XDG_RUNTIME_DIR"
+
+binary=/usr/bin/alohasocial
+[ -x "$binary" ]
+desktop-file-validate /usr/share/applications/com.nextcloud.AlohaSocial.desktop
+appstreamcli validate --no-net /usr/share/metainfo/com.nextcloud.AlohaSocial.metainfo.xml
+for size in 16 24 32 48 64 128 256 512; do
+    test -s "/usr/share/icons/hicolor/${size}x${size}/apps/com.nextcloud.AlohaSocial.png"
+done
+test -s /usr/share/doc/aloha-social/copyright
+
+# The exit status and a genuinely rendered screenshot catch missing Qt QML
+# modules, platform plugins and startup regressions. The regular compiled
+# test suite separately exercises the database and mock-server integration.
+# Ubuntu's native package uses the production Qt Quick OpenGL path with
+# Mesa software GL, just like RPM, Flatpak and the regular Linux CI.
+# Retain the already verified Debian headless Qt Quick software test.
+export QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1 QSG_INFO=1
+if grep -qx 'ID=ubuntu' /etc/os-release; then
+    echo "Testing installed Ubuntu app with Mesa software OpenGL"
+else
+    export QT_QUICK_BACKEND=software
+    echo "Testing installed Debian app with Qt Quick software rendering"
+fi
+if timeout 90s xvfb-run -a -e "$tmpdir/xvfb.log" -s '-screen 0 1600x1000x24' \
+    dbus-run-session -- "$binary" --screenshot "$tmpdir/start.png" \
+    > "$tmpdir/app.log" 2>&1; then
+    cat "$tmpdir/app.log"
+else
+    status=$?
+    echo "Installed app screenshot command failed (exit $status)" >&2
+    for log in "$tmpdir/app.log" "$tmpdir/xvfb.log"; do
+        if [ -f "$log" ]; then
+            cat "$log" >&2
+        fi
+    done
+    exit "$status"
+fi
+python3 - "$tmpdir/start.png" <<'PY'
+import pathlib
+import struct
+import sys
+path = pathlib.Path(sys.argv[1])
+with path.open('rb') as image:
+    header = image.read(24)
+assert header[:8] == b'\x89PNG\r\n\x1a\n', 'expected a rendered PNG'
+assert header[12:16] == b'IHDR', 'missing PNG header'
+width, height = struct.unpack('>II', header[16:24])
+assert width >= 480 and height >= 420, (width, height)
+assert path.stat().st_size >= 4096, 'native screenshot is unexpectedly small'
+print(f'Native installed application screenshot: {width}x{height}, {path.stat().st_size} bytes')
+PY

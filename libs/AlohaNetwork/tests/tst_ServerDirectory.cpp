@@ -96,8 +96,8 @@ class TestServerDirectory : public QObject {
 private Q_SLOTS:
     void initTestCase()
     {
-        QFile file(QFINDTESTDATA("data/directory-vectors.json"));
-        QVERIFY(file.open(QIODevice::ReadOnly));
+        QFile file(QStringLiteral(":/test-data/directory-vectors.json"));
+        QVERIFY2(file.open(QIODevice::ReadOnly), qPrintable(file.errorString()));
         vectors_ = QJsonDocument::fromJson(file.readAll()).object();
         roots_.insert(QStringLiteral("root"),
                       QByteArray::fromBase64(vector("root"), QByteArray::Base64UrlEncoding));

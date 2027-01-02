@@ -1,0 +1,54 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: Aloha Social Desktop
+Source: https://github.com/AlohaSocial/Desktop
+
+Files: *
+Copyright: Aloha Social contributors (see upstream Git history)
+License: GPL-3+
+Comment: Qt, OpenSSL and libmpv are dynamically linked from the distribution's
+ packages rather than bundled; their own packages provide their licence
+ notices. The project identifies its media fixtures and app icon as its own
+ work in README.md and ACKNOWLEDGEMENTS.md.
+
+Files: app/packaging/linux/com.nextcloud.AlohaSocial.metainfo.xml
+Copyright: Aloha Social contributors
+License: GPL-3+
+Comment: The file's SPDX header is GPL-3.0-or-later; its published AppStream
+ metadata additionally declares CC0-1.0.
+
+Files: LICENSE LICENSES/GPL-3.0-or-later.txt
+Copyright: 2007 Free Software Foundation, Inc.
+License: FSF-License-Text
+
+Files: LICENSES/LGPL-3.0-only.txt
+Copyright: 2007 Free Software Foundation, Inc.
+License: FSF-License-Text
+
+Files: LICENSES/LGPL-2.1-or-later.txt
+Copyright: 1991, 1999 Free Software Foundation, Inc.
+License: FSF-License-Text
+
+Files: LICENSES/Apache-2.0.txt
+Copyright: No copyright notice stated in this licence text
+License: Apache-2.0-License-Text
+ The source ships a copy of the Apache License, Version 2.0, text.
+ On Debian systems, the complete licence is available at
+ /usr/share/common-licenses/Apache-2.0.
+
+License: GPL-3+
+ This program is free software: you can redistribute it and/or modify
+ it under the terms of the GNU General Public License as published by
+ the Free Software Foundation, either version 3 of the License, or
+ (at your option) any later version.
+ .
+ This program is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ GNU General Public License for more details.
+ .
+ On Debian systems, the complete text of the GNU General Public License
+ version 3 is available at /usr/share/common-licenses/GPL-3.
+
+License: FSF-License-Text
+ Everyone is permitted to copy and distribute verbatim copies of this
+ license document, but changing it is not allowed.
