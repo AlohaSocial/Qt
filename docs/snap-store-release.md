@@ -7,6 +7,9 @@ of AppImage, Flatpak and the Windows package. The package uses the stable Ubuntu
 It builds natively on amd64 and arm64; no cross-compiled binary is relabelled as
 a native build. Store publication is deliberately disabled by default.
 
+For the upstream maintainer's activation procedure, see the
+[automated Snap Store release runbook](snap-store-automation.md).
+
 ## Build and install locally
 
 Use an appropriately sized Ubuntu machine of the target architecture with
