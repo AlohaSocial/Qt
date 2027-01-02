@@ -1,0 +1,130 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: aloha-social
+base: core26
+adopt-info: alohasocial
+summary: A native Aloha Social and Fediverse desktop client
+description: |
+  Connect to Aloha Social servers and other compatible Fediverse servers
+  from a native Linux desktop application. Follow conversations, share
+  photos and videos, explore timelines and keep in touch with private
+  messages. Aloha Social prioritizes digital well-being.
+grade: stable
+confinement: strict
+license: GPL-3.0-or-later
+icon: app/packaging/icons/com.nextcloud.AlohaSocial.svg
+website: https://aloha.social
+source-code: https://github.com/AlohaSocial/Desktop
+issues: https://github.com/AlohaSocial/Desktop/issues
+
+platforms:
+  amd64:
+    build-on: [amd64]
+    build-for: [amd64]
+  arm64:
+    build-on: [arm64]
+    build-for: [arm64]
+
+apps:
+  aloha-social:
+    command: usr/bin/aloha-social-launch
+    desktop: usr/share/applications/com.nextcloud.AlohaSocial.desktop
+    autostart: com.nextcloud.AlohaSocial.desktop
+    extensions: [gpu]
+    plugs:
+      - network
+      - network-bind
+      - desktop
+      - desktop-legacy
+      - wayland
+      - x11
+      - opengl
+      - audio-playback
+      - home
+    slots: [mpris]
+
+slots:
+  mpris:
+    interface: mpris
+
+parts:
+  alohasocial:
+    plugin: cmake
+    source: .
+    cmake-parameters:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DCMAKE_INSTALL_PREFIX=/usr
+      - -DALOHA_BUILD_TESTS=OFF
+      - -DALOHA_WITH_MPV=ON
+      - -DALOHA_UPDATE_CHECK=OFF
+    build-packages:
+      - g++
+      - pkgconf
+      - qt6-base-dev
+      - qt6-declarative-dev
+      - qt6-tools-dev
+      - qt6-tools-dev-tools
+      - qt6-l10n-tools
+      - qt6-svg-dev
+      - qt6-websockets-dev
+      - qt6-multimedia-dev
+      - qt6-shadertools-dev
+      - libmpv-dev
+      - libssl-dev
+      - libgl-dev
+      - libegl-dev
+    stage-packages:
+      - qt6-qpa-plugins
+      - qt6-wayland
+      - qt6-xdgdesktopportal-platformtheme
+      - qt6-image-formats-plugins
+      - qt6-translations-l10n
+      - libqt6core6t64
+      - libqt6sql6-sqlite
+      - libqt6gui6
+      - libqt6network6
+      - libqt6dbus6
+      - libqt6opengl6
+      - libqt6widgets6
+      - libqt6quick6
+      - libqt6quickcontrols2-6
+      - libqt6svg6
+      - libqt6websockets6
+      - libqt6multimedia6
+      - libqt6shadertools6
+      - qml6-module-qtcore
+      - qml6-module-qtqml
+      - qml6-module-qtqml-models
+      - qml6-module-qtqml-workerscript
+      - qml6-module-qtquick
+      - qml6-module-qtquick-window
+      - qml6-module-qtquick-controls
+      - qml6-module-qtquick-templates
+      - qml6-module-qtquick-dialogs
+      - qml6-module-qtquick-layouts
+      - qml6-module-qtquick-shapes
+      - qml6-module-qt-labs-qmlmodels
+      - qml6-module-qtmultimedia
+      - libmpv2
+      - libssl3t64
+      - libpulse0
+      - libxcb-cursor0
+      - ca-certificates
+      - fonts-dejavu-core
+      - hicolor-icon-theme
+      - adwaita-icon-theme
+    override-pull: |
+      craftctl default
+      craftctl set version="$(python3 snap/local/version.py)"
+    override-build: |
+      craftctl default
+      install -m755 "$CRAFT_PART_SRC/snap/local/launch" "$CRAFT_PART_INSTALL/usr/bin/aloha-social-launch"
+      cat > "$CRAFT_PART_INSTALL/usr/bin/qt.conf" <<CONF
+      [Paths]
+      Prefix=..
+      Plugins=lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/qt6/plugins
+      QmlImports=lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/qt6/qml
+      Translations=share/qt6/translations
+      CONF
+      desktop="$CRAFT_PART_INSTALL/usr/share/applications/com.nextcloud.AlohaSocial.desktop"
+      sed -i -e 's/^Exec=alohasocial/Exec=aloha-social/' -e '/^TryExec=/d' \
+        -e 's|^Icon=.*|Icon=\${SNAP}/usr/share/icons/hicolor/scalable/apps/com.nextcloud.AlohaSocial.svg|' "$desktop"

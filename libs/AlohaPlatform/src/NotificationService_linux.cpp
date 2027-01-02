@@ -331,7 +331,8 @@ std::unique_ptr<NotificationService> createPortalNotificationService()
 
 std::unique_ptr<NotificationService> createFreedesktopNotificationService(TrayService* tray)
 {
-    if (QFile::exists(QStringLiteral("/.flatpak-info"))) {
+    if (QFile::exists(QStringLiteral("/.flatpak-info"))
+        || qEnvironmentVariable("SNAP_NAME") == QStringLiteral("aloha-social")) {
         return createPortalNotificationService();
     }
     if (QDBusConnection::sessionBus().isConnected()) {

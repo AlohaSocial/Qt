@@ -297,20 +297,35 @@ private slots:
         QQuickItem* profile = app_->item(QStringLiteral("profilePane"));
         app_->session->openProfile(QStringLiteral("2"));
         QTRY_VERIFY(profile->isVisible());
-        QTest::qWait(200);
+        // Visibility can change before RowLayout has polished its geometry.
+        // Wait for the actual content width instead of sleeping for 200 ms.
+        const int contentWidth = width - (width >= 700 ? 216 : 0);
         if (!beside) {
-            QCOMPARE(qRound(profile->width()), width - (width >= 700 ? 216 : 0));
+            QTRY_COMPARE(qRound(profile->width()), contentWidth);
+        } else {
+            QTRY_VERIFY(profile->width() > 0);
         }
+        QTRY_VERIFY(profile->height() > 0);
         app_->shot(QStringLiteral("profile-%1").arg(width));
         app_->session->openThread(app_->timeline.statusIdAt(0));
         QTRY_VERIFY(pane->isVisible());
-        QVERIFY(WindowApp::uncovered(app_->ofType(QStringLiteral("StatusRow"), pane)));
-        QVERIFY(!profile->isVisible());
+        QTRY_VERIFY(pane->width() > 0 && pane->height() > 0);
+        if (!beside) {
+            QTRY_COMPARE(qRound(pane->width()), contentWidth);
+        }
+        const auto statusRow = [&] { return app_->ofType(QStringLiteral("StatusRow"), pane); };
+        QTRY_VERIFY(statusRow() != nullptr && WindowApp::uncovered(statusRow()));
+        QTRY_VERIFY(!profile->isVisible());
         QTest::keyClick(app_->window, Qt::Key_Escape);
         QTRY_VERIFY(profile->isVisible());   // back where it came from
+        QTRY_VERIFY(profile->width() > 0 && profile->height() > 0);
+        if (!beside) {
+            QTRY_COMPARE(qRound(profile->width()), contentWidth);
+        }
+        QTRY_VERIFY(!pane->isVisible());
         QTest::keyClick(app_->window, Qt::Key_Escape);
         QTRY_VERIFY(!profile->isVisible());
-        QVERIFY(app_->item(QStringLiteral("timeline"))->isVisible());
+        QTRY_VERIFY(app_->item(QStringLiteral("timeline"))->isVisible());
     }
 
     void aLongDirectConversationOpensAtTheNewestMessage()

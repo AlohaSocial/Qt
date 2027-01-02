@@ -1,0 +1,63 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -euo pipefail
+artifact="$(realpath "${1:?snap file required}")"
+arch="${2:?architecture required}"
+sudo apt-get update
+sudo apt-get install -y --no-install-recommends xvfb xauth squashfs-tools python3-yaml
+unsquashfs -cat "$artifact" meta/snap.yaml > /tmp/aloha-snap-meta.yaml
+/usr/bin/python3 - "$arch" /tmp/aloha-snap-meta.yaml <<'PY'
+import sys
+import yaml
+with open(sys.argv[2]) as stream:
+    meta = yaml.safe_load(stream)
+assert meta["name"] == "aloha-social"
+assert meta["confinement"] == "strict"
+assert meta["architectures"] == [sys.argv[1]], meta["architectures"]
+plugs = meta["apps"]["aloha-social"]["plugs"]
+assert "desktop" in plugs, plugs
+assert "password-manager-service" not in plugs, plugs
+PY
+# The official GPU extension uses this content provider on core26.
+sudo snap install mesa-2604
+sudo snap install --dangerous "$artifact"
+trap 'sudo snap remove aloha-social --purge' EXIT
+snap list aloha-social
+if snap list aloha-social | tail -1 | grep -Eq 'devmode|classic'; then
+    echo 'Unexpected non-strict installation' >&2
+    exit 1
+fi
+connections="$(snap connections aloha-social)"
+printf '%s\n' "$connections"
+# The desktop interface is required for the scoped Secret and Notification
+# portals. Verify the actual installed connection, not just manifest intent.
+printf '%s\n' "$connections" | awk '
+    $1 == "desktop" && $2 == "aloha-social:desktop" && $3 != "-" { connected = 1 }
+    END { exit !connected }
+'
+# Check that the installed package retains both private SONAME dependencies
+# on the correct architecture before invoking the real executable.
+case "$arch" in
+    amd64) triplet=x86_64-linux-gnu ;;
+    arm64) triplet=aarch64-linux-gnu ;;
+    *) echo "Unsupported snap architecture" >&2; exit 1 ;;
+esac
+compgen -G "/snap/aloha-social/current/usr/lib/$triplet/pulseaudio/libpulsecommon-*.so" >/dev/null
+test -f "/snap/aloha-social/current/usr/lib/$triplet/libproxy/libpxbackend-1.0.so"
+# Local installations are unsigned but strictly confined; a store assertion
+# is not needed to exercise the runtime profile.
+snap run aloha-social --version
+data="$HOME/snap/aloha-social/current"
+mkdir -p "$data"
+xvfb-run -a -f "$data/smoke.Xauthority" -s '-screen 0 1920x1080x24' \
+    timeout 90s snap run aloha-social --screenshot "$data/snap-smoke.png"
+python3 - "$data/snap-smoke.png" <<'PY'
+import struct
+import sys
+with open(sys.argv[1], "rb") as stream:
+    header = stream.read(24)
+assert header[:8] == b"\x89PNG\r\n\x1a\n"
+width, height = struct.unpack(">II", header[16:24])
+assert width >= 640 and height >= 480, (width, height)
+PY
+cp "$data/snap-smoke.png" "$PWD/snap-smoke.png"

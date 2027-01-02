@@ -1,0 +1,146 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Snap packages
+
+on:
+  pull_request:
+    paths:
+      - 'snap/**'
+      - '.github/workflows/snap.yml'
+      - 'CMakeLists.txt'
+      - 'cmake/**'
+      - 'app/**'
+      - 'libs/**'
+  push:
+    branches: [main]
+    paths:
+      - 'snap/**'
+      - '.github/workflows/snap.yml'
+      - 'CMakeLists.txt'
+      - 'cmake/**'
+      - 'app/**'
+      - 'libs/**'
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: 'Optional publishing channel (requires upstream configuration and environment approval)'
+        default: none
+        type: choice
+        options: [none, edge]
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    outputs:
+      channel: ${{ steps.version.outputs.channel }}
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python3 snap/local/test_packaging.py
+      - id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
+          REF: ${{ github.ref }}
+          MANUAL_CHANNEL: ${{ inputs.channel }}
+        run: |
+          python3 snap/local/release.py >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: prepare
+    name: Build and smoke-test (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+            machine: x86_64
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            machine: aarch64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check native architecture and package version
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+          MACHINE: ${{ matrix.machine }}
+        run: |
+          test "$(uname -m)" = "$MACHINE"
+          if [ -n "$TAG" ]; then
+            python3 snap/local/version.py --tag "$TAG"
+            printf '%s\n' "$TAG" > snap/release-version
+          fi
+      - name: Build in an isolated matching architecture
+        id: snap
+        uses: canonical/action-build@3bdaa03e1ba6bf59a65f84a751d943d549a54e79
+        with:
+          snapcraft-channel: stable
+      - name: Install and launch under strict confinement
+        env:
+          SNAP_FILE: ${{ steps.snap.outputs.snap }}
+          ARCH: ${{ matrix.arch }}
+        run: snap/local/smoke-test "$SNAP_FILE" "$ARCH"
+      - name: Collect verified artifact
+        env:
+          SNAP_FILE: ${{ steps.snap.outputs.snap }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          mkdir -p dist-snap
+          cp "$SNAP_FILE" "dist-snap/aloha-social_$ARCH.snap"
+          cd dist-snap
+          sha256sum "aloha-social_$ARCH.snap" > SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: snap-${{ matrix.arch }}
+          path: dist-snap/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: snap-smoke-${{ matrix.arch }}
+          path: snap-smoke.png
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    # Only maintainers can enable this; never upload from PRs, forks, or pushes.
+    if: github.repository == 'AlohaSocial/Desktop' && vars.SNAP_AUTO_PUBLISH == 'true' && needs.prepare.outputs.channel != 'none' && (github.event_name == 'release' || github.event_name == 'workflow_dispatch')
+    needs: [prepare, build]
+    runs-on: ubuntu-24.04
+    environment: snap-store
+    concurrency:
+      group: snap-store-publish
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: snap-*
+          path: artifacts
+      - name: Validate artifacts
+        run: |
+          for arch in amd64 arm64; do
+            (cd "artifacts/snap-$arch" && sha256sum --strict -c SHA256SUMS && test -s "aloha-social_$arch.snap")
+          done
+      - name: Install Snapcraft
+        run: sudo snap install snapcraft --classic --channel=latest/stable
+      - name: Publish both verified architectures
+        env:
+          SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+          CHANNEL: ${{ needs.prepare.outputs.channel }}
+        run: |
+          test -n "$SNAPCRAFT_STORE_CREDENTIALS"
+          case "$CHANNEL" in edge|beta|candidate|stable) ;; *) exit 1 ;; esac
+          for arch in amd64 arm64; do
+            snapcraft upload "artifacts/snap-$arch/aloha-social_$arch.snap" --release "$CHANNEL"
+          done

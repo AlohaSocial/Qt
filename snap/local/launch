@@ -1,0 +1,24 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -eu
+umask 077
+export XDG_CONFIG_HOME="$SNAP_USER_DATA/.config"
+export XDG_DATA_HOME="$SNAP_USER_DATA/.local/share"
+export XDG_CACHE_HOME="$SNAP_USER_COMMON/.cache"
+export XDG_DATA_DIRS="$SNAP/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+export QT_QPA_PLATFORMTHEME=xdgdesktopportal
+# Resolve staged Qt/libmpv libraries even if the host base has no desktop stack.
+case "${SNAP_ARCH:-}" in
+    amd64) triplet=x86_64-linux-gnu ;;
+    arm64) triplet=aarch64-linux-gnu ;;
+    *) echo "Unsupported snap architecture" >&2; exit 1 ;;
+esac
+# Ubuntu libpulse0 and libproxy1v5 ship private SONAME dependencies in
+# architecture-specific subdirectories; their absolute distro RUNPATHs do
+# not point inside this snap. Preserve these specific staged directories.
+export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH:}$SNAP/usr/lib/$triplet:$SNAP/usr/lib/$triplet/pulseaudio:$SNAP/usr/lib/$triplet/libproxy:$SNAP/usr/lib"
+
+mkdir -p "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME"
+# Let the GPU extension initialize the rendering environment; do not
+# overwrite GPU library paths or force X11/software rendering.
+exec "$SNAP/usr/bin/alohasocial" "$@"

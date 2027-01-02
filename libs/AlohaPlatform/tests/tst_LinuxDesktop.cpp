@@ -23,6 +23,7 @@
 #include <QDBusVirtualObject>
 #include <QMutex>
 #include <QProcess>
+#include <QScopeGuard>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTemporaryDir>
@@ -342,6 +343,40 @@ private Q_SLOTS:
         QVERIFY(!called(QStringLiteral("Notify")));
     }
 
+    void snapUsesScopedDesktopPortals()
+    {
+        const QByteArray original = qgetenv("SNAP_NAME");
+        qputenv("SNAP_NAME", QByteArrayLiteral("aloha-social"));
+        const auto restore = qScopeGuard([original] {
+            if (original.isNull()) {
+                qunsetenv("SNAP_NAME");
+            } else {
+                qputenv("SNAP_NAME", original);
+            }
+        });
+#if defined(Q_OS_LINUX)
+        // The production factory must choose the scoped vault rather than
+        // asking Secret Service directly, even with no keyring permission.
+        QVERIFY(dynamic_cast<PortalCredentialStore*>(&CredentialStore::instance()) != nullptr);
+#endif
+        auto service = createFreedesktopNotificationService(nullptr);
+        QVERIFY(service->available());
+        DesktopNotification n;
+        n.key = QStringLiteral("snap-test");
+        n.title = QStringLiteral("Aloha Social Snap");
+        n.body = QStringLiteral("Scoped notification");
+        service->post(n);
+        QTRY_VERIFY(called(QStringLiteral("AddNotification")));
+        QVERIFY(!called(QStringLiteral("Notify")));
+        {
+            const QMutexLocker lock(&fake_->mutex);
+            fake_->denyNotifications = true;
+        }
+        service->post(n);
+        QTRY_VERIFY(!service->available());
+        QVERIFY(!called(QStringLiteral("Notify")));
+    }
+
     void transitionalVaultMigrationKeepsLegacyUntilSignOut()
     {
         QTemporaryDir directory;
@@ -544,15 +579,36 @@ private Q_SLOTS:
         QCOMPARE(autostart.state(), AutostartService::State::Off);
     }
 
+    void theMediaControlsCanAskForTheWindow_data()
+    {
+        QTest::addColumn<QByteArray>("snapName");
+        QTest::addColumn<QString>("serviceName");
+        QTest::newRow("native") << QByteArray()
+            << QStringLiteral("org.mpris.MediaPlayer2.com.nextcloud.AlohaSocial");
+        QTest::newRow("strict-snap") << QByteArray("aloha-social")
+            << QStringLiteral("org.mpris.MediaPlayer2.aloha-social");
+    }
+
     void theMediaControlsCanAskForTheWindow()
     {
+        QFETCH(QByteArray, snapName);
+        QFETCH(QString, serviceName);
+        const QByteArray original = qgetenv("SNAP_NAME");
+        qputenv("SNAP_NAME", snapName);
+        const auto restore = qScopeGuard([original] {
+            if (original.isNull()) {
+                qunsetenv("SNAP_NAME");
+            } else {
+                qputenv("SNAP_NAME", original);
+            }
+        });
         const auto service = NowPlayingService::create();
         QVERIFY(service->available());
         QSignalSpy raised(service.get(), &NowPlayingService::raiseRequested);
         QSignalSpy next(service.get(), &NowPlayingService::nextRequested);
-        const auto call = [this](const QString& interface, const QString& method) {
+        const auto call = [this, serviceName](const QString& interface, const QString& method) {
             desktopBus_->asyncCall(QDBusMessage::createMethodCall(
-                QStringLiteral("org.mpris.MediaPlayer2.com.nextcloud.AlohaSocial"),
+                serviceName,
                 QStringLiteral("/org/mpris/MediaPlayer2"), interface, method));
         };
         call(QStringLiteral("org.mpris.MediaPlayer2"), QStringLiteral("Raise"));

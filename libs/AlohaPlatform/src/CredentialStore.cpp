@@ -69,6 +69,13 @@ CredentialStore& CredentialStore::instance()
 #if defined(Q_OS_UNIX) && !defined(Q_OS_MACOS)
 CredentialStore& CredentialStore::platformInstance()
 {
+    if (qEnvironmentVariable("SNAP_NAME") == QStringLiteral("aloha-social")) {
+        // Snap's desktop interface grants the scoped Secret portal. Do not
+        // ask for broad password-manager-service access or migrate a host keyring.
+        static PortalCredentialStore vault(
+            QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
+        return vault;
+    }
     if (QFile::exists(QStringLiteral("/.flatpak-info"))) {
         // During a transition an existing installation may still already
         // have explicit access to the host keyring. Copy existing items only
