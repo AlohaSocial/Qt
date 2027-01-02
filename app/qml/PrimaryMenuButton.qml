@@ -43,6 +43,7 @@ ToolButton {
 
     Menu {
         id: menu
+        objectName: "primaryMenuPopup"
         Component { id: submenuComponent; Menu {} }
         Component { id: separatorComponent; MenuSeparator {} }
         Component {
@@ -58,7 +59,10 @@ ToolButton {
             // Elsewhere the menu bar has the items, and their shortcuts.
             if (!Theme.primaryMenu) return
             for (const name of root.actions.menus) {
-                const submenu = submenuComponent.createObject(menu, { title: root.actions.menuTitle(name) }) as Menu
+                // Keep the actual Qt Quick Controls style object, as Main.qml
+                // does for the menu bar. Qt 6.8 can return null from an `as Menu`
+                // cast of a dynamically created custom-style menu.
+                const submenu = submenuComponent.createObject(menu, { title: root.actions.menuTitle(name) })
                 for (const item of root.actions.entries(name)) {
                     if (item.separator) {
                         submenu.addItem(separatorComponent.createObject(null))

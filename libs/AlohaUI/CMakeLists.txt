@@ -201,6 +201,11 @@ aloha_test(tst_AlohaSignIn
     SOURCES tests/tst_SignIn.cpp
     LINK AlohaUI AlohaPlatform AlohaStore AlohaNetwork)
 if(TARGET tst_AlohaSignIn)
+    # QFINDTESTDATA depends on source filenames which distro reproducibility flags
+    # can remap. Embed the canonical signed vectors; rcc tracks fixture changes.
+    qt_add_resources(tst_AlohaSignIn "directory_test_vectors" PREFIX "/test-data"
+        BASE ${CMAKE_SOURCE_DIR}/libs/AlohaNetwork/tests/data
+        FILES ${CMAKE_SOURCE_DIR}/libs/AlohaNetwork/tests/data/directory-vectors.json)
     set_tests_properties(tst_AlohaSignIn PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()

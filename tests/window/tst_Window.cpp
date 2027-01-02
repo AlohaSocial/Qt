@@ -675,6 +675,54 @@ private slots:
         QCOMPARE(app_->session->source(), source);
     }
 
+    void thePrimaryMenuContainsTheActionTable_data()
+    {
+        QTest::addColumn<int>("width");
+        QTest::newRow("wide") << 900;
+        QTest::newRow("compact") << 480;
+    }
+
+    /// Each row recreates the GNOME window/engine; custom-style menu objects
+    /// must keep their actual type and every entry from the shared action table.
+    void thePrimaryMenuContainsTheActionTable()
+    {
+        if (!look_.primaryMenu) {
+            return;
+        }
+        QFETCH(int, width);
+        start({.size = {width, 760}});
+        const auto at = [](QObject* scope, const char* method, int index) {
+            QQmlExpression expression(QQmlEngine::contextForObject(scope), scope,
+                                      QStringLiteral("%1(%2)").arg(QLatin1String(method)).arg(index));
+            return expression.evaluate().value<QObject*>();
+        };
+        QQuickItem* button = app_->named(QStringLiteral("Main Menu"));
+        QVERIFY(button != nullptr);
+        QObject* menu = button->findChild<QObject*>(QStringLiteral("primaryMenuPopup"));
+        QVERIFY(menu != nullptr);
+        const QStringList menus = app_->menu.menus();
+        QCOMPARE(menu->property("count").toInt(), menus.size());
+        for (int i = 0; i < menus.size(); ++i) {
+            QObject* submenu = at(menu, "menuAt", i);
+            QVERIFY(submenu != nullptr);
+            QCOMPARE(submenu->property("title").toString(), app_->menu.menuTitle(menus[i]));
+            int index = 0;
+            for (const QVariant& value : app_->menu.entries(menus[i])) {
+                const QVariantMap entry = value.toMap();
+                if (entry.value(QStringLiteral("separator")).toBool()) {
+                    QVERIFY(at(submenu, "itemAt", index) != nullptr);
+                    QVERIFY(at(submenu, "actionAt", index++) == nullptr);
+                }
+                QObject* action = at(submenu, "actionAt", index++);
+                QVERIFY(action != nullptr);
+                QCOMPARE(action->property("actionId").toString(), entry.value(QStringLiteral("id")).toString());
+                QCOMPARE(action->property("text").toString(), entry.value(QStringLiteral("title")).toString());
+                QCOMPARE(action->property("enabled").toBool(), entry.value(QStringLiteral("enabled")).toBool());
+            }
+            QCOMPARE(submenu->property("count").toInt(), index);
+        }
+    }
+
     void theAccountMenuIsInOrder()
     {
         start();
@@ -1190,8 +1238,8 @@ private slots:
     /// The first screen: what this is, and three ways to start.
     void theFirstScreenOffersThreeWaysToStart()
     {
-        QFile file(QFINDTESTDATA("../../libs/AlohaNetwork/tests/data/directory-vectors.json"));
-        QVERIFY(file.open(QIODevice::ReadOnly));
+        QFile file(QStringLiteral(":/test-data/directory-vectors.json"));
+        QVERIFY2(file.open(QIODevice::ReadOnly), qPrintable(file.errorString()));
         const QJsonObject vectors = QJsonDocument::fromJson(file.readAll()).object();
         const auto vector = [&vectors](const char* name) {
             return vectors.value(QLatin1String(name)).toString().toUtf8();

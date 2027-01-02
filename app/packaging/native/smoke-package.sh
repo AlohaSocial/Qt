@@ -33,7 +33,7 @@ case "$family" in
     test "${#packages[@]}" -eq 1
     package=${packages[0]}
     zypper -n refresh
-    zypper -n install --no-recommends "$package"
+    /repo/app/packaging/native/install-local-suse-rpm.sh install "$package" /out/built-rpm.sha256
     zypper -n install --no-recommends python3 xorg-x11-server xvfb-run xauth Mesa-dri dbus-1-daemon shadow util-linux
     ;;
   *) exit 2;;
@@ -54,7 +54,7 @@ else
   if [[ $family == fedora ]]; then
     rpm -U --replacepkgs "$package"
   else
-    zypper -n install --no-recommends --force "$package"
+    /repo/app/packaging/native/install-local-suse-rpm.sh reinstall "$package" /out/built-rpm.sha256
   fi
 fi
 # Same-version reinstall verifies preservation of user data; it is not an

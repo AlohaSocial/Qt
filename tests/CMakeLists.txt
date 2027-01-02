@@ -65,6 +65,11 @@ aloha_test(tst_AlohaWindow
     LINK AlohaUI AlohaPlatform AlohaStore AlohaNetwork AlohaMedia AlohaDesign
          Qt6::Quick Qt6::QuickControls2 Qt6::Widgets)
 if(TARGET tst_AlohaWindow)
+    # QFINDTESTDATA depends on source filenames which distro reproducibility flags
+    # can remap. Embed the canonical signed vectors; rcc tracks fixture changes.
+    qt_add_resources(tst_AlohaWindow "directory_test_vectors" PREFIX "/test-data"
+        BASE ${CMAKE_SOURCE_DIR}/libs/AlohaNetwork/tests/data
+        FILES ${CMAKE_SOURCE_DIR}/libs/AlohaNetwork/tests/data/directory-vectors.json)
     if(Qt6_VERSION VERSION_LESS 6.10)
         target_link_libraries(tst_AlohaWindow PRIVATE Qt6::GuiPrivate)
     endif()

@@ -3,7 +3,9 @@
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 
@@ -47,5 +49,63 @@ class ReleaseGateTests(unittest.TestCase):
         self.assertEqual(module.map_obs(results,[entry]),[{k:v for k,v in entry.items() if k!='target'}])
         with self.assertRaises(ValueError): module.map_obs(results,[{**entry,'target':'unverified'}])
         with self.assertRaises(ValueError): module.map_obs(results,[entry,entry])
+
+class LocalSuseRpmTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.package = self.root / 'aloha-social-1.0.0-1.x86_64.rpm'
+        self.package.write_bytes(b'local build artifact')
+        self.checksum = self.root / 'built-rpm.sha256'
+        self.checksum.write_text(hashlib.sha256(self.package.read_bytes()).hexdigest() + '\n')
+        self.log = self.root / 'zypper-arguments'
+        # Record the exact package manager invocation without installing
+        # anything on the development machine.
+        zypper = self.root / 'zypper'
+        zypper.write_text('#!/bin/bash\nprintf "%s\\n" "$@" > "$TEST_ZYPPER_LOG"\n')
+        zypper.chmod(0o755)
+        self.env = {**os.environ, 'PATH': str(self.root) + os.pathsep + os.environ['PATH'],
+                    'TEST_ZYPPER_LOG': str(self.log)}
+        self.installer = Path(__file__).with_name('install-local-suse-rpm.sh')
+
+    def attempt(self, mode='install', package=None):
+        return subprocess.run([self.installer, mode, package or self.package, self.checksum],
+                              env=self.env, capture_output=True, text=True)
+
+    def test_scoped_local_install_and_reinstall(self):
+        for mode, flags in [('install', []), ('reinstall', ['--force'])]:
+            result = self.attempt(mode)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(self.log.read_text().splitlines(),
+                             ['-n', 'install', '--no-recommends', '--allow-unsigned-rpm',
+                              *flags, str(self.package)])
+
+    def test_tampering_blocks_install_and_reinstall(self):
+        self.package.write_bytes(b'changed build artifact')
+        for mode in ('install', 'reinstall'):
+            self.assertNotEqual(self.attempt(mode).returncode, 0)
+            self.assertFalse(self.log.exists())
+
+    def test_missing_or_malformed_digest_blocks_install(self):
+        digest = self.checksum.read_text()
+        self.checksum.unlink()
+        self.assertNotEqual(self.attempt().returncode, 0)
+        self.checksum.write_text('')
+        self.assertNotEqual(self.attempt().returncode, 0)
+        self.checksum.write_text(digest + digest)
+        self.assertNotEqual(self.attempt().returncode, 0)
+        self.checksum.write_text(digest + '\n')
+        self.assertNotEqual(self.attempt().returncode, 0)
+        self.checksum.write_text(digest.rstrip('\n'))
+        self.assertNotEqual(self.attempt().returncode, 0)
+        self.assertFalse(self.log.exists())
+
+    def test_symlink_and_invalid_mode_never_invoke_zypper(self):
+        symlink = self.root / 'aloha-social-other.rpm'
+        symlink.symlink_to(self.package)
+        self.assertNotEqual(self.attempt(package=symlink).returncode, 0)
+        self.assertNotEqual(self.attempt('remove').returncode, 0)
+        self.assertFalse(self.log.exists())
 
 if __name__=='__main__':unittest.main()

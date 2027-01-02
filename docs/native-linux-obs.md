@@ -86,6 +86,14 @@ Each artifact includes the binary package, metadata and successful install
 evidence. The release step independently verifies all evidence and checksums
 and refuses to replace already uploaded GitHub release assets.
 
+The fresh openSUSE installation accepts only the directly supplied local RPM
+from its own build container after verifying the recorded SHA-256 digest.
+The local-file exception does not disable signature verification for packages
+from distribution repositories. GitHub release assets are checksum-verified,
+not signed by the OBS project key. The separately published OBS repository
+must use its actual project signing key and signed repository metadata; the
+transient CI install is not evidence of production repository signing.
+
 After reviewing the packaging and passing real distribution tests, authorized
 maintainers may configure a protected GitHub environment `native-linux-release`
 and set repository variable `NATIVE_LINUX_AUTO_RELEASE=true` to attach verified

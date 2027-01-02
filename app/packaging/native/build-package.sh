@@ -70,6 +70,11 @@ case "$family" in
     rpm -qpi "$package" > /out/package-metadata.txt
     rpm -qpl "$package" > /out/package-files.txt
     cp "$package" /out/
+    # Bind the unsigned local openSUSE RPM to the exact build output. The
+    # fresh-runtime job validates this digest before each explicit local install.
+    if [[ $family == suse ]]; then
+      sha256sum -- "/out/${package##*/}" | cut -d' ' -f1 > /out/built-rpm.sha256
+    fi
     ;;
 esac
 chmod -R a+rX /out
