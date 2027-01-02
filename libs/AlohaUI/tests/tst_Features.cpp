@@ -10,10 +10,12 @@
 #include "aloha/ui/ImageCache.h"
 #include "aloha/ui/NextcloudConnection.h"
 #include "aloha/ui/SettingsController.h"
+#include "aloha/ui/SearchController.h"
 #include "aloha/ui/TimelineModel.h"
 
 #include <QDir>
 #include <QFile>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSettings>
@@ -21,6 +23,7 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QUrlQuery>
 
 using namespace aloha;
 using network::testing::MockServer;
@@ -58,6 +61,142 @@ private Q_SLOTS:
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settingsDir_.path());
     }
     void init() { QSettings().clear(); }
+
+    // ---- G73 — late search replies belong only to their request ----------
+
+    void searchDropsObsoleteReplies_data()
+    {
+        QTest::addColumn<QString>("change");
+        QTest::newRow("scope") << QStringLiteral("scope");
+        QTest::newRow("query-cycle") << QStringLiteral("cycle");
+        QTest::newRow("account") << QStringLiteral("account");
+    }
+
+    void searchDropsObsoleteReplies()
+    {
+        QFETCH(QString, change);
+        MockServer server(MockServer::Flavour::NextcloudRewritten);
+        network::ApiClient client;
+        client.setApiBase(server.expectedApiBase());
+        client.setNetworkAccessManager(&server);
+        ui::SearchController search;
+        search.setClient(&client);
+        search.setAccount(QStringLiteral("first"), false);
+
+        const QString path = QStringLiteral("/api/v2/search");
+        // Hold the original all-scope reply (account 1 and three posts).
+        server.setSilent(path);
+        search.setQuery(QStringLiteral("fediverse"));
+        search.searchNow();
+        QTRY_COMPARE(server.requestsTo("GET", path).size(), 1);
+        QVERIFY(search.searching());
+
+        // Permit new replies without releasing the original one.
+        server.setSilent(QStringLiteral("/never-requested"));
+        server.answerNext("GET", path, 200,
+                          R"({"accounts":[{"id":"88","username":"new"}],"hashtags":[],"statuses":[]})");
+        if (change == QLatin1String("scope")) {
+            search.setScope(QStringLiteral("accounts"));
+        } else if (change == QLatin1String("cycle")) {
+            search.setQuery(QStringLiteral("other"));
+            search.setQuery(QStringLiteral("fediverse"));
+            search.searchNow();
+        } else {
+            search.setAccount(QStringLiteral("second"), false);
+            search.setQuery(QStringLiteral("fediverse"));
+            search.searchNow();
+        }
+        QTRY_COMPARE(server.requestsTo("GET", path).size(), 2);
+        QTRY_VERIFY(!search.searching());
+        QCOMPARE(search.accounts()->rowCount(), 1);
+        QCOMPARE(search.accounts()->accountIdAt(0), QStringLiteral("88"));
+        QCOMPARE(search.statuses()->rowCount(), 0);
+
+        server.setSilent({});
+        QTest::qWait(50); // deliver the held reply and its continuation
+        QCOMPARE(search.accounts()->rowCount(), 1);
+        QCOMPARE(search.accounts()->accountIdAt(0), QStringLiteral("88"));
+        QCOMPARE(search.statuses()->rowCount(), 0);
+        QVERIFY(!search.searching());
+        QVERIFY(search.error().isEmpty());
+    }
+
+    void searchDoesNotShowOldResultsDuringDebounce()
+    {
+        MockServer server(MockServer::Flavour::NextcloudRewritten);
+        network::ApiClient client;
+        client.setApiBase(server.expectedApiBase());
+        client.setNetworkAccessManager(&server);
+        ui::SearchController search;
+        search.setClient(&client);
+
+        const QString path = QStringLiteral("/api/v2/search");
+        server.setSilent(path);
+        search.setQuery(QStringLiteral("old"));
+        search.searchNow();
+        QTRY_COMPARE(server.requestsTo("GET", path).size(), 1);
+
+        search.setQuery(QStringLiteral("new"));
+        server.setSilent({});
+        QCoreApplication::processEvents();
+        QVERIFY(!search.hasResults());
+        QVERIFY(search.searching());
+        QCOMPARE(server.requestsTo("GET", path).size(), 1);
+
+        // A new query must request page one, not inherit the old page state.
+        server.answerNext("GET", path, 200,
+                          R"({"accounts":[],"hashtags":[],"statuses":[]})");
+        search.searchNow();
+        QTRY_COMPARE(server.requestsTo("GET", path).size(), 2);
+        QTRY_VERIFY(!search.searching());
+        QVERIFY(!search.hasResults());
+    }
+
+    void searchPaginationCannotAppendToANewScope()
+    {
+        MockServer server(MockServer::Flavour::NextcloudRewritten);
+        network::ApiClient client;
+        client.setApiBase(server.expectedApiBase());
+        client.setNetworkAccessManager(&server);
+        ui::SearchController search;
+        search.setClient(&client);
+        search.setScope(QStringLiteral("accounts"));
+
+        const QString path = QStringLiteral("/api/v2/search");
+        QJsonArray page;
+        for (int i = 0; i < 20; ++i) {
+            page.append(QJsonObject{{QStringLiteral("id"), QString::number(100 + i)},
+                                    {QStringLiteral("username"), QStringLiteral("person%1").arg(i)}});
+        }
+        const QJsonObject first{{QStringLiteral("accounts"), page}};
+        server.answerNext("GET", path, 200, QJsonDocument(first).toJson());
+        search.setQuery(QStringLiteral("fediverse"));
+        search.searchNow();
+        QTRY_VERIFY(search.canLoadMore());
+
+        // Request the second accounts page while it is still the active scope.
+        server.setSilent(path);
+        search.loadMore();
+        QTRY_COMPARE(server.requestsTo("GET", path).size(), 2);
+        const QUrlQuery pagination(server.requestsTo("GET", path).last().url);
+        QCOMPARE(pagination.queryItemValue(QStringLiteral("offset")), QStringLiteral("20"));
+        QVERIFY(search.searching());
+
+        // A later Posts search returns nothing. The old accounts page also
+        // contains three statuses in this mock, and must not append them.
+        server.setSilent(QStringLiteral("/never-requested"));
+        server.answerNext("GET", path, 200,
+                          R"({"accounts":[],"hashtags":[],"statuses":[]})");
+        search.setScope(QStringLiteral("statuses"));
+        QTRY_COMPARE(server.requestsTo("GET", path).size(), 3);
+        QTRY_VERIFY(!search.searching());
+        QVERIFY(!search.hasResults());
+        server.setSilent({});
+        QTest::qWait(50);
+        QVERIFY(!search.hasResults());
+        QVERIFY(!search.canLoadMore());
+        QVERIFY(!search.searching());
+    }
 
     // ---- G44 — events ------------------------------------------------------
 

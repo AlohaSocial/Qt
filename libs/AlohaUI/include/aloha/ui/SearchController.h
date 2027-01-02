@@ -115,7 +115,10 @@ public:
     [[nodiscard]] QString recentsKey() const;
     [[nodiscard]] QString scope() const { return scope_; }
     void setScope(const QString&);
-    [[nodiscard]] bool canLoadMore() const { return scope_ != QLatin1String("all") && !exhausted_ && hasResults(); }
+    [[nodiscard]] bool canLoadMore() const
+    {
+        return scope_ != QLatin1String("all") && !searching_ && !exhausted_ && hasResults();
+    }
     Q_INVOKABLE void loadMore();
     /// G73 — the same words, asking the server to fetch from other servers
     /// (resolve=true): a handle or a post's address it has not seen.
@@ -162,7 +165,9 @@ private:
     int generation_ = 0;
     bool discoveryAvailable_ = false;
     QString scope_ = QStringLiteral("all");
-    int offset_ = 0;
+    // Independent of discovery: changing the query or scope invalidates
+    // outstanding search pages without discarding in-flight trends.
+    int searchGeneration_ = 0;
     bool exhausted_ = false;
     TimelineModel trendingStatuses_;
     QVariantList trendingLinks_;
