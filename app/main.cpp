@@ -4,6 +4,8 @@
 // produces a real macOS menu bar, QSystemTrayIcon works, and the file dialogs
 // are the system's. No QWidget is ever shown.
 
+#include "DesktopAssets.h"
+
 #include <QApplication>
 #include <QCommandLineParser>
 #include <QQmlApplicationEngine>
@@ -45,6 +47,7 @@ Q_IMPORT_QML_PLUGIN(AlohaStylePlugin)
 #include <QFileOpenEvent>
 #include "aloha/platform/SingleInstance.h"
 #include "aloha/platform/GlobalShortcut.h"
+
 #include "aloha/ui/IconProvider.h"
 #include "aloha/ui/ImageCache.h"
 #include "aloha/ui/RoundImageProvider.h"
@@ -116,11 +119,15 @@ int main(int argc, char* argv[])
     QCommandLineOption gateOption(QStringLiteral("mpv-gate"),
                                   QStringLiteral("Run the Phase 0 video gate on <file>."),
                                   QStringLiteral("video"));
+    QCommandLineOption desktopAssetsOption(QStringLiteral("check-desktop-assets"),
+                                            QStringLiteral("Verify installed desktop theme assets."));
     // Tools of the people who build the app, not of the people who use it.
-    for (QCommandLineOption* tool : {&gateOption, &threadOption, &mediaOption}) {
+    for (QCommandLineOption* tool : {&gateOption, &threadOption, &mediaOption,
+                                     &desktopAssetsOption}) {
         tool->setFlags(QCommandLineOption::HiddenFromHelp);
     }
     parser.addOption(shotOption);
+    parser.addOption(desktopAssetsOption);
     parser.addOption(gateOption);
     parser.addOption(connectOption);
     parser.addOption(threadOption);
@@ -190,6 +197,7 @@ int main(int argc, char* argv[])
     QQuickWindow::setTextRenderType(QQuickWindow::QtTextRendering);
 
     QApplication app(argc, argv);
+    aloha::app::configurePackagedIconFallback();
     // 05 §2 — the chrome follows local convention. The look is decided once,
     // before any QML loads: Windows 11's Fluent style, KDE's own style on
     // Plasma (drawn by the person's Breeze and colour scheme), the app's own
@@ -220,6 +228,10 @@ int main(int argc, char* argv[])
         QApplication::setFont(font);
     }
 #endif
+    if (parser.isSet(desktopAssetsOption)) {
+        return aloha::app::checkDesktopAssets() ? 0 : 1;
+    }
+
     // The desktop's name for this app: the Wayland app id, the window icon
     // and grouping in docks and task bars, the notification's sender.
     QGuiApplication::setDesktopFileName(QString::fromLatin1(aloha::platform::kAppId));

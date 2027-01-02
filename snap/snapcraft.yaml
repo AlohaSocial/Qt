@@ -35,12 +35,22 @@ apps:
       - network-bind
       - desktop
       - desktop-legacy
+      - icon-themes
       - wayland
       - x11
       - opengl
       - audio-playback
       - home
     slots: [mpris]
+
+# Theme content is optional at runtime: the package also contains its own
+# Adwaita icon/cursor fallback. The established content interface lets snapd
+# supply the user's installed common themes without broad filesystem access.
+plugs:
+  icon-themes:
+    interface: content
+    target: $SNAP/data-dir/icons
+    default-provider: gtk-common-themes
 
 slots:
   mpris:
@@ -77,6 +87,7 @@ parts:
       - qt6-wayland
       - qt6-xdgdesktopportal-platformtheme
       - qt6-image-formats-plugins
+      - qt6-svg-plugins
       - qt6-translations-l10n
       - libqt6core6t64
       - libqt6sql6-sqlite
@@ -109,14 +120,18 @@ parts:
       - libpulse0
       - libxcb-cursor0
       - ca-certificates
+      - fontconfig
+      - fontconfig-config
       - fonts-dejavu-core
       - hicolor-icon-theme
       - adwaita-icon-theme
+      - adwaita-icon-theme-legacy
     override-pull: |
       craftctl default
       craftctl set version="$(python3 snap/local/version.py)"
     override-build: |
       craftctl default
+      python3 "$CRAFT_PART_SRC/snap/local/desktop-assets.py" "$CRAFT_PART_INSTALL"
       install -m755 "$CRAFT_PART_SRC/snap/local/launch" "$CRAFT_PART_INSTALL/usr/bin/aloha-social-launch"
       cat > "$CRAFT_PART_INSTALL/usr/bin/qt.conf" <<CONF
       [Paths]
